@@ -1,5 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
@@ -76,6 +78,31 @@ public sealed class MainWindowTests
         Assert.Equal("0.0.1", settings.Version);
         Assert.Equal(1, page.FindControl<ItemsControl>("PlaybackList")!.ItemCount);
         Assert.Equal(1, page.FindControl<ItemsControl>("RecordingList")!.ItemCount);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheTitleBarShowsTheAppNameAndIsADragArea()
+    {
+        var (window, _) = ShowWindow();
+        var titleBar = window.FindControl<Grid>("TitleBar")!;
+
+        Assert.Contains(titleBar.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "SoundNation");
+        Assert.Equal(WindowDecorationsElementRole.TitleBar, Avalonia.Controls.Chrome.WindowDecorationProperties.GetElementRole(titleBar));
+        Assert.True(window.ExtendClientAreaToDecorationsHint);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void WithoutMicaTheWindowHasASolidBackground()
+    {
+        var (window, _) = ShowWindow();
+
+        // The headless platform has no Mica, as on Windows 10 or in low-impact mode.
+        Assert.NotEqual(WindowTransparencyLevel.Mica, window.ActualTransparencyLevel);
+        var background = Assert.IsAssignableFrom<ISolidColorBrush>(window.Background);
+        Assert.Equal(255, background.Color.A);
+        Assert.Contains(WindowTransparencyLevel.Mica, window.TransparencyLevelHint);
         window.Close();
     }
 
