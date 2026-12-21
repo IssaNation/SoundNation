@@ -14,7 +14,7 @@ namespace SoundNation.Lab;
 internal static class AudioSoakCommand
 {
     private static readonly string[] ValueOptions = [.. AudioRig.ValueOptions, "--minutes", "--interval-seconds"];
-    private static readonly string[] FlagOptions = ["--verify", "--stress-cpu", "--stress-gc"];
+    private static readonly string[] FlagOptions = [.. AudioRig.FlagOptions, "--verify", "--stress-cpu", "--stress-gc", "--pass-mic"];
 
     public static async Task<int> RunAsync(IEnumerable<string> args, TextWriter output, TextWriter error)
     {
@@ -36,6 +36,10 @@ internal static class AudioSoakCommand
         }
 
         var verify = arguments.HasFlag("--verify");
+        if (verify && arguments.HasFlag("--pass-mic"))
+        {
+            throw new LabUsageException("--pass-mic puts a live microphone on others, which --verify cannot check; use one or the other.");
+        }
 
         await using var rig = AudioRig.Create(arguments);
         rig.Describe(output);
@@ -66,7 +70,7 @@ internal static class AudioSoakCommand
             {
                 // Checked from the steady state on, as in audio-check.
                 await Task.Delay(AudioRig.SettleTime, stop);
-                (meAnalyzer, othersAnalyzer) = StartVerifying(rig, output);
+                (meAnalyzer, othersAnalyzer) = StartVerifying(rig);
                 if (rig.MicrophoneMonitor is not null)
                 {
                     microphoneSourceAnalyzer = new ToneAnalyzer([AudioRig.MicrophoneToneHz]);
@@ -152,17 +156,13 @@ internal static class AudioSoakCommand
         }
     }
 
-    private static (ToneAnalyzer? Me, ToneAnalyzer? Others) StartVerifying(AudioRig rig, TextWriter output)
+    private static (ToneAnalyzer? Me, ToneAnalyzer? Others) StartVerifying(AudioRig rig)
     {
+        // A microphone without a --mic-feed tone has been muted since before the engine started.
         List<double> othersTones = [AudioCheckCommand.OthersToneHz];
         if (rig.MicrophoneFeedDevice is not null)
         {
             othersTones.Add(AudioRig.MicrophoneToneHz);
-        }
-        else if (rig.MicrophoneDevice is not null)
-        {
-            rig.Engine.SetChannelMuted(EngineChannel.Microphone, true);
-            output.WriteLine("verify:     the microphone has no --mic-feed tone, so it is muted to keep the recordings checkable.");
         }
 
         ToneAnalyzer? me;

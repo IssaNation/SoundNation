@@ -24,12 +24,20 @@ internal sealed class AudioRig : IAsyncDisposable
         ["--me", "--others", "--mic", "--mic-feed", "--mic-feed-dbfs", "--others-capture", "--guard", "--buffer-ms", "--mic-queue-ms"];
     public static readonly string[] RepeatableOptions = ["--guard"];
 
+    /// <summary>The switches both commands take.</summary>
+    public static readonly string[] FlagOptions = ["--unguarded"];
+
     private readonly MMDeviceEnumerator _enumerator;
     private readonly List<MMDevice> _devices;
 
     // Started in StartAsync; stopped in reverse order.
     private readonly List<IDisposable> _running = [];
     private readonly CancellationTokenSource _tripped = new();
+
+    // The guard's thread and StartAsync both touch the tone feed: whichever comes second stops it.
+    private readonly Lock _tripGate = new();
+    private ToneFeeder? _feeder;
+    private bool _hasTripped;
     private string? _guardReason;
 
     private AudioRig(MMDeviceEnumerator enumerator, List<MMDevice> devices)
@@ -57,8 +65,20 @@ internal sealed class AudioRig : IAsyncDisposable
 
     public required AudioEngineOptions Options { get; init; }
 
-    /// <summary>Gets the recording endpoints that must stay free of other programs while the test runs.</summary>
-    public required IReadOnlyList<(string Id, string Name)> GuardedDevices { get; init; }
+    /// <summary>Gets the recording endpoints that must stay free of other programs while the test runs, and why each is guarded.</summary>
+    public required IReadOnlyList<(string Id, string Name, string Reason)> GuardedDevices { get; init; }
+
+    /// <summary>Gets a value indicating whether --unguarded allows a run with nothing guarded.</summary>
+    public bool Unguarded { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether a microphone without a --mic-feed tone is passed through live
+    /// (--pass-mic). Otherwise it is muted in the mix before the engine starts.
+    /// </summary>
+    public bool PassMicrophone { get; init; }
+
+    /// <summary>Gets a value indicating whether the microphone is muted in the mix for the whole run.</summary>
+    public bool MicrophoneMuted => MicrophoneDevice is not null && MicrophoneFeedDevice is null && !PassMicrophone;
 
     public AudioEngine Engine { get; } = new();
 
@@ -122,17 +142,52 @@ internal sealed class AudioRig : IAsyncDisposable
                 throw new LabUsageException("--others-capture needs --me and --others to be different devices.");
             }
 
-            var guarded = new List<(string Id, string Name)>();
+            var passMicrophone = arguments.HasFlag("--pass-mic");
+            if (passMicrophone && (mic is null || feed is not null))
+            {
+                throw new LabUsageException("--pass-mic passes a real microphone through live, so it needs --mic and no --mic-feed.");
+            }
+
+            var guarded = new List<(string Id, string Name, string Reason)>();
+            void Guard(MMDevice device, string reason)
+            {
+                var index = guarded.FindIndex(entry => entry.Id == device.ID);
+                if (index < 0)
+                {
+                    guarded.Add((device.ID, device.FriendlyName, reason));
+                }
+                else
+                {
+                    guarded[index] = (device.ID, guarded[index].Name, $"{guarded[index].Reason}, {reason}");
+                }
+            }
+
             foreach (var name in arguments.GetValues("--guard"))
             {
                 using var device = LabDevices.Find(enumerator, name, DataFlow.Capture);
-                guarded.Add((device.ID, device.FriendlyName));
+                Guard(device, "--guard");
+            }
+
+            // What is played into others reaches whoever records its far end: the recording named
+            // by --others-capture, and every recording endpoint of the same device (a virtual
+            // cable's two ends share a device name, "VB-Audio Virtual Cable").
+            if (othersCapture is not null)
+            {
+                Guard(othersCapture, "--others-capture");
+            }
+
+            foreach (var device in SameDeviceRecordings(enumerator, others))
+            {
+                using (device)
+                {
+                    Guard(device, "same device as --others");
+                }
             }
 
             // The fed tone reaches whoever records from the microphone, so the microphone is guarded too.
-            if (mic is not null && feed is not null && !guarded.Any(device => device.Id == mic.ID))
+            if (mic is not null && feed is not null)
             {
-                guarded.Add((mic.ID, mic.FriendlyName));
+                Guard(mic, "fed by --mic-feed");
             }
 
             var options = new AudioEngineOptions
@@ -154,6 +209,8 @@ internal sealed class AudioRig : IAsyncDisposable
                 OthersCaptureDevice = othersCapture,
                 Options = options,
                 GuardedDevices = guarded,
+                Unguarded = arguments.HasFlag("--unguarded"),
+                PassMicrophone = passMicrophone,
             };
         }
         catch
@@ -174,7 +231,7 @@ internal sealed class AudioRig : IAsyncDisposable
         output.WriteLine($"Lab process ID: {Environment.ProcessId}");
         output.WriteLine($"me:         {MeDevice.FriendlyName}");
         output.WriteLine($"others:     {OthersDevice.FriendlyName}");
-        output.WriteLine($"microphone: {MicrophoneDevice?.FriendlyName ?? "none"}");
+        output.WriteLine($"microphone: {MicrophoneDevice?.FriendlyName ?? "none"}{MicrophoneUse()}");
         if (MicrophoneFeedDevice is not null)
         {
             output.WriteLine($"mic feed:   {MicrophoneToneHz} Hz at {MicrophoneFeedDbfs} dBFS into {MicrophoneFeedDevice.FriendlyName}; " +
@@ -187,33 +244,64 @@ internal sealed class AudioRig : IAsyncDisposable
         }
 
         output.WriteLine($"buffer:     {Options.BufferDuration.TotalMilliseconds} ms requested; microphone queue {Options.MicrophoneQueueDuration.TotalMilliseconds} ms");
-        foreach (var (id, name) in GuardedDevices)
+        foreach (var (id, name, reason) in GuardedDevices)
         {
             var sessions = CaptureSessionGuard.ListSessions(_enumerator, id);
-            output.WriteLine($"guarded:    {name}: {(sessions.Count == 0 ? "no capture sessions" : string.Join(", ", sessions))}");
+            output.WriteLine($"guarded:    {name} ({reason}): {(sessions.Count == 0 ? "no capture sessions" : string.Join(", ", sessions))}");
         }
 
         if (GuardedDevices.Count == 0)
         {
-            output.WriteLine("guarded:    nothing (pass --guard <recording device> for the far end of a virtual cable)");
+            output.WriteLine(Unguarded
+                ? $"guarded:    nothing (--unguarded: make sure no program records what is played into '{OthersDevice.FriendlyName}')"
+                : $"guarded:    nothing: no recording endpoint is known to receive '{OthersDevice.FriendlyName}' (pass --guard <recording device>, or --unguarded if nothing can record it)");
         }
     }
 
     /// <summary>
-    /// Checks the guarded endpoints, then starts the tone feed, the engine, the recordings of the
-    /// outputs and the guard's watch.
+    /// Checks the guarded endpoints and starts the guard's watch, then the tone feed, the engine and
+    /// the recordings of the outputs.
     /// </summary>
     /// <returns><see langword="null"/> when started, otherwise why the guard refused to start.</returns>
     public async Task<string?> StartAsync(bool monitorOutputs, CancellationToken cancellationToken)
     {
-        if (CaptureSessionGuard.Check(GuardedDevices) is { } refusal)
+        if (GuardedDevices.Count == 0 && !Unguarded)
+        {
+            return $"nothing is guarded, and no recording endpoint is known to receive '{OthersDevice.FriendlyName}'. " +
+                "Pass --guard <recording device> for its far end, or --unguarded if nothing can record it";
+        }
+
+        var guarded = GuardedDevices.Select(device => (device.Id, device.Name)).ToList();
+        if (CaptureSessionGuard.Check(guarded) is { } refusal)
         {
             return refusal;
         }
 
+        // The watch runs before anything plays, so a recorder that starts while the devices open
+        // is caught too.
+        Start(new CaptureSessionGuard(guarded, OnGuardTripped)).StartWatching();
+
+        // Muted before the engine starts, so that not one sample of a real microphone reaches
+        // others. The queues still run and are measured.
+        if (MicrophoneMuted)
+        {
+            Engine.SetChannelMuted(EngineChannel.Microphone, true);
+        }
+
         if (MicrophoneFeedDevice is not null)
         {
-            Start(ToneFeeder.Start(MicrophoneFeedDevice, MicrophoneToneHz, MicrophoneFeedDbfs));
+            var feeder = Start(ToneFeeder.Start(MicrophoneFeedDevice, MicrophoneToneHz, MicrophoneFeedDbfs));
+            lock (_tripGate)
+            {
+                if (_hasTripped)
+                {
+                    feeder.Dispose();
+                }
+                else
+                {
+                    _feeder = feeder;
+                }
+            }
         }
 
         await Engine.StartAsync(Options, cancellationToken).ConfigureAwait(false);
@@ -229,7 +317,6 @@ internal sealed class AudioRig : IAsyncDisposable
                 : OutputsShareDevice ? null : Start(SignalMonitor.StartLoopback(OthersDevice));
         }
 
-        Start(new CaptureSessionGuard(GuardedDevices, OnGuardTripped)).StartWatching();
         return null;
     }
 
@@ -251,6 +338,29 @@ internal sealed class AudioRig : IAsyncDisposable
         _tripped.Dispose();
     }
 
+    /// <summary>
+    /// Finds the active recording endpoints that belong to the same device as <paramref name="render"/>:
+    /// the same device name (PKEY_DeviceInterface_FriendlyName), such as both ends of a virtual cable.
+    /// </summary>
+    private static List<MMDevice> SameDeviceRecordings(MMDeviceEnumerator enumerator, MMDevice render)
+    {
+        var name = render.DeviceFriendlyName;
+        var matches = new List<MMDevice>();
+        foreach (var capture in enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
+        {
+            if (!string.IsNullOrWhiteSpace(name) && string.Equals(capture.DeviceFriendlyName, name, StringComparison.OrdinalIgnoreCase))
+            {
+                matches.Add(capture);
+            }
+            else
+            {
+                capture.Dispose();
+            }
+        }
+
+        return matches;
+    }
+
     private static MMDevice Keep(List<MMDevice> devices, MMDevice device)
     {
         devices.Add(device);
@@ -267,18 +377,27 @@ internal sealed class AudioRig : IAsyncDisposable
         return disposable;
     }
 
+    private string MicrophoneUse() => MicrophoneDevice is null
+        ? string.Empty
+        : MicrophoneFeedDevice is not null
+            ? " (fed a test tone, passed through to others)"
+            : PassMicrophone
+                ? " (passed through live to others: --pass-mic)"
+                : " (muted in the mix from the start: its queues are measured, its sound goes nowhere)";
+
     // On the guard's thread.
     private void OnGuardTripped(string reason)
     {
         // Silence both outputs at once and stop the feed; the command then closes the engine.
-        Engine.SetChannelMuted(EngineChannel.Sounds, true);
-        Engine.SetChannelMuted(EngineChannel.Microphone, true);
-        foreach (var feeder in _running.OfType<ToneFeeder>())
+        lock (_tripGate)
         {
-            feeder.Dispose();
+            Engine.SetChannelMuted(EngineChannel.Sounds, true);
+            Engine.SetChannelMuted(EngineChannel.Microphone, true);
+            _feeder?.Dispose();
+            Volatile.Write(ref _guardReason, reason);
+            _hasTripped = true;
         }
 
-        Volatile.Write(ref _guardReason, reason);
         _tripped.Cancel();
     }
 }

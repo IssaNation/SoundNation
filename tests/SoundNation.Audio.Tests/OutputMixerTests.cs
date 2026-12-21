@@ -78,6 +78,26 @@ public sealed class OutputMixerTests
     }
 
     [Fact]
+    public void AMicrophoneMutedBeforeTheOutputStartsIsSilentFromTheFirstBlockButStillRead()
+    {
+        // The Lab mutes a real microphone before it starts the engine, so that not one sample of
+        // the voice reaches the cable. That relies on this.
+        var parameters = new MixerParameters();
+        parameters.SetMuted(EngineChannel.Microphone, true);
+        var queue = FilledQueue(0.3f);
+        var others = new OutputMixer(AudioOutputs.Others, parameters, new PeakMeter(), queue);
+
+        var output = new float[2 * Block];
+        for (var block = 0; block < 10; block++)
+        {
+            others.Render(output);
+            Assert.Equal(0f, TestAudio.Peak(output));
+        }
+
+        Assert.True(queue.IsRunning);
+    }
+
+    [Fact]
     public void TheMicrophoneQueueIsReadEvenWhileItsSendIsOff()
     {
         var parameters = new MixerParameters();
