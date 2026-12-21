@@ -26,6 +26,9 @@ internal static class LabCommandLine
                     Run the engine for a long time and report glitches every 10 s.
           audio-sessions <recording device>
                     List the programs recording from a device. Read-only.
+          hotkeys   Print every key and mouse button event the global hotkey listener
+                    sees, sample hotkeys firing, and the window in front with its
+                    elevation, until Ctrl+C. Prints to this console only.
           help      Show this help.
         """;
 
@@ -60,6 +63,8 @@ internal static class LabCommandLine
                 return DevicesCommand.Run(output);
             case "INFO":
                 return InfoCommand.Run(output);
+            case "HOTKEYS":
+                return HotkeysCommand.Run(output);
             case "HELP" or "-H" or "--HELP" or "/?":
                 output.WriteLine(Usage);
                 return Success;

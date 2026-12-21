@@ -110,8 +110,14 @@
           "xunit.v3.runner.common": "[3.2.2]"
         }
       },
-      "soundnation.platform.windows": {
+      "soundnation.core": {
         "type": "Project"
+      },
+      "soundnation.platform.windows": {
+        "type": "Project",
+        "dependencies": {
+          "SoundNation.Core": "[0.0.1, )"
+        }
       }
     },
     "net10.0-windows7.0/win-x64": {

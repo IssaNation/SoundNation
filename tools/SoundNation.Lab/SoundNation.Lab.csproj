@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\SoundNation.Audio\SoundNation.Audio.csproj" />
     <ProjectReference Include="..\..\src\SoundNation.Core\SoundNation.Core.csproj" />
+    <ProjectReference Include="..\..\src\SoundNation.Platform.Windows\SoundNation.Platform.Windows.csproj" />
   </ItemGroup>
 
 </Project>

@@ -36,6 +36,12 @@
       "soundnation.core": {
         "type": "Project"
       },
+      "soundnation.platform.windows": {
+        "type": "Project",
+        "dependencies": {
+          "SoundNation.Core": "[0.0.1, )"
+        }
+      },
       "NAudio.Wasapi": {
         "type": "CentralTransitive",
         "requested": "[3.4.0, )",

@@ -1,0 +1,237 @@
+using System.Diagnostics;
+using System.Numerics;
+
+namespace SoundNation.Core.Hotkeys;
+
+/// <summary>
+/// Turns key and mouse button events into action presses and releases, using a <see cref="HotkeyMap"/>.
+/// </summary>
+/// <remarks>
+/// <para>
+/// An action is pressed when its key or button goes down with its modifiers held, and released when
+/// that key or button goes up. Modifiers matter only at the press: letting go of Ctrl while still
+/// holding the key keeps the action pressed. Auto-repeat does not press again, the left and right
+/// modifier keys count the same, and the order in which modifiers went down does not matter.
+/// </para>
+/// <para>
+/// Privacy: the matcher keeps no history. It remembers only which modifier keys are held and which
+/// bound keys and buttons are held; any other key is dropped at the first check, before anything is
+/// stored.
+/// </para>
+/// <para>
+/// A key release can be lost, for example when the key goes up on the secure desktop or in a window
+/// that Windows does not let SoundNation watch. <see cref="Resync"/> asks the real key state and
+/// releases whatever is no longer held. It never presses anything: actions start only from real input.
+/// </para>
+/// <para>
+/// Not thread-safe: call every member from one thread, normally the hotkey thread. Event handlers run
+/// synchronously on that thread and must not call back into the matcher.
+/// </para>
+/// </remarks>
+public sealed class HotkeyMatcher
+{
+    private const int InitialPressCapacity = 8;
+
+    // One bit per trigger slot: the bound, non-modifier keys and the buttons that are held.
+    private readonly ulong[] _heldTriggers = new ulong[(Chord.TriggerSlotCount + 63) / 64];
+
+    // One bit per modifier key, in ModifierKeyTable order.
+    private int _heldModifierKeys;
+
+    // The pressed actions, in press order, and the slot of the key or button holding each one.
+    private int[] _pressedSlots = new int[InitialPressCapacity];
+    private HotkeyBinding[] _pressedBindings = new HotkeyBinding[InitialPressCapacity];
+    private int _pressedCount;
+
+    private HotkeyMap _map = HotkeyMap.Empty;
+
+    /// <summary>
+    /// Raised when an action is pressed or released, on the thread that called the matcher.
+    /// </summary>
+    public event HotkeyActionHandler? ActionTriggered;
+
+    /// <summary>
+    /// Gets or sets the hotkeys. A change applies to the next press; actions already pressed are
+    /// released by their own key as usual, even when the new map no longer binds them.
+    /// </summary>
+    public HotkeyMap Map
+    {
+        get => _map;
+        set => _map = value ?? throw new ArgumentNullException(nameof(value));
+    }
+
+    /// <summary>
+    /// Gets the number of actions currently pressed.
+    /// </summary>
+    public int PressedCount => _pressedCount;
+
+    /// <summary>
+    /// Gets the number of keys and buttons the matcher is tracking as held, for tests of the privacy rule.
+    /// </summary>
+    internal int TrackedInputCount
+    {
+        get
+        {
+            var count = BitOperations.PopCount((uint)_heldModifierKeys);
+            foreach (var word in _heldTriggers)
+            {
+                count += BitOperations.PopCount(word);
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>
+    /// Processes one input event. Allocation-free.
+    /// </summary>
+    /// <param name="input">The event.</param>
+    public void Process(in InputEvent input)
+    {
+        var slot = input.TriggerSlot;
+        var modifierBit = input.IsMouse ? 0 : ModifierKeyTable.BitOf(input.Key);
+        if (modifierBit == 0)
+        {
+            ProcessTrigger(slot, input.IsDown, input.Timestamp);
+            return;
+        }
+
+        if (input.IsDown)
+        {
+            if ((_heldModifierKeys & modifierBit) != 0)
+            {
+                return;
+            }
+
+            // A modifier key can also be the trigger of a chord, such as "RightCtrl".
+            // Its own press does not count as a held modifier.
+            var held = ModifierKeyTable.ToModifiers(_heldModifierKeys);
+            _heldModifierKeys |= modifierBit;
+            Press(slot, held, input.Timestamp);
+        }
+        else if ((_heldModifierKeys & modifierBit) != 0)
+        {
+            _heldModifierKeys &= ~modifierBit;
+            Release(slot, input.Timestamp);
+        }
+    }
+
+    /// <summary>
+    /// Releases every pressed action and forgets every held key and button, for example when hotkeys
+    /// are switched off.
+    /// </summary>
+    public void ReleaseAll()
+    {
+        Array.Clear(_heldTriggers);
+        _heldModifierKeys = 0;
+
+        var now = Stopwatch.GetTimestamp();
+        while (_pressedCount > 0)
+        {
+            Release(_pressedSlots[0], now);
+        }
+    }
+
+    /// <summary>
+    /// Asks the real key state about every key and button the matcher thinks is held, and releases
+    /// those that are not. Call it when a release may have been lost: when the foreground window
+    /// changes, when a device is removed, or when the session is unlocked. No timeout is involved:
+    /// a key that is still held stays pressed however long it is held.
+    /// </summary>
+    /// <param name="source">The real key state.</param>
+    public void Resync(IKeyStateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var now = Stopwatch.GetTimestamp();
+
+        var modifierKeys = ModifierKeyTable.Keys;
+        for (var index = 0; index < ModifierKeyTable.Count; index++)
+        {
+            var bit = 1 << index;
+            if ((_heldModifierKeys & bit) != 0 && !source.IsKeyDown(modifierKeys[index]))
+            {
+                _heldModifierKeys &= ~bit;
+                Release(modifierKeys[index].Slot, now);
+            }
+        }
+
+        for (var word = 0; word < _heldTriggers.Length; word++)
+        {
+            var bits = _heldTriggers[word];
+            while (bits != 0)
+            {
+                var slot = (word * 64) + BitOperations.TrailingZeroCount(bits);
+                bits &= bits - 1;
+                if (!IsDown(source, slot))
+                {
+                    _heldTriggers[word] &= ~(1UL << (slot & 63));
+                    Release(slot, now);
+                }
+            }
+        }
+    }
+
+    private static bool IsDown(IKeyStateSource source, int slot) =>
+        slot >= KeyId.SlotCount
+            ? source.IsMouseButtonDown((HotkeyMouseButton)(slot - KeyId.SlotCount))
+            : source.IsKeyDown(KeyId.FromSlot(slot));
+
+    private void ProcessTrigger(int slot, bool isDown, long timestamp)
+    {
+        var word = slot >> 6;
+        var mask = 1UL << (slot & 63);
+        var isHeld = (_heldTriggers[word] & mask) != 0;
+        if (isDown)
+        {
+            // A held key repeating, or a key that nothing is bound to: nothing to do or store.
+            if (isHeld || !_map.IsTrigger(slot))
+            {
+                return;
+            }
+
+            _heldTriggers[word] |= mask;
+            Press(slot, ModifierKeyTable.ToModifiers(_heldModifierKeys), timestamp);
+        }
+        else if (isHeld)
+        {
+            _heldTriggers[word] &= ~mask;
+            Release(slot, timestamp);
+        }
+    }
+
+    private void Press(int slot, HotkeyModifiers held, long timestamp)
+    {
+        if (!_map.TryMatch(slot, held, out var binding))
+        {
+            return;
+        }
+
+        if (_pressedCount == _pressedSlots.Length)
+        {
+            // Only reached with more than eight actions held at once.
+            Array.Resize(ref _pressedSlots, _pressedCount * 2);
+            Array.Resize(ref _pressedBindings, _pressedCount * 2);
+        }
+
+        _pressedSlots[_pressedCount] = slot;
+        _pressedBindings[_pressedCount] = binding;
+        _pressedCount++;
+        ActionTriggered?.Invoke(new HotkeyActionEvent(binding, isPressed: true, timestamp));
+    }
+
+    private void Release(int slot, long timestamp)
+    {
+        var index = Array.IndexOf(_pressedSlots, slot, 0, _pressedCount);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var binding = _pressedBindings[index];
+        _pressedCount--;
+        Array.Copy(_pressedSlots, index + 1, _pressedSlots, index, _pressedCount - index);
+        Array.Copy(_pressedBindings, index + 1, _pressedBindings, index, _pressedCount - index);
+        _pressedBindings[_pressedCount] = default;
+        ActionTriggered?.Invoke(new HotkeyActionEvent(binding, isPressed: false, timestamp));
+    }
+}
