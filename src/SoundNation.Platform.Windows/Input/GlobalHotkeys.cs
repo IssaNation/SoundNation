@@ -76,9 +76,12 @@ public sealed class GlobalHotkeys : IDisposable
 
     /// <summary>
     /// Replaces the hotkeys. Actions already pressed are released by their own key or button as usual:
-    /// the mouse stays watched until no mouse button is held. A key that is held while the new map
-    /// starts binding it, such as the key just picked in a "press a key" box, fires only when it is
-    /// next pressed, not on its auto-repeat.
+    /// the mouse stays watched until no mouse button is held. A key or button that is held while the
+    /// new map starts binding it, such as the key just picked in a "press a key" box, fires only when
+    /// it is next pressed, not on its auto-repeat. That works for mouse buttons and for the keys that
+    /// can be reserved (the keypad digits only with Num Lock on). Any other key shares its virtual key
+    /// with another key or changes it with the layout, so its held state cannot be read reliably, and
+    /// its next auto-repeat fires once, as a press.
     /// </summary>
     /// <param name="map">The new hotkeys.</param>
     /// <returns>The outcome of reserving each binding that asked for it; empty before <see cref="Start"/>.</returns>

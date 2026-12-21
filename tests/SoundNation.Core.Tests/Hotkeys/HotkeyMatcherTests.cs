@@ -236,6 +236,21 @@ public sealed class HotkeyMatcherTests
     }
 
     [Fact]
+    public void AKeyWhoseStateMayBeAnotherKeysIsNotCountedAsHeldByANewMap()
+    {
+        // Like Numpad 8 while the Up arrow is down: only the plain question says it is held.
+        var script = new MatcherScript(("old", "F10"));
+
+        script.Matcher.SetMap(MatcherScript.MapOf(("new", "Numpad8")), new ScriptedKeyState().HoldShared("Numpad8"));
+
+        Assert.Equal(0, script.Matcher.TrackedInputCount);
+
+        script.Play("Numpad8+ Numpad8-");
+
+        Assert.Equal(["+new", "-new"], script.Fired);
+    }
+
+    [Fact]
     public void ANewMapAsksOnlyAboutTheKeysItBindsThatAreNotTrackedYet()
     {
         var script = new MatcherScript(("a", "F9")).Play("F9+ A+ B+ Ctrl+");
