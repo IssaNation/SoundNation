@@ -71,7 +71,7 @@ UI (Avalonia) ─────────────┼─ commands ─► audi
 
 - The engine is built as channels with sends: the mic, the sounds and later the changed voice are each a channel with its own level, sent to what you hear and to what others hear. The mixer (section 5) uses the same model.
 - Separate volumes for what you hear and what others hear, each with a level meter.
-- Sounds are decoded once at import, converted to 48 kHz, measured for loudness, and held in memory (about 1 MB per 5 seconds of stereo). The app warns on very long files; streaming them from disk is added later only if people need it.
+- Sounds are decoded once at import, converted to 48 kHz, measured for loudness, and held in memory (about 1 MB per 2.7 seconds of stereo). The app warns on very long files; streaming them from disk is added later only if people need it.
 - A limiter on each output stops clipping when sounds overlap.
 - Each output runs on its own device clock. Audio that crosses from one device to another (mic to cable, mic to headphones, voice changer to cable) goes through a short bounded queue with drift correction, so two devices that run at slightly different speeds never build up delay or drop out.
 - Devices are remembered by ID and reopened automatically when a wireless headset powers off and on.

@@ -51,6 +51,8 @@ The app understands two switches: `--minimized` starts it with only the tray ico
 
 A build from source keeps its settings in `%APPDATA%\SoundNation`, the same file as an installed copy. To keep a build's data apart, put an empty file named `portable` beside its `SoundNation.exe`: it then keeps everything in a `data` folder there.
 
+A build from source cannot run beside an installed copy of SoundNation, with or without the `portable` file: only one copy runs at a time. If the installed copy is running, `dotnet run` only brings its window forward and exits. Quit the installed copy first (right-click its tray icon, then **Quit SoundNation**).
+
 The diagnostics console lists its commands with `help`:
 
 ```powershell
