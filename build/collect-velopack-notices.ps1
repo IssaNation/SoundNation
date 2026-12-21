@@ -9,9 +9,10 @@ installed copy. This script reads Velopack's Cargo.lock, downloads every crates.
 public .crate archives from static.crates.io) into a cache folder outside the repository, checks each
 archive against the checksum in Cargo.lock, and collects from each crate:
   - its name, version, licence expression and repository URL (from the crate's Cargo.toml)
-  - the text of every licence and notice file in it: files named LICENSE*, LICENCE*, COPYING*,
-    NOTICE*, COPYRIGHT* or UNLICENSE* (in any case and at any depth), and the file its Cargo.toml
-    names as license-file.
+  - the text of every licence and notice file in it: files whose name contains LICENSE, LICENCE,
+    COPYING, NOTICE, COPYRIGHT or UNLICENSE (in any case and at any depth), files named PATENTS,
+    every file in a folder named LICENSES, and the file its Cargo.toml names as license-file.
+    Source, script and data files with such a name are left out.
   - for the crates in $CrateNotes below, which hold C or assembly code from other projects with the
     copyright notices at the top of each source file: every copyright line of their source files,
     each different licence statement in their comments, and a note on their licences.
@@ -113,8 +114,12 @@ $LicenceStartPattern = '(BSD 2-Clause License|Redistribution and use|Permission 
 $LicenceEndPattern = '(limitations under the License|THIS SOFTWARE|THE SOFTWARE|SUCH DAMAGE|above-listed licenses)\.(\s*\*/)?$'
 $LicenceWordPattern = '(licen[cs]|copyright|warrant|permission|redistribut|public domain)'
 
-# File names of licence and notice files. Rust source files such as copying.rs are not notices.
-$LicenceFilePattern = '^(LICEN[CS]E|COPYING|NOTICE|COPYRIGHT|UNLICENSE)(?!.*\.rs$)'
+# Licence and notice files, by their path inside the crate: a file whose name contains LICENSE, LICENCE,
+# COPYING, NOTICE, COPYRIGHT or UNLICENSE (LICENSE-MIT, Inter-LICENSE, THIRDPARTYNOTICES), a file named
+# PATENTS, and every file in a folder named LICENSES. Source, script, data and binary files such as
+# copying.rs, license-check.yml or libwinapi_oemlicense.a are not notices.
+$LicenceFilePattern = '^(?!.*\.(rs|c|h|cc|cpp|py|sh|pl|js|ts|toml|json|ya?ml|svg|png|a|lib|o|obj|dll|so|rlib|exe|bin|ttf|otf)$)(.*(LICEN[CS]E|COPYING|NOTICE|COPYRIGHT|UNLICENSE)|PATENTS(\.[A-Za-z]+)?$)'
+$LicenceFolderPattern = '(^|/)LICENSES/[^/]+$'
 
 function Get-Download {
     param([string] $Uri, [string] $Path)
@@ -350,6 +355,7 @@ foreach ($crate in $crates) {
     [string[]] $wanted = @($entries | Where-Object {
             $_.StartsWith($prefix, [StringComparison]::Ordinal) -and -not $_.EndsWith('/') -and (
                 ($_.Substring($_.LastIndexOf('/') + 1) -match $LicenceFilePattern) -or
+                ($_.Substring($prefix.Length) -match $LicenceFolderPattern) -or
                 ($licenceFile -and $_ -eq ($prefix + $licenceFile.Replace('\', '/').TrimStart('.', '/'))))
         })
     # Sorted ordinally, so Windows PowerShell and PowerShell 7 write the same file.
