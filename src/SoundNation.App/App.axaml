@@ -1,0 +1,17 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sty="using:FluentAvalonia.Styling"
+             xmlns:app="using:SoundNation.App"
+             x:Class="SoundNation.App.App"
+             RequestedThemeVariant="Default">
+  <!-- RequestedThemeVariant="Default" and PreferSystemTheme follow the Windows light/dark setting,
+       including changes while the app runs; PreferUserAccentColor uses the Windows accent color. -->
+
+  <Application.DataTemplates>
+    <app:ViewLocator />
+  </Application.DataTemplates>
+
+  <Application.Styles>
+    <sty:FluentAvaloniaTheme PreferSystemTheme="True" PreferUserAccentColor="True" />
+  </Application.Styles>
+</Application>

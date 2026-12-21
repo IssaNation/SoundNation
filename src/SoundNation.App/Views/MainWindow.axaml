@@ -1,0 +1,34 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:FluentAvalonia.UI.Controls"
+        xmlns:vm="using:SoundNation.App.ViewModels"
+        x:Class="SoundNation.App.Views.MainWindow"
+        x:ClassModifier="internal"
+        x:DataType="vm:MainWindowViewModel"
+        Title="{Binding Title}"
+        Width="1100" Height="720"
+        MinWidth="640" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
+
+  <!-- Pages switch through the bound Content and the reflection-free ViewLocator, not FAFrame:
+       FAFrame's navigation state resolves page types by name, which Native AOT cannot do. -->
+  <ui:FANavigationView x:Name="Navigation"
+                       PaneDisplayMode="Left"
+                       IsSettingsVisible="False"
+                       IsBackButtonVisible="False"
+                       OpenPaneLength="220"
+                       Content="{Binding CurrentPage}"
+                       SelectionChanged="OnNavigationSelectionChanged">
+    <ui:FANavigationView.MenuItems>
+      <ui:FANavigationViewItem x:Name="MixerItem" Content="Mixer" IconSource="Speaker2" Tag="{x:Static vm:AppPage.Mixer}" />
+      <ui:FANavigationViewItem Content="Soundboard" IconSource="AllApps" Tag="{x:Static vm:AppPage.Soundboard}" />
+      <ui:FANavigationViewItem Content="Microphone" IconSource="Microphone" Tag="{x:Static vm:AppPage.Microphone}" />
+      <ui:FANavigationViewItem Content="Devices" IconSource="Audio" Tag="{x:Static vm:AppPage.Devices}" />
+    </ui:FANavigationView.MenuItems>
+    <!-- The built-in settings item is off so all five pages are ordinary items with the same selection logic. -->
+    <ui:FANavigationView.FooterMenuItems>
+      <ui:FANavigationViewItem Content="Settings" IconSource="Settings" Tag="{x:Static vm:AppPage.Settings}" />
+    </ui:FANavigationView.FooterMenuItems>
+  </ui:FANavigationView>
+
+</Window>

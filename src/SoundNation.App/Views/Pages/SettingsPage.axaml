@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             xmlns:audio="using:SoundNation.Audio"
+             x:Class="SoundNation.App.Views.Pages.SettingsPage"
+             x:ClassModifier="internal"
+             x:DataType="vm:SettingsPageViewModel">
+
+  <UserControl.Resources>
+    <DataTemplate x:Key="DeviceTemplate" x:DataType="audio:AudioDeviceInfo">
+      <StackPanel Margin="0,4">
+        <TextBlock Text="{Binding Name}" />
+        <TextBlock Theme="{StaticResource CaptionTextBlockStyle}" Opacity="0.7">
+          <Run Text="{Binding SampleRate, StringFormat='{}{0} Hz'}" /><Run Text=", " /><Run Text="{Binding ChannelCount, StringFormat='{}{0} channels'}" />
+        </TextBlock>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <ScrollViewer>
+    <StackPanel Margin="32" Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
+      <TextBlock Text="Settings" Theme="{StaticResource TitleTextBlockStyle}" />
+      <TextBlock TextWrapping="Wrap"
+                 Text="Settings arrive with the features they control: updates, start with Windows, low-impact mode, hotkeys and backups." />
+
+      <TextBlock Text="About" Theme="{StaticResource SubtitleTextBlockStyle}" Margin="0,12,0,0" />
+      <TextBlock x:Name="VersionText">
+        <Run Text="{Binding ProductName}" />
+        <Run Text="{Binding Version}" />
+      </TextBlock>
+
+      <Grid ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+        <TextBlock Text="Audio devices" Theme="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="Refresh" Command="{Binding RefreshDevicesCommand}" />
+      </Grid>
+      <TextBlock Text="{Binding DeviceStatus}"
+                 IsVisible="{Binding DeviceStatus, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 TextWrapping="Wrap" />
+
+      <TextBlock Text="Playback" Theme="{StaticResource BodyStrongTextBlockStyle}" />
+      <ItemsControl x:Name="PlaybackList" ItemsSource="{Binding PlaybackDevices}" ItemTemplate="{StaticResource DeviceTemplate}" />
+
+      <TextBlock Text="Recording" Theme="{StaticResource BodyStrongTextBlockStyle}" />
+      <ItemsControl x:Name="RecordingList" ItemsSource="{Binding RecordingDevices}" ItemTemplate="{StaticResource DeviceTemplate}" />
+    </StackPanel>
+  </ScrollViewer>
+
+</UserControl>

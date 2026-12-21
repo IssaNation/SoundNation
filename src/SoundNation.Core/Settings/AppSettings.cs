@@ -1,0 +1,40 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace SoundNation.Core.Settings;
+
+/// <summary>
+/// The user's settings, stored as one JSON document. Instances are immutable snapshots:
+/// change a setting with a <see langword="with"/> expression and save the result.
+/// </summary>
+public sealed record AppSettings
+{
+    /// <summary>
+    /// The schema version this build reads and writes.
+    /// </summary>
+    public const int CurrentSchemaVersion = 1;
+
+    /// <summary>
+    /// Gets the schema version of the document. A document written by a newer build keeps its
+    /// higher number, so that build does not mistake it for an old document and migrate it again.
+    /// </summary>
+    public int SchemaVersion { get; init; } = CurrentSchemaVersion;
+
+    /// <summary>
+    /// Gets a value indicating whether the UI draws on the CPU instead of the GPU, so it costs
+    /// nothing on the graphics card a game is using.
+    /// </summary>
+    public bool LowImpactMode { get; init; }
+
+    /// <summary>
+    /// Gets the keys this build does not know, kept so that saving does not delete settings
+    /// written by a newer build. A <see langword="with"/> copy keeps them.
+    /// </summary>
+    /// <remarks>
+    /// The setter is internal rather than <see langword="init"/> because System.Text.Json cannot
+    /// bind extension data through the init-only path.
+    /// </remarks>
+    [JsonExtensionData]
+    [JsonInclude]
+    public IDictionary<string, JsonElement>? UnknownKeys { get; internal set; }
+}

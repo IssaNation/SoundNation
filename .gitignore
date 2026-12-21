@@ -1,0 +1,73 @@
+# ---------------------------------------------------------------------------
+# Never commit these to this public repository.
+# ---------------------------------------------------------------------------
+
+# Voice-changer engines and voice models (Stage 2): users bring their own, the app downloads the engine.
+*.pth
+*.index
+*.onnx
+*.pt
+*.safetensors
+# Anchored to the repository root: Git on Windows ignores case, so unanchored patterns would also
+# hide source folders named Engine or Models.
+/engine/
+/models/
+/downloads/
+# Recordings and audio captures made while testing.
+/captures/
+# Signing keys and certificates.
+*.pfx
+*.snk
+*.p12
+*.pvk
+# Local secrets.
+.env
+.env.*
+
+# Design work in progress stays local for now.
+/design/
+
+# ---------------------------------------------------------------------------
+# Build output
+# ---------------------------------------------------------------------------
+[Bb]in/
+[Oo]bj/
+/artifacts/
+/publish/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+BenchmarkDotNet.Artifacts/
+*.binlog
+*.nupkg
+*.snupkg
+
+# ---------------------------------------------------------------------------
+# Editors and tools
+# ---------------------------------------------------------------------------
+.vs/
+.idea/
+*.suo
+*.user
+*.userprefs
+*.DotSettings.user
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*~
+
+# Local Claude Code settings.
+.claude/settings.local.json
+
+# ---------------------------------------------------------------------------
+# Operating system files
+# ---------------------------------------------------------------------------
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store

@@ -1,0 +1,39 @@
+<Project>
+
+  <!--
+    These conditions need OutputType, which the project file sets after Directory.Build.props is read,
+    so they live here. The libraries are the only projects whose OutputType is Library
+    (xUnit v3 test projects are executables).
+  -->
+  <PropertyGroup Condition="'$(OutputType)' == 'Library'">
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(OutputType)' != 'Library'">
+    <!-- XML doc comments are required on the libraries' public API only, not on apps and tests. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <!--
+    Native AOT compiler and trimmer version.
+    The SDK references Microsoft.DotNet.ILCompiler (AOT apps) and Microsoft.NET.ILLink.Tasks (AOT apps
+    and AOT-compatible libraries) implicitly, at the runtime version bundled with whichever SDK patch
+    runs the build. Those references land in the lock files, so a different SDK patch (CI installs the
+    newest 10.0.4xx because of global.json's rollForward) would fail 'restore locked-mode'. Fixing the
+    version here keeps the lock files the same on every machine, and the native app carries this
+    runtime patch. An explicit PackageReference is not an option: the ILCompiler package rejects it.
+    Keep this at the newest .NET 10 servicing release; changing it changes the lock files.
+  -->
+  <PropertyGroup>
+    <SoundNationAotPackVersion>10.0.16</SoundNationAotPackVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler">
+      <ILCompilerPackVersion Condition="'%(TargetFramework)' == 'net10.0'">$(SoundNationAotPackVersion)</ILCompilerPackVersion>
+    </KnownILCompilerPack>
+    <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks">
+      <ILLinkPackVersion Condition="'%(TargetFramework)' == 'net10.0'">$(SoundNationAotPackVersion)</ILLinkPackVersion>
+    </KnownILLinkPack>
+  </ItemGroup>
+
+</Project>

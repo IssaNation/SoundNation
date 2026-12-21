@@ -1,0 +1,61 @@
+namespace SoundNation.Lab;
+
+/// <summary>
+/// The command-line parser. Hand-rolled: the tool has a few commands without options, which
+/// does not justify a parsing library and its trimming questions.
+/// </summary>
+internal static class LabCommandLine
+{
+    public const int Success = 0;
+    public const int UsageError = 2;
+
+    private const string Usage = """
+        SoundNation Lab: diagnostics and hardware checks.
+
+        Usage: SoundNation.Lab <command>
+
+        Commands:
+          devices   List the active audio endpoints with their ID, name and format.
+                    Read-only: it opens no stream and plays nothing.
+          info      Show the version, Windows version, .NET runtime and whether this
+                    build is compiled to native code.
+          help      Show this help.
+        """;
+
+    public static int Run(string[] args, TextWriter output, TextWriter error)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(error);
+
+        if (args.Length == 0)
+        {
+            error.WriteLine(Usage);
+            return UsageError;
+        }
+
+        if (args.Length > 1)
+        {
+            error.WriteLine($"'{args[0]}' takes no arguments.");
+            error.WriteLine();
+            error.WriteLine(Usage);
+            return UsageError;
+        }
+
+        switch (args[0].ToUpperInvariant())
+        {
+            case "DEVICES":
+                return DevicesCommand.Run(output);
+            case "INFO":
+                return InfoCommand.Run(output);
+            case "HELP" or "-H" or "--HELP" or "/?":
+                output.WriteLine(Usage);
+                return Success;
+            default:
+                error.WriteLine($"Unknown command '{args[0]}'.");
+                error.WriteLine();
+                error.WriteLine(Usage);
+                return UsageError;
+        }
+    }
+}

@@ -1,0 +1,48 @@
+<Project>
+
+  <PropertyGroup Label="Language and analysis">
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Needed so IDE0005 (unused usings) is reported by the build, not only in the IDE. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Reproducible builds">
+    <Deterministic>true</Deterministic>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!--
+      'dotnet publish -r win-x64' restores every project in the graph for win-x64. Listing the RID
+      everywhere makes a plain restore write the same lock files, so locked-mode restores pass both ways.
+      (RuntimeIdentifiers, plural, affects restore only; it does not change build output paths.)
+    -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <!-- Only English resources ship; other satellite assemblies from packages are not copied. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- XML doc files are for the IDE; they have no place in a published app. -->
+    <PublishDocumentationFiles>false</PublishDocumentationFiles>
+  </PropertyGroup>
+
+  <!-- GitHub Actions sets CI=true. -->
+  <PropertyGroup Label="CI" Condition="'$(CI)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <!-- Every restore in CI, including the implicit one in 'dotnet publish', must match the committed lock files. -->
+    <RestoreLockedMode>true</RestoreLockedMode>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Product">
+    <Version>0.0.1</Version>
+    <Company>SoundNation</Company>
+    <Product>SoundNation</Product>
+    <Authors>the SoundNation contributors</Authors>
+    <Copyright>Copyright (c) the SoundNation contributors</Copyright>
+    <NeutralLanguage>en</NeutralLanguage>
+    <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/IssaNation/SoundNation</RepositoryUrl>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>

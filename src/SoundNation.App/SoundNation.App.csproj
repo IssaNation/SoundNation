@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>SoundNation</AssemblyName>
+    <RootNamespace>SoundNation.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Native AOT">
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+
+  <ItemGroup Label="Native AOT">
+    <!-- Removes one unannotated DataGrid helper from the native build; the file explains why. -->
+    <IlcArg Include="--substitution:$(MSBuildThisFileDirectory)NativeAot.Substitutions.xml" />
+    <None Remove="NativeAot.Substitutions.xml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Avalonia's Windows backend directly, instead of Avalonia.Desktop, which also brings the macOS and Linux backends. -->
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.HarfBuzz" />
+    <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="Avalonia.Win32" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="FluentAvaloniaUI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SoundNation.Audio\SoundNation.Audio.csproj" />
+    <ProjectReference Include="..\SoundNation.Core\SoundNation.Core.csproj" />
+    <ProjectReference Include="..\SoundNation.Platform.Windows\SoundNation.Platform.Windows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SoundNation.App.Tests" />
+  </ItemGroup>
+
+</Project>

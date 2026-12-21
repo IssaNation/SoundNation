@@ -1,0 +1,30 @@
+<Project>
+
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup Label="UI">
+    <PackageVersion Include="Avalonia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.HarfBuzz" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Skia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Win32" Version="12.2.2" />
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageVersion Include="FluentAvaloniaUI" Version="3.1.0" />
+  </ItemGroup>
+
+  <ItemGroup Label="Audio">
+    <PackageVersion Include="NAudio.Wasapi" Version="3.4.0" />
+  </ItemGroup>
+
+  <!-- The Native AOT compiler and trimmer versions are pinned in Directory.Build.targets, not here. -->
+
+  <ItemGroup Label="Tests">
+    <!-- Avalonia.Headless.XUnit 12.2.2 requires xunit.v3.extensibility.core [3.2.2, 4.0.0), so xUnit v3 stays on 3.2.x. -->
+    <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.2" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageVersion Include="xunit.v3.mtp-off" Version="3.2.2" />
+  </ItemGroup>
+
+</Project>
