@@ -19,6 +19,17 @@ public sealed class AudioRingBufferTests
     }
 
     [Fact]
+    public void ARingIsReadUntilItsReaderClosesIt()
+    {
+        var ring = new AudioRingBuffer(16);
+        Assert.False(ring.IsReaderClosed);
+
+        ring.CloseReader();
+
+        Assert.True(ring.IsReaderClosed);
+    }
+
+    [Fact]
     public void AWriteThatDoesNotFitStoresWhatFits()
     {
         var ring = new AudioRingBuffer(8);

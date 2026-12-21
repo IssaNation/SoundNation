@@ -121,6 +121,10 @@ internal sealed class WasapiRenderOutput : IWaveProvider, IDisposable
     private void OnPlaybackStopped(object? sender, StoppedEventArgs e)
     {
         Monitor.SetPlaying(false);
+
+        // Nothing reads this output's microphone queue any more. Without this the queue would fill
+        // within half a second and every microphone packet after that would count as an overrun.
+        _mixer.Microphone?.Close();
         if (e.Exception is not null)
         {
             // TODO(M1): reopen the device when it comes back (device invalidated, unplugged headset).

@@ -24,7 +24,10 @@ public readonly record struct MicrophoneStatistics
     /// </summary>
     public long Discontinuities { get; init; }
 
-    /// <summary>Gets the number of packets that did not fit into an output's queue (overruns).</summary>
+    /// <summary>
+    /// Gets the number of packets that did not fit into an output's queue (overruns). The queue of an
+    /// output that has stopped, such as a headset that was unplugged, is no longer written or counted.
+    /// </summary>
     public long Overruns { get; init; }
 
     /// <summary>Gets the number of frames lost to overruns.</summary>

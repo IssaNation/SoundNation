@@ -15,6 +15,7 @@ internal sealed class AudioRingBuffer
     // publishes its own with a volatile write after touching the samples.
     private long _written;
     private long _read;
+    private bool _readerClosed;
 
     public AudioRingBuffer(int capacityFrames)
     {
@@ -29,6 +30,17 @@ internal sealed class AudioRingBuffer
     /// Gets the frames waiting to be read. Exact on the reader thread; a snapshot elsewhere.
     /// </summary>
     public int AvailableToRead => (int)(Volatile.Read(ref _written) - Volatile.Read(ref _read));
+
+    /// <summary>
+    /// Gets a value indicating whether the reader has stopped for good, so that the writer can skip
+    /// the ring instead of filling it and counting every write after that as an overflow.
+    /// </summary>
+    public bool IsReaderClosed => Volatile.Read(ref _readerClosed);
+
+    /// <summary>
+    /// Marks the ring as no longer read, for example because the output reading it has stopped. Any thread.
+    /// </summary>
+    public void CloseReader() => Volatile.Write(ref _readerClosed, true);
 
     /// <summary>
     /// Writes as many whole frames as fit. Writer thread only.

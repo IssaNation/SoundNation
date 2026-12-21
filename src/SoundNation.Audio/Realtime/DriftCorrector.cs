@@ -18,7 +18,7 @@ namespace SoundNation.Audio.Realtime;
 /// its target (one underrun is counted per episode). When the queue grows far past the target, for
 /// example after the output stalled, it drops the excess at once and counts a resync.
 /// </para>
-/// <para>Reader thread only, except the read-only properties. Never allocates after construction.</para>
+/// <para>Reader thread only, except the read-only properties and <see cref="Close"/>. Never allocates after construction.</para>
 /// </remarks>
 internal sealed class DriftCorrector
 {
@@ -98,6 +98,12 @@ internal sealed class DriftCorrector
 
     /// <summary>Gets the lowest and highest queue level, in frames, seen at each read while running.</summary>
     public WindowedRange Level { get; } = new();
+
+    /// <summary>
+    /// Tells the queue's writer that nothing reads it any more, because the output has stopped. Any
+    /// thread. The writer then skips the queue rather than fill it and count overruns.
+    /// </summary>
+    public void Close() => _ring.CloseReader();
 
     /// <summary>
     /// Fills <paramref name="destination"/> with interleaved stereo frames from the queue, or with

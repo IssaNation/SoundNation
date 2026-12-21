@@ -68,6 +68,10 @@ tests check the same for every audio-thread type without hardware.
 - capture overruns (a queue was full, so microphone audio was dropped) and capture
   discontinuities (Windows flagged a gap, or the device position jumped).
 
+A microphone queue counts only while its output plays. When an output stops (its device went
+away), its queue is marked closed and the capture thread skips it, so a lost headset is reported
+once, by the output's `IsPlaying` and `Error`, and not as about a hundred overruns a second.
+
 Late callbacks, the minimum headroom, the longest callback interval and the write-to-endpoint
 latency are diagnostics around them. The first few callbacks after a stream starts are not
 counted: some devices take the whole first buffer at once.
