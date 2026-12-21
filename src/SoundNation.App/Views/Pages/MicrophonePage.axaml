@@ -3,10 +3,12 @@
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              x:Class="SoundNation.App.Views.Pages.MicrophonePage"
              x:ClassModifier="internal"
-             x:DataType="vm:MicrophonePageViewModel">
+             x:DataType="vm:MicrophonePageViewModel"
+             AutomationProperties.Name="Microphone"
+             AutomationProperties.LandmarkType="Main">
 
   <StackPanel Margin="32" Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
-    <TextBlock Text="Microphone" Theme="{StaticResource TitleTextBlockStyle}" />
+    <TextBlock Text="Microphone" Theme="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="1" />
     <TextBlock TextWrapping="Wrap"
                Text="Coming in milestone 8: gain, noise gate, compressor, EQ and limiter for your microphone, noise suppression, hearing yourself, and presets." />
   </StackPanel>

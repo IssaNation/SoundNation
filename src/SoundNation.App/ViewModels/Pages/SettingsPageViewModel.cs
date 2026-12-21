@@ -1,28 +1,35 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SoundNation.App.Settings;
 using SoundNation.Audio;
 using SoundNation.Core;
+using SoundNation.Core.Settings;
 
 namespace SoundNation.App.ViewModels.Pages;
 
 /// <summary>
-/// Settings. For now it shows the version and the audio devices Windows reports, which proves the
-/// UI, core and audio layers are wired together.
+/// Settings: how the window behaves and is drawn, the version, and the audio devices Windows
+/// reports (which proves the UI, core and audio layers are wired together).
 /// </summary>
 internal sealed partial class SettingsPageViewModel : PageViewModel, IDisposable
 {
     private readonly IAudioDeviceCatalog _deviceCatalog;
+    private readonly SettingsService _settings;
     private readonly SynchronizationContext? _uiContext;
     private bool _devicesRequested;
     private bool _refreshAgain;
 
-    public SettingsPageViewModel(AppInfo appInfo, IAudioDeviceCatalog deviceCatalog)
+    public SettingsPageViewModel(AppInfo appInfo, IAudioDeviceCatalog deviceCatalog, SettingsService settings)
     {
         ArgumentNullException.ThrowIfNull(appInfo);
         ArgumentNullException.ThrowIfNull(deviceCatalog);
+        ArgumentNullException.ThrowIfNull(settings);
 
         ProductName = appInfo.ProductName;
         Version = appInfo.DisplayVersion;
+        _settings = settings;
+        CloseToTray = settings.Current.CloseToTray;
+        LowImpactMode = settings.Current.LowImpactMode;
         _deviceCatalog = deviceCatalog;
         // Device notifications arrive on a Windows audio thread; the lists must change on the UI thread.
         _uiContext = SynchronizationContext.Current;
@@ -32,6 +39,26 @@ internal sealed partial class SettingsPageViewModel : PageViewModel, IDisposable
     public string ProductName { get; }
 
     public string Version { get; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether closing the window keeps the app running in the
+    /// notification area. Saved as soon as it changes.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool CloseToTray { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the window is drawn on the CPU instead of the GPU.
+    /// Saved as soon as it changes; takes effect at the next start.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool LowImpactMode { get; set; }
+
+    /// <summary>
+    /// Gets an explanation when a setting could not be saved, or <see langword="null"/>.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? SettingsStatus { get; private set; }
 
     [ObservableProperty]
     public partial IReadOnlyList<AudioDeviceInfo> PlaybackDevices { get; private set; } = [];
@@ -52,6 +79,27 @@ internal sealed partial class SettingsPageViewModel : PageViewModel, IDisposable
     }
 
     public void Dispose() => _deviceCatalog.DevicesChanged -= OnDevicesChanged;
+
+    partial void OnCloseToTrayChanged(bool value) => _ = SaveAsync(settings => settings with { CloseToTray = value });
+
+    partial void OnLowImpactModeChanged(bool value) => _ = SaveAsync(settings => settings with { LowImpactMode = value });
+
+    private async Task SaveAsync(Func<AppSettings, AppSettings> change)
+    {
+        try
+        {
+            await _settings.UpdateAsync(change);
+            SettingsStatus = null;
+        }
+        catch (IOException ex)
+        {
+            SettingsStatus = $"The setting could not be saved: {ex.Message}";
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            SettingsStatus = $"The setting could not be saved: {ex.Message}";
+        }
+    }
 
     [RelayCommand]
     private async Task RefreshDevicesAsync()

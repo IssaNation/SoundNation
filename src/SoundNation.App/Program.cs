@@ -37,10 +37,17 @@ internal static class Program
 
     // Also used by the IDE previewer. SoundNation is Windows-only, so the Windows backend is named
     // directly instead of detecting the platform.
-    public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>()
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        // WINDOW SHELL: the settings are read here, before Avalonia starts, because low-impact mode
+        // (software rendering) can only be chosen now. The App takes them over for the rest of the run.
+        // Names are qualified so that this change stays inside this method.
+        var settings = Settings.SettingsService.Load(Settings.SettingsService.DefaultFilePath);
+        return AppBuilder.Configure(() => new App(settings))
             .UseWin32()
             .UseSkia()
             .UseHarfBuzz()
+            .With(Startup.RenderingOptions.ForSettings(settings.AtStartup))
             .LogToTrace();
+    }
 }

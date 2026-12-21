@@ -9,6 +9,16 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
+  <PropertyGroup Label="App icon">
+    <!-- PROVISIONAL: built from design icon concept 1 until the owner chooses the final icon. -->
+    <ApplicationIcon>Assets\SoundNation.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup Label="App icon">
+    <!-- The same file is the window, title bar and tray icon. -->
+    <AvaloniaResource Include="Assets\SoundNation.ico" />
+  </ItemGroup>
+
   <PropertyGroup Label="Native AOT">
     <PublishAot>true</PublishAot>
   </PropertyGroup>

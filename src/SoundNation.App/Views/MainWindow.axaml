@@ -1,34 +1,78 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:ui="using:FluentAvalonia.UI.Controls"
         xmlns:vm="using:SoundNation.App.ViewModels"
+        xmlns:views="using:SoundNation.App.Views"
         x:Class="SoundNation.App.Views.MainWindow"
         x:ClassModifier="internal"
         x:DataType="vm:MainWindowViewModel"
         Title="{Binding Title}"
         Width="1100" Height="720"
         MinWidth="640" MinHeight="480"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="48"
+        chrome:WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, MaximizeButton, CloseButton"
+        TransparencyLevelHint="Mica">
 
-  <!-- Pages switch through the bound Content and the reflection-free ViewLocator, not FAFrame:
-       FAFrame's navigation state resolves page types by name, which Native AOT cannot do. -->
-  <ui:FANavigationView x:Name="Navigation"
-                       PaneDisplayMode="Left"
-                       IsSettingsVisible="False"
-                       IsBackButtonVisible="False"
-                       OpenPaneLength="220"
-                       Content="{Binding CurrentPage}"
-                       SelectionChanged="OnNavigationSelectionChanged">
-    <ui:FANavigationView.MenuItems>
-      <ui:FANavigationViewItem x:Name="MixerItem" Content="Mixer" IconSource="Speaker2" Tag="{x:Static vm:AppPage.Mixer}" />
-      <ui:FANavigationViewItem Content="Soundboard" IconSource="AllApps" Tag="{x:Static vm:AppPage.Soundboard}" />
-      <ui:FANavigationViewItem Content="Microphone" IconSource="Microphone" Tag="{x:Static vm:AppPage.Microphone}" />
-      <ui:FANavigationViewItem Content="Devices" IconSource="Audio" Tag="{x:Static vm:AppPage.Devices}" />
-    </ui:FANavigationView.MenuItems>
-    <!-- The built-in settings item is off so all five pages are ordinary items with the same selection logic. -->
-    <ui:FANavigationView.FooterMenuItems>
-      <ui:FANavigationViewItem Content="Settings" IconSource="Settings" Tag="{x:Static vm:AppPage.Settings}" />
-    </ui:FANavigationView.FooterMenuItems>
-  </ui:FANavigationView>
+  <!-- The content extends into the title bar. Windows still draws the frame, the shadow and the
+       resize borders; Avalonia draws the minimize, maximize and close buttons and reports them to
+       Windows as caption buttons, so hovering maximize shows Windows 11's snap layouts.
+       Mica shows through where nothing is drawn; MainWindow.axaml.cs switches to a solid
+       background when Mica is not available (Windows 10, low-impact mode, transparency turned off). -->
+  <Window.Styles>
+    <!-- The title bar below shows the icon and name itself. FluentAvalonia's drawn decorations
+         always add the window title too (they ignore TitleBarDecorations' Title flag), so that copy is hidden. -->
+    <Style Selector="chrome|WindowDrawnDecorations /template/ TextBlock#TitleTextBlock">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="48,*">
+
+    <!-- The title bar: dragging it moves the window, double-clicking it maximizes. -->
+    <Grid x:Name="TitleBar" ColumnDefinitions="Auto,Auto,*" Background="Transparent"
+          chrome:WindowDecorationProperties.ElementRole="TitleBar">
+      <Image Source="/Assets/SoundNation.ico" Width="16" Height="16" Margin="16,0,0,0"
+             VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+      <TextBlock Grid.Column="1" Text="{Binding Title}" Margin="12,0,0,0" VerticalAlignment="Center"
+                 Theme="{StaticResource CaptionTextBlockStyle}" />
+      <!-- Room for the profile picker (milestone 9), clear of the caption buttons on the right.
+           Interactive content here needs chrome:WindowDecorationProperties.ElementRole="User",
+           or a click on it drags the window instead. -->
+      <ContentControl x:Name="TitleBarContent" Grid.Column="2" Margin="12,0,150,0"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </Grid>
+
+    <!-- Pages switch through the bound Content and the reflection-free ViewLocator, not FAFrame:
+         FAFrame's navigation state resolves page types by name, which Native AOT cannot do.
+         The items are NavigationItem, not FANavigationViewItem, so UI Automation can select them. -->
+    <ui:FANavigationView x:Name="Navigation" Grid.Row="1"
+                         PaneDisplayMode="Left"
+                         IsSettingsVisible="False"
+                         IsBackButtonVisible="False"
+                         OpenPaneLength="220"
+                         Content="{Binding CurrentPage}"
+                         SelectionChanged="OnNavigationSelectionChanged"
+                         AutomationProperties.Name="Pages">
+      <ui:FANavigationView.MenuItems>
+        <views:NavigationItem x:Name="MixerItem" Content="Mixer" IconSource="Speaker2" Tag="{x:Static vm:AppPage.Mixer}"
+                              AutomationProperties.Name="Mixer" AutomationProperties.AutomationId="MixerNavigationItem" />
+        <views:NavigationItem Content="Soundboard" IconSource="AllApps" Tag="{x:Static vm:AppPage.Soundboard}"
+                              AutomationProperties.Name="Soundboard" AutomationProperties.AutomationId="SoundboardNavigationItem" />
+        <views:NavigationItem Content="Microphone" IconSource="Microphone" Tag="{x:Static vm:AppPage.Microphone}"
+                              AutomationProperties.Name="Microphone" AutomationProperties.AutomationId="MicrophoneNavigationItem" />
+        <views:NavigationItem Content="Devices" IconSource="Audio" Tag="{x:Static vm:AppPage.Devices}"
+                              AutomationProperties.Name="Devices" AutomationProperties.AutomationId="DevicesNavigationItem" />
+      </ui:FANavigationView.MenuItems>
+      <!-- The built-in settings item is off so all five pages are ordinary items with the same selection logic. -->
+      <ui:FANavigationView.FooterMenuItems>
+        <views:NavigationItem Content="Settings" IconSource="Settings" Tag="{x:Static vm:AppPage.Settings}"
+                              AutomationProperties.Name="Settings" AutomationProperties.AutomationId="SettingsNavigationItem" />
+      </ui:FANavigationView.FooterMenuItems>
+    </ui:FANavigationView>
+
+  </Grid>
 
 </Window>

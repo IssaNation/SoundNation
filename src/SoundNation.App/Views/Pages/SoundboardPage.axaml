@@ -3,10 +3,12 @@
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              x:Class="SoundNation.App.Views.Pages.SoundboardPage"
              x:ClassModifier="internal"
-             x:DataType="vm:SoundboardPageViewModel">
+             x:DataType="vm:SoundboardPageViewModel"
+             AutomationProperties.Name="Soundboard"
+             AutomationProperties.LandmarkType="Main">
 
   <StackPanel Margin="32" Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
-    <TextBlock Text="Soundboard" Theme="{StaticResource TitleTextBlockStyle}" />
+    <TextBlock Text="Soundboard" Theme="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="1" />
     <TextBlock TextWrapping="Wrap"
                Text="Coming in milestones 2 and 3: boards as tabs with a grid of sound tiles; drag-and-drop import, search and favorites; a hotkey per sound; and play modes such as overlap, loop and hold-to-play. Sounds play into your microphone feed, so others hear them, and into your own headphones." />
   </StackPanel>

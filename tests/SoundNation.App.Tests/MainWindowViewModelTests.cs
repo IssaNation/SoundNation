@@ -1,17 +1,14 @@
 using SoundNation.App.ViewModels;
 using SoundNation.App.ViewModels.Pages;
-using SoundNation.Core;
 
 namespace SoundNation.App.Tests;
 
 public sealed class MainWindowViewModelTests
 {
-    private static readonly AppInfo Info = new("SoundNation", "0.0.1", sourceRevision: null);
-
     [Fact]
     public void StartsOnTheMixer()
     {
-        using var viewModel = new MainWindowViewModel(Info, new FakeAudioDeviceCatalog());
+        using var viewModel = TestViewModels.MainWindow();
 
         Assert.IsType<MixerPageViewModel>(viewModel.CurrentPage);
         Assert.Equal("SoundNation", viewModel.Title);
@@ -25,7 +22,7 @@ public sealed class MainWindowViewModelTests
     [InlineData(nameof(AppPage.Settings), typeof(SettingsPageViewModel))]
     public void NavigateToShowsThePage(string page, Type expected)
     {
-        using var viewModel = new MainWindowViewModel(Info, new FakeAudioDeviceCatalog());
+        using var viewModel = TestViewModels.MainWindow();
 
         // AppPage is internal, so the data passes its name; a public test method cannot take it.
         viewModel.NavigateTo(Enum.Parse<AppPage>(page));
@@ -36,7 +33,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public void ThePageIsKeptBetweenVisits()
     {
-        using var viewModel = new MainWindowViewModel(Info, new FakeAudioDeviceCatalog());
+        using var viewModel = TestViewModels.MainWindow();
         viewModel.NavigateTo(AppPage.Settings);
         var first = viewModel.CurrentPage;
 
