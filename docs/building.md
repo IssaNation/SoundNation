@@ -85,12 +85,13 @@ Some checks need a person, a real headset and a real game; [manual-checks.md](ma
 
 ## Package security advisories
 
-Every restore checks all packages, including the ones they bring in, against the published security advisories. A package with a known advisory gives a warning from `NU1901` (low) to `NU1904` (critical), and `NU1900` means the advisory data could not be read. These warnings do not fail the build, so an advisory for a package that SoundNation cannot update yet does not stop a fix from being built or released. They are followed in two places:
+Every restore checks all packages, including the ones they bring in, against the published security advisories. A package with a known advisory gives a warning from `NU1901` (low) to `NU1904` (critical), and `NU1900` means the advisory data could not be read. These warnings do not fail the build, so an advisory for a package that SoundNation cannot update yet does not stop a fix from being built or released. They are followed like this:
 
 - The warnings appear in every build log, CI's included.
-- Dependabot keeps the packages up to date with weekly pull requests (`.github/dependabot.yml`), and its security updates, turned on in the repository's settings, open a pull request as soon as an advisory has a fixed version.
+- Dependabot keeps the packages up to date with weekly pull requests (`.github/dependabot.yml`).
+- The maintainers follow advisories with Dependabot alerts and Dependabot security updates, which open a pull request as soon as an advisory has a fixed version. Both work only while they are turned on in the repository's settings, and an administrator of the repository has to turn them on.
 
-To list the packages with known advisories yourself:
+To list the packages with known advisories yourself, for example while those settings are off:
 
 ```powershell
 dotnet package list --project SoundNation.slnx --vulnerable --include-transitive

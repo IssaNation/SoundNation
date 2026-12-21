@@ -172,6 +172,57 @@ public sealed class JsonSettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task AResetDuringARunIsReportedOnceWithWhereTheDocumentWasKept()
+    {
+        var path = _directory.Combine("settings.json");
+        using var store = new JsonSettingsStore(path);
+        var reported = new List<string>();
+        store.SettingsReset += (_, keptAs) => reported.Add(keptAs);
+        await store.SaveAsync(new AppSettings { LowImpactMode = true }, _cancellationToken);
+        _ = await store.LoadAsync(_cancellationToken);
+        Assert.Empty(reported);
+
+        // A hand edit breaks the file while the program runs. The updater's next load finds it, and
+        // the load after that reads the saved reset.
+        await File.WriteAllTextAsync(path, "first broken", _cancellationToken);
+        _ = await store.LoadAsync(_cancellationToken);
+        _ = await store.LoadAsync(_cancellationToken);
+
+        var first = Assert.Single(reported);
+        Assert.Equal("first broken", await File.ReadAllTextAsync(first, _cancellationToken));
+
+        // Broken again; this time a change from the Settings page finds it.
+        await File.WriteAllTextAsync(path, "second broken", _cancellationToken);
+        var updated = await store.UpdateAsync(current => current with { CloseToTray = true }, _cancellationToken);
+        _ = await store.LoadAsync(_cancellationToken);
+
+        Assert.Equal(UpdateMode.Off, updated.Updates.Mode);
+        Assert.Equal(2, reported.Count);
+        Assert.Equal(store.UnreadableCopyPath, reported[1]);
+        Assert.Equal("second broken", await File.ReadAllTextAsync(reported[1], _cancellationToken));
+        Assert.Equal(reported.Order(StringComparer.Ordinal), UnreadableCopies().Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task AResetIsReportedOnlyOnceTheStoreIsFreeAgain()
+    {
+        // A handler that uses the store would wait forever for the lock if the report came under it;
+        // the time limit turns that into a failure instead of a hung test.
+        var path = _directory.Combine("settings.json");
+        await File.WriteAllTextAsync(path, "not json", _cancellationToken);
+        using var store = new JsonSettingsStore(path);
+        using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(_cancellationToken);
+        giveUp.CancelAfter(TimeSpan.FromSeconds(30));
+        AppSettings? seenByHandler = null;
+        store.SettingsReset += (_, _) => seenByHandler = store.LoadAsync(giveUp.Token).GetAwaiter().GetResult();
+
+        var loaded = await store.LoadAsync(_cancellationToken);
+
+        Assert.Equal(UpdateMode.Off, loaded.Updates.Mode);
+        Assert.Equal(loaded, seenByHandler);
+    }
+
+    [Fact]
     public async Task UnknownKeysSurviveALoadAndSaveInEverySection()
     {
         // Every value is set, so that every section is an object in the document. A section added
