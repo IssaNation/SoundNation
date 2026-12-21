@@ -22,9 +22,16 @@ public sealed record AppSettings
 
     /// <summary>
     /// Gets a value indicating whether the UI draws on the CPU instead of the GPU, so it costs
-    /// nothing on the graphics card a game is using.
+    /// nothing on the graphics card a game is using. The rendering mode is chosen once, before the
+    /// UI starts, so a change takes effect at the next start.
     /// </summary>
     public bool LowImpactMode { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether closing the main window keeps the app running in the
+    /// notification area (system tray) instead of quitting. Off by default: closing the window quits.
+    /// </summary>
+    public bool CloseToTray { get; init; }
 
     /// <summary>
     /// Gets the keys this build does not know, kept so that saving does not delete settings
