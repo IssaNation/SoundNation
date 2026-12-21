@@ -43,7 +43,11 @@ internal static class AudioSoakCommand
 
         await using var rig = AudioRig.Create(arguments);
         rig.Describe(output);
-        if (await rig.StartAsync(monitorOutputs: verify, CancellationToken.None) is { } refusal)
+        // The me side records only the Lab's own sound, so that a game or a call playing to the same
+        // headset is not counted as a glitch. With a fed microphone that sound holds three tones,
+        // more than the analyzer follows, so me is then recorded at its device (a virtual rig).
+        var recordOwnSoundAtMe = rig.MicrophoneFeedDevice is null;
+        if (await rig.StartAsync(monitorOutputs: verify, recordOwnSoundAtMe, CancellationToken.None) is { } refusal)
         {
             error.WriteLine($"Refused: {refusal}. Nothing was played.");
             return AudioCommands.Refused;
@@ -165,18 +169,12 @@ internal static class AudioSoakCommand
             othersTones.Add(AudioRig.MicrophoneToneHz);
         }
 
-        ToneAnalyzer? me;
-        ToneAnalyzer? others = null;
-        if (rig.OutputsRecordedTogether)
-        {
-            List<double> tones = [AudioCheckCommand.MeToneHz, .. othersTones];
-            me = tones.Count <= 2 ? new ToneAnalyzer(tones) : null;
-        }
-        else
-        {
-            me = new ToneAnalyzer([AudioCheckCommand.MeToneHz]);
-            others = new ToneAnalyzer(othersTones);
-        }
+        // The Lab's own sound, recorded at me, holds both outputs' tones.
+        List<double> meTones = rig.MeRecordsOwnSound || rig.OutputsRecordedTogether
+            ? [AudioCheckCommand.MeToneHz, .. othersTones]
+            : [AudioCheckCommand.MeToneHz];
+        var me = meTones.Count <= 2 ? new ToneAnalyzer(meTones) : null;
+        var others = rig.OthersMonitor is null ? null : new ToneAnalyzer(othersTones);
 
         rig.MeMonitor?.Analyze(me);
         rig.OthersMonitor?.Analyze(others);

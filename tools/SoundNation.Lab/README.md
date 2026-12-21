@@ -75,7 +75,8 @@ after the tones start (the start-up itself is covered by the engine's own counte
 Then it times five short pulses from `PlaySound` to their first sample at each device. By default
 the outputs are recorded by loopback; `--others-capture "CABLE Output"` records the far end of the
 cable instead (and guards it), which is what a call app would get (loopback times of VB-Cable include its internal
-buffer and read about 100 ms later than the cable's output).
+buffer and read about 100 ms later than the cable's output). Loopback records every program's
+sound on the device, so run `audio-check` on devices nothing else plays to.
 
 Exit codes: 0 all checks passed, 1 a check failed, 2 bad command line, 3 the guard refused or stopped.
 
@@ -104,7 +105,12 @@ it through live instead; it cannot be combined with `--verify`, whose checks nee
   flag, or only a microphone that counts its position at its own rate;
 - `gc`: collections per generation in the interval and the longest pause seen;
 - with `--verify`, the outputs are also recorded and checked for glitches as in `audio-check`
-  (`heard glitches`), and a fed microphone is checked at its source.
+  (`heard glitches`), and a fed microphone is checked at its source. The me side records only the
+  Lab's own sound (Windows' process loopback, Windows 10 version 2004 or later), so a game or a
+  call playing to the same headset is not counted. That recording holds everything the Lab plays,
+  on both outputs, so it is checked for both tones, and a gap in the others output is heard at me
+  too. With `--mic-feed` it would hold three tones, more than the check can follow, so me is then
+  recorded by loopback of the me device, as in `audio-check`, which hears every program on it.
 
 `--stress-cpu` runs busy threads on half the logical processors and `--stress-gc` allocates 256 MB/s
 and forces a full blocking collection every 2 s, both at below-normal priority; with either, a soak

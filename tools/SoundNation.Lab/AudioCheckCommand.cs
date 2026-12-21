@@ -29,7 +29,7 @@ internal static class AudioCheckCommand
         rig.Describe(output);
         output.WriteLine();
 
-        if (await rig.StartAsync(monitorOutputs: true, CancellationToken.None) is { } refusal)
+        if (await rig.StartAsync(monitorOutputs: true, recordOwnSoundAtMe: false, CancellationToken.None) is { } refusal)
         {
             error.WriteLine($"Refused: {refusal}. Nothing was played.");
             return AudioCommands.Refused;

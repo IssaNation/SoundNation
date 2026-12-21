@@ -105,6 +105,12 @@ internal sealed class AudioRig : IAsyncDisposable
     /// <summary>Gets a value indicating whether both outputs are recorded together, as one signal.</summary>
     public bool OutputsRecordedTogether => OthersMonitor is null;
 
+    /// <summary>
+    /// Gets a value indicating whether the me recording holds only, and all of, the Lab's own sound:
+    /// both outputs and the tone feed (process loopback).
+    /// </summary>
+    public bool MeRecordsOwnSound { get; private set; }
+
     public bool OutputsShareDevice => string.Equals(MeDevice.ID, OthersDevice.ID, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Gets a token that is cancelled when the guard sees another program start recording.</summary>
@@ -262,8 +268,15 @@ internal sealed class AudioRig : IAsyncDisposable
     /// Checks the guarded endpoints and starts the guard's watch, then the tone feed, the engine and
     /// the recordings of the outputs.
     /// </summary>
+    /// <param name="monitorOutputs">Whether to record what reached each output.</param>
+    /// <param name="recordOwnSoundAtMe">
+    /// Whether the me side records only the Lab's own sound (process loopback), so that other programs
+    /// playing to the same headset are not heard as glitches. It then holds everything the Lab plays,
+    /// on every device. Otherwise the me device is recorded by loopback, with every program's sound.
+    /// </param>
+    /// <param name="cancellationToken">Cancels opening the devices.</param>
     /// <returns><see langword="null"/> when started, otherwise why the guard refused to start.</returns>
-    public async Task<string?> StartAsync(bool monitorOutputs, CancellationToken cancellationToken)
+    public async Task<string?> StartAsync(bool monitorOutputs, bool recordOwnSoundAtMe, CancellationToken cancellationToken)
     {
         if (GuardedDevices.Count == 0 && !Unguarded)
         {
@@ -308,7 +321,10 @@ internal sealed class AudioRig : IAsyncDisposable
 
         if (monitorOutputs)
         {
-            MeMonitor = Start(SignalMonitor.StartLoopback(MeDevice));
+            MeRecordsOwnSound = recordOwnSoundAtMe;
+            MeMonitor = Start(recordOwnSoundAtMe
+                ? await SignalMonitor.StartOwnLoopbackAsync().ConfigureAwait(false)
+                : SignalMonitor.StartLoopback(MeDevice));
             MicrophoneMonitor = MicrophoneDevice is not null && MicrophoneFeedDevice is not null
                 ? Start(SignalMonitor.StartCapture(MicrophoneDevice))
                 : null;

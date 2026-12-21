@@ -26,9 +26,9 @@ Each takes a minute or two. The `artifacts` folder is never committed.
 
 **Why:** the audio engine was only tested on virtual devices, which all share one clock. A real headset and a real microphone each run on their own clock, at slightly different speeds, and a game puts the PC under real load. This check shows whether the engine keeps the sound clean (no clicks or gaps) at its default buffer size, and so whether that size can stay.
 
-**What it does:** it plays a quiet tone in your headset and another into the virtual cable, records both back and counts every glitch. It opens your microphone, but mutes it in the mix, so your voice does not go into the cable.
+**What it does:** it plays a quiet tone in your headset and another into the virtual cable, records both back and counts every glitch. At your headset it records only the Lab's own sound, so the game's sound is not counted. It opens your microphone, but mutes it in the mix before anything starts, so your voice never goes into the cable.
 
-1. Leave any voice call, and close Discord or make sure it is not using **CABLE Output** as its microphone. If something is recording from the cable, the Lab refuses to start; that is its safety check.
+1. Leave any voice call, and close Discord or make sure it is not using **CABLE Output** as its microphone. If something is recording from the cable, the Lab refuses to start, and if something starts recording from it during the run, the Lab stops at once; that is its safety check.
 2. Find your device names:
 
    ```powershell
@@ -40,13 +40,15 @@ Each takes a minute or two. The `artifacts` folder is never committed.
 4. Start a game (a practice mode or bot match is fine), then switch back to PowerShell and run this, with your own names in place of `YOUR HEADSET` and `YOUR MIC`:
 
    ```powershell
-   .\artifacts\lab\SoundNation.Lab.exe audio-soak --minutes 30 --verify --me "YOUR HEADSET" --mic "YOUR MIC" --others "CABLE Input" --guard "CABLE Output" --others-capture "CABLE Output"
+   .\artifacts\lab\SoundNation.Lab.exe audio-soak --minutes 30 --verify --me "YOUR HEADSET" --mic "YOUR MIC" --others "CABLE Input" --others-capture "CABLE Output"
    ```
 
 5. Go back to the game and play normally until the 30 minutes are up. Listen to the tone in your headset for clicks, crackles or short gaps.
 6. When it ends, read the last line.
 
 **Pass:** the last line starts with `audio-soak: no glitches`, and you heard no clicks or gaps in the tone. Copy the last 15 lines either way: the `mic q` numbers show how far apart your headset's and microphone's clocks are, which is what this check is really after.
+
+The `heard at me` count comes from a recording of everything the Lab plays, the headset tone and the cable tone together, so a gap in the cable is counted there too. That recording was only tried on virtual devices, never with a real headset beside the cable. If `heard at me` is the only count above 0 and you heard nothing wrong, say so when you send the lines in: the recording may be at fault rather than the sound.
 
 **If it fails:** note roughly when you heard a glitch, and what was happening in the game at that moment.
 
@@ -57,7 +59,7 @@ Each takes a minute or two. The `artifacts` folder is never committed.
 1. Run a three-minute soak without the microphone:
 
    ```powershell
-   .\artifacts\lab\SoundNation.Lab.exe audio-soak --minutes 3 --me "YOUR HEADSET" --mic none --others "CABLE Input" --guard "CABLE Output"
+   .\artifacts\lab\SoundNation.Lab.exe audio-soak --minutes 3 --me "YOUR HEADSET" --mic none --others "CABLE Input"
    ```
 
 2. After about a minute, unplug the headset (or turn it off). Wait 20 seconds, then plug it back in.
