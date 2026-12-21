@@ -206,6 +206,26 @@ public sealed class RawInputListenerTests
     }
 
     [Fact]
+    public void GlobalHotkeysKeepWatchingTheMouseUntilAHeldButtonIsReleased()
+    {
+        var keyState = new ScriptedKeyState { HeldButton = HotkeyMouseButton.X1 };
+        using var hotkeys = new GlobalHotkeys(keyState);
+        hotkeys.Start();
+
+        // Mouse4 is down while a map binds it and the next map no longer does.
+        hotkeys.SetMap(MapOf(new HotkeyBinding("sound.airhorn", Chord.Parse("Mouse4"))));
+        hotkeys.SetMap(MapOf(new HotkeyBinding("sound.airhorn", Chord.Parse("Ctrl+Alt+F9"))));
+        Assert.True(hotkeys.Listener.ListenToMouse);
+        Assert.Contains(Registered(), device => device.usUsage == TestNativeMethods.HidUsageGenericMouse);
+
+        // Once the button is up (here found by a resync; a real release does the same), the mouse is let go.
+        keyState.HeldButton = HotkeyMouseButton.None;
+        hotkeys.Resync();
+        Assert.False(hotkeys.Listener.ListenToMouse);
+        Assert.DoesNotContain(Registered(), device => device.usUsage == TestNativeMethods.HidUsageGenericMouse);
+    }
+
+    [Fact]
     public void GlobalHotkeysReserveTheBindingsThatAskAndReportTheOutcome()
     {
         using var hotkeys = new GlobalHotkeys();

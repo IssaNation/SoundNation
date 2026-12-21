@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.ExceptionServices;
 
 namespace SoundNation.Core.Hotkeys;
 
@@ -32,6 +33,9 @@ public sealed class HotkeyMatcher
 {
     private const int InitialPressCapacity = 8;
 
+    // The mouse button slots come right after the 512 key slots, so they all sit in this word.
+    private const int MouseTriggerWord = KeyId.SlotCount / 64;
+
     // One bit per trigger slot: the bound, non-modifier keys and the buttons that are held.
     private readonly ulong[] _heldTriggers = new ulong[(Chord.TriggerSlotCount + 63) / 64];
 
@@ -51,19 +55,19 @@ public sealed class HotkeyMatcher
     public event HotkeyActionHandler? ActionTriggered;
 
     /// <summary>
-    /// Gets or sets the hotkeys. A change applies to the next press; actions already pressed are
-    /// released by their own key as usual, even when the new map no longer binds them.
+    /// Gets the hotkeys. <see cref="SetMap"/> changes them.
     /// </summary>
-    public HotkeyMap Map
-    {
-        get => _map;
-        set => _map = value ?? throw new ArgumentNullException(nameof(value));
-    }
+    public HotkeyMap Map => _map;
 
     /// <summary>
     /// Gets the number of actions currently pressed.
     /// </summary>
     public int PressedCount => _pressedCount;
+
+    /// <summary>
+    /// Gets a value indicating whether a mouse button is tracked as held, so its release is still to come.
+    /// </summary>
+    public bool IsMouseButtonHeld => _heldTriggers[MouseTriggerWord] != 0;
 
     /// <summary>
     /// Gets the number of keys and buttons the matcher is tracking as held, for tests of the privacy rule.
@@ -79,6 +83,39 @@ public sealed class HotkeyMatcher
             }
 
             return count;
+        }
+    }
+
+    /// <summary>
+    /// Replaces the hotkeys. The change applies to the next press; actions already pressed are
+    /// released by their own key as usual, even when the new map no longer binds them.
+    /// </summary>
+    /// <remarks>
+    /// A key that the old map did not bind was not tracked, so if it is held while the new map starts
+    /// binding it, its next auto-repeat would look like a press. To prevent that, each key and button
+    /// the new map binds is checked against the real state, and one that is down counts as held
+    /// without pressing anything: it fires when it is next pressed. Only the keys and buttons the new
+    /// map binds are asked about, and only those not already tracked.
+    /// </remarks>
+    /// <param name="map">The new hotkeys.</param>
+    /// <param name="source">The real key state.</param>
+    public void SetMap(HotkeyMap map, IKeyStateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(source);
+        _map = map;
+
+        foreach (var slot in map.TriggerSlots)
+        {
+            // Modifier keys are tracked whether bound or not.
+            var word = slot >> 6;
+            var mask = 1UL << (slot & 63);
+            if ((_heldTriggers[word] & mask) == 0
+                && (slot >= KeyId.SlotCount || !ModifierKeyTable.IsModifierKey(KeyId.FromSlot(slot)))
+                && IsDown(source, slot))
+            {
+                _heldTriggers[word] |= mask;
+            }
         }
     }
 
@@ -150,19 +187,28 @@ public sealed class HotkeyMatcher
     }
 
     /// <summary>
-    /// Releases every pressed action and forgets every held key and button, for example when hotkeys
-    /// are switched off.
+    /// Releases every pressed action, for example when hotkeys are switched off. Keys and buttons
+    /// still held stay tracked as held, so their auto-repeat does not press again and the modifiers
+    /// still count; a key presses again once it has been let go and pressed. When an event handler
+    /// throws, the other actions are still released, and the first exception is thrown afterwards.
     /// </summary>
     public void ReleaseAll()
     {
-        Array.Clear(_heldTriggers);
-        _heldModifierKeys = 0;
-
         var now = Stopwatch.GetTimestamp();
+        ExceptionDispatchInfo? failure = null;
         while (_pressedCount > 0)
         {
-            Release(_pressedSlots[0], now);
+            try
+            {
+                Release(_pressedSlots[0], now);
+            }
+            catch (Exception exception)
+            {
+                failure ??= ExceptionDispatchInfo.Capture(exception);
+            }
         }
+
+        failure?.Throw();
     }
 
     /// <summary>

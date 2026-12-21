@@ -28,12 +28,16 @@ public sealed class HotkeyMap
     // Bindings by trigger slot, most specific first; null where nothing is bound.
     private readonly HotkeyBinding[]?[] _triggers;
 
+    // The trigger slots that have bindings, each once.
+    private readonly int[] _triggerSlots;
+
     private HotkeyMap(HotkeyBinding[] bindings)
     {
         _bindings = bindings;
         _indexByAction = new Dictionary<string, int>(bindings.Length, StringComparer.Ordinal);
         _indexByChord = new Dictionary<Chord, int>(bindings.Length);
         _triggers = new HotkeyBinding[]?[Chord.TriggerSlotCount];
+        _triggerSlots = [.. bindings.Select(binding => binding.Chord.TriggerSlot).Distinct()];
 
         for (var index = 0; index < bindings.Length; index++)
         {
@@ -210,6 +214,11 @@ public sealed class HotkeyMap
         actionId = FindConflict(chord);
         return actionId is not null;
     }
+
+    /// <summary>
+    /// Gets the trigger slots of the keys and buttons that the chords use, each once.
+    /// </summary>
+    internal ReadOnlySpan<int> TriggerSlots => _triggerSlots;
 
     /// <summary>
     /// Gets a value indicating whether any chord uses the key or button in <paramref name="slot"/>.

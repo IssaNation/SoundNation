@@ -4,7 +4,8 @@ namespace SoundNation.Platform.Windows.Input;
 
 /// <summary>
 /// Reads whether keys and buttons are physically held, from <c>GetAsyncKeyState</c>. It is queried only
-/// for keys the matcher already tracks, and only when a resync is asked for.
+/// for keys the matcher already tracks, when a resync is asked for, and for keys a new map binds, when
+/// the map changes.
 /// </summary>
 /// <remarks>
 /// <c>GetAsyncKeyState</c> answers "up" when it cannot see the keyboard: on the secure desktop, or when

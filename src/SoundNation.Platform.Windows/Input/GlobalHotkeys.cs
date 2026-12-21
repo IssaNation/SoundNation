@@ -4,9 +4,9 @@ namespace SoundNation.Platform.Windows.Input;
 
 /// <summary>
 /// The app's hotkeys: a <see cref="RawInputListener"/> feeding a <see cref="HotkeyMatcher"/>, with the
-/// rules that keep them right. Mouse buttons are watched only while a mouse chord is bound, held
-/// actions are resynced with the real key state whenever a release may have been lost, and reserved
-/// bindings are registered with Windows.
+/// rules that keep them right. Mouse buttons are watched while a mouse chord is bound, and after that
+/// until no mouse button is held; held actions are resynced with the real key state whenever a
+/// release may have been lost; and reserved bindings are registered with Windows.
 /// </summary>
 /// <remarks>
 /// <see cref="ActionTriggered"/> and the listener's events run on the hotkey thread. All other members
@@ -16,7 +16,7 @@ public sealed class GlobalHotkeys : IDisposable
 {
     private readonly RawInputListener _listener = new();
     private readonly HotkeyMatcher _matcher = new();
-    private readonly AsyncKeyStateSource _keyState = new();
+    private readonly IKeyStateSource _keyState;
     private readonly HashSet<Chord> _reserved = [];
     private HotkeyMap _map = HotkeyMap.Empty;
     private IReadOnlyList<HotkeyReservation> _reservations = [];
@@ -25,7 +25,16 @@ public sealed class GlobalHotkeys : IDisposable
     /// Creates the hotkeys, stopped and with an empty map.
     /// </summary>
     public GlobalHotkeys()
+        : this(new AsyncKeyStateSource())
     {
+    }
+
+    /// <summary>
+    /// Creates the hotkeys with another source of the real key state, for tests.
+    /// </summary>
+    internal GlobalHotkeys(IKeyStateSource keyState)
+    {
+        _keyState = keyState;
         _listener.InputReceived += OnInput;
         _listener.ForegroundChanged += OnInputMayBeStale;
         _listener.DevicesChanged += OnInputMayBeStale;
@@ -66,7 +75,10 @@ public sealed class GlobalHotkeys : IDisposable
     }
 
     /// <summary>
-    /// Replaces the hotkeys. Actions already pressed are released by their own key as usual.
+    /// Replaces the hotkeys. Actions already pressed are released by their own key or button as usual:
+    /// the mouse stays watched until no mouse button is held. A key that is held while the new map
+    /// starts binding it, such as the key just picked in a "press a key" box, fires only when it is
+    /// next pressed, not on its auto-repeat.
     /// </summary>
     /// <param name="map">The new hotkeys.</param>
     /// <returns>The outcome of reserving each binding that asked for it; empty before <see cref="Start"/>.</returns>
@@ -86,12 +98,13 @@ public sealed class GlobalHotkeys : IDisposable
     {
         if (_listener.IsRunning)
         {
-            _listener.Invoke(() => _matcher.Resync(_keyState));
+            _listener.Invoke(() => OnInputMayBeStale(this, EventArgs.Empty));
         }
     }
 
     /// <summary>
-    /// Releases every held action, for example when the user switches hotkeys off.
+    /// Releases every held action, for example when the user switches hotkeys off. Keys still held
+    /// do not press again on their auto-repeat, only when they are next pressed.
     /// </summary>
     public void ReleaseAll()
     {
@@ -117,16 +130,35 @@ public sealed class GlobalHotkeys : IDisposable
         else
         {
             _matcher.Process(input.Input);
+            if (input.Input.IsMouse && !input.Input.IsDown)
+            {
+                UpdateMouseListening();
+            }
         }
     }
 
-    private void OnInputMayBeStale(object? sender, EventArgs e) => _matcher.Resync(_keyState);
+    private void OnInputMayBeStale(object? sender, EventArgs e)
+    {
+        _matcher.Resync(_keyState);
+        UpdateMouseListening();
+    }
+
+    // Runs on the hotkey thread. After the last mouse chord is unbound, the mouse stays watched until
+    // no mouse button is held, so the release of a held mouse action still arrives.
+    private void UpdateMouseListening()
+    {
+        var wanted = _matcher.Map.HasMouseChords || _matcher.IsMouseButtonHeld;
+        if (wanted != _listener.ListenToMouse)
+        {
+            _listener.ListenToMouse = wanted;
+        }
+    }
 
     // Runs on the hotkey thread.
     private List<HotkeyReservation> Apply(HotkeyMap map)
     {
-        _matcher.Map = map;
-        _listener.ListenToMouse = map.HasMouseChords;
+        _matcher.SetMap(map, _keyState);
+        UpdateMouseListening();
 
         var wanted = map.Bindings.Where(binding => binding.Reserved).ToList();
         foreach (var chord in _reserved.Where(chord => !wanted.Exists(binding => binding.Chord == chord)).ToList())
