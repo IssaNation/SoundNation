@@ -137,7 +137,7 @@ Built in Core and Platform.Windows, and tried out with `SoundNation.Lab hotkeys`
 - A key is identified by its scan code, so a hotkey means the same physical key on every keyboard layout.
 - Only modifier keys and keys bound to an action are tracked. Nothing records or logs other keys.
 - A held hotkey is released if its key-up may have been lost (a focus change, the lock screen, a device change), after checking the real key state.
-- A hotkey can optionally be reserved through Windows (`RegisterHotKey`), so the game does not also get it.
+- A hotkey can optionally be reserved through Windows (`RegisterHotKey`), so the game does not also get it. Windows reports a reserved press only by its virtual key, so only keys whose virtual key is their own in every layout can be reserved: F1 to F24, the keypad keys other than Enter, Pause, and the media and volume keys. Any other hotkey is watched only.
 
 ## Updates
 
