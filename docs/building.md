@@ -120,7 +120,7 @@ dotnet publish tools\SoundNation.Lab -c Release -r win-x64
 
 The last lines of the output show the publish folder. To build the installer, the update packages and the portable zip, see [releasing.md](releasing.md).
 
-The app's publish folder also holds `LICENSE` and `THIRD-PARTY-NOTICES.txt`, the licence texts and notices of SoundNation and of the components it includes. Any copy you pass on must keep both files, and CI fails if they are missing.
+The app's publish folder also holds `LICENSE`, `THIRD-PARTY-NOTICES.txt` and `THIRD-PARTY-NOTICES-Velopack.txt`: the licence texts and notices of SoundNation, of the components it includes, and of the Rust code in the installer and updater programs. Any copy you pass on must keep all three files, and CI fails if one is missing.
 
 Native publishing needs the Microsoft C++ build tools, because the .NET native compiler uses the Microsoft C++ linker. Install **Visual Studio 2022 or later**, or just the **Build Tools for Visual Studio**, with the **Desktop development with C++** workload and its default components. A normal `dotnet build` does not need them.
 

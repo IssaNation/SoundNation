@@ -104,8 +104,8 @@ public sealed class HotkeyMatcher
     /// and Numpad 8 as Up. Counting such a key as held while only the other key is down would lose its
     /// next real press, so it is not counted as held. The cost: if such a key is itself held while the
     /// map changes, its next auto-repeat fires once, as a press. On Windows, that is every key that
-    /// cannot be reserved, such as letters, digits and the arrow keys, and the keypad digits while
-    /// Num Lock is off.
+    /// cannot be reserved, such as letters, digits and the arrow keys, and the keypad digits and
+    /// Decimal while Num Lock is off or Shift is held.
     /// </para>
     /// </remarks>
     /// <param name="map">The new hotkeys.</param>

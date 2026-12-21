@@ -79,7 +79,7 @@ public sealed class GlobalHotkeys : IDisposable
     /// the mouse stays watched until no mouse button is held. A key or button that is held while the
     /// new map starts binding it, such as the key just picked in a "press a key" box, fires only when
     /// it is next pressed, not on its auto-repeat. That works for mouse buttons and for the keys that
-    /// can be reserved (the keypad digits only with Num Lock on). Any other key shares its virtual key
+    /// can be reserved (the keypad digits and Decimal only with Num Lock on and Shift up). Any other key shares its virtual key
     /// with another key or changes it with the layout, so its held state cannot be read reliably, and
     /// its next auto-repeat fires once, as a press.
     /// </summary>

@@ -51,7 +51,7 @@ Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). For help
 
 ## License
 
-SoundNation is free software. You can redistribute it and modify it under the terms of the GNU General Public License, version 3 or (at your option) any later version (`GPL-3.0-or-later`). The full text is in [LICENSE](LICENSE). The components that SoundNation includes, with their licences, are listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+SoundNation is free software. You can redistribute it and modify it under the terms of the GNU General Public License, version 3 or (at your option) any later version (`GPL-3.0-or-later`). The full text is in [LICENSE](LICENSE). The components that SoundNation includes, with their licences, are listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) and, for the installer and updater programs, in [THIRD-PARTY-NOTICES-Velopack.txt](THIRD-PARTY-NOTICES-Velopack.txt).
 
 The name "SoundNation" and its logo are not covered by that license. See [TRADEMARKS.md](TRADEMARKS.md).
 
