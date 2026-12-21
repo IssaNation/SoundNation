@@ -96,6 +96,13 @@ function Reset-Directory {
     New-Item -ItemType Directory -Path $Path | Out-Null
 }
 
+# The paths of all files in a folder and its subfolders, relative to it.
+function Get-RelativeFilePath {
+    param([string] $Folder)
+    $root = (Get-Item -LiteralPath $Folder).FullName.TrimEnd('\') + '\'
+    Get-ChildItem -LiteralPath $Folder -File -Recurse -Force | ForEach-Object { $_.FullName.Substring($root.Length) }
+}
+
 # ---- Inputs -------------------------------------------------------------------------------------
 
 if ($Version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$') {
@@ -176,6 +183,20 @@ if (-not (Test-Path -LiteralPath (Join-Path $PublishDir $MainExe))) {
     throw "The publish output has no $MainExe."
 }
 
+# Every file of the publish folder ships, in the update package (which the installer also holds) and in
+# the portable zip: the license and notices files as well as the program. Only debug symbols stay out;
+# they are large and of no use to users.
+$SymbolsPattern = '\.pdb$'
+$ShippedFiles = @(Get-RelativeFilePath $PublishDir | Where-Object { $_ -notmatch $SymbolsPattern })
+
+function Assert-ShipsEveryFile {
+    param([string] $What, [string[]] $Files)
+    $missing = @($ShippedFiles | Where-Object { $Files -notcontains $_ })
+    if ($missing.Count -gt 0) {
+        throw "$What is missing files of the publish folder: $($missing -join ', ')"
+    }
+}
+
 # ---- 2. vpk pack ----------------------------------------------------------------------------------
 
 New-Item -ItemType Directory -Path $FeedDir -Force | Out-Null
@@ -196,6 +217,8 @@ try {
             '--packTitle', $ProductName,
             '--packAuthors', $Authors,
             '--packDir', $PublishDir,
+            # The same rule as $ShippedFiles (vpk's own default leaves out *.pdb too).
+            '--exclude', $SymbolsPattern,
             '--mainExe', $MainExe,
             # Without it vpk bundles the 32-bit Setup.exe and Update.exe.
             '--runtime', 'win-x64',
@@ -217,9 +240,23 @@ finally {
 
 Reset-Directory $AssetsDir
 Reset-Directory $WorkDir
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
 $fullName = "$PackageId-$Version-full.nupkg"
 $deltaName = "$PackageId-$Version-delta.nupkg"
+
+# The program files are under lib/app in the package (names in a package may be %-escaped).
+$package = [IO.Compression.ZipFile]::OpenRead((Join-Path $FeedDir $fullName))
+try {
+    $packaged = @($package.Entries |
+        Where-Object { $_.Name -and $_.FullName.StartsWith('lib/app/', [StringComparison]::Ordinal) } |
+        ForEach-Object { [Uri]::UnescapeDataString($_.FullName.Substring('lib/app/'.Length)).Replace('/', '\') })
+}
+finally {
+    $package.Dispose()
+}
+Assert-ShipsEveryFile "The full package $fullName" $packaged
+
 Copy-Item -LiteralPath (Join-Path $FeedDir $fullName) -Destination $AssetsDir
 if (Test-Path -LiteralPath (Join-Path $FeedDir $deltaName)) {
     Copy-Item -LiteralPath (Join-Path $FeedDir $deltaName) -Destination $AssetsDir
@@ -247,7 +284,6 @@ $utf8 = New-Object System.Text.UTF8Encoding -ArgumentList $false
 # The portable zip holds the program files exactly as packed (and signed) by vpk: the 'current'
 # folder of Velopack's own portable zip, without Velopack's manifest or Update.exe, plus the marker
 # that makes it portable. Velopack's zip itself is not published.
-Add-Type -AssemblyName System.IO.Compression.FileSystem
 $unpacked = Join-Path $WorkDir 'portable'
 [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $FeedDir "$PackageId-$VelopackChannel-Portable.zip"), $unpacked)
 $programFiles = Join-Path $unpacked 'current'
@@ -258,6 +294,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $programFiles $MainExe))) {
 # program's Update.exe (AppPaths.DetectLayout).
 Remove-Item -LiteralPath (Join-Path $programFiles 'sq.version') -ErrorAction SilentlyContinue
 [IO.File]::WriteAllText((Join-Path $programFiles 'portable'), "This file makes SoundNation portable: all data is kept in the data folder here, and it never checks for updates.`r`n", $utf8)
+Assert-ShipsEveryFile 'The portable zip' @(Get-RelativeFilePath $programFiles)
 $portable = Join-Path $AssetsDir "$ProductName-$Version-portable.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($programFiles, $portable, [IO.Compression.CompressionLevel]::Optimal, $false)
 Remove-Item -LiteralPath $WorkDir -Recurse -Force

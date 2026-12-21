@@ -43,6 +43,8 @@ The version in `Directory.Build.props` is only for local builds. A release build
 
 Do not rename the `.nupkg` files or `releases.win.json`. The updater looks for them by these names.
 
+The update package (which the installer also holds) and the portable zip contain every file of the publish folder, such as the license and notices files, except debug symbols (`.pdb`). The script stops with an error if a file is missing from either.
+
 `vpk` also makes its own self-updating portable zip. It is not published, because the portable copy has no updater ([PRIVACY.md](../PRIVACY.md)). The script only takes the signed program files from it.
 
 To build the same files on your own PC:
