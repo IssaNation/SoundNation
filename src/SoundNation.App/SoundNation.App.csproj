@@ -19,6 +19,15 @@
     <AvaloniaResource Include="Assets\SoundNation.ico" />
   </ItemGroup>
 
+  <ItemGroup Label="Licence">
+    <!--
+      Every published copy carries the GPL text and the notices that the bundled components' licences
+      require, so the installer, the update packages, the portable zip and the CI artifact all have them.
+    -->
+    <None Include="..\..\LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <PropertyGroup Label="Native AOT">
     <PublishAot>true</PublishAot>
   </PropertyGroup>

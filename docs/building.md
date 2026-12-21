@@ -15,6 +15,8 @@ A normal Debug build does not need the C++ build tools. You only need them to pu
 
 The .NET SDK itself sends usage data to Microsoft by default. That is the SDK's behavior, not SoundNation's. To turn it off, set the environment variable `DOTNET_CLI_TELEMETRY_OPTOUT` to `1`.
 
+Avalonia's build tools would also send a record about each build and the PC to Avalonia, unless the environment variable `AVALONIA_TELEMETRY_OPTOUT` is `1`. No build of SoundNation sends it, and you do not need to set anything: `Directory.Build.targets` replaces the build step that sends it with an empty one, and CI sets the variable as well.
+
 ## Get the code
 
 ```powershell
@@ -49,6 +51,8 @@ The app understands two switches: `--minimized` starts it with only the tray ico
 
 A build from source keeps its settings in `%APPDATA%\SoundNation`, the same file as an installed copy. To keep a build's data apart, put an empty file named `portable` beside its `SoundNation.exe`: it then keeps everything in a `data` folder there.
 
+A build from source cannot run beside an installed copy of SoundNation, with or without the `portable` file: only one copy runs at a time. If the installed copy is running, `dotnet run` only brings its window forward and exits. Quit the installed copy first (right-click its tray icon, then **Quit SoundNation**).
+
 The diagnostics console lists its commands with `help`:
 
 ```powershell
@@ -60,20 +64,37 @@ dotnet run --project tools\SoundNation.Lab -- devices
 
 ## Test
 
-```powershell
-dotnet test SoundNation.slnx
-```
-
-Tests that touch the PC's devices are marked `Category=Hardware`. CI has no audio devices and leaves them all out:
+Run the tests the way CI runs them:
 
 ```powershell
 dotnet test SoundNation.slnx --filter "Category!=Hardware"
 ```
 
-A normal `dotnet test` run includes the harmless ones, which list the audio devices, or listen for keyboard input and briefly reserve a test hotkey without pressing anything. The ones that play sound or press keys skip themselves unless you opt in:
+The filter leaves out the tests marked `Category=Hardware`, which use the PC's own audio devices and keyboard input. They need a Windows desktop session (not SSH or a service) on a PC with audio devices, so they fail on CI runners and on most virtual machines. On such a desktop you can run all the tests, the hardware tests included:
+
+```powershell
+dotnet test SoundNation.slnx
+```
+
+Most hardware tests only list the audio devices, or listen for keyboard input and briefly reserve a test hotkey without pressing anything. The ones that play sound or press keys skip themselves unless you opt in:
 
 - `SOUNDNATION_TEST_RENDER_DEVICE` names a playback device for the audio engine test. It plays a quiet test tone there, so pick a device nobody listens to.
 - `SOUNDNATION_INPUT_TESTS=1` runs the tests that send F13 to F24 key presses to a test window. Do not type while they run.
+
+Some checks need a person, a real headset and a real game; [manual-checks.md](manual-checks.md) lists these hand checks.
+
+## Package security advisories
+
+Every restore checks all packages, including the ones they bring in, against the published security advisories. A package with a known advisory gives a warning from `NU1901` (low) to `NU1904` (critical), and `NU1900` means the advisory data could not be read. These warnings do not fail the build, so an advisory for a package that SoundNation cannot update yet does not stop a fix from being built or released. They are followed in two places:
+
+- The warnings appear in every build log, CI's included.
+- Dependabot keeps the packages up to date with weekly pull requests (`.github/dependabot.yml`), and its security updates, turned on in the repository's settings, open a pull request as soon as an advisory has a fixed version.
+
+To list the packages with known advisories yourself:
+
+```powershell
+dotnet package list --project SoundNation.slnx --vulnerable --include-transitive
+```
 
 ## Check formatting
 
@@ -97,6 +118,8 @@ dotnet publish tools\SoundNation.Lab -c Release -r win-x64
 ```
 
 The last lines of the output show the publish folder. To build the installer, the update packages and the portable zip, see [releasing.md](releasing.md).
+
+The app's publish folder also holds `LICENSE` and `THIRD-PARTY-NOTICES.txt`, the licence texts and notices of SoundNation and of the components it includes. Any copy you pass on must keep both files, and CI fails if they are missing.
 
 Native publishing needs the Microsoft C++ build tools, because the .NET native compiler uses the Microsoft C++ linker. Install **Visual Studio 2022 or later**, or just the **Build Tools for Visual Studio**, with the **Desktop development with C++** workload and its default components. A normal `dotnet build` does not need them.
 

@@ -11,6 +11,16 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
+  <PropertyGroup Label="Package advisories">
+    <!--
+      Every restore checks all packages, transitive ones included, against the published security
+      advisories (NuGet audit, on by default). As errors, a new advisory for any package, or the advisory
+      data being out of reach (NU1900), would stop every build and release until that package is fixed
+      upstream. They stay warnings, shown in every build log; docs/building.md says how they are followed.
+    -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+  </PropertyGroup>
+
   <PropertyGroup Label="Reproducible builds">
     <Deterministic>true</Deterministic>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>

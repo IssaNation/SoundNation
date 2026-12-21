@@ -53,7 +53,7 @@ UI (Avalonia) ─────────────┼─ commands ─► audi
 - Sounds will be decoded once when imported, converted to 48 kHz, measured for loudness, and kept in memory (planned). The prototype loads 48 kHz WAV files only.
 - A limiter on each output (ceiling -1 dBFS) stops clipping when sounds overlap.
 - Each output device runs on its own clock and its own audio thread. Audio that passes from one device to another, such as microphone to cable, goes through a short bounded queue per output with drift correction. Two devices that run at slightly different speeds then never build up delay or drop out.
-- The device buffer is set explicitly: 40 ms by default, with a 50 ms microphone queue. These come from the M0 measurements.
+- The device buffer is set explicitly: 40 ms by default, with a 50 ms microphone queue. Both are provisional. They come from M0 runs on virtual devices only, and stay provisional until the hand check with a real headset, microphone and game ([manual-checks.md](manual-checks.md), check 1a) has been run.
 - The engine opens only the devices it is given. It never falls back to a default device and never changes a device's volume or mute, or Windows' default devices.
 - Devices are remembered by ID and reopened when they come back, for example when a wireless headset is turned off and on again (planned; the prototype stops a stream whose device goes away and records the error).
 - The engine counts audio glitches (underruns, microphone queue problems, capture overruns and gaps). Showing the count in Settings is planned.
