@@ -91,11 +91,22 @@ public sealed class HotkeyMatcher
     /// released by their own key as usual, even when the new map no longer binds them.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// A key that the old map did not bind was not tracked, so if it is held while the new map starts
     /// binding it, its next auto-repeat would look like a press. To prevent that, each key and button
     /// the new map binds is checked against the real state, and one that is down counts as held
     /// without pressing anything: it fires when it is next pressed. Only the keys and buttons the new
     /// map binds are asked about, and only those not already tracked.
+    /// </para>
+    /// <para>
+    /// Keys are checked with <see cref="IKeyStateSource.IsKeyDownUnambiguously"/>. The state of some
+    /// keys cannot be told apart from another key's: on Windows, Numpad Enter reads the same as Enter,
+    /// and Numpad 8 as Up. Counting such a key as held while only the other key is down would lose its
+    /// next real press, so it is not counted as held. The cost: if such a key is itself held while the
+    /// map changes, its next auto-repeat fires once, as a press. On Windows, that is every key that
+    /// cannot be reserved, such as letters, digits and the arrow keys, and the keypad digits while
+    /// Num Lock is off.
+    /// </para>
     /// </remarks>
     /// <param name="map">The new hotkeys.</param>
     /// <param name="source">The real key state.</param>
@@ -112,7 +123,7 @@ public sealed class HotkeyMatcher
             var mask = 1UL << (slot & 63);
             if ((_heldTriggers[word] & mask) == 0
                 && (slot >= KeyId.SlotCount || !ModifierKeyTable.IsModifierKey(KeyId.FromSlot(slot)))
-                && IsDown(source, slot))
+                && IsDownUnambiguously(source, slot))
             {
                 _heldTriggers[word] |= mask;
             }
@@ -254,6 +265,11 @@ public sealed class HotkeyMatcher
         slot >= KeyId.SlotCount
             ? source.IsMouseButtonDown((HotkeyMouseButton)(slot - KeyId.SlotCount))
             : source.IsKeyDown(KeyId.FromSlot(slot));
+
+    private static bool IsDownUnambiguously(IKeyStateSource source, int slot) =>
+        slot >= KeyId.SlotCount
+            ? source.IsMouseButtonDown((HotkeyMouseButton)(slot - KeyId.SlotCount))
+            : source.IsKeyDownUnambiguously(KeyId.FromSlot(slot));
 
     private void ProcessTrigger(int slot, bool isDown, long timestamp)
     {

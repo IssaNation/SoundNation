@@ -21,5 +21,7 @@ internal sealed class ScriptedKeyState : IKeyStateSource
 
     public bool IsKeyDown(KeyId key) => false;
 
+    public bool IsKeyDownUnambiguously(KeyId key) => false;
+
     public bool IsMouseButtonDown(HotkeyMouseButton button) => button == _heldButton;
 }
