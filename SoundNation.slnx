@@ -11,6 +11,7 @@
   </Folder>
   <Folder Name="/Solution Items/workflows/">
     <File Path=".github/workflows/ci.yml" />
+    <File Path=".github/workflows/release.yml" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/SoundNation.App/SoundNation.App.csproj" />
