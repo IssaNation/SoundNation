@@ -1,0 +1,154 @@
+# Hand checks for milestone M0
+
+The automated tests and the agents' own runs covered what a program can check by itself, on virtual devices and with simulated clicks. The checks below need a person, your real headset and microphone, and a real game. Each one says why it matters, what to run, what to do and what counts as a pass. If a check fails, copy the console text (or take a screenshot) and send it in.
+
+Run everything in PowerShell, in the SoundNation repository folder. To open it there, open the folder in File Explorer, type `powershell` in the address bar and press Enter.
+
+## Before you start: build the Lab and the app
+
+SoundNation Lab is the small console tool used for the audio and hotkey checks. Build it once:
+
+```powershell
+$env:PATH = "C:\Program Files (x86)\Microsoft Visual Studio\Installer;$env:PATH"; dotnet publish tools\SoundNation.Lab -c Release -r win-x64 -o artifacts\lab
+```
+
+For the window checks, build the app the same way:
+
+```powershell
+$env:PATH = "C:\Program Files (x86)\Microsoft Visual Studio\Installer;$env:PATH"; dotnet publish src\SoundNation.App -c Release -r win-x64 -o artifacts\app
+```
+
+Each takes a minute or two. The `artifacts` folder is never committed.
+
+## 1. Audio beside a real game
+
+### 1a. Thirty minutes with your headset and microphone
+
+**Why:** the audio engine was only tested on virtual devices, which all share one clock. A real headset and a real microphone each run on their own clock, at slightly different speeds, and a game puts the PC under real load. This check shows whether the engine keeps the sound clean (no clicks or gaps) at its default buffer size, and so whether that size can stay.
+
+**What it does:** it plays a quiet tone in your headset and another into the virtual cable, records both back and counts every glitch. It opens your microphone, but mutes it in the mix, so your voice does not go into the cable.
+
+1. Leave any voice call, and close Discord or make sure it is not using **CABLE Output** as its microphone. If something is recording from the cable, the Lab refuses to start; that is its safety check.
+2. Find your device names:
+
+   ```powershell
+   .\artifacts\lab\SoundNation.Lab.exe devices
+   ```
+
+   Note your headset under the playback endpoints and your microphone under the recording ones. Part of the name is enough, as long as it matches only one device.
+3. Turn your headset volume down a little. The tone is quiet, but it plays the whole time.
+4. Start a game (a practice mode or bot match is fine), then switch back to PowerShell and run this, with your own names in place of `YOUR HEADSET` and `YOUR MIC`:
+
+   ```powershell
+   .\artifacts\lab\SoundNation.Lab.exe audio-soak --minutes 30 --verify --me "YOUR HEADSET" --mic "YOUR MIC" --others "CABLE Input" --guard "CABLE Output" --others-capture "CABLE Output"
+   ```
+
+5. Go back to the game and play normally until the 30 minutes are up. Listen to the tone in your headset for clicks, crackles or short gaps.
+6. When it ends, read the last line.
+
+**Pass:** the last line starts with `audio-soak: no glitches`, and you heard no clicks or gaps in the tone. Copy the last 15 lines either way: the `mic q` numbers show how far apart your headset's and microphone's clocks are, which is what this check is really after.
+
+**If it fails:** note roughly when you heard a glitch, and what was happening in the game at that moment.
+
+### 1b. Unplugging the headset
+
+**Why:** wireless headsets turn off and USB headsets get unplugged. The engine is supposed to stop that output and report it, not crash or freeze. Reconnecting by itself is not built yet, so the sound does not come back in this run.
+
+1. Run a three-minute soak without the microphone:
+
+   ```powershell
+   .\artifacts\lab\SoundNation.Lab.exe audio-soak --minutes 3 --me "YOUR HEADSET" --mic none --others "CABLE Input" --guard "CABLE Output"
+   ```
+
+2. After about a minute, unplug the headset (or turn it off). Wait 20 seconds, then plug it back in.
+
+**Pass:** the Lab keeps printing a line every 10 seconds, or stops with an error message, and ends normally. It must not freeze or crash. Copy what it printed after the unplug.
+
+## 2. Hotkeys
+
+All three checks use the same command. Run it in a normal PowerShell window (not "Run as administrator"):
+
+```powershell
+.\artifacts\lab\SoundNation.Lab.exe hotkeys
+```
+
+It prints every key and mouse button you press, in this window only. Nothing is saved, but do not type a password while it runs. Press Ctrl+C in this window to stop it. Its sample hotkeys are F13, Ctrl+Alt+F9, Numpad5, Pause, RightCtrl, Ctrl+Alt+F10 (reserved), and the mouse buttons Mouse3 (wheel), Mouse4 (back) and Mouse5 (forward).
+
+### 2a. In a fullscreen game
+
+**Why:** a soundboard hotkey has to fire while the game has focus, without taking the key away from the game, and a held key must be released exactly once.
+
+1. Start the Lab. Check that it says `SoundNation.Lab runs as administrator: no` and `Ctrl+Alt+F10 -> Reserved`.
+2. Start a game in exclusive fullscreen, in a menu or practice mode (the game also gets these keys, except Ctrl+Alt+F10).
+3. Hold Numpad5 for 2 seconds and let go. Then press Ctrl+Alt+F9, Ctrl+Alt+F10, Mouse4 and Mouse5, once each.
+4. Alt+Tab back to the Lab and read what it printed.
+5. Do it once more with the game in borderless windowed mode.
+
+**Pass:**
+
+- A line `in front: <the game>.exe ..., not elevated` appeared when the game took focus.
+- Numpad5 shows several `key down` lines but exactly one `action pressed` and, after the `key up`, one `action released`.
+- Each other hotkey shows one `action pressed` and one `action released`.
+- Ctrl+Alt+F10 shows `(reserved: press reported by Windows' hotkey message)`, and the game did not react to it.
+- The game reacted normally to all other keys.
+- After Ctrl+C, the `Stopped.` line says `handler failures 0`.
+
+**Fail:** no key lines while the game was in front, an `action pressed` with no `action released`, or the game missing keys.
+
+### 2b. With a window run as administrator
+
+**Why:** Windows can hide keys from a normal program while a program run as administrator is in front. Some games run as administrator. SoundNation needs to know what happens, so it can warn you.
+
+1. With the Lab running normally, open Notepad with right-click, **Run as administrator**, and click into it.
+2. Check that the Lab prints `in front: notepad.exe ..., elevated (administrator) -- Windows may keep keys from this console while it is in front`.
+3. Press Numpad5, Ctrl+Alt+F9, Ctrl+Alt+F10 and Mouse4. Note which lines appear for each. There is no right answer here; this is what we want to find out.
+4. Click into a normal window, hold Numpad5, click into the administrator Notepad and let go of Numpad5 there, then click back into the Lab.
+5. Stop the Lab, start PowerShell with **Run as administrator**, go to the repository folder again, and repeat steps 1 to 3.
+
+**Pass:**
+
+- The warning line appears in step 2.
+- After step 4, `action released sample.numpad5` has appeared by the time you are back in the Lab. No hotkey stays pressed.
+- In step 5 the Lab says `runs as administrator: yes`, and the warning does not appear.
+
+Also note whether Ctrl+Alt+F10 printed both a press and a release while Notepad was in front.
+
+### 2c. Mouse side buttons
+
+**Why:** side buttons are popular soundboard keys, and mouse software sometimes turns them into keyboard keys.
+
+1. With the Lab running, click Back (Mouse4), Forward (Mouse5) and the wheel (Mouse3) once each, then hold Back for 2 seconds.
+2. Click the left and right buttons once each, and move the mouse around.
+
+**Pass:**
+
+- Each click shows `mouse down Mouse4 (back) ... device 0x...` (a number, not `none`), then `action pressed sample.mouse4 (Mouse4)`, then the `mouse up` line, then `action released`. Exactly one pressed and one released per click, also for the 2-second hold.
+- Left and right clicks print lines but no `action`.
+- Moving the mouse prints nothing.
+
+If key lines appear instead of mouse lines, your mouse software maps the side buttons to keys. That is fine; just note it.
+
+## 3. The window and the tray icon
+
+These checks use the app you built at the start. Start it with:
+
+```powershell
+.\artifacts\app\SoundNation.exe
+```
+
+It is the real app, so it saves its settings in `%APPDATA%\SoundNation`. To quit it, right-click its tray icon and choose **Quit SoundNation**.
+
+**Why:** these were checked by a program sending messages to the window, not by a real mouse, keyboard or screen reader. They are about the app feeling like a proper Windows 11 app.
+
+| Check | What to do | Pass |
+|---|---|---|
+| Tray icon | Click the arrow at the right of the taskbar that shows hidden icons. Left-click the SoundNation icon. Then right-click it and choose **Quit SoundNation**. | Left-click opens the window or brings it to the front. The right-click menu has only **Open SoundNation** and **Quit SoundNation**. Quit closes the app. |
+| Close to tray | Open **Settings** in the app and turn on **Keep running in the notification area when the window is closed**. Close the window with its X button. Then open it again from the tray and close it with Alt+F4. | Both times the window disappears and the tray icon stays. Left-click on the tray icon brings the window back. With the switch off, X closes the app. |
+| Signing out | With that switch on and the app running, sign out of Windows and sign back in. | Signing out is not held up by SoundNation, and the app is no longer running afterwards. |
+| Snap and drag | Hover the maximize button. Drag the window by its title bar. Double-click the title bar twice. | The snap layout panel appears on hover. Dragging moves the window. Double-click maximizes, and the second one restores it. |
+| Light, dark and accent | While the app runs, change Windows **Settings > Personalization > Colors**: switch between light and dark, and pick another accent colour. Put them back afterwards. | The window follows each change straight away, without restarting. |
+| Keyboard | Click the window, then press Tab until the left-hand list is focused. Use Up and Down, then Enter or Space. Press Tab again to reach **Settings** at the bottom, then Enter. | Up and Down move through the pages, Enter or Space opens one, and Tab reaches Settings. |
+| Narrator | Turn on Narrator with Ctrl+Win+Enter. Move through the left-hand list with Up and Down, and press Enter on an item. Turn Narrator off the same way. | Narrator reads each page's name, and Enter switches to that page. Note anything read twice (a known suspect: the minimize, maximize and close buttons). |
+| Low-impact mode | In **Settings**, turn on **Low-impact mode**. Quit from the tray and start the app again. Turn it off afterwards. | After the restart the window background is solid, without the see-through Mica tint. Everything else looks and works the same. |
+
+If you have a Windows 10 PC, start the app there once: its background should be solid, as Windows 10 has no Mica.
