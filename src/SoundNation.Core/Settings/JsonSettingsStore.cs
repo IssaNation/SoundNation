@@ -14,6 +14,7 @@ namespace SoundNation.Core.Settings;
 /// update checks off. The unreadable document may have turned them off, and a broken file must never
 /// turn them back on. A single value this build does not know, such as an enum name added by a newer
 /// build, does not make the document unreadable; see <see cref="LenientEnumConverter{TEnum}"/>.
+/// Every such reset raises <see cref="SettingsReset"/>.
 /// </remarks>
 public sealed class JsonSettingsStore : ISettingsStore, IDisposable
 {
@@ -40,6 +41,15 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
     }
 
     /// <summary>
+    /// Raised once for every reset: each time a load or update through this store finds the stored
+    /// document unreadable, keeps it aside and resets the settings. The argument is the full path
+    /// where the document was kept. It is raised on the thread of that load or update, after the
+    /// store's lock is released and before the call returns, so a handler may use the store. A
+    /// handler must not throw.
+    /// </summary>
+    public event EventHandler<string>? SettingsReset;
+
+    /// <summary>
     /// Gets the full path of the settings file.
     /// </summary>
     public string FilePath => _filePath;
@@ -60,14 +70,18 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
     /// <inheritdoc/>
     public async Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default)
     {
+        string? keptAs = null;
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await LoadUnderGateAsync(cancellationToken).ConfigureAwait(false);
+            AppSettings loaded;
+            (loaded, keptAs) = await LoadUnderGateAsync(cancellationToken).ConfigureAwait(false);
+            return loaded;
         }
         finally
         {
             _gate.Release();
+            ReportReset(keptAs);
         }
     }
 
@@ -94,16 +108,21 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
     {
         ArgumentNullException.ThrowIfNull(change);
 
+        string? keptAs = null;
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var updated = change(await LoadUnderGateAsync(cancellationToken).ConfigureAwait(false));
+            AppSettings stored;
+            (stored, keptAs) = await LoadUnderGateAsync(cancellationToken).ConfigureAwait(false);
+            var updated = change(stored);
             await SaveUnderGateAsync(updated, cancellationToken).ConfigureAwait(false);
             return updated;
         }
         finally
         {
+            // Reported even when the change or its save failed: the reset came before either.
             _gate.Release();
+            ReportReset(keptAs);
         }
     }
 
@@ -126,7 +145,9 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
             : settings;
     }
 
-    private async Task<AppSettings> LoadUnderGateAsync(CancellationToken cancellationToken)
+    // KeptAs is where an unreadable document was kept when this load reset the settings, otherwise
+    // null. The caller reports it once the lock is released.
+    private async Task<(AppSettings Settings, string? KeptAs)> LoadUnderGateAsync(CancellationToken cancellationToken)
     {
         AppSettings? settings;
         try
@@ -135,28 +156,37 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
         }
         catch (FileNotFoundException)
         {
-            return NothingSaved();
+            return (NothingSaved(), null);
         }
         catch (DirectoryNotFoundException)
         {
-            return NothingSaved();
+            return (NothingSaved(), null);
         }
         catch (JsonException)
         {
             return await ResetUnderGateAsync().ConfigureAwait(false);
         }
 
-        return Upgrade(settings ?? new AppSettings());
+        return (Upgrade(settings ?? new AppSettings()), null);
+    }
+
+    private void ReportReset(string? keptAs)
+    {
+        if (keptAs is not null)
+        {
+            SettingsReset?.Invoke(this, keptAs);
+        }
     }
 
     // The defaults, unless this store reset an unreadable document and could not save the reset:
     // update checks then stay off for the rest of the run.
     private AppSettings NothingSaved() => _unreadableCopyPath is null ? new AppSettings() : ResetSettings;
 
-    private async Task<AppSettings> ResetUnderGateAsync()
+    private async Task<(AppSettings Settings, string? KeptAs)> ResetUnderGateAsync()
     {
         // Keep the user's file for inspection or recovery. A copy kept earlier is never replaced.
-        _unreadableCopyPath = KeepUnreadableDocument();
+        var keptAs = KeepUnreadableDocument();
+        _unreadableCopyPath = keptAs;
 
         // Saved at once, and not cancelled once the file has moved, so the next start also has update
         // checks off even if nothing else is saved before then.
@@ -174,7 +204,7 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
             // This run still uses the reset settings; see NothingSaved.
         }
 
-        return reset;
+        return (reset, keptAs);
     }
 
     private string KeepUnreadableDocument()

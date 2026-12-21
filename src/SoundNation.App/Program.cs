@@ -34,8 +34,8 @@ internal static class Program
         // The only store on the settings file, shared by the window and the updater. The settings are
         // read now because low-impact mode (software rendering) must be chosen before Avalonia starts.
         using var store = new JsonSettingsStore(paths.SettingsFilePath);
+        LogSettingsResets(store, paths.LogsDirectory);
         var settings = SettingsService.Load(store);
-        LogSettingsReset(store, paths.LogsDirectory);
 
         using var instance = new SingleInstance(appInfo.ProductName);
         if (!instance.IsFirstInstance)
@@ -81,15 +81,15 @@ internal static class Program
         return exitCode;
     }
 
-    // An unreadable settings file was kept aside and the settings were reset, with update checks off.
-    // The updater's log says why the checks are off; only the file name is written, not the user's path.
-    private static void LogSettingsReset(JsonSettingsStore store, string logsDirectory)
+    // Each time the settings file cannot be read, at this start or later in the run (the updater and
+    // the Settings page read it again), it is kept aside and the settings are reset, with update
+    // checks off. The updater's log says why the checks are off; only the file name is written, not
+    // the user's path. Connected before the first load, so a reset found at startup is logged too.
+    internal static void LogSettingsResets(JsonSettingsStore store, string logsDirectory)
     {
-        if (store.UnreadableCopyPath is { } copy)
-        {
-            new FileUpdateLog(Path.Combine(logsDirectory, Updater.LogFileName), TimeProvider.System).Failure(
-                $"The settings file could not be read, so the settings were reset and update checks are off. The unreadable file was kept as {Path.GetFileName(copy)}.");
-        }
+        var log = new FileUpdateLog(Path.Combine(logsDirectory, Updater.LogFileName), TimeProvider.System);
+        store.SettingsReset += (_, keptAs) => log.Failure(
+            $"The settings file could not be read, so the settings were reset and update checks are off. The unreadable file was kept as {Path.GetFileName(keptAs)}.");
     }
 
     // Used by the IDE previewer, which runs without the settings file.
