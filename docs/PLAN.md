@@ -1,0 +1,230 @@
+# SoundNation plan
+
+Status: **approved by the owner on 2026-12-20, including the mixer (section 5). Milestone M0 in progress.** Reviewed by Astra 6.3 (high) on 2026-12-20; its findings are folded in. Last updated 2026-12-20.
+
+Owner's steer (2026-12-20): where a simpler design is much easier to build and maintain, it wins over the last bit of performance. Performance targets cover the soundboard and its UI only; the voice changer's speed, memory and delay are that module's own design question in Stage 2.
+
+SoundNation is a free, open-source audio app for Windows: a soundboard and a sound mixer in one small program, with no account, no telemetry and no internet needed. The soundboard plays sounds into your microphone feed (so teammates hear them) and into your own headphones. The mixer balances game, chat and media, sets per-app volume, switches devices and cleans up the mic. Stage 2 adds the local voice changer from the Gaming-Voice-Changer project.
+
+## 1. What the research found
+
+Six research agents (Opus 5.5 xhigh) studied the installed Voicemod, competing soundboards, UI stacks (with measured prototypes), audio design, distribution and the voice changer project. The full reports are not in the repo; the facts that drive the plan are here.
+
+**Voicemod, the baseline to beat** (measured on this PC, minimized, idle):
+
+| | Voicemod V3 | SoundNation target (idle in tray) |
+|---|---|---|
+| Memory (private) | about 700 MB across 4 processes | under 150 MB in one process, excluding loaded sounds |
+| Threads | about 200 | under 80 |
+| CPU | about 3.5% of one core | under 0.5% of one core |
+| Disk | about 453 MB | under 150 MB installed |
+| GPU memory | GPU driver loaded | about 50 MB; none in low-impact mode |
+| Network | account, analytics, crash upload, a port open on all interfaces | one optional update check |
+
+Voicemod's UI is a web app inside an embedded Chromium, which is where most of that cost comes from. Its users' main complaints are the account and paywall, play limits, slowdowns, and its audio driver changing or breaking their devices.
+
+**Competitors.** Soundpad (paid) cannot play two sounds at once. Voicemod and Voice.ai need accounts. Open-source options are either abandoned (Soundux, EXP, JN Soundboard) or heavy (Onion Board, Python). The gap is a small, polished, trustworthy app that has every play mode, mic passthrough and an open sound-pack format.
+
+**UI stack prototypes** (a window with 60 icon buttons, built and measured here):
+
+| Stack | Start | Private memory | Threads | GPU memory | Download |
+|---|---|---|---|---|---|
+| Avalonia 12, compiled to native code, software rendering | 0.11–0.14 s | 30 MB | 9 | 0 | 15 MB, 4 files |
+| Avalonia 12, GPU rendering | 0.24–0.33 s | 103 MB | 63 | 45–51 MB | same |
+| WinUI 3 (Microsoft's native Windows 11 toolkit), native code | 0.21–0.28 s | 93 MB | 35 | 40 MB | 25 MB, 236 files |
+| WPF with Fluent theme | 0.6–1.0 s | 92–104 MB | 20 | 21–27 MB | 63 MB |
+| WebView2 (what Tauri uses) | 0.34–0.59 s | 166 MB, 7 processes | 188 | 28 MB | — |
+
+Most of a UI toolkit's memory is the GPU driver, not the toolkit. Avalonia can draw on the CPU instead, which costs nothing on the graphics card a game is using.
+
+## 2. Decisions and recommendations
+
+Each one is a recommendation until approved. The owner's decisions are recorded in section 10.
+
+| Topic | Recommendation | Why |
+|---|---|---|
+| Language and UI | **C# on .NET 10 with Avalonia 12 and FluentAvalonia** (Windows 11 style controls) | One language for the whole app, modern Fluent look, UI tests run without a desktop, builds with `dotnet` alone. It is also the easiest of the candidates to build and test, so the steer above does not change this choice. Runner-up: WinUI 3, the most authentic Windows 11 look, with more packaging pitfalls and no desktop-free UI tests. The core, audio and Windows layers are kept UI-independent so the UI can be swapped. |
+| Native compilation | Compile ahead of time to a native exe as long as it stays cheap. If a library we want doesn't support it, ship the normal .NET build instead | Native compilation gives a faster start and a smaller download, but restricts which libraries and coding patterns can be used. The normal build costs roughly 50 MB more download and a slower start, which is an acceptable trade. |
+| Rendering | GPU rendering by default (the toolkit's standard, best-tested path). A "low-impact mode" setting switches to drawing on the CPU. Drawing stops while the app is in the tray | The standard path allows smooth animation and puts no limits on the design. It costs about 70 MB more memory and about 50 MB of GPU memory, which is small beside a game. |
+| Audio engine | A mixer in C# on WASAPI (the Windows audio API) in shared mode, built from NAudio 3.4's ready-made parts (device players, mixer, resampler, decoders) with our own code only where NAudio has none (limiter, loudness, drift correction). **No native core** | One language, simple builds, the least code to write. .NET briefly pauses its threads during garbage collection, so the audio threads avoid allocating memory and the buffer is sized generously (about 40–50 ms, not noticeable for a soundboard). Milestone 0 checks this beside a real game; if it glitches, the fix is a larger buffer. |
+| Getting sound into the mic | Use an existing virtual audio cable. Detect VB-CABLE (already installed here) or any other loopback cable; if none, the setup wizard links to the official VB-CABLE download | Writing our own audio driver needs a paid certificate and Microsoft's hardware program, and a buggy driver can crash Windows. VB-CABLE is Microsoft-signed, free, and what Stage 2 already uses. It is not bundled (it is closed source). |
+| Windows default devices | Never changed without an explicit opt-in | Voicemod's most damaging complaint. The wizard tells you to pick "CABLE Output" as the mic in Discord or the game. |
+| Hotkeys | Raw Input: SoundNation watches keys and mouse buttons without taking them away from the game. Optional per-hotkey mode that reserves a combo through Windows, where the game allows it | Works with single keys, numpad and mouse buttons, and nothing is loaded into the game. Only keys bound to an action are acted on; no keystroke is ever logged. |
+| Updates | Velopack, reading GitHub Releases directly. Modes: Off / Notify / Automatic, asked at first run, Notify pre-selected. Also a portable zip with no updater | Per-user install without admin rights, small delta updates, no server. Velopack's default of restarting to apply an update at startup is turned off: updates apply when you quit. Never blocks offline use. |
+| Code signing | Ship early betas unsigned with checksums and GitHub build attestations, then apply to SignPath Foundation (free signing for open source). The signing step is built and tested in the pipeline from milestone 0 with a test certificate | SignPath requires an existing public release, a reputation review, two-factor login and manual approval per release, so acceptance is not guaranteed. Until signed, SmartScreen warns on first run, and PCs with Windows Smart App Control turned on can block the app outright. Contingency if SignPath declines: a paid certificate (Certum open-source, about €49 a year, or Azure Artifact Signing at about $10 a month where available). |
+| License | **GPL-3.0-or-later**, contributions under DCO sign-off | Anyone who distributes a modified version must publish its source under the same license, so a closed-source rebrand is not allowed. It does not stop someone selling or repackaging it with the source. OBS, Audacity and VLC use GPL. MIT is the alternative if you prefer maximum reuse. The name is covered separately by a short trademark policy. |
+| Privacy | No telemetry, no crash upload, no account. Logs stay on disk. The update check is the only network call and can be turned off | The "open source gold standard" you asked for, written into `PRIVACY.md`. |
+| User data | Settings, sounds and logs live outside the install folder | Updates and uninstall never delete your library. |
+| Supported Windows | Windows 11. Windows 10 22H2 is best effort | .NET 10 no longer lists Windows 10 22H2 as supported. |
+
+## 3. How it works
+
+```text
+Hotkey thread (Raw Input) ─┐
+UI (Avalonia) ─────────────┼─ commands ─► audio engine (real-time threads, 48 kHz)
+                           │
+  Microphone ─► voice bus ─┤   voice bus source is exactly one of: raw mic / voice changer (Stage 2) / none
+  Sounds ─────► sound bus ─┤
+                           ├─► "others" mix ─► limiter ─► virtual cable ─► Discord / game
+                           └─► "me" mix ─────► limiter ─► your headphones
+```
+
+- The engine is built as channels with sends: the mic, the sounds and later the changed voice are each a channel with its own level, sent to what you hear and to what others hear. The mixer (section 5) uses the same model.
+- Separate volumes for what you hear and what others hear, each with a level meter.
+- Sounds are decoded once at import, converted to 48 kHz, measured for loudness, and held in memory (about 1 MB per 5 seconds of stereo). The app warns on very long files; streaming them from disk is added later only if people need it.
+- A limiter on each output stops clipping when sounds overlap.
+- Each output runs on its own device clock. Audio that crosses from one device to another (mic to cable, mic to headphones, voice changer to cable) goes through a short bounded queue with drift correction, so two devices that run at slightly different speeds never build up delay or drop out.
+- Devices are remembered by ID and reopened automatically when a wireless headset powers off and on.
+- The engine counts audio glitches and shows the count in Settings, so problems are visible, not guessed.
+
+Repository layout:
+
+```text
+src/SoundNation.App               Avalonia UI: views and view models
+src/SoundNation.Core              no UI: library, boards, settings, pack format, hotkey mapping
+src/SoundNation.Audio             the audio engine: devices, mixer, decoders, loudness
+src/SoundNation.Platform.Windows  Raw Input hotkeys, tray, single instance, autostart, updater hooks
+tests/                            unit tests, headless UI tests, end-to-end tests on a real desktop
+docs/                             architecture, building, privacy, pack format, this plan
+.github/                          CI, release pipeline, issue and PR templates
+```
+
+## 4. Stage 1: the soundboard
+
+Each milestone ends with working software, passing tests and a short demo for you.
+
+**M0. Foundations and quick checks.** Repo scaffolding (solution, license, README, CI, contributor docs). Four short checks of things that would be expensive to discover late:
+
+1. UI: an Avalonia + FluentAvalonia window with tray icon and Windows 11 backdrop, published the way we will ship it. This also settles whether native compilation stays (one FluentAvalonia navigation feature is known not to survive it).
+2. Audio: a small NAudio prototype playing to the cable and headphones at once with mic passthrough, with buffer sizes set explicitly (NAudio's default is 200 ms, too long). Run for 30 minutes beside a real game and listen and count glitches. This settles the buffer size.
+3. Hotkeys: Raw Input firing while a fullscreen game has focus, including a game run as administrator, a high-polling-rate mouse, and fast repeated presses (no lost key releases).
+4. Updates: install, update and roll back through Velopack from a GitHub pre-release, with a test-signed build, and confirm an update never restarts the app by itself.
+
+**M1. Audio engine and library.** Import (WAV, MP3, OGG, Opus, FLAC, M4A/AAC), loudness measurement, sound cache, mixer with both outputs, per-sound volume, pause and resume, mic passthrough, limiter, device selection and hot-plug, drift correction between devices, glitch counters, settings storage with versioning and atomic writes, recovery when a sound file has moved or gone missing. The voice bus's external-source interface for Stage 2 is defined here (see section 6). Tested with automated loopback through VB-CABLE on this PC, including a multi-hour run across devices with different sample rates.
+
+**M2. The app window.** The window shell with the final navigation (Mixer, Soundboard, Microphone, Devices, Settings; pages that come later are hidden until built). Single instance (a second launch brings the first window forward); boards as tabs; a resizable tile grid with name, color, emoji or image per tile; drag-and-drop import of files and folders; instant search; favorites; drag to reorder; tile editor; "me" and "others" volume sliders with meters; now-playing bar; settings pages; light and dark following Windows; tray icon and close-to-tray; first-run setup wizard that finds the cable and proves the route with a test tone.
+
+**M3. Hotkeys and play behavior.** A hotkey per sound (keyboard, numpad, mouse side buttons), conflict warnings, global hotkey on/off. Play modes per sound: play/stop, play/pause, restart, overlap, loop, hold-to-play. Options: stop other sounds, mute mic while playing, play to me / others / both. A global "one sound at a time" switch. System hotkeys: stop all, mute mic, toggle hearing yourself. Preview a sound without sending it to the mic.
+
+**M4. Staples.** Auto-update with the three modes; start with Windows and start minimized; trim and fade editor with waveform; export and import a board as one pack file (open, documented format; sounds and images only, never voice models); automatic settings backups; local logs and a "copy diagnostics" button; keyboard navigation and screen-reader labels; text ready for translation.
+
+**M5. First public beta (0.1).** Release pipeline: tag, build on GitHub, checksums, attestations, draft release that a person publishes. README with screenshots, privacy statement, build instructions, third-party notices. A small starter pack of public-domain (CC0) sounds. A short performance report measured on this PC against the targets in section 1, in three states: idle in tray, mic passthrough running, sounds playing.
+
+**After 0.1, toward 1.0** (ordered by value): importers for Soundpad, Resanance and Soundux boards; compact mode and an always-on-top overlay; showing which apps are listening to the cable; a local control API (off by default, this PC only) for Stream Deck and scripts; record a new sound from the mic; offline text-to-speech; MIDI triggers; winget package; signed builds.
+
+**Not in the soundboard milestones:** our own audio driver (an open question for the mixer, see section 5); pressing a game's push-to-talk key automatically (some anti-cheat systems flag simulated key presses; revisit in Stage 3 with warnings); downloading sounds from websites; any online sound library.
+
+## 5. The mixer
+
+Added on 2026-12-20 at the owner's request: SoundNation should be the one audio app you need, with a virtual sound mixer like SteelSeries Sonar. Reviewed by Astra 6.3 (high); its corrections are folded in. **Decided by the owner: build level 1, test level 2 on this PC, then choose between levels 1, 2 and 3 with the measurements.**
+
+### What Sonar is
+
+Four more research agents studied the Sonar installed here, tested Windows' audio interfaces with prototypes on this PC, and surveyed the alternatives.
+
+- Sonar is two Microsoft-certified pieces: a kernel driver that creates the Game, Chat, Media, Aux, Microphone and Stream devices, and an effects plug-in that Windows loads into its own audio service. The plug-in applies the EQ and, as far as its files show, passes each channel on to your headset (inferred, not observed running).
+- It assigns apps to channels through an undocumented Windows interface, the same one behind Settings > Sound > Volume mixer. Sonar's own notes list Discord and Teams as unreliable with it.
+- SteelSeries GG on this PC, with Sonar switched off: 12 processes, 688 MB of memory, a 1.26 GB install, and usage analytics. Sonar has never been set up here, so its own delay and CPU use could not be measured.
+
+### Three levels
+
+| Level | What you get | How | Cost and risk |
+|---|---|---|---|
+| **1. App mixer** | Channels (Game, Chat, Media, Other) as groups of apps, each with a fader, mute and live meter. Drag an app from one channel to another. A Game/Chat balance slider. Per-app volume. Mute everything. Send an app to a different device. Headset/speakers hotkey with a fallback order. Mic chain: gain, noise gate, compressor, EQ, noise suppression. Profiles per game. | Windows' documented per-app volume interfaces, plus two undocumented interfaces for per-app device and default device that EarTrumpet, SoundSwitch and Sonar itself have used for years | Lowest. No added delay, because apps keep playing straight to your devices. What it cannot do: EQ on game audio, or a full separate mix of app audio for a stream. Limits set by Windows: all tabs of a browser are one app; apps are grouped by best guess (some games use several processes); Discord and Teams often need their device picked inside the app; Windows' own "reduce other sounds during calls" setting changes the balance independently. |
+| **2. Virtual channels** | Everything in level 1, plus real "SoundNation Game / Chat / Media" devices you can pick in any app, EQ and effects per channel, and a separate mix for a stream or recording | Virtual playback devices from a driver that is already Microsoft-signed. FxSound's driver is open source (FxSound's code under AGPL-3.0, the Microsoft sample code it builds on under a Microsoft licence), signed for x64 and ARM64, and playback-only. Another open-source project reports installing two independent copies and renaming them, and FxSound's owner approved that project's redistribution. SoundNation captures each device and plays it to your headphones. A stream or recording output still needs a cable (VB-CABLE). | Anything routed through a channel is delayed by tens of milliseconds. It is not yet measured for this driver: the other project reports about 35 ms; our own test of a different capture method here gave 56–83 ms. Channels are stereo, so discrete surround and Dolby Atmos-style object audio are lost. Apps on a channel go silent if SoundNation is not running, so a separate watchdog has to restore them. Installing the driver needs admin rights. Device names keep an "(FxSound Audio Enhancer)" suffix, and renaming is something Microsoft documents as not available to ordinary apps, so treat names as experimental. We depend on someone else's driver; it has a known open defect in its readiness for Windows' memory-integrity protection (it does load with that protection on), and Microsoft has not yet said how drivers signed this way are treated after 2027. Before bundling: FxSound's confirmation for this project, and a legal check that its two licences can be redistributed together. |
+| **3. Our own driver** | Everything in level 2 with our own device names, our own virtual mic (VB-CABLE no longer needed) and full control. An effects plug-in of our own, as Sonar has, might cut the delay; that is unproven, and the plug-in is a separate decision from the driver. | A kernel driver and effects plug-in that we write and Microsoft certifies | Microsoft's hardware program requires a verified organization and an extended-validation certificate (about $360 a year and up). From the second half of 2027 new production drivers must pass Microsoft's lab test suite. Optimistic estimate: 4–8 months and $2–5k in the first year, not counting the work itself or re-certifying each later release. A driver bug can crash Windows. It needs a maintainer with kernel-driver experience. This is a project of its own size. |
+
+One approach is ruled out by test, not by preference: capturing each app's audio without any virtual device. Windows returns silence for voice-chat streams (0 of 13 test beeps came through) and captures apps after their volume is applied, so it cannot work as a mixer. It does work for building a stream mix from apps that play normally.
+
+**Recommendation:** build level 1 as a core part of the product. Early on, with your OK, test level 2 on this PC: first with VB-CABLE as a spare channel, then with the FxSound driver, measuring real delay and behavior with several channels, under game load, across sleep, unplugging and a forced crash. Then choose between stopping at level 1, shipping level 2 as an option, or going to level 3, with numbers in hand. Level 3 is open; whether it is worth its cost is your call, and it needs an organization Microsoft can verify.
+
+### One model for the whole app
+
+Everything is a channel with a fader, a mute and a meter:
+
+- **App channels** (Game, Chat, Media, Other) hold apps.
+- **Engine channels** are the microphone, the sounds and, in Stage 2, the changed voice. Each has two sends: what you hear and what others hear.
+
+Navigation: Mixer (home), Soundboard, Microphone, Devices, Settings. A tray flyout gives the output device, the Game/Chat balance, the channels and mic mute without opening the window.
+
+### Rules for a central audio app
+
+- **Never leave the PC silent.** Every change SoundNation makes to Windows' own audio state (an app's volume, an app's device, the default device, a mute) is written to a journal first. It is put back on quit, on the next start after a crash, and on uninstall, and only where the value is still the one SoundNation wrote, so your own later changes are kept. A "Restore Windows audio" button does it on demand, and a "What SoundNation changed" view shows the journal. A muted microphone is never unmuted automatically. Each of these recovery paths is tested by killing the app, not assumed.
+- **A watchdog before any routing to a virtual device.** For level 2, a small separate process watches the app; if the app dies it restarts the audio engine or moves the affected apps back to a real device. Apps that pinned a device themselves may need reopening, and the app says so.
+- **Opt-in for anything that moves audio.** Default-device switching and per-app routing happen only when you ask.
+- **Coexist.** Sonar, Voicemod, Wave Link and similar apps are detected. SoundNation shows what they manage and does not fight them.
+- **Stay cheap.** Meters are read only while a window is showing them (20 meters at 20 times a second cost about 0.6% of one core).
+
+### Milestones
+
+These run after the first soundboard beta (M5) and before the voice changer.
+
+**M6. App mixer.** The Mixer page; channels with automatic sorting of known apps (Discord to Chat, browsers and players to Media, the fullscreen game to Game); faders, mutes and meters; the Game/Chat balance slider; mute everything; hotkeys for channel volume, balance and mic mute, with an on-screen indicator; the tray flyout; the change journal and "Restore Windows audio".
+
+**M7. Devices.** Hotkey to switch output device; fallback order when a headset disconnects; send an app to a device by dragging it; your own nicknames for devices; detection of other audio apps.
+
+**M8. Microphone.** Gain, noise gate, compressor, EQ and limiter; noise suppression with RNNoise (open source); hear myself; presets.
+
+**M9. Profiles.** Channel layout, levels, devices, mic preset and sound board saved per game and switched when the game comes to the front.
+
+**M10. Virtual channels (only if level 2 or 3 is chosen).** Driver install helper, channel devices with EQ, a stream mix output, the watchdog.
+
+Not planned: RGB or hardware settings, surround virtualization, hosting third-party audio plug-ins, cloud features, anything that injects code into other apps.
+
+## 6. Stage 2: the voice changer
+
+The Gaming-Voice-Changer project is the RVC engine (a 7.8 GB download, about 15 GB unpacked, MIT licensed) plus about 1,200 lines of your own Python that patch its window. The plan:
+
+- **A slim helper process.** A small Python program built from the project's existing headless renderer (`tools/rt_render.py`) runs the conversion with no window. SoundNation starts it, sends microphone audio through shared memory and gets converted audio back. SoundNation stays the only mixer, so sounds and voice go through one limiter and the voice is never doubled.
+- **A strict contract between the two.** Every block of audio carries a version, a timestamp and a session number. SoundNation keeps a short bounded buffer, drops blocks that arrive too late, silences the voice the moment the helper stalls, and resets the helper's internal audio history on mute or voice switch so old speech can't leak out afterwards. This interface is defined in Stage 1 (M1).
+- **No second route to the cable.** The helper never opens the audio devices itself, because that would bypass the shared limiter and the mute. If shared memory proves unreliable, only the transport changes (a named pipe), not the design.
+- **Carried over from your project:** presets (same file format, importable as they are), the locked reference preset, converted voice / raw mic toggle, cable mute with its no-leak behavior, cue sounds, device and sample-rate checks, the CUDA Graph switch. The 84 existing tests become test cases for the new code.
+- **Installed on demand.** The engine is downloaded only when you turn the voice changer on, from the official source, with size and SHA256 checks and its license shown first. The updater never touches it. The helper runs only while the voice changer is on.
+- **If the engine crashes:** silence on the voice bus plus an alert by default, so a real voice is never leaked by surprise. Sounds keep working. Falling back to the raw mic is an opt-in.
+- **Never in the public repo or installer:** the engine, any voice model, your `ex02` and `ears-*` voices (their training data is non-commercial only), your recordings. Users add their own model files; an optional catalog offers only freely licensed voices, with the license shown before download.
+- **Voice model files are treated as untrusted.** The index file format the engine loads can run code if a file is malicious. Catalog voices are checked against pinned SHA256 values; a model you import yourself needs an explicit confirmation of where it came from; models are never accepted inside sound packs; the helper runs with reduced privileges and only SoundNation can talk to it.
+
+Stage 1 is built so this slots in: the voice bus with a swappable source and the shared hotkey manager come from M1 and M3. The engine downloader and helper supervision are built in Stage 2.
+
+## 7. Stage 3: playtest and polish
+
+- Real sessions in Overwatch and Discord: hotkeys in fullscreen, what teammates actually hear, latency, behavior when the headset disconnects, sleep and resume.
+- An 8-hour soak test and a performance run beside a game, measured against the budget.
+- Anti-cheat check on the games you play, documented in an FAQ.
+- A design pass on every screen (spacing, motion, empty states, error messages), accessibility check with Microsoft's Accessibility Insights, and a bug hunt by independent reviewer agents.
+- Release 1.0: signed if SignPath has accepted the project, winget submission.
+
+## 8. How the work is run
+
+- **Opus 5.5 xhigh agents** do the implementation, one bounded task each, with tests. Independent agents review each piece and try to break it before it merges.
+- **Astra 6.3 (high)** reviews this plan, reviews the design at each milestone, and produces images: the app icon, and mockups of the main window before M2 starts so you can pick a look.
+- I coordinate, make the architecture calls, check results myself and report at each milestone with what was verified and what was not.
+- Work happens on a branch per milestone with a pull request into `main`; CI must pass.
+
+## 9. Risks
+
+| Risk | What we do about it |
+|---|---|
+| Audio glitches from .NET memory management on a loaded PC | Checked in M0 beside a real game; audio threads avoid allocating; a generous buffer; glitch counters in Settings. A native audio core is possible later behind the same interface, but is not planned |
+| Avalonia looks less native than WinUI | Mockups and an M0 prototype for you to judge before the UI is built; the UI layer is swappable |
+| Hotkeys don't reach games that run as administrator | Detect it and tell the user. Running SoundNation as administrator is not recommended (it breaks drag-and-drop and widens risk) |
+| VB-CABLE is outside our control, and already-used cables carry other audio | Support any loopback cable; the wizard tests the route with a tone and asks you to confirm it |
+| Unsigned betas trigger SmartScreen, and Smart App Control can block them | Checksums, attestations, clear README; SignPath application after the first releases; paid certificate as contingency |
+| Stage 2 shared-memory timing or the 7.8 GB engine differing per GPU family | Named-pipe transport as the alternative; one pinned download per GPU variant |
+| A malicious voice model file | Integrity checks, provenance confirmation, restricted helper process, models kept out of sound packs |
+| The mixer leaves audio wrong after a crash (an app stuck quiet or on the wrong device) | The change journal, restore on next start, the "Restore Windows audio" button |
+| Windows changes the undocumented per-app device interface (it has changed twice before) | The feature turns itself off when the interface is not the known one, and links to Windows' own setting instead |
+| Being blamed for every audio problem on the PC | The "What SoundNation changed" view, glitch counters, copy-diagnostics |
+| A newer open-source rival (Onion Board) moves fast | Compete on footprint, polish and trust, not feature count |
+
+## 10. Decisions made by the owner (2026-12-20)
+
+1. **UI stack:** Avalonia 12 with FluentAvalonia.
+2. **License:** GPL-3.0-or-later, contributions under DCO sign-off.
+3. **Virtual mic:** using VB-CABLE or another existing loopback cable is fine. A driver of our own is not ruled out; it is judged on its merits.
+4. **Git:** work is committed and pushed as it goes, on a branch and pull request per milestone, merged when CI and reviews pass.
+5. **Scope:** the Stage 1 list in section 4 stands as written.
+
+6. **Mixer:** level 1 is built as a core part of the app. Level 2 is tested on this PC, and the choice between levels 1, 2 and 3 is made with those measurements.
+7. **Order:** soundboard beta, then the mixer, then the voice changer.
+8. **Level 3:** IssaNation is incorporated, so it could hold the certificate. The owner will come back to this later, if the app proves worth it.
