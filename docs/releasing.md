@@ -15,12 +15,14 @@ SoundNation is installed and updated with [Velopack](https://velopack.io). Updat
    git push origin v0.2.0
    ```
 
-4. The [Release workflow](../.github/workflows/release.yml) runs on the tag. It:
+4. The [Release workflow](../.github/workflows/release.yml) runs on the tag, in two jobs. The **build** job runs the repository's code, and the third-party code its build and tests use, so it can only read the repository. It:
    - checks that the tag is `v<major>.<minor>.<patch>[-<suffix>]`
    - restores in locked mode and runs the tests (hardware tests excluded)
    - downloads the previous release with `vpk download github`, so that a delta package can be made from it: the latest stable release for a stable build, the latest pre-release for a beta
-   - runs `build\pack.ps1`, which signs the files if signing is set up (see [Code signing](#code-signing))
-   - writes `SHA256SUMS.txt`
+   - runs `build\pack.ps1`, which signs the files if signing is set up (see [Code signing](#code-signing)); the signing secret is in the environment of this step only
+   - writes `SHA256SUMS.txt` and keeps all the files as a workflow artifact
+
+   The **publish** job holds the permissions to write releases and to sign attestations. It checks out nothing and runs no repository code. It:
    - creates a build provenance attestation for every file
    - creates a **draft** GitHub release with all the files, marked as a pre-release when the tag has a suffix
 5. Open the draft on GitHub. Check the files and edit the notes.
@@ -106,17 +108,19 @@ There are two ways to pass signing to the script:
 - `-SignParams`: parameters for `signtool.exe sign`, for example `/fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f C:\path\cert.pfx /p <password>`.
 - `-SignTemplate`: a complete signing command with `{{file}}` where the path of the file to sign goes. `vpk` runs it once for each file, through `cmd.exe`.
 
-In the Release workflow, signing is turned on by setting the repository variable `SOUNDNATION_SIGN_TEMPLATE` (Settings, Secrets and variables, Actions, Variables). The workflow passes it to the script as `-SignTemplate`. If the command needs a secret, store it as the repository secret `SOUNDNATION_SIGN_SECRET` and write `%SOUNDNATION_SIGN_SECRET%` in the template. `cmd.exe` fills it in at run time, so the secret is never part of the variable. When the variable is set, the workflow also fails if an `.exe` file in the release is not validly signed.
+In the Release workflow, signing is turned on by setting the repository variable `SOUNDNATION_SIGN_TEMPLATE` (Settings, Secrets and variables, Actions, Variables). The workflow passes it to the script as `-SignTemplate`. If the command needs a secret, store it as the repository secret `SOUNDNATION_SIGN_SECRET` and write `%SOUNDNATION_SIGN_SECRET%` in the template. `cmd.exe` fills it in at run time, so the secret is never part of the variable. The secret is in the environment of the "Build the release files" step only. When the variable is set, the workflow also fails if an `.exe` file in the release is not validly signed.
 
-Any set-up a signing service needs before signing, such as signing in or installing its tool, goes in extra workflow steps before "Build the release files", with the condition `if: ${{ vars.SOUNDNATION_SIGN_TEMPLATE != '' }}`.
+Any set-up a signing service needs before signing, such as signing in or installing its tool, goes in extra steps of the build job before "Build the release files", with the condition `if: ${{ vars.SOUNDNATION_SIGN_TEMPLATE != '' }}`. Signing happens while the files are packed, so it has to happen in the build job, which also runs third-party build and test code.
 
 Neither of the services below has been set up or tested yet. Check their current documentation before you use these outlines.
 
-- **Azure Artifact Signing** (formerly Trusted Signing). Add a step that signs in to Azure with OpenID Connect (`azure/login`; the job already has `id-token: write`), and a step that installs the `Microsoft.ArtifactSigning.Client` NuGet package and writes a `metadata.json` with the endpoint, account name and certificate profile name. Then set the template to the Windows SDK's signtool with the signing library:
+- **Azure Artifact Signing** (formerly Trusted Signing). Add a step that signs in to Azure with OpenID Connect (`azure/login`), and a step that installs the `Microsoft.ArtifactSigning.Client` NuGet package and writes a `metadata.json` with the endpoint, account name and certificate profile name. Then set the template to the Windows SDK's signtool with the signing library:
 
   ```text
   "C:\Program Files (x86)\Windows Kits\10\bin\<version>\x64\signtool.exe" sign /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 /dlib "<path>\bin\x64\Azure.CodeSigning.Dlib.dll" /dmdf "<path>\metadata.json" {{file}}
   ```
+
+  Signing in through OpenID Connect needs `id-token: write` in the build job, which it does not have now: the build job runs third-party build and test code, so whether to give it that permission is a later decision, to be made when signing is set up.
 
   `vpk` also has an `--azureTrustedSignFile` option, but the `vpk` version used here does not include the signing library, so use the template.
 - **SignPath** (free for open-source projects through the SignPath Foundation). Velopack must sign the program files before it packs them, so SignPath has to sign single files during the build. One way is SignPath's PowerShell module in the template, with the API token in `SOUNDNATION_SIGN_SECRET`. Check with SignPath which flows its open-source program allows; it may require submitting whole build artifacts instead.

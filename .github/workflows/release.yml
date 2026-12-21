@@ -3,6 +3,10 @@ name: Release
 # Builds a release from a version tag (v1.2.3, or v1.2.3-beta.1 for a pre-release) and attaches it
 # to a DRAFT GitHub release. Nothing reaches users until a maintainer publishes the draft: the
 # updater only reads published releases. See docs/releasing.md.
+#
+# Two jobs. "build" runs the repository's code and its third-party build and test code, so it can
+# only read the repository. "publish" holds the write permissions and runs no repository code: it
+# checks out nothing and only attests and uploads the files "build" made.
 on:
   push:
     tags: ['v*']
@@ -18,31 +22,23 @@ env:
   DOTNET_NOLOGO: "true"
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  AVALONIA_TELEMETRY_OPTOUT: "1"
 
 defaults:
   run:
     shell: pwsh
 
 jobs:
-  release:
-    name: Build and draft the release
+  build:
+    name: Build the release files
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:
-      contents: write      # create the draft release and upload its files
-      id-token: write      # sign the build provenance attestation (Sigstore, keyless)
-      attestations: write  # store the attestation
+      contents: read       # check out, and read earlier releases for the delta package
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up .NET (version from global.json)
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-
       - name: Read the version from the tag
         id: version
         env:
@@ -56,6 +52,16 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
           Write-Host "Version $version, pre-release: $prerelease"
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET (version from global.json)
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
 
       # The same gate as CI: a release is never built from code whose tests fail.
       - name: Restore (must match the committed lock files)
@@ -103,6 +109,7 @@ jobs:
           }
           Write-Host 'The release files will be signed.'
 
+      # The signing secret is in the environment of this step only.
       - name: Build the release files
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -139,12 +146,6 @@ jobs:
           [IO.File]::WriteAllText((Join-Path $assets 'SHA256SUMS.txt'), (($lines -join "`n") + "`n"))
           Get-Content (Join-Path $assets 'SHA256SUMS.txt')
 
-      # SLSA build provenance for every release file, checked with 'gh attestation verify'.
-      - name: Attest build provenance
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: artifacts/release/assets/*
-
       - name: Upload the release files as a workflow artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -153,14 +154,36 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  publish:
+    name: Attest and draft the release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write      # create the draft release and upload its files
+      id-token: write      # sign the build provenance attestation (Sigstore, keyless)
+      attestations: write  # store the attestation
+    steps:
+      - name: Download the release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ needs.build.outputs.version }}
+          path: assets
+
+      # SLSA build provenance for every release file, checked with 'gh attestation verify'.
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: assets/*
+
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          VERSION: ${{ steps.version.outputs.version }}
-          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
         run: |
-          $files = @(Get-ChildItem artifacts/release/assets -File | ForEach-Object FullName)
+          $files = @(Get-ChildItem assets -File | ForEach-Object FullName)
           $ghArgs = @(
             'release', 'create', $env:TAG,
             '--repo', $env:GITHUB_REPOSITORY,
