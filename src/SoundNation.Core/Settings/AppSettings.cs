@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SoundNation.Core.Updates;
 
 namespace SoundNation.Core.Settings;
 
@@ -25,6 +26,11 @@ public sealed record AppSettings
     /// nothing on the graphics card a game is using.
     /// </summary>
     public bool LowImpactMode { get; init; }
+
+    /// <summary>
+    /// Gets the update choices: the mode, the channel and when the last check ran.
+    /// </summary>
+    public UpdateSettings Updates { get; init; } = new();
 
     /// <summary>
     /// Gets the keys this build does not know, kept so that saving does not delete settings
