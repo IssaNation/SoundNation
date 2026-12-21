@@ -36,4 +36,13 @@
     </KnownILLinkPack>
   </ItemGroup>
 
+  <!--
+    No build telemetry. Avalonia.BuildServices, which comes with the Avalonia package, defines a target
+    named AvaloniaStats that runs before CoreCompile in every build of an Avalonia project and sends a
+    record about the project and the machine to Avalonia. This file is imported after the package
+    targets, so this empty target replaces that one in every build, whether or not the opt-out variable
+    AVALONIA_TELEMETRY_OPTOUT is set. CI sets the variable too.
+  -->
+  <Target Name="AvaloniaStats" />
+
 </Project>

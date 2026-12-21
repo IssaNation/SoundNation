@@ -17,6 +17,8 @@ env:
   DOTNET_NOLOGO: "true"
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  # No Avalonia build telemetry. Directory.Build.targets also turns it off for every build.
+  AVALONIA_TELEMETRY_OPTOUT: "1"
 
 jobs:
   build:

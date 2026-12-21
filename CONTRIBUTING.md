@@ -16,6 +16,8 @@ dotnet test SoundNation.slnx
 dotnet run --project src\SoundNation.App
 ```
 
+No build sends Avalonia's build telemetry: `Directory.Build.targets` turns it off, so you do not need to set `AVALONIA_TELEMETRY_OPTOUT` yourself. The .NET SDK's own usage data is a separate setting, explained in [docs/building.md](docs/building.md).
+
 [docs/building.md](docs/building.md) has the full prerequisites, the native publish command and troubleshooting. [docs/architecture.md](docs/architecture.md) explains how the projects fit together and the rules for audio code.
 
 ## How to send a change

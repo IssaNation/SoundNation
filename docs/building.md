@@ -15,6 +15,8 @@ A normal Debug build does not need the C++ build tools. You only need them to pu
 
 The .NET SDK itself sends usage data to Microsoft by default. That is the SDK's behavior, not SoundNation's. To turn it off, set the environment variable `DOTNET_CLI_TELEMETRY_OPTOUT` to `1`.
 
+Avalonia's build tools would also send a record about each build and the PC to Avalonia, unless the environment variable `AVALONIA_TELEMETRY_OPTOUT` is `1`. No build of SoundNation sends it, and you do not need to set anything: `Directory.Build.targets` replaces the build step that sends it with an empty one, and CI sets the variable as well.
+
 ## Get the code
 
 ```powershell
