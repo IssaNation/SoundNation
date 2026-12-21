@@ -51,7 +51,7 @@ To build the same files on your own PC:
 .\build\pack.ps1 -Version 0.2.0
 ```
 
-The files are written to `artifacts\release\assets`. The script needs what a Native AOT publish needs (see [building.md](building.md#native-publish)). It restores `vpk`, Velopack's packaging tool, from `.config\dotnet-tools.json`. `vpk` must stay at the same version as the `Velopack` package in `Directory.Packages.props`; update both together.
+The files are written to `artifacts\release\assets`. `-OutputDir` chooses another output folder instead of `artifacts\release`; a relative path is taken from the current PowerShell folder. The script empties the `publish`, `assets` and `work` folders inside the output folder, so it refuses a drive root or your user profile folder. The script needs what a Native AOT publish needs (see [building.md](building.md#native-publish)). It restores `vpk`, Velopack's packaging tool, from `.config\dotnet-tools.json`. `vpk` must stay at the same version as the `Velopack` package in `Directory.Packages.props`; update both together.
 
 For a delta package, put the previous release's full `.nupkg` and its `releases.win.json` in `artifacts\release\feed` first, or run `dotnet vpk download github --repoUrl https://github.com/IssaNation/SoundNation -o artifacts\release\feed`.
 

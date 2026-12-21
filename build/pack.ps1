@@ -30,7 +30,9 @@ with the version: both channels share one Velopack feed, and the GitHub pre-rele
 release workflow from the tag) is what keeps beta releases away from stable users.
 
 .PARAMETER OutputDir
-The output folder. Default: artifacts\release in the repository.
+The output folder. Default: artifacts\release in the repository. A relative path is relative to the
+current PowerShell location. The script empties the publish, assets and work folders in it, so a drive
+root or the user profile folder is refused.
 
 .PARAMETER PackageId
 The Velopack package id, which is also the install folder name under %LOCALAPPDATA%. Default:
@@ -133,7 +135,15 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 if (-not $OutputDir) {
     $OutputDir = Join-Path $RepoRoot 'artifacts\release'
 }
-$OutputDir = [IO.Path]::GetFullPath($OutputDir)
+# A relative path is relative to the PowerShell location. [IO.Path]::GetFullPath alone would use the
+# process's folder, which Set-Location does not change.
+$OutputDir = [IO.Path]::GetFullPath($PSCmdlet.GetUnresolvedProviderPathFromPSPath($OutputDir))
+# The script empties folders named publish, assets and work inside the output folder.
+$outputFolder = $OutputDir.TrimEnd('\', '/')
+$userProfile = [Environment]::GetFolderPath('UserProfile').TrimEnd('\', '/')
+if ($outputFolder -eq ([IO.Path]::GetPathRoot($OutputDir)).TrimEnd('\', '/') -or ($userProfile -and $outputFolder -eq $userProfile)) {
+    throw "The output folder '$OutputDir' is a drive root or your user profile folder. Choose a folder of its own, such as artifacts\release."
+}
 $PublishDir = Join-Path $OutputDir 'publish'
 $FeedDir = Join-Path $OutputDir 'feed'
 $AssetsDir = Join-Path $OutputDir 'assets'
