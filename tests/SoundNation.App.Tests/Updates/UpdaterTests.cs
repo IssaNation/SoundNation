@@ -30,12 +30,20 @@ public sealed class UpdaterTests : IDisposable
         Assert.Equal(canUpdate, new UpdaterLaunch(layout, StartedByUpdater: false).CanUpdate);
     }
 
-    [Fact]
-    public void APortableCopyWithoutAnUpdaterOnlyLogsThatItHasNone()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APortableCopyWithoutAnUpdaterOnlyLogsThatItHasNone(bool otherUpdateExeOneFolderUp)
     {
-        // The portable zip: a 'portable' marker beside the program, no Update.exe.
+        // The portable zip: a 'portable' marker beside the program, no Velopack manifest. It may be
+        // unpacked in a folder that holds some other program's Update.exe.
         var program = Directory.CreateDirectory(_directory.Combine("SoundNation")).FullName;
         File.WriteAllText(Path.Combine(program, AppPaths.PortableMarkerFileName), string.Empty);
+        if (otherUpdateExeOneFolderUp)
+        {
+            File.WriteAllText(_directory.Combine(AppPaths.UpdaterFileName), "another program's updater");
+        }
+
         var paths = new AppPaths(program, _directory.Combine("Roaming"), _directory.Combine("Local"), "SoundNation", File.Exists);
         using var settings = new JsonSettingsStore(paths.SettingsFilePath);
         var launch = new UpdaterLaunch(paths.Layout, StartedByUpdater: false);

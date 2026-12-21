@@ -133,6 +133,8 @@ The installer puts the program in `%LOCALAPPDATA%\IssaNation.SoundNation`. **Uni
 
 A file named `portable` beside `SoundNation.exe` turns on portable mode, which has no updater. Inside an install it is ignored, because the next update would delete data kept in the program folder.
 
+A copy counts as installed only when Velopack's `Update.exe` is one folder up and Velopack's manifest `sq.version` is beside `SoundNation.exe`, which is also how Velopack itself recognises an install. The script removes `sq.version` from the portable zip, so a portable copy unpacked next to some other program's `Update.exe` stays portable.
+
 Uninstalling removes the install folder, the Start menu shortcut, the uninstall entry in Windows, and Velopack's temporary folder. It keeps the settings, the library and the logs. To remove everything, delete `%APPDATA%\SoundNation` and `%LOCALAPPDATA%\SoundNation` after uninstalling. Velopack also keeps its own log, `%LOCALAPPDATA%\velopack\velopack_IssaNation.SoundNation.log`, which the uninstaller does not delete.
 
 ## Test an update without GitHub

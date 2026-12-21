@@ -13,6 +13,13 @@ public sealed class AppPathsTests
     private static readonly string InstalledProgram = Path.Combine(InstallRoot, "current");
     private static readonly string BuildFolder = Path.Combine(Root, "repo", "bin", "Release");
 
+    // What Velopack's installer leaves on disk: Update.exe in the install folder, its manifest in 'current'.
+    private static readonly string[] InstallFiles =
+    [
+        Path.Combine(InstallRoot, AppPaths.UpdaterFileName),
+        Path.Combine(InstalledProgram, AppPaths.InstallManifestFileName),
+    ];
+
     [Fact]
     public void ABuildFolderKeepsDataInTheProfileFolders()
     {
@@ -29,7 +36,7 @@ public sealed class AppPathsTests
     [Fact]
     public void AnInstalledCopyKeepsDataInTheProfileFolders()
     {
-        var paths = Create(InstalledProgram, Path.Combine(InstallRoot, "Update.exe"));
+        var paths = Create(InstalledProgram, InstallFiles);
 
         Assert.Equal(AppLayout.Installed, paths.Layout);
         Assert.False(paths.IsPortable);
@@ -42,7 +49,7 @@ public sealed class AppPathsTests
     public void NoDataFolderOfAnInstalledCopyIsInsideTheInstallFolder()
     {
         // The uninstaller deletes the whole install folder, and updates replace 'current'.
-        var paths = Create(InstalledProgram, Path.Combine(InstallRoot, "Update.exe"));
+        var paths = Create(InstalledProgram, InstallFiles);
 
         var installFolder = InstallRoot + Path.DirectorySeparatorChar;
         Assert.All(
@@ -54,10 +61,7 @@ public sealed class AppPathsTests
     public void APortableMarkerInsideAnInstallIsIgnored()
     {
         // Data kept in 'current' would be deleted by the next update.
-        var paths = Create(
-            InstalledProgram,
-            Path.Combine(InstallRoot, "Update.exe"),
-            Path.Combine(InstalledProgram, AppPaths.PortableMarkerFileName));
+        var paths = Create(InstalledProgram, [.. InstallFiles, Path.Combine(InstalledProgram, AppPaths.PortableMarkerFileName)]);
 
         Assert.Equal(AppLayout.Installed, paths.Layout);
         Assert.Equal(Path.Combine(Roaming, "SoundNation"), paths.SettingsDirectory);
@@ -82,7 +86,7 @@ public sealed class AppPathsTests
     public void ATrailingSeparatorOnTheProgramFolderMakesNoDifference()
     {
         // AppContext.BaseDirectory ends with a separator.
-        var paths = Create(InstalledProgram + Path.DirectorySeparatorChar, Path.Combine(InstallRoot, "Update.exe"));
+        var paths = Create(InstalledProgram + Path.DirectorySeparatorChar, InstallFiles);
 
         Assert.Equal(AppLayout.Installed, paths.Layout);
     }
@@ -116,6 +120,39 @@ public sealed class AppPathsTests
     }
 
     [Fact]
+    public void APortableCopyWithAnUnrelatedUpdateExeOneFolderUpStaysPortable()
+    {
+        // The portable zip unpacked in Downloads, where some other program's Update.exe already is.
+        var downloads = Path.Combine(Root, "Downloads");
+        var unzipped = Path.Combine(downloads, "SoundNation-0.2.0-portable");
+        var paths = Create(
+            unzipped,
+            Path.Combine(downloads, AppPaths.UpdaterFileName),
+            Path.Combine(unzipped, AppPaths.PortableMarkerFileName));
+
+        Assert.Equal(AppLayout.Portable, paths.Layout);
+        Assert.Equal(Path.Combine(unzipped, AppPaths.PortableDataFolderName), paths.SettingsDirectory);
+        Assert.Equal(Path.Combine(unzipped, AppPaths.PortableDataFolderName, "Logs"), paths.LogsDirectory);
+    }
+
+    [Fact]
+    public void AnUpdateExeOneFolderUpWithoutVelopacksManifestIsNotAnInstall()
+    {
+        var folder = Path.Combine(Root, "Tools", "SoundNation");
+        var paths = Create(folder, Path.Combine(Root, "Tools", AppPaths.UpdaterFileName));
+
+        Assert.Equal(AppLayout.Unpackaged, paths.Layout);
+    }
+
+    [Fact]
+    public void VelopacksManifestWithoutUpdateExeOneFolderUpIsNotAnInstall()
+    {
+        var paths = Create(InstalledProgram, Path.Combine(InstalledProgram, AppPaths.InstallManifestFileName));
+
+        Assert.Equal(AppLayout.Unpackaged, paths.Layout);
+    }
+
+    [Fact]
     public void DetectLayoutReadsRealFiles()
     {
         using var directory = new TemporaryDirectory();
@@ -125,7 +162,11 @@ public sealed class AppPathsTests
         File.WriteAllText(Path.Combine(current, AppPaths.PortableMarkerFileName), string.Empty);
         Assert.Equal(AppLayout.Portable, AppPaths.DetectLayout(current, File.Exists));
 
-        File.WriteAllText(directory.Combine("Update.exe"), string.Empty);
+        // Some other program's Update.exe one folder up does not make it an install.
+        File.WriteAllText(directory.Combine(AppPaths.UpdaterFileName), string.Empty);
+        Assert.Equal(AppLayout.Portable, AppPaths.DetectLayout(current, File.Exists));
+
+        File.WriteAllText(Path.Combine(current, AppPaths.InstallManifestFileName), string.Empty);
         Assert.Equal(AppLayout.Installed, AppPaths.DetectLayout(current, File.Exists));
     }
 

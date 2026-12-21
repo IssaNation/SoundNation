@@ -237,6 +237,8 @@ $programFiles = Join-Path $unpacked 'current'
 if (-not (Test-Path -LiteralPath (Join-Path $programFiles $MainExe))) {
     throw "The Velopack portable zip has no current\$MainExe; its layout has changed."
 }
+# Without Velopack's manifest the copy is never taken for an install, even next to some other
+# program's Update.exe (AppPaths.DetectLayout).
 Remove-Item -LiteralPath (Join-Path $programFiles 'sq.version') -ErrorAction SilentlyContinue
 [IO.File]::WriteAllText((Join-Path $programFiles 'portable'), "This file makes SoundNation portable: all data is kept in the data folder here, and it never checks for updates.`r`n", $utf8)
 $portable = Join-Path $AssetsDir "$ProductName-$Version-portable.zip"
