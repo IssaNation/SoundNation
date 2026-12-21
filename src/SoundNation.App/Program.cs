@@ -1,12 +1,15 @@
 using Avalonia;
 using Avalonia.Threading;
+using SoundNation.App.Updates;
+using SoundNation.Core;
+using SoundNation.Core.Paths;
+using SoundNation.Core.Settings;
 using SoundNation.Platform.Windows;
 
 namespace SoundNation.App;
 
 internal static class Program
 {
-    private const string ApplicationId = "SoundNation";
     private static readonly TimeSpan ActivationTimeout = TimeSpan.FromSeconds(3);
 
     [STAThread]
@@ -14,13 +17,18 @@ internal static class Program
     {
         // ===================================================================================
         // UPDATER HOOK: keep this the first statement in Main.
-        // Velopack's VelopackApp.Build().Run() goes here (milestone 0, check 4). When Windows
-        // starts the app as an install, update or uninstall hook, Velopack does its work and
-        // exits the process here, before any window, single-instance check or settings load.
-        // Nothing else may be moved above this point.
+        // When Windows starts the app as an install, update or uninstall hook, Velopack does its
+        // work and exits the process here, before any window, single-instance check or settings
+        // load. Nothing else may be moved above this point.
         // ===================================================================================
+        var launch = UpdaterHook.Run(args);
 
-        using var instance = new SingleInstance(ApplicationId);
+        // The product name names the data folders and the single-instance slot, so a test build packed
+        // under another name (build\pack.ps1 -PackageId) never touches the real ones.
+        var appInfo = AppInfo.FromAssembly(typeof(Program).Assembly);
+        var paths = AppPaths.ForCurrentProcess(appInfo.ProductName);
+
+        using var instance = new SingleInstance(appInfo.ProductName);
         if (!instance.IsFirstInstance)
         {
             // A copy is already running: bring its window forward instead of opening a second one.
@@ -28,11 +36,26 @@ internal static class Program
             return 0;
         }
 
+        using var settings = new JsonSettingsStore(paths.SettingsFilePath);
+        using var updater = Updater.Create(launch, appInfo, paths, settings);
+        if (updater.ApplyPendingUpdateAtStartup(args, launch.StartedByUpdater))
+        {
+            // An update downloaded in an earlier session is installed now, before any window has
+            // opened; the installer starts the new version as soon as this process has exited.
+            return 0;
+        }
+
+        updater.Start();
+
         // Requests are accepted only after setup, once Avalonia's dispatcher exists to receive them.
         instance.ActivationRequested += (_, _) => Dispatcher.UIThread.Post(MainWindowActivator.Activate);
-        return BuildAvaloniaApp()
+        var exitCode = BuildAvaloniaApp()
             .AfterSetup(_ => instance.ListenForActivation())
             .StartWithClassicDesktopLifetime(args);
+
+        // The window has closed: a downloaded update is installed after this process exits.
+        updater.StopAndApplyOnExit();
+        return exitCode;
     }
 
     // Also used by the IDE previewer. SoundNation is Windows-only, so the Windows backend is named

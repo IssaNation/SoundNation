@@ -17,6 +17,11 @@
     <PackageVersion Include="NAudio.Wasapi" Version="3.4.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Updates">
+    <!-- Keep in step with the vpk tool version in .config/dotnet-tools.json: vpk builds the packages this library reads. -->
+    <PackageVersion Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
   <!-- The Native AOT compiler and trimmer versions are pinned in Directory.Build.targets, not here. -->
 
   <ItemGroup Label="Tests">

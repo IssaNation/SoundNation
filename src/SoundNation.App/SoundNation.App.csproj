@@ -27,6 +27,7 @@
     <PackageReference Include="Avalonia.Win32" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="FluentAvaloniaUI" />
+    <PackageReference Include="Velopack" />
   </ItemGroup>
 
   <ItemGroup>
