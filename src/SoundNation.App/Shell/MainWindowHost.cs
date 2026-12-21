@@ -104,9 +104,16 @@ internal sealed class MainWindowHost
             return;
         }
 
-        IsQuitting = true;
+        BeginQuit();
         _shutdown();
     }
+
+    /// <summary>
+    /// Marks the app as quitting without shutting it down, for a shutdown already under way that did
+    /// not start here: one the lifetime started itself, such as Windows signing out. Closing the
+    /// window then does not start a second shutdown, and nothing opens the window again.
+    /// </summary>
+    public void BeginQuit() => IsQuitting = true;
 
     /// <summary>
     /// Decides whether a request to close the window hides it instead. Only the user's own close
