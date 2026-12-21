@@ -75,6 +75,19 @@ A normal `dotnet test` run includes the harmless ones, which list the audio devi
 - `SOUNDNATION_TEST_RENDER_DEVICE` names a playback device for the audio engine test. It plays a quiet test tone there, so pick a device nobody listens to.
 - `SOUNDNATION_INPUT_TESTS=1` runs the tests that send F13 to F24 key presses to a test window. Do not type while they run.
 
+## Package security advisories
+
+Every restore checks all packages, including the ones they bring in, against the published security advisories. A package with a known advisory gives a warning from `NU1901` (low) to `NU1904` (critical), and `NU1900` means the advisory data could not be read. These warnings do not fail the build, so an advisory for a package that SoundNation cannot update yet does not stop a fix from being built or released. They are followed in two places:
+
+- The warnings appear in every build log, CI's included.
+- Dependabot keeps the packages up to date with weekly pull requests (`.github/dependabot.yml`), and its security updates, turned on in the repository's settings, open a pull request as soon as an advisory has a fixed version.
+
+To list the packages with known advisories yourself:
+
+```powershell
+dotnet package list --project SoundNation.slnx --vulnerable --include-transitive
+```
+
 ## Check formatting
 
 The style rules are in `.editorconfig`. Pull requests must pass the check:
