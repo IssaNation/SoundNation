@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.ExceptionServices;
 
 namespace SoundNation.Core.Hotkeys;
 
@@ -16,7 +17,7 @@ namespace SoundNation.Core.Hotkeys;
 /// <para>
 /// Privacy: the matcher keeps no history. It remembers only which modifier keys are held and which
 /// bound keys and buttons are held; any other key is dropped at the first check, before anything is
-/// stored.
+/// stored. It asks the real key state only about keys it tracks or that a new map binds.
 /// </para>
 /// <para>
 /// A key release can be lost, for example when the key goes up on the secure desktop or in a window
@@ -31,6 +32,9 @@ namespace SoundNation.Core.Hotkeys;
 public sealed class HotkeyMatcher
 {
     private const int InitialPressCapacity = 8;
+
+    // The mouse button slots come right after the 512 key slots, so they all sit in this word.
+    private const int MouseTriggerWord = KeyId.SlotCount / 64;
 
     // One bit per trigger slot: the bound, non-modifier keys and the buttons that are held.
     private readonly ulong[] _heldTriggers = new ulong[(Chord.TriggerSlotCount + 63) / 64];
@@ -51,19 +55,19 @@ public sealed class HotkeyMatcher
     public event HotkeyActionHandler? ActionTriggered;
 
     /// <summary>
-    /// Gets or sets the hotkeys. A change applies to the next press; actions already pressed are
-    /// released by their own key as usual, even when the new map no longer binds them.
+    /// Gets the hotkeys. <see cref="SetMap"/> changes them.
     /// </summary>
-    public HotkeyMap Map
-    {
-        get => _map;
-        set => _map = value ?? throw new ArgumentNullException(nameof(value));
-    }
+    public HotkeyMap Map => _map;
 
     /// <summary>
     /// Gets the number of actions currently pressed.
     /// </summary>
     public int PressedCount => _pressedCount;
+
+    /// <summary>
+    /// Gets a value indicating whether a mouse button is tracked as held, so its release is still to come.
+    /// </summary>
+    public bool IsMouseButtonHeld => _heldTriggers[MouseTriggerWord] != 0;
 
     /// <summary>
     /// Gets the number of keys and buttons the matcher is tracking as held, for tests of the privacy rule.
@@ -79,6 +83,39 @@ public sealed class HotkeyMatcher
             }
 
             return count;
+        }
+    }
+
+    /// <summary>
+    /// Replaces the hotkeys. The change applies to the next press; actions already pressed are
+    /// released by their own key as usual, even when the new map no longer binds them.
+    /// </summary>
+    /// <remarks>
+    /// A key that the old map did not bind was not tracked, so if it is held while the new map starts
+    /// binding it, its next auto-repeat would look like a press. To prevent that, each key and button
+    /// the new map binds is checked against the real state, and one that is down counts as held
+    /// without pressing anything: it fires when it is next pressed. Only the keys and buttons the new
+    /// map binds are asked about, and only those not already tracked.
+    /// </remarks>
+    /// <param name="map">The new hotkeys.</param>
+    /// <param name="source">The real key state.</param>
+    public void SetMap(HotkeyMap map, IKeyStateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(source);
+        _map = map;
+
+        foreach (var slot in map.TriggerSlots)
+        {
+            // Modifier keys are tracked whether bound or not.
+            var word = slot >> 6;
+            var mask = 1UL << (slot & 63);
+            if ((_heldTriggers[word] & mask) == 0
+                && (slot >= KeyId.SlotCount || !ModifierKeyTable.IsModifierKey(KeyId.FromSlot(slot)))
+                && IsDown(source, slot))
+            {
+                _heldTriggers[word] |= mask;
+            }
         }
     }
 
@@ -117,19 +154,61 @@ public sealed class HotkeyMatcher
     }
 
     /// <summary>
-    /// Releases every pressed action and forgets every held key and button, for example when hotkeys
-    /// are switched off.
+    /// Presses the action of a chord that Windows reserved and reported with its hotkey message, which
+    /// stands in for the key press that Windows swallowed. Windows has already checked the modifiers and
+    /// reports each physical press once, so the modifiers seen so far do not matter and the press is
+    /// never taken for a repeat. Windows can keep key events from SoundNation while it still reports
+    /// reserved chords, for example while a window run as administrator is in front; when the key is
+    /// still tracked as held, its release was lost, and the action is released first. The release of
+    /// the key arrives through <see cref="Process"/> as usual. Allocation-free.
+    /// </summary>
+    /// <param name="chord">The reserved chord, exactly as Windows matched it.</param>
+    /// <param name="timestamp">When the press arrived, in <see cref="Stopwatch"/> ticks.</param>
+    public void PressReserved(Chord chord, long timestamp)
+    {
+        // Modifier keys cannot be reserved. A chord missing from the map was unbound after Windows
+        // reported it.
+        if (ModifierKeyTable.IsModifierKey(chord.Key) || !_map.TryGetBinding(chord, out var binding))
+        {
+            return;
+        }
+
+        var slot = chord.TriggerSlot;
+        var word = slot >> 6;
+        var mask = 1UL << (slot & 63);
+        if ((_heldTriggers[word] & mask) != 0)
+        {
+            _heldTriggers[word] &= ~mask;
+            Release(slot, timestamp);
+        }
+
+        _heldTriggers[word] |= mask;
+        PressBinding(slot, binding, timestamp);
+    }
+
+    /// <summary>
+    /// Releases every pressed action, for example when hotkeys are switched off. Keys and buttons
+    /// still held stay tracked as held, so their auto-repeat does not press again and the modifiers
+    /// still count; a key presses again once it has been let go and pressed. When an event handler
+    /// throws, the other actions are still released, and the first exception is thrown afterwards.
     /// </summary>
     public void ReleaseAll()
     {
-        Array.Clear(_heldTriggers);
-        _heldModifierKeys = 0;
-
         var now = Stopwatch.GetTimestamp();
+        ExceptionDispatchInfo? failure = null;
         while (_pressedCount > 0)
         {
-            Release(_pressedSlots[0], now);
+            try
+            {
+                Release(_pressedSlots[0], now);
+            }
+            catch (Exception exception)
+            {
+                failure ??= ExceptionDispatchInfo.Capture(exception);
+            }
         }
+
+        failure?.Throw();
     }
 
     /// <summary>
@@ -201,11 +280,14 @@ public sealed class HotkeyMatcher
 
     private void Press(int slot, HotkeyModifiers held, long timestamp)
     {
-        if (!_map.TryMatch(slot, held, out var binding))
+        if (_map.TryMatch(slot, held, out var binding))
         {
-            return;
+            PressBinding(slot, binding, timestamp);
         }
+    }
 
+    private void PressBinding(int slot, HotkeyBinding binding, long timestamp)
+    {
         if (_pressedCount == _pressedSlots.Length)
         {
             // Only reached with more than eight actions held at once.

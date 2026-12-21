@@ -213,10 +213,117 @@ public sealed class HotkeyMatcherTests
     {
         var script = new MatcherScript(("old", "F9")).Play("F9+");
 
-        script.Matcher.Map = HotkeyMap.Create([new HotkeyBinding("new", Chord.Parse("F10"))], out _);
+        script.Matcher.SetMap(MatcherScript.MapOf(("new", "F10")), new ScriptedKeyState().Hold("F9"));
         script.Play("F9- F9+ F9- F10+ F10-");
 
         Assert.Equal(["+old", "-old", "+new", "-new"], script.Fired);
+    }
+
+    [Fact]
+    public void AKeyHeldWhileANewMapStartsBindingItDoesNotFireOnItsAutoRepeat()
+    {
+        // The "press a key" box applies the new map while the key just picked is still down.
+        var script = new MatcherScript(("old", "F10"));
+
+        script.Matcher.SetMap(MatcherScript.MapOf(("new", "F9"), ("back", "Mouse4")), new ScriptedKeyState().Hold("F9").Hold(HotkeyMouseButton.X1));
+        script.Play("F9+ F9+ F9+ Mouse4-");
+
+        Assert.Empty(script.Fired);
+
+        script.Play("F9- F9+ F9- Mouse4+ Mouse4-");
+
+        Assert.Equal(["+new", "-new", "+back", "-back"], script.Fired);
+    }
+
+    [Fact]
+    public void ANewMapAsksOnlyAboutTheKeysItBindsThatAreNotTrackedYet()
+    {
+        var script = new MatcherScript(("a", "F9")).Play("F9+ A+ B+ Ctrl+");
+        var state = new ScriptedKeyState().Hold("F9").Hold("A").Hold("LeftCtrl");
+
+        // F9 is tracked already and RightCtrl is a modifier key: only F10 and Mouse4 are asked about.
+        script.Matcher.SetMap(MatcherScript.MapOf(("a", "F9"), ("b", "Ctrl+F9"), ("c", "F10"), ("d", "Mouse4"), ("e", "RightCtrl")), state);
+
+        Assert.Equal(2, state.Queries);
+        Assert.Equal(2, script.Matcher.TrackedInputCount);
+        Assert.Equal(["+a"], script.Fired);
+    }
+
+    [Fact]
+    public void AMouseButtonHeldIsKnownUntilItsReleaseArrives()
+    {
+        var script = new MatcherScript(("back", "Mouse4"));
+        Assert.False(script.Matcher.IsMouseButtonHeld);
+
+        script.Play("Mouse4+");
+        script.Matcher.SetMap(HotkeyMap.Empty, new ScriptedKeyState());
+
+        Assert.True(script.Matcher.IsMouseButtonHeld);
+
+        script.Play("Mouse4-");
+
+        Assert.False(script.Matcher.IsMouseButtonHeld);
+        Assert.Equal(["+back", "-back"], script.Fired);
+    }
+
+    [Fact]
+    public void AReservedPressFiresWithoutTheModifiersRawInputMissed()
+    {
+        var script = new MatcherScript(("a", "Ctrl+Alt+F10"));
+
+        script.PressReserved("Ctrl+Alt+F10").Play("F10+ F10+ F10-");
+
+        Assert.Equal(["+a", "-a"], script.Fired);
+        Assert.Equal(0, script.Matcher.TrackedInputCount);
+    }
+
+    [Fact]
+    public void TwoReservedPressesWithNoReleaseBetweenThemPressReleaseAndPressAgain()
+    {
+        var script = new MatcherScript(("a", "F14"));
+
+        script.PressReserved("F14").PressReserved("F14");
+
+        Assert.Equal(["+a", "-a", "+a"], script.Fired);
+        Assert.Equal(1, script.Matcher.PressedCount);
+
+        script.Play("F14-");
+
+        Assert.Equal(["+a", "-a", "+a", "-a"], script.Fired);
+        Assert.Equal(0, script.Matcher.PressedCount);
+    }
+
+    [Fact]
+    public void AReservedPressIsNotTakenForARepeatOfAKeyWhoseReleaseWasLost()
+    {
+        // F10 went down without Ctrl and Alt seen, and its release was lost.
+        var script = new MatcherScript(("a", "Ctrl+Alt+F10")).Play("F10+");
+
+        script.PressReserved("Ctrl+Alt+F10");
+
+        Assert.Equal(["+a"], script.Fired);
+    }
+
+    [Fact]
+    public void AReservedPressPressesExactlyItsOwnChord()
+    {
+        var script = new MatcherScript(("plain", "F10"), ("ctrl-alt", "Ctrl+Alt+F10")).Play("Ctrl+ Alt+ Shift+");
+
+        script.PressReserved("Ctrl+Alt+F10").Play("F10-");
+        script.PressReserved("F10").Play("F10-");
+
+        Assert.Equal(["+ctrl-alt", "-ctrl-alt", "+plain", "-plain"], script.Fired);
+    }
+
+    [Fact]
+    public void AReservedPressOfAChordNoLongerBoundDoesNothing()
+    {
+        var script = new MatcherScript(("a", "F10"));
+
+        script.PressReserved("Ctrl+F10").PressReserved("F11").PressReserved("RightCtrl");
+
+        Assert.Empty(script.Fired);
+        Assert.Equal(0, script.Matcher.TrackedInputCount);
     }
 
     [Fact]
@@ -289,18 +396,46 @@ public sealed class HotkeyMatcherTests
     }
 
     [Fact]
-    public void ReleaseAllReleasesEverythingInPressOrderAndForgetsHeldKeys()
+    public void ReleaseAllReleasesEverythingInPressOrderAndKeepsTrackingHeldKeys()
     {
         var script = new MatcherScript(("a", "F9"), ("b", "Mouse4"), ("c", "Ctrl+F10")).Play("F9+ Mouse4+ Ctrl+ F10+");
 
         script.Matcher.ReleaseAll();
 
         Assert.Equal(["+a", "+b", "+c", "-a", "-b", "-c"], script.Fired);
-        Assert.Equal(0, script.Matcher.TrackedInputCount);
+        Assert.Equal(4, script.Matcher.TrackedInputCount);
 
-        // Ctrl was forgotten: F10 alone is not Ctrl+F10.
-        script.Clear().Play("F10+ F10- F9+");
-        Assert.Equal(["+a"], script.Fired);
+        // The keys are still down, so these are auto-repeats, not presses.
+        script.Clear().Play("F9+ F10+ F9+");
+        Assert.Empty(script.Fired);
+
+        // Ctrl is still held: pressing F10 again is Ctrl+F10.
+        script.Play("F10- F10+ F9- F9+");
+        Assert.Equal(["+c", "+a"], script.Fired);
+    }
+
+    [Fact]
+    public void ReleaseAllReleasesEverythingEvenWhenAHandlerThrows()
+    {
+        var script = new MatcherScript(("a", "F9"), ("b", "F10")).Play("F9+ F10+");
+        var thrown = false;
+        script.Matcher.ActionTriggered += (in HotkeyActionEvent action) =>
+        {
+            if (!action.IsPressed && !thrown)
+            {
+                thrown = true;
+                throw new InvalidOperationException("The handler failed.");
+            }
+        };
+
+        Assert.Throws<InvalidOperationException>(script.Matcher.ReleaseAll);
+
+        Assert.Equal(["+a", "+b", "-a", "-b"], script.Fired);
+        Assert.Equal(0, script.Matcher.PressedCount);
+
+        // The keys still release and press normally.
+        script.Clear().Play("F9- F10- F9+ F9-");
+        Assert.Equal(["+a", "-a"], script.Fired);
     }
 
     [Fact]
@@ -341,7 +476,8 @@ public sealed class HotkeyMatcherTests
     {
         var matcher = new HotkeyMatcher();
 
-        Assert.Throws<ArgumentNullException>(() => matcher.Map = null!);
+        Assert.Throws<ArgumentNullException>(() => matcher.SetMap(null!, new ScriptedKeyState()));
+        Assert.Throws<ArgumentNullException>(() => matcher.SetMap(HotkeyMap.Empty, null!));
         Assert.Throws<ArgumentNullException>(() => matcher.Resync(null!));
     }
 }

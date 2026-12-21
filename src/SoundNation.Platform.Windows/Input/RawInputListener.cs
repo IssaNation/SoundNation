@@ -30,9 +30,14 @@ public sealed unsafe class RawInputListener : IDisposable
     private const uint WmAppWork = InputNativeMethods.WmApp + 1;
     private const uint WmAppStop = InputNativeMethods.WmApp + 2;
     private const int RawInputBufferSize = 64;
+
+    // New -> Starting -> Running -> Stopping -> Stopped. Only a Running listener takes calls from other
+    // threads: before that its thread has no message loop to run them, and after it no longer will.
     private const int StateNew = 0;
-    private const int StateRunning = 1;
-    private const int StateStopped = 2;
+    private const int StateStarting = 1;
+    private const int StateRunning = 2;
+    private const int StateStopping = 3;
+    private const int StateStopped = 4;
 
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(5);
     private static readonly Func<ushort, KeyId> MapVirtualKey = VirtualKeyMap.FromVirtualKey;
@@ -43,6 +48,8 @@ public sealed unsafe class RawInputListener : IDisposable
     private static int _running;
     private static int _classCounter;
 
+    // Guards the state changes, and the mouse setting against the change to Running.
+    private readonly Lock _gate = new();
     private readonly ConcurrentQueue<Action> _work = new();
     private readonly Dictionary<Chord, int> _reservations = [];
     private readonly Dictionary<int, Chord> _reservedChords = [];
@@ -79,7 +86,8 @@ public sealed unsafe class RawInputListener : IDisposable
     public event EventHandler? DevicesChanged;
 
     /// <summary>
-    /// Gets a value indicating whether the listener thread is running.
+    /// Gets a value indicating whether the listener thread is running and takes calls: from the end of
+    /// <see cref="Start"/> until the listener is stopped.
     /// </summary>
     public bool IsRunning => Volatile.Read(ref _state) == StateRunning;
 
@@ -98,8 +106,15 @@ public sealed unsafe class RawInputListener : IDisposable
         get => Volatile.Read(ref _listenToMouse);
         set
         {
-            Volatile.Write(ref _listenToMouse, value);
-            if (IsRunning)
+            // A listener still starting applies the setting itself once it runs.
+            bool isRunning;
+            lock (_gate)
+            {
+                Volatile.Write(ref _listenToMouse, value);
+                isRunning = _state == StateRunning;
+            }
+
+            if (isRunning)
             {
                 Invoke(UpdateMouseRegistration);
             }
@@ -127,30 +142,39 @@ public sealed unsafe class RawInputListener : IDisposable
     /// <summary>
     /// Starts the listener thread and registers for Raw Input. Returns once input is flowing.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The listener was started before, or another listener runs in this process.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The listener was started before, another listener runs in this process, or the listener was
+    /// disposed while it started.
+    /// </exception>
     /// <exception cref="Win32Exception">Windows refused the window or the Raw Input registration.</exception>
+    /// <exception cref="TimeoutException">The listener thread did not get ready in time; it is stopped.</exception>
     public void Start()
     {
-        if (Interlocked.CompareExchange(ref _state, StateRunning, StateNew) != StateNew)
-        {
-            throw new InvalidOperationException("A listener can be started only once.");
-        }
-
-        if (Interlocked.CompareExchange(ref _running, 1, 0) != 0)
-        {
-            Volatile.Write(ref _state, StateStopped);
-            throw new InvalidOperationException(
-                "Another RawInputListener is running in this process. Windows delivers Raw Input to one window per device type and process.");
-        }
-
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _thread = new Thread(() => Run(ready))
+        lock (_gate)
         {
-            IsBackground = true,
-            Name = "SoundNation hotkeys",
-            Priority = ThreadPriority.AboveNormal,
-        };
-        _thread.Start();
+            if (_state != StateNew)
+            {
+                throw new InvalidOperationException("A listener can be started only once.");
+            }
+
+            if (Interlocked.CompareExchange(ref _running, 1, 0) != 0)
+            {
+                Volatile.Write(ref _state, StateStopped);
+                throw new InvalidOperationException(
+                    "Another RawInputListener is running in this process. Windows delivers Raw Input to one window per device type and process.");
+            }
+
+            // The thread itself moves on to Running once its message loop can take calls.
+            Volatile.Write(ref _state, StateStarting);
+            _thread = new Thread(() => Run(ready))
+            {
+                IsBackground = true,
+                Name = "SoundNation hotkeys",
+                Priority = ThreadPriority.AboveNormal,
+            };
+            _thread.Start();
+        }
 
         try
         {
@@ -169,8 +193,16 @@ public sealed unsafe class RawInputListener : IDisposable
     /// it from Windows' hotkey message instead (<see cref="RawInputEvent.IsReservedHotkey"/>); the
     /// release still arrives as Raw Input. Reserving a chord this listener already reserved succeeds.
     /// </summary>
+    /// <remarks>
+    /// Only chords on F1 to F24, the keypad keys other than Enter, Pause and the media and volume keys
+    /// can be reserved. Windows tells reserved keys apart only by virtual key, and every other key shares
+    /// its virtual key with another key or changes it with the keyboard layout.
+    /// </remarks>
     /// <param name="chord">The chord.</param>
-    /// <returns>Whether Windows reserved it; <see cref="HotkeyReservationResult.InUse"/> when another app holds it.</returns>
+    /// <returns>
+    /// Whether Windows reserved it; <see cref="HotkeyReservationResult.InUse"/> when another app holds it,
+    /// <see cref="HotkeyReservationResult.NotSupported"/> for a key that cannot be reserved.
+    /// </returns>
     public HotkeyReservationResult Reserve(Chord chord) =>
         IsRunning ? Invoke(() => ReserveOnThread(chord)) : HotkeyReservationResult.Failed;
 
@@ -191,10 +223,13 @@ public sealed unsafe class RawInputListener : IDisposable
     /// </summary>
     public void Dispose()
     {
-        if (Volatile.Read(ref _state) == StateNew)
+        lock (_gate)
         {
-            Volatile.Write(ref _state, StateStopped);
-            return;
+            if (_state == StateNew)
+            {
+                Volatile.Write(ref _state, StateStopped);
+                return;
+            }
         }
 
         Stop();
@@ -202,7 +237,7 @@ public sealed unsafe class RawInputListener : IDisposable
 
     /// <summary>
     /// Runs <paramref name="action"/> on the listener thread and waits for it; runs it at once when
-    /// called on that thread.
+    /// called on that thread. Fails at once when the listener is not running.
     /// </summary>
     internal void Invoke(Action action) => Invoke(() =>
     {
@@ -212,13 +247,21 @@ public sealed unsafe class RawInputListener : IDisposable
 
     /// <summary>
     /// Runs <paramref name="function"/> on the listener thread and waits for its result; runs it at once
-    /// when called on that thread.
+    /// when called on that thread. Fails at once when the listener is not running.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The listener is not running.</exception>
     internal T Invoke<T>(Func<T> function)
     {
         if (IsOnListenerThread)
         {
             return function();
+        }
+
+        // The work is posted to the listener thread itself, never to a window that may not exist yet:
+        // PostMessage to a null window would post to the caller's own queue instead.
+        if (!IsRunning)
+        {
+            throw new InvalidOperationException("The listener is not running.");
         }
 
         var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -234,7 +277,7 @@ public sealed unsafe class RawInputListener : IDisposable
             }
         });
 
-        if (!InputNativeMethods.PostMessage(_window, WmAppWork, 0, 0))
+        if (!InputNativeMethods.PostThreadMessage(Volatile.Read(ref _nativeThreadId), WmAppWork, 0, 0))
         {
             throw new InvalidOperationException("The listener is not running.");
         }
@@ -302,16 +345,25 @@ public sealed unsafe class RawInputListener : IDisposable
 
     private void Stop()
     {
-        // The thread cleans up after itself when it leaves its message loop. Called on the listener
+        // The thread cleans up after itself when it leaves. Still starting, it sees the state and
+        // leaves before its message loop; running, it is told to leave the loop. Called on the listener
         // thread itself (from a handler), this only asks it to leave once the handler returns.
-        var thread = _thread;
-        if (thread is null || !thread.IsAlive)
+        Thread? thread;
+        lock (_gate)
         {
-            return;
+            thread = _thread;
+            if (_state is StateStarting or StateRunning)
+            {
+                if (_state == StateRunning)
+                {
+                    _ = InputNativeMethods.PostThreadMessage(_nativeThreadId, WmAppStop, 0, 0);
+                }
+
+                Volatile.Write(ref _state, StateStopping);
+            }
         }
 
-        _ = InputNativeMethods.PostMessage(_window, WmAppStop, 0, 0);
-        if (thread != Thread.CurrentThread)
+        if (thread is not null && thread != Thread.CurrentThread)
         {
             _ = thread.Join(CallTimeout);
         }
@@ -352,13 +404,25 @@ public sealed unsafe class RawInputListener : IDisposable
 
             // Input sink: deliver input even though this window is never in the foreground.
             Register(Device(InputNativeMethods.HidUsageGenericKeyboard, InputNativeMethods.RidevInputSink | InputNativeMethods.RidevDevNotify, _window));
-            UpdateMouseRegistration();
 
             foregroundHook = InputNativeMethods.SetWinEventHook(
                 InputNativeMethods.EventSystemForeground, InputNativeMethods.EventSystemForeground, 0, &OnWinEvent, 0, 0, InputNativeMethods.WinEventOutOfContext);
             desktopHook = InputNativeMethods.SetWinEventHook(
                 InputNativeMethods.EventSystemDesktopSwitch, InputNativeMethods.EventSystemDesktopSwitch, 0, &OnWinEvent, 0, 0, InputNativeMethods.WinEventOutOfContext);
 
+            // This thread has its message queue now, so other threads can post calls to it.
+            lock (_gate)
+            {
+                if (_state != StateStarting)
+                {
+                    throw new InvalidOperationException("The listener was disposed while it was starting.");
+                }
+
+                Volatile.Write(ref _state, StateRunning);
+            }
+
+            // After the change to Running, so a mouse setting made during the start is not missed.
+            UpdateMouseRegistration();
             ready.SetResult();
             Pump();
         }
@@ -480,7 +544,7 @@ public sealed unsafe class RawInputListener : IDisposable
         }
 
         var virtualKey = (ushort)((lParam >> 16) & 0xFFFF);
-        var input = new RawInputEvent(InputEvent.ForKey(chord.Key, isDown: true, Stopwatch.GetTimestamp(), virtualKey), device: 0, extraInformation: 0, isReservedHotkey: true);
+        var input = new RawInputEvent(InputEvent.ForKey(chord.Key, isDown: true, Stopwatch.GetTimestamp(), virtualKey), device: 0, extraInformation: 0, reservedChord: chord);
         try
         {
             handler(in input);
@@ -536,17 +600,8 @@ public sealed unsafe class RawInputListener : IDisposable
             return HotkeyReservationResult.Reserved;
         }
 
-        if (chord.IsEmpty || chord.IsMouse || chord.Key.IsModifier)
-        {
-            return HotkeyReservationResult.NotSupported;
-        }
-
-        var virtualKey = VirtualKeyMap.ToNumpadVirtualKey(chord.Key);
-        if (virtualKey == 0)
-        {
-            virtualKey = VirtualKeyMap.ToVirtualKey(chord.Key, VirtualKeyMap.ForegroundLayout());
-        }
-
+        // Windows reports the press only by virtual key, so the key must be the only one with it.
+        var virtualKey = chord.IsMouse ? 0 : VirtualKeyMap.ToReservableVirtualKey(chord.Key);
         if (virtualKey == 0)
         {
             return HotkeyReservationResult.NotSupported;
@@ -618,7 +673,11 @@ public sealed unsafe class RawInputListener : IDisposable
         }
 
         _current = null;
-        Volatile.Write(ref _state, StateStopped);
+        lock (_gate)
+        {
+            Volatile.Write(ref _state, StateStopped);
+        }
+
         Volatile.Write(ref _running, 0);
 
         // Callers waiting in Invoke get a result instead of a timeout.

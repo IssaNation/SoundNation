@@ -17,8 +17,11 @@ public enum HotkeyReservationResult
     InUse,
 
     /// <summary>
-    /// Windows cannot reserve this chord: mouse buttons, modifier keys on their own, and keys without
-    /// a virtual-key code in the current layout cannot be reserved.
+    /// SoundNation does not reserve this chord. Only chords on F1 to F24, the keypad keys other than
+    /// Enter, Pause and the media and volume keys can be reserved: Windows tells reserved keys apart
+    /// only by virtual key, and every other key shares its virtual key with another key (Enter and
+    /// Numpad Enter, Home and Numpad 7) or changes it with the keyboard layout. Mouse buttons and
+    /// modifier keys cannot be reserved at all. The chord still works as a normal, watched hotkey.
     /// </summary>
     NotSupported,
 

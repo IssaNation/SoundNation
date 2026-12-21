@@ -12,11 +12,8 @@ internal sealed class MatcherScript
 
     public MatcherScript(params (string ActionId, string Chord)[] bindings)
     {
-        Matcher = new HotkeyMatcher
-        {
-            Map = HotkeyMap.Create(bindings.Select(binding => new HotkeyBinding(binding.ActionId, Chord.Parse(binding.Chord))), out var conflicts),
-        };
-        Assert.Empty(conflicts);
+        Matcher = new HotkeyMatcher();
+        Matcher.SetMap(MapOf(bindings), new ScriptedKeyState());
         Matcher.ActionTriggered += (in HotkeyActionEvent action) =>
         {
             Fired.Add((action.IsPressed ? "+" : "-") + action.ActionId);
@@ -29,6 +26,13 @@ internal sealed class MatcherScript
     public List<string> Fired { get; } = [];
 
     public List<long> Timestamps { get; } = [];
+
+    public static HotkeyMap MapOf(params (string ActionId, string Chord)[] bindings)
+    {
+        var map = HotkeyMap.Create(bindings.Select(binding => new HotkeyBinding(binding.ActionId, Chord.Parse(binding.Chord))), out var conflicts);
+        Assert.Empty(conflicts);
+        return map;
+    }
 
     /// <summary>
     /// Plays a sequence such as "Ctrl+ F9+ F9- Ctrl-": a trailing "+" is a key down, a trailing "-"
@@ -47,6 +51,16 @@ internal sealed class MatcherScript
             Matcher.Process(Event(step[..^1], isDown));
         }
 
+        return this;
+    }
+
+    /// <summary>
+    /// Plays the press of a reserved chord, as Windows reports it with its hotkey message.
+    /// </summary>
+    public MatcherScript PressReserved(string chord)
+    {
+        _time += 10;
+        Matcher.PressReserved(Chord.Parse(chord), _time);
         return this;
     }
 

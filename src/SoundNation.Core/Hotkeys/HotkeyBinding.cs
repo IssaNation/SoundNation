@@ -12,7 +12,9 @@ public readonly record struct HotkeyBinding
     /// <param name="chord">The chord that triggers the action.</param>
     /// <param name="reserved">
     /// Whether to reserve the chord through Windows, so the app in front never sees it. Only keyboard
-    /// chords whose key is not a modifier can be reserved.
+    /// chords whose key is not a modifier can ask for it, and Windows reserves only some keys (function,
+    /// keypad and media keys); for any other key the request is reported as not supported and the
+    /// chord works as a normal, watched hotkey.
     /// </param>
     public HotkeyBinding(string actionId, Chord chord, bool reserved = false)
     {

@@ -23,6 +23,8 @@ internal static class TestNativeMethods
     public const uint WmQuit = 0x0012;
     public const uint WmKeyDown = 0x0100;
     public const uint WmSysKeyDown = 0x0104;
+    public const uint WmHotkey = 0x0312;
+    public const uint WmApp = 0x8000;
     public const uint PmRemove = 0x0001;
     public const uint InputKeyboard = 1;
     public const uint KeyEventKeyUp = 0x0002;

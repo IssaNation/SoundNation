@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using SoundNation.Core.Hotkeys;
 using SoundNation.Platform.Windows.Input;
@@ -67,6 +69,66 @@ public sealed class RawInputListenerTests
         using var next = new RawInputListener();
         next.Start();
         Assert.True(next.IsRunning);
+    }
+
+    [Fact]
+    public void ACallToAListenerThatIsNotRunningFailsAtOnceAndPostsNothing()
+    {
+        // Before the fix, the call went to a window that did not exist yet, so Windows posted it to the
+        // caller's own queue, and the caller waited five seconds for a TimeoutException.
+        var listener = new RawInputListener();
+        var watch = Stopwatch.StartNew();
+        Assert.Throws<InvalidOperationException>(() => listener.Invoke(() => 1));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"The call took {watch.Elapsed}.");
+        Assert.False(TestNativeMethods.PeekMessageW(out _, 0, TestNativeMethods.WmApp, TestNativeMethods.WmApp + 0xFF, TestNativeMethods.PmRemove));
+
+        listener.Start();
+        Assert.Equal(1, listener.Invoke(() => 1));
+        listener.Dispose();
+
+        Assert.Throws<InvalidOperationException>(() => listener.Invoke(() => 1));
+        Assert.False(TestNativeMethods.PeekMessageW(out _, 0, TestNativeMethods.WmApp, TestNativeMethods.WmApp + 0xFF, TestNativeMethods.PmRemove));
+    }
+
+    [Fact]
+    public void DisposingWhileTheListenerStartsNeverLeavesItRunning()
+    {
+        for (var round = 0; round < 40; round++)
+        {
+            var listener = new RawInputListener();
+            using var go = new Barrier(2);
+            Exception? failure = null;
+            var starter = new Thread(() =>
+            {
+                go.SignalAndWait();
+                try
+                {
+                    listener.Start();
+                }
+                catch (InvalidOperationException)
+                {
+                    // Disposed before or while it started.
+                }
+                catch (Exception exception)
+                {
+                    failure = exception;
+                }
+            });
+            starter.Start();
+
+            go.SignalAndWait(TestContext.Current.CancellationToken);
+            Thread.SpinWait(round * 2000);
+            listener.Dispose();
+            Assert.True(starter.Join(TimeSpan.FromSeconds(10)));
+            Assert.Null(failure);
+            listener.Dispose();
+
+            Assert.False(listener.IsRunning);
+
+            // Throws if the first listener was left running.
+            using var next = new RawInputListener();
+            next.Start();
+        }
     }
 
     [Fact]
@@ -160,12 +222,17 @@ public sealed class RawInputListenerTests
         AssertFreeForOthers();
     }
 
+    // Reserving NumpadEnter would also swallow Enter, and Home would also swallow Numpad 7; a letter
+    // swallows whichever key types it in the layout in front.
     [Theory]
     [InlineData("Mouse4")]
     [InlineData("Ctrl+Mouse1")]
     [InlineData("RightCtrl")]
     [InlineData("Ctrl+LeftShift")]
-    public void MouseAndModifierChordsCannotBeReserved(string chord)
+    [InlineData("NumpadEnter")]
+    [InlineData("Home")]
+    [InlineData("Ctrl+Alt+Shift+Q")]
+    public void MouseModifierAndSharedKeyChordsAreNotReserved(string chord)
     {
         using var listener = new RawInputListener();
         listener.Start();
@@ -200,6 +267,26 @@ public sealed class RawInputListenerTests
     }
 
     [Fact]
+    public void GlobalHotkeysKeepWatchingTheMouseUntilAHeldButtonIsReleased()
+    {
+        var keyState = new ScriptedKeyState { HeldButton = HotkeyMouseButton.X1 };
+        using var hotkeys = new GlobalHotkeys(keyState);
+        hotkeys.Start();
+
+        // Mouse4 is down while a map binds it and the next map no longer does.
+        hotkeys.SetMap(MapOf(new HotkeyBinding("sound.airhorn", Chord.Parse("Mouse4"))));
+        hotkeys.SetMap(MapOf(new HotkeyBinding("sound.airhorn", Chord.Parse("Ctrl+Alt+F9"))));
+        Assert.True(hotkeys.Listener.ListenToMouse);
+        Assert.Contains(Registered(), device => device.usUsage == TestNativeMethods.HidUsageGenericMouse);
+
+        // Once the button is up (here found by a resync; a real release does the same), the mouse is let go.
+        keyState.HeldButton = HotkeyMouseButton.None;
+        hotkeys.Resync();
+        Assert.False(hotkeys.Listener.ListenToMouse);
+        Assert.DoesNotContain(Registered(), device => device.usUsage == TestNativeMethods.HidUsageGenericMouse);
+    }
+
+    [Fact]
     public void GlobalHotkeysReserveTheBindingsThatAskAndReportTheOutcome()
     {
         using var hotkeys = new GlobalHotkeys();
@@ -217,6 +304,28 @@ public sealed class RawInputListenerTests
         hotkeys.SetMap(MapOf(new HotkeyBinding("sound.rare", RareChord, reserved: true)));
         hotkeys.Dispose();
         AssertFreeForOthers();
+    }
+
+    [Fact]
+    public void EveryReservedPressFiresEvenWhenRawInputSawNeitherTheModifiersNorTheRelease()
+    {
+        using var hotkeys = new GlobalHotkeys();
+        var actions = new ConcurrentQueue<string>();
+        hotkeys.ActionTriggered += (in HotkeyActionEvent action) => actions.Enqueue((action.IsPressed ? "+" : "-") + action.ActionId);
+        hotkeys.SetMap(MapOf(new HotkeyBinding("sound.rare", RareChord, reserved: true)));
+        hotkeys.Start();
+        Assert.Equal(HotkeyReservationResult.Reserved, Assert.Single(hotkeys.Reservations).Result);
+
+        // The message Windows posts for each press of the chord, also while it keeps every key from
+        // Raw Input (an administrator window in front). A listener's first reservation has ID 1.
+        var lParam = (nint)((VirtualKeyF20 << 16) | (RareChordModifiers & 0x000F));
+        var thread = (uint)hotkeys.Listener.NativeThreadId;
+        Assert.True(TestNativeMethods.PostThreadMessageW(thread, TestNativeMethods.WmHotkey, 1, lParam));
+        Assert.True(TestNativeMethods.PostThreadMessageW(thread, TestNativeMethods.WmHotkey, 1, lParam));
+
+        Assert.True(SpinWait.SpinUntil(() => actions.Count >= 3, TimeSpan.FromSeconds(2)));
+        Assert.Equal(["+sound.rare", "-sound.rare", "+sound.rare"], actions);
+        Assert.Equal(2, hotkeys.Listener.Statistics.ReservedHotkeyMessages);
     }
 
     [Fact]

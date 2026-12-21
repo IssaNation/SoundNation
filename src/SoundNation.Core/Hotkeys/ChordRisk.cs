@@ -38,4 +38,11 @@ public enum ChordRisk
     /// shortcut. Both actions happen.
     /// </summary>
     CommonShortcut,
+
+    /// <summary>
+    /// Ctrl+Alt with a letter, digit or punctuation key. Many keyboard layouts, such as German, French
+    /// and Polish, type characters like @ and € with AltGr, which Windows reports as Ctrl+Alt, so the
+    /// chord also fires while typing them.
+    /// </summary>
+    AltGrCharacter,
 }

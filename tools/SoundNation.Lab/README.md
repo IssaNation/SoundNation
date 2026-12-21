@@ -107,3 +107,8 @@ sees (stable name, layout name, scan code, virtual key, down/up, device), sample
 front with its elevation, until Ctrl+C. Output goes to this console only; nothing is stored. Raw
 Input cannot tell typed from injected input, so every line says "injected: unknown". Mouse
 movement is not shown.
+
+Only chords on F1–F24, the keypad keys other than Enter, Pause and the media and volume keys can
+be reserved; Windows reports any other key's press only by a virtual key it shares with another
+key or that changes with the layout. A press of a reserved chord comes from Windows' hotkey
+message, so it is printed as `(reserved: ...)` and counts as a new press every time.

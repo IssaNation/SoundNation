@@ -94,9 +94,9 @@ internal static unsafe partial class InputNativeMethods
     [LibraryImport("user32.dll", EntryPoint = "DispatchMessageW")]
     public static partial nint DispatchMessage(MSG* message);
 
-    [LibraryImport("user32.dll", EntryPoint = "PostMessageW", SetLastError = true)]
+    [LibraryImport("user32.dll", EntryPoint = "PostThreadMessageW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool PostMessage(nint window, uint message, nint wParam, nint lParam);
+    public static partial bool PostThreadMessage(uint threadId, uint message, nint wParam, nint lParam);
 
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

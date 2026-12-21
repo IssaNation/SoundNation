@@ -28,12 +28,16 @@ public sealed class HotkeyMap
     // Bindings by trigger slot, most specific first; null where nothing is bound.
     private readonly HotkeyBinding[]?[] _triggers;
 
+    // The trigger slots that have bindings, each once.
+    private readonly int[] _triggerSlots;
+
     private HotkeyMap(HotkeyBinding[] bindings)
     {
         _bindings = bindings;
         _indexByAction = new Dictionary<string, int>(bindings.Length, StringComparer.Ordinal);
         _indexByChord = new Dictionary<Chord, int>(bindings.Length);
         _triggers = new HotkeyBinding[]?[Chord.TriggerSlotCount];
+        _triggerSlots = [.. bindings.Select(binding => binding.Chord.TriggerSlot).Distinct()];
 
         for (var index = 0; index < bindings.Length; index++)
         {
@@ -212,9 +216,29 @@ public sealed class HotkeyMap
     }
 
     /// <summary>
+    /// Gets the trigger slots of the keys and buttons that the chords use, each once.
+    /// </summary>
+    internal ReadOnlySpan<int> TriggerSlots => _triggerSlots;
+
+    /// <summary>
     /// Gets a value indicating whether any chord uses the key or button in <paramref name="slot"/>.
     /// </summary>
     internal bool IsTrigger(int slot) => _triggers[slot] is not null;
+
+    /// <summary>
+    /// Gets the binding of exactly this chord. Allocation-free.
+    /// </summary>
+    internal bool TryGetBinding(Chord chord, out HotkeyBinding binding)
+    {
+        if (_indexByChord.TryGetValue(chord, out var index))
+        {
+            binding = _bindings[index];
+            return true;
+        }
+
+        binding = default;
+        return false;
+    }
 
     /// <summary>
     /// Finds the most specific binding on <paramref name="slot"/> whose modifiers are all held.

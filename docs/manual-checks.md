@@ -101,13 +101,14 @@ It prints every key and mouse button you press, in this window only. Nothing is 
 
 1. With the Lab running normally, open Notepad with right-click, **Run as administrator**, and click into it.
 2. Check that the Lab prints `in front: notepad.exe ..., elevated (administrator) -- Windows may keep keys from this console while it is in front`.
-3. Press Numpad5, Ctrl+Alt+F9, Ctrl+Alt+F10 and Mouse4. Note which lines appear for each. There is no right answer here; this is what we want to find out.
+3. Press Numpad5, Ctrl+Alt+F9, Ctrl+Alt+F10 twice, and Mouse4. Note which lines appear for each. There is no right answer here; this is what we want to find out.
 4. Click into a normal window, hold Numpad5, click into the administrator Notepad and let go of Numpad5 there, then click back into the Lab.
 5. Stop the Lab, start PowerShell with **Run as administrator**, go to the repository folder again, and repeat steps 1 to 3.
 
 **Pass:**
 
 - The warning line appears in step 2.
+- If the reserved Ctrl+Alt+F10 printed any line in step 3, each of the two presses shows `action pressed sample.reserved`, even when no lines appear for Ctrl, Alt or the key going up. When the `key up` line is missing, `action released sample.reserved` appears just before the second `action pressed`, and again by the time you are back in the Lab.
 - After step 4, `action released sample.numpad5` has appeared by the time you are back in the Lab. No hotkey stays pressed.
 - In step 5 the Lab says `runs as administrator: yes`, and the warning does not appear.
 
