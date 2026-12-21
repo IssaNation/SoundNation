@@ -270,7 +270,10 @@
         "type": "Project"
       },
       "soundnation.platform.windows": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "SoundNation.Core": "[0.0.1, )"
+        }
       },
       "Avalonia": {
         "type": "CentralTransitive",
