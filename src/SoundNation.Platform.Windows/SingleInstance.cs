@@ -7,13 +7,17 @@ namespace SoundNation.Platform.Windows;
 
 /// <summary>
 /// Keeps one copy of the app per user session. The first copy owns a named mutex and listens on
-/// a named pipe; a later copy finds the mutex taken, asks the first copy over the pipe to show
+/// a named pipe; a later copy finds the mutex owned, asks the first copy over the pipe to show
 /// its window, and exits.
 /// </summary>
 /// <remarks>
-/// The mutex lives in the session's <c>Local\</c> namespace. Pipe names are machine-wide, so the
+/// <para>The slot is the mutex's ownership, not its existence: a later copy's handle never keeps the
+/// slot, and when the first copy ends without releasing it (a crash), the next copy takes it over.
+/// A mutex belongs to the thread that owns it, so a thread of this object's own holds it; this object
+/// can then be disposed on any thread, and two of them in one process behave like two copies.</para>
+/// <para>The mutex lives in the session's <c>Local\</c> namespace. Pipe names are machine-wide, so the
 /// pipe name also carries the user's SID and the session ID, and the pipe accepts only the current
-/// user (<see cref="PipeOptions.CurrentUserOnly"/>).
+/// user (<see cref="PipeOptions.CurrentUserOnly"/>).</para>
 /// </remarks>
 public sealed class SingleInstance : IDisposable
 {
@@ -23,9 +27,12 @@ public sealed class SingleInstance : IDisposable
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(200);
 
-    private readonly Mutex _mutex;
+    private readonly string _mutexName;
     private readonly string _pipeName;
     private readonly CancellationTokenSource _stopListening = new();
+    private readonly ManualResetEventSlim _release = new();
+    private Mutex? _mutex;
+    private Thread? _owner;
     private Task? _listener;
     private bool _disposed;
 
@@ -36,16 +43,10 @@ public sealed class SingleInstance : IDisposable
     /// <param name="applicationId">A name shared by every copy of the app, for example "SoundNation".</param>
     public SingleInstance(string applicationId)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(applicationId);
-        if (applicationId.Contains('\\', StringComparison.Ordinal))
-        {
-            throw new ArgumentException("The application ID cannot contain a backslash.", nameof(applicationId));
-        }
-
-        var scopedName = $"{applicationId}.{CurrentUserSid()}.{CurrentSessionId()}";
+        var scopedName = ScopedName(applicationId);
         _pipeName = scopedName;
-        _mutex = new Mutex(initiallyOwned: false, $@"Local\{scopedName}", out var createdNew);
-        IsFirstInstance = createdNew;
+        _mutexName = $@"Local\{scopedName}";
+        Claim();
     }
 
     /// <summary>
@@ -55,9 +56,27 @@ public sealed class SingleInstance : IDisposable
 
     /// <summary>
     /// Gets a value indicating whether this is the first copy. When <see langword="false"/>, call
-    /// <see cref="TryActivateFirstInstance"/> and exit.
+    /// <see cref="TryActivateFirstInstance"/>; if that fails, <see cref="TryClaimSlot"/>, and exit
+    /// unless it succeeds.
     /// </summary>
-    public bool IsFirstInstance { get; }
+    public bool IsFirstInstance { get; private set; }
+
+    /// <summary>
+    /// Tries once more to claim the slot, for a copy that is not the first one. It succeeds when the
+    /// first copy has gone since, for example when it was exiting and so could not be activated.
+    /// </summary>
+    /// <returns><see langword="true"/> when this copy is now the first copy.</returns>
+    public bool TryClaimSlot()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (!IsFirstInstance)
+        {
+            Claim();
+        }
+
+        return IsFirstInstance;
+    }
 
     /// <summary>
     /// Starts accepting activation requests from later copies. Only the first copy may listen.
@@ -71,6 +90,19 @@ public sealed class SingleInstance : IDisposable
         }
 
         _listener ??= Task.Run(() => ListenAsync(_stopListening.Token));
+    }
+
+    /// <summary>
+    /// Stops accepting activation requests, once the window can no longer be shown. The slot stays
+    /// claimed until <see cref="Dispose"/>: a copy started in between finds no one listening, and
+    /// claims the slot if this copy has gone by then.
+    /// </summary>
+    public void StopListening()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        _stopListening.Cancel();
+        _listener?.Wait(StopTimeout);
     }
 
     /// <summary>
@@ -102,7 +134,8 @@ public sealed class SingleInstance : IDisposable
         }
         catch (UnauthorizedAccessException)
         {
-            // The pipe exists but belongs to another user.
+            // The pipe exists but this copy may not use it: it belongs to another user, or to a copy
+            // running with other rights, for example one started as administrator.
             return false;
         }
     }
@@ -119,7 +152,26 @@ public sealed class SingleInstance : IDisposable
         _stopListening.Cancel();
         _listener?.Wait(StopTimeout);
         _stopListening.Dispose();
-        _mutex.Dispose();
+
+        // The owner thread releases the slot and ends.
+        _release.Set();
+        _owner?.Join();
+        _release.Dispose();
+        _mutex?.Dispose();
+    }
+
+    /// <summary>
+    /// Gets the name shared by every copy of the app run by this user in this session.
+    /// </summary>
+    internal static string ScopedName(string applicationId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(applicationId);
+        if (applicationId.Contains('\\', StringComparison.Ordinal))
+        {
+            throw new ArgumentException("The application ID cannot contain a backslash.", nameof(applicationId));
+        }
+
+        return $"{applicationId}.{CurrentUserSid()}.{CurrentSessionId()}";
     }
 
     private static void AllowServerToTakeForeground(NamedPipeClientStream client)
@@ -143,6 +195,62 @@ public sealed class SingleInstance : IDisposable
     {
         using var process = Process.GetCurrentProcess();
         return process.SessionId;
+    }
+
+    private void Claim()
+    {
+        try
+        {
+            _mutex ??= new Mutex(initiallyOwned: false, _mutexName);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // The mutex exists, but its access list keeps this copy out: another copy holds the slot
+            // with other rights, for example one started as administrator.
+            return;
+        }
+        catch (WaitHandleCannotBeOpenedException)
+        {
+            // Something other than a mutex has the name, so this copy cannot hold the slot either.
+            return;
+        }
+
+        var mutex = _mutex;
+        var tried = new TaskCompletionSource<bool>();
+        var owner = new Thread(() =>
+        {
+            bool claimed;
+            try
+            {
+                claimed = mutex.WaitOne(0);
+            }
+            catch (AbandonedMutexException)
+            {
+                // The copy that held the slot ended without releasing it (it crashed or was stopped).
+                // This thread owns it now.
+                claimed = true;
+            }
+
+            tried.SetResult(claimed);
+            if (claimed)
+            {
+                // Held until Dispose. A background thread, so it never keeps the process alive; if the
+                // process ends without Dispose, Windows frees the slot for the next copy.
+                _release.Wait();
+                mutex.ReleaseMutex();
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "Single instance slot",
+        };
+        owner.Start();
+
+        if (tried.Task.GetAwaiter().GetResult())
+        {
+            _owner = owner;
+            IsFirstInstance = true;
+        }
     }
 
     private static bool IsActivateMessage(ReadOnlySpan<byte> message) =>

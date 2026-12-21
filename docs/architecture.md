@@ -123,7 +123,7 @@ Built.
 
 1. The updater hook. When the installer starts the program to install, update or uninstall, Velopack does its work and exits here. Copies that are not installed skip it.
 2. The data folders and the settings. They are read before the UI starts, because low-impact mode (drawing on the CPU instead of the GPU) can only be chosen then.
-3. Single instance. A second copy asks the first to show its window, and exits.
+3. Single instance. The first copy owns a mutex for the user's session; another copy's handle on it never holds the slot, and a copy that crashed frees it. A second copy asks the first to show its window, and exits. If the first copy does not answer because it is exiting, the second copy tries once more to claim the slot and starts normally if it gets it. A copy that may not open the mutex, for example while a copy started as administrator runs, treats the slot as taken. The first copy stops taking these requests as soon as its window has closed for good.
 4. The updater: an update downloaded earlier, but not installed because the app did not quit normally, is installed now, before any window opens. Then the background checks start.
 5. Avalonia and the window. After the window closes, a downloaded update is installed once the program has exited.
 

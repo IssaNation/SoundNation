@@ -41,8 +41,18 @@ internal static class Program
         if (!instance.IsFirstInstance)
         {
             // A copy is already running: bring its window forward instead of opening a second one.
-            _ = instance.TryActivateFirstInstance(ActivationTimeout);
-            return 0;
+            if (instance.TryActivateFirstInstance(ActivationTimeout))
+            {
+                return 0;
+            }
+
+            // It did not answer. If it was exiting, the slot is free now and this copy starts in its
+            // place. If it still holds the slot (for example it runs as administrator, so this copy
+            // cannot reach it), this copy exits.
+            if (!instance.TryClaimSlot())
+            {
+                return 0;
+            }
         }
 
         using var updater = Updater.Create(launch, appInfo, paths, store);
@@ -62,7 +72,11 @@ internal static class Program
             .AfterSetup(_ => instance.ListenForActivation())
             .StartWithClassicDesktopLifetime(args);
 
-        // The window has closed: a downloaded update is installed after this process exits.
+        // The window has closed and cannot be shown again, so a copy started from now on must not be
+        // told it was let in. It finds no one listening and starts once this process has gone.
+        instance.StopListening();
+
+        // A downloaded update is installed after this process exits.
         updater.StopAndApplyOnExit();
         return exitCode;
     }
