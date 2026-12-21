@@ -19,6 +19,13 @@ internal static class LabCommandLine
                     Read-only: it opens no stream and plays nothing.
           info      Show the version, Windows version, .NET runtime and whether this
                     build is compiled to native code.
+          audio-check --me <device> --others <device> [options]
+                    A short self-test of the audio engine on real devices: quiet tones,
+                    recorded back and checked. See tools/SoundNation.Lab/README.md.
+          audio-soak --minutes N --me <device> --others <device> --mic <device|none> [options]
+                    Run the engine for a long time and report glitches every 10 s.
+          audio-sessions <recording device>
+                    List the programs recording from a device. Read-only.
           help      Show this help.
         """;
 
@@ -32,6 +39,11 @@ internal static class LabCommandLine
         {
             error.WriteLine(Usage);
             return UsageError;
+        }
+
+        if (AudioCommands.TryRun(args, output, error, out var exitCode))
+        {
+            return exitCode;
         }
 
         if (args.Length > 1)

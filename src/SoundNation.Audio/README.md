@@ -1,0 +1,75 @@
+# SoundNation.Audio
+
+The audio engine and the device catalog. Windows only: WASAPI shared mode through NAudio.
+
+## Engine at a glance
+
+- Fixed format: 48 kHz, 32-bit float, stereo. Windows converts to and from each device's own
+  format (`AutoConvertPcm`), so the engine never resamples sound clips.
+- Two engine channels, `Microphone` and `Sounds`. Each has a level, a mute and two sends:
+  **Me** (what you hear, your monitor) and **Others** (what people in a call hear, normally a
+  virtual cable). Defaults: sounds go to both, the microphone goes to Others only.
+- Two outputs. Each one is a separate WASAPI stream with its own device clock, its own audio
+  thread (NAudio's `WasapiPlayer`, event driven, MMCSS "Pro Audio") and its own `OutputMixer`:
+  voice pool, gains, peak limiter (-1 dBFS ceiling) and peak meter. The outputs share nothing
+  that needs a lock.
+- The microphone is one capture stream (`WasapiRecorder`) whose thread writes every packet into
+  one ring buffer per output. Each output reads its ring at its own clock through a
+  `DriftCorrector`: a small adaptive resampler that holds the ring at its target level (default
+  50 ms) by varying the read rate by at most 0.5 %, which is inaudible.
+- The device buffer size is explicit (`AudioEngineOptions.BufferDuration`, default 40 ms) and is
+  what Windows is asked for; `OutputStatistics.BufferMilliseconds` shows what it granted. The
+  defaults come from the measurements described in `AudioEngineOptions`.
+- The engine opens exactly the devices in `AudioEngineOptions`. It never falls back to a default
+  device and never touches device volume, mute or Windows' default devices.
+
+## Real-time rules
+
+The code that runs on an audio thread (`WasapiRenderOutput.Read`, everything in `OutputMixer`,
+`WasapiMicrophoneInput.OnDataAvailable`) runs once per device period, about every 10 ms, at
+"Pro Audio" priority. A stall there is an audible click for everyone in the call. So, on those
+threads:
+
+- **No allocation.** Every buffer, voice and queue slot is allocated when the engine starts. A GC
+  that has to suspend the audio thread is the most likely cause of a glitch in a .NET engine.
+- **No locks.** No `lock`, `Monitor`, `Mutex`, `SemaphoreSlim` or `ConcurrentQueue`: the UI thread
+  holding a lock would stall the audio thread.
+- **No logging, no I/O, no `await`, no waiting** on anything except the device event NAudio waits on.
+- **No exceptions on the normal path.** Bad input is rejected on the control side before it is sent.
+
+How the control side talks to the audio threads without breaking those rules:
+
+- **Commands** (play, stop, stop all) go through `SpscQueue<EngineCommand>`, a lock-free
+  single-producer, single-consumer ring, one per output. The engine serializes its callers with
+  a lock on the control side only, so each queue has a single producer. The audio thread drains
+  at most 256 commands per callback; a full queue drops the command and counts it.
+- **Parameters** (levels, mutes, sends) are plain `volatile` floats in `MixerParameters`. The audio
+  thread reads them once per block and ramps to them with `SmoothedGain`, so a change never clicks.
+- **Sounds** start and stop with short fades (5 ms in, 10 ms out) for the same reason. A sound clip
+  is immutable, so both outputs can play the same samples without copying them.
+- **Meters and counters** are written by their audio thread with `Volatile.Write` and read by
+  anyone. `GetStatistics()` returns a struct snapshot and allocates nothing, so a UI can poll it.
+
+`AudioThreadAllocatedBytes` in the statistics measures the first rule on the real device: it is the
+memory allocated on each audio thread after its first callbacks, and must stay at zero. The unit
+tests check the same for every audio-thread type without hardware.
+
+## Glitch counters
+
+`AudioEngineStatistics.GlitchCount` adds up the counters that mean an audible gap:
+
+- output underruns: the device buffer had run empty when the device asked for more;
+- microphone queue underruns (the queue ran dry) and resyncs (it had grown far past its target
+  and was cut back);
+- capture overruns (a queue was full, so microphone audio was dropped) and capture
+  discontinuities (Windows flagged a gap, or the device position jumped).
+
+Late callbacks, the minimum headroom, the longest callback interval and the write-to-endpoint
+latency are diagnostics around them. The first few callbacks after a stream starts are not
+counted: some devices take the whole first buffer at once.
+
+## Not done yet
+
+- A device that goes away (unplugged headset, driver restart) stops its stream; the engine
+  records the error in the statistics but does not reopen it yet (TODO(M1) in the code).
+- Only 48 kHz clips are loaded (`WavReader`); there is no sample-rate conversion for files.
