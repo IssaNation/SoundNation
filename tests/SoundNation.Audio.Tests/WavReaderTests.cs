@@ -98,6 +98,67 @@ public sealed class WavReaderTests
         Assert.Equal(1, clip.FrameCount);
     }
 
+    [Theory]
+    [InlineData(2, 16, 345_600_000u)]
+    [InlineData(1, 8, 86_400_000u)]
+    public void ATinyFileThatDeclaresThirtyMinutesAllocatesOnlyWhatIsThere(ushort channels, ushort bits, uint declaredLength)
+    {
+        var stream = Wav(tag: 1, channels, bits, new byte[8], dataLength: declaredLength);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var clip = WavReader.Read(stream);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(8 / (channels * bits / 8), clip.FrameCount);
+        Assert.True(allocated < 1_000_000, $"Reading 8 bytes of audio allocated {allocated} bytes.");
+    }
+
+    [Fact]
+    public void AStreamThatCannotSeekAllocatesOnlyWhatItDelivers()
+    {
+        var bytes = Wav(tag: 1, channels: 2, bits: 16, new byte[8], dataLength: 345_600_000).ToArray();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var clip = WavReader.Read(new ForwardOnlyStream(bytes));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(2, clip.FrameCount);
+        Assert.True(allocated < 2_000_000, $"Reading 8 bytes of audio allocated {allocated} bytes.");
+    }
+
+    [Theory]
+    [InlineData(0u)]
+    [InlineData(uint.MaxValue)]
+    public void AnUnknownDataLengthReadsToTheEnd(uint dataLength)
+    {
+        // 0 is a header that was never finished; 0xFFFFFFFF one written to a pipe, as ffmpeg does.
+        var data = new byte[4800];
+        BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(4798), 16384);
+        var bytes = Wav(tag: 1, channels: 2, bits: 16, data, dataLength: dataLength).ToArray();
+
+        var clip = WavReader.Read(new MemoryStream(bytes));
+        var streamed = WavReader.Read(new ForwardOnlyStream(bytes));
+
+        Assert.Equal(1200, clip.FrameCount);
+        Assert.Equal(0.5f, clip.Samples[^1]);
+        Assert.Equal(clip.Samples, streamed.Samples);
+    }
+
+    [Fact]
+    public void AnUnknownDataLengthLongerThanThirtyMinutesIsRejected()
+    {
+        // The stream claims to hold more than 30 minutes of 8-bit mono after the header.
+        var header = Wav(tag: 1, channels: 1, bits: 8, [], dataLength: uint.MaxValue).ToArray();
+
+        Assert.Throws<NotSupportedException>(() => WavReader.Read(new LongStream(header, header.Length + 86_400_001L)));
+    }
+
+    [Fact]
+    public void ADeclaredLengthOverThirtyMinutesIsRejected()
+    {
+        Assert.Throws<NotSupportedException>(() => WavReader.Read(Wav(tag: 1, channels: 1, bits: 8, new byte[8], dataLength: 86_400_001)));
+    }
+
     [Fact]
     public void OtherSampleRatesAreRejected()
     {
@@ -157,7 +218,8 @@ public sealed class WavReaderTests
         byte[] data,
         int sampleRate = 48000,
         ushort extensibleSubFormat = 0,
-        bool extraChunk = false)
+        bool extraChunk = false,
+        uint? dataLength = null)
     {
         var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, System.Text.Encoding.ASCII, leaveOpen: true))
@@ -192,11 +254,95 @@ public sealed class WavReaderTests
             }
 
             writer.Write("data"u8);
-            writer.Write(data.Length);
+            writer.Write(dataLength ?? (uint)data.Length);
             writer.Write(data);
         }
 
         stream.Position = 0;
         return stream;
+    }
+
+    /// <summary>A stream that can only be read forward, like a pipe.</summary>
+    private sealed class ForwardOnlyStream(byte[] bytes) : Stream
+    {
+        private readonly MemoryStream _inner = new(bytes);
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => _inner.Read(buffer, offset, count);
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _inner.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>A seekable stream that reports a length far beyond the bytes it holds.</summary>
+    private sealed class LongStream(byte[] bytes, long length) : Stream
+    {
+        private readonly MemoryStream _inner = new(bytes);
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => true;
+
+        public override bool CanWrite => false;
+
+        public override long Length => length;
+
+        public override long Position
+        {
+            get => _inner.Position;
+            set => _inner.Position = value;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => _inner.Read(buffer, offset, count);
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _inner.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
     }
 }
