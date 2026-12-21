@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using SoundNation.App.Settings;
 using SoundNation.App.ViewModels.Pages;
 using SoundNation.Audio;
 using SoundNation.Core;
@@ -13,12 +14,12 @@ internal sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     private readonly SettingsPageViewModel _settings;
     private readonly Dictionary<AppPage, PageViewModel> _pages;
 
-    public MainWindowViewModel(AppInfo appInfo, IAudioDeviceCatalog deviceCatalog)
+    public MainWindowViewModel(AppInfo appInfo, IAudioDeviceCatalog deviceCatalog, SettingsService settings)
     {
         ArgumentNullException.ThrowIfNull(appInfo);
 
         Title = appInfo.ProductName;
-        _settings = new SettingsPageViewModel(appInfo, deviceCatalog);
+        _settings = new SettingsPageViewModel(appInfo, deviceCatalog, settings);
         _pages = new Dictionary<AppPage, PageViewModel>
         {
             [AppPage.Mixer] = new MixerPageViewModel(),

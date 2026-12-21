@@ -8,7 +8,6 @@ using SoundNation.App.ViewModels.Pages;
 using SoundNation.App.Views;
 using SoundNation.App.Views.Pages;
 using SoundNation.Audio;
-using SoundNation.Core;
 
 namespace SoundNation.App.Tests;
 
@@ -82,9 +81,7 @@ public sealed class MainWindowTests
 
     private static (MainWindow Window, MainWindowViewModel ViewModel) ShowWindow()
     {
-        var viewModel = new MainWindowViewModel(
-            new AppInfo("SoundNation", "0.0.1", sourceRevision: null),
-            new FakeAudioDeviceCatalog(Headphones, Microphone));
+        var viewModel = TestViewModels.MainWindow(new FakeAudioDeviceCatalog(Headphones, Microphone));
         var window = new MainWindow { DataContext = viewModel };
         window.Show();
         Dispatcher.UIThread.RunJobs();

@@ -21,7 +21,33 @@
     <StackPanel Margin="32" Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
       <TextBlock Text="Settings" Theme="{StaticResource TitleTextBlockStyle}" />
       <TextBlock TextWrapping="Wrap"
-                 Text="Settings arrive with the features they control: updates, start with Windows, low-impact mode, hotkeys and backups." />
+                 Text="More settings arrive with the features they control: updates, start with Windows, hotkeys and backups." />
+
+      <TextBlock Text="Window" Theme="{StaticResource SubtitleTextBlockStyle}" Margin="0,12,0,0" />
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="2" VerticalAlignment="Center" Margin="0,0,24,0">
+          <TextBlock Text="Keep running in the notification area when the window is closed" TextWrapping="Wrap" />
+          <TextBlock Theme="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" TextWrapping="Wrap"
+                     Text="Open SoundNation again, or quit it, from its icon in the notification area. When this is off, closing the window quits SoundNation." />
+        </StackPanel>
+        <ToggleSwitch Grid.Column="1" x:Name="CloseToTraySwitch" VerticalAlignment="Center"
+                      IsChecked="{Binding CloseToTray}"
+                      AutomationProperties.Name="Keep running in the notification area when the window is closed" />
+      </Grid>
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="2" VerticalAlignment="Center" Margin="0,0,24,0">
+          <TextBlock Text="Low-impact mode" TextWrapping="Wrap" />
+          <TextBlock Theme="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" TextWrapping="Wrap"
+                     Text="Draws the window on the processor instead of the graphics card, so SoundNation uses no graphics memory while you play. Takes effect the next time SoundNation starts." />
+        </StackPanel>
+        <ToggleSwitch Grid.Column="1" x:Name="LowImpactModeSwitch" VerticalAlignment="Center"
+                      IsChecked="{Binding LowImpactMode}"
+                      AutomationProperties.Name="Low-impact mode"
+                      AutomationProperties.HelpText="Takes effect the next time SoundNation starts." />
+      </Grid>
+      <TextBlock Text="{Binding SettingsStatus}"
+                 IsVisible="{Binding SettingsStatus, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 TextWrapping="Wrap" />
 
       <TextBlock Text="About" Theme="{StaticResource SubtitleTextBlockStyle}" Margin="0,12,0,0" />
       <TextBlock x:Name="VersionText">
