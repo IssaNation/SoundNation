@@ -68,4 +68,28 @@ public sealed class FileUpdateLogTests : IDisposable
         log.Info("Third.");
         Assert.Equal(2, File.ReadAllLines(path).Length);
     }
+
+    [Fact]
+    public void TwoLogsOnOneFileLoseNoLine()
+    {
+        var path = _directory.Combine("updates.log");
+        var first = new FileUpdateLog(path, _clock);
+        var second = new FileUpdateLog(path, _clock);
+
+        Parallel.Invoke(
+            () => WriteLines(first, "first"),
+            () => WriteLines(second, "second"));
+
+        var lines = File.ReadAllLines(path);
+        Assert.Equal(600, lines.Length);
+        Assert.Equal(300, lines.Count(line => line.Contains(" first ", StringComparison.Ordinal)));
+
+        static void WriteLines(FileUpdateLog log, string name)
+        {
+            for (var i = 0; i < 300; i++)
+            {
+                log.Info($"{name} {i}");
+            }
+        }
+    }
 }

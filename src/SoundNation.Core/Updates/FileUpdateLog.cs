@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 
@@ -6,7 +7,8 @@ namespace SoundNation.Core.Updates;
 /// <summary>
 /// Appends updater events to a text file, one line each. When the file passes a size limit it is
 /// renamed to <c>.old</c> (replacing the previous one) and a new file is started, so two files at
-/// most are kept. Logging never throws: a log that cannot be written is skipped.
+/// most are kept. Logging never throws: a log that cannot be written is skipped. Logs that write to
+/// the same file in one process take turns, so no line is lost between them.
 /// </summary>
 public sealed class FileUpdateLog : IUpdateLog
 {
@@ -18,9 +20,13 @@ public sealed class FileUpdateLog : IUpdateLog
     // No byte order mark, so the file reads the same in every viewer.
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
+    // One gate per file, shared by every log on that file. The app's start code and the updater each
+    // make their own log on updates.log; with a gate each, two writes at the same moment would lose one.
+    private static readonly ConcurrentDictionary<string, Lock> Gates = new(StringComparer.OrdinalIgnoreCase);
+
     private readonly string _filePath;
     private readonly TimeProvider _clock;
-    private readonly Lock _gate = new();
+    private readonly Lock _gate;
 
     /// <summary>
     /// Creates a log that writes to <paramref name="filePath"/>. The file and its folder are created on the first write.
@@ -34,6 +40,7 @@ public sealed class FileUpdateLog : IUpdateLog
 
         _filePath = Path.GetFullPath(filePath);
         _clock = clock;
+        _gate = Gates.GetOrAdd(_filePath, static _ => new Lock());
     }
 
     /// <summary>
