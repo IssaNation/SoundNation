@@ -100,6 +100,15 @@ Each milestone ends with working software, passing tests and a short demo for yo
 3. Hotkeys: Raw Input firing while a fullscreen game has focus, including a game run as administrator, a high-polling-rate mouse, and fast repeated presses (no lost key releases).
 4. Updates: install, update and roll back through Velopack from a GitHub pre-release, with a test-signed build, and confirm that a running copy is never restarted, and that an update already downloaded (Automatic mode) is installed when the app next starts, before any window opens, and then the new version starts.
 
+Carried over from the M0 review, to be designed in the milestone named:
+
+- M1: each output and the microphone open and close on their own, so a missing cable or a headset that is switched off stops only that device. The M0 prototype opens all devices or none.
+- M1: refuse the cable's far end as the microphone, or start it muted. With the default send it would feed the cable back into itself.
+- M2 and M3: the audio threads report back when a sound ends, is rejected or an output fails. The now-playing bar and the play modes need this.
+- M3: only keys that Windows cannot confuse with another key can be reserved (function keys, the keypad digits and operators, Pause, media keys). The hotkey editor says so and greys out the option for other keys.
+- M3: warn about Ctrl or Alt with a character key on keyboard layouts that have AltGr, where typing a character such as @ would fire the hotkey.
+- M4: ask the update question again after the settings file was reset, and tell the user when a second copy cannot reach a copy that runs as administrator.
+
 **M1. Audio engine and library.** Import (WAV, MP3, OGG, Opus, FLAC, M4A/AAC), loudness measurement, sound cache, mixer with both outputs, per-sound volume, pause and resume, mic passthrough, limiter, device selection and hot-plug, drift correction between devices, glitch counters, settings storage with versioning and atomic writes, recovery when a sound file has moved or gone missing. The voice bus's external-source interface for Stage 2 is defined here (see section 6). Tested with automated loopback through VB-CABLE on this PC, including a multi-hour run across devices with different sample rates.
 
 **M2. The app window.** The window shell with the final navigation (Mixer, Soundboard, Microphone, Devices, Settings; pages that come later are hidden until built). Single instance (a second launch brings the first window forward); boards as tabs; a resizable tile grid with name, color, emoji or image per tile; drag-and-drop import of files and folders; instant search; favorites; drag to reorder; tile editor; "me" and "others" volume sliders with meters; now-playing bar; settings pages; light and dark following Windows; tray icon and close-to-tray; first-run setup wizard that finds the cable and proves the route with a test tone.
