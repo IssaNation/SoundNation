@@ -19,6 +19,9 @@ internal static class LabCommandLine
                     Read-only: it opens no stream and plays nothing.
           info      Show the version, Windows version, .NET runtime and whether this
                     build is compiled to native code.
+          hotkeys   Print every key and mouse button event the global hotkey listener
+                    sees, sample hotkeys firing, and the window in front with its
+                    elevation, until Ctrl+C. Prints to this console only.
           help      Show this help.
         """;
 
@@ -48,6 +51,8 @@ internal static class LabCommandLine
                 return DevicesCommand.Run(output);
             case "INFO":
                 return InfoCommand.Run(output);
+            case "HOTKEYS":
+                return HotkeysCommand.Run(output);
             case "HELP" or "-H" or "--HELP" or "/?":
                 output.WriteLine(Usage);
                 return Success;
