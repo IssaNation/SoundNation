@@ -1,0 +1,71 @@
+using Microsoft.Extensions.Time.Testing;
+using SoundNation.Core.Updates;
+
+namespace SoundNation.Core.Tests.Updates;
+
+public sealed class FileUpdateLogTests : IDisposable
+{
+    private readonly TemporaryDirectory _directory = new();
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 20, 9, 30, 5, 250, TimeSpan.Zero));
+
+    public void Dispose() => _directory.Dispose();
+
+    [Fact]
+    public void LinesAreTimestampedAndTheFolderIsCreated()
+    {
+        var path = _directory.Combine(Path.Combine("Logs", "updates.log"));
+        var log = new FileUpdateLog(path, _clock);
+
+        log.Info("Checking.");
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        log.Failure("Update check failed.", new HttpRequestException("No connection."));
+
+        var lines = File.ReadAllLines(path);
+        Assert.Equal(
+            [
+                "2026-12-20T09:30:05.250Z INFO  Checking.",
+                "2026-12-20T09:30:06.250Z ERROR Update check failed. | System.Net.Http.HttpRequestException: No connection.",
+            ],
+            lines);
+    }
+
+    [Fact]
+    public void TheFileHasNoByteOrderMark()
+    {
+        var path = _directory.Combine("updates.log");
+
+        new FileUpdateLog(path, _clock).Info("x");
+
+        Assert.Equal((byte)'2', File.ReadAllBytes(path)[0]);
+    }
+
+    [Fact]
+    public void AFullFileIsSetAsideAndANewOneStarted()
+    {
+        var path = _directory.Combine("updates.log");
+        File.WriteAllText(path, new string('x', (int)FileUpdateLog.MaxFileBytes));
+        File.WriteAllText(path + ".old", "older");
+        var log = new FileUpdateLog(path, _clock);
+
+        log.Info("After the roll.");
+
+        Assert.Equal(FileUpdateLog.MaxFileBytes, new FileInfo(path + ".old").Length);
+        Assert.Equal(["2026-12-20T09:30:05.250Z INFO  After the roll."], File.ReadAllLines(path));
+    }
+
+    [Fact]
+    public void ALockedFileDoesNotThrow()
+    {
+        var path = _directory.Combine("updates.log");
+        var log = new FileUpdateLog(path, _clock);
+        log.Info("First.");
+
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            log.Info("Dropped.");
+        }
+
+        log.Info("Third.");
+        Assert.Equal(2, File.ReadAllLines(path).Length);
+    }
+}

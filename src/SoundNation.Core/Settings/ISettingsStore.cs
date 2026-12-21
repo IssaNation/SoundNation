@@ -21,4 +21,22 @@ public interface ISettingsStore
     /// <param name="cancellationToken">Cancels the save; the previous document is then kept.</param>
     /// <returns>A task that completes when the document is on disk.</returns>
     Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Loads the settings, applies <paramref name="change"/> and saves the result. Use it for changes
+    /// made in the background (such as the updater recording a check), so they cannot overwrite a
+    /// change saved in between. <see cref="JsonSettingsStore"/> does the three steps as one; this
+    /// default does them one after another, which is enough for stores used by one caller.
+    /// </summary>
+    /// <param name="change">Returns the new settings, given the stored ones.</param>
+    /// <param name="cancellationToken">Cancels the change; the previous document is then kept.</param>
+    /// <returns>The settings as saved.</returns>
+    async Task<AppSettings> UpdateAsync(Func<AppSettings, AppSettings> change, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        var updated = change(await LoadAsync(cancellationToken).ConfigureAwait(false));
+        await SaveAsync(updated, cancellationToken).ConfigureAwait(false);
+        return updated;
+    }
 }

@@ -1,0 +1,106 @@
+using SoundNation.Core;
+using SoundNation.Core.Paths;
+using SoundNation.Core.Settings;
+using SoundNation.Core.Updates;
+using SoundNation.Platform.Windows;
+
+namespace SoundNation.App.Updates;
+
+/// <summary>
+/// Wires updates into the program's start and exit. <c>Program.Main</c> calls
+/// <see cref="ApplyPendingUpdateAtStartup"/>, then <see cref="Start"/> before the window opens, and
+/// <see cref="StopAndApplyOnExit"/> after it has closed.
+/// </summary>
+internal sealed class Updater : IDisposable
+{
+    /// <summary>
+    /// The name of the updater's log file in <see cref="IAppPaths.LogsDirectory"/>.
+    /// </summary>
+    public const string LogFileName = "updates.log";
+
+    private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(2);
+
+    private readonly UpdateCoordinator? _coordinator;
+    private readonly CancellationTokenSource _stop = new();
+    private Task? _loop;
+
+    private Updater(UpdateCoordinator? coordinator) => _coordinator = coordinator;
+
+    /// <summary>
+    /// Creates the updater for this start. Copies that cannot update themselves (the no-update
+    /// portable zip, a build folder) get one that does nothing and makes no network requests.
+    /// </summary>
+    /// <param name="launch">What <see cref="UpdaterHook.Run"/> found.</param>
+    /// <param name="appInfo">The running product and version.</param>
+    /// <param name="paths">Where the log goes.</param>
+    /// <param name="settings">The settings store holding the update choices.</param>
+    /// <returns>The updater.</returns>
+    public static Updater Create(UpdaterLaunch launch, AppInfo appInfo, IAppPaths paths, ISettingsStore settings)
+    {
+        ArgumentNullException.ThrowIfNull(appInfo);
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(settings);
+
+        var log = new FileUpdateLog(Path.Combine(paths.LogsDirectory, LogFileName), TimeProvider.System);
+        if (!launch.CanUpdate)
+        {
+            log.Info($"{appInfo} started ({launch.Layout}). This copy has no updater; no update checks.");
+            return new Updater(coordinator: null);
+        }
+
+        // Read only here, so a portable copy never even looks at the variable.
+        var feed = UpdateFeed.FromOverride(Environment.GetEnvironmentVariable(UpdateFeed.OverrideVariable));
+        var service = new VelopackUpdateService(appInfo.Version, feed);
+        log.Info($"{appInfo} started ({launch.Layout}{(launch.StartedByUpdater ? ", by the installer" : string.Empty)}). Updates from {feed.Description}.");
+        return new Updater(new UpdateCoordinator(service, settings, TimeProvider.System, log));
+    }
+
+    /// <summary>
+    /// Installs an update left pending by an earlier session, if there is one; see
+    /// <see cref="UpdateCoordinator.ApplyPendingUpdateAtStartupAsync"/>. When this returns
+    /// <see langword="true"/> the caller must exit without opening a window: the installer starts the
+    /// new version once this process has gone.
+    /// </summary>
+    /// <param name="arguments">The program's arguments, passed on to the new version.</param>
+    /// <param name="startedByUpdater">Whether the installer started this process.</param>
+    /// <returns><see langword="true"/> when the caller must exit now.</returns>
+    public bool ApplyPendingUpdateAtStartup(IReadOnlyList<string> arguments, bool startedByUpdater) =>
+        _coordinator is not null
+        && _coordinator.ApplyPendingUpdateAtStartupAsync(arguments, startedByUpdater).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// Starts the background checks (the first one 60 seconds from now at the earliest).
+    /// </summary>
+    public void Start()
+    {
+        if (_coordinator is not null)
+        {
+            _loop ??= Task.Run(() => _coordinator.RunAsync(_stop.Token));
+        }
+    }
+
+    /// <summary>
+    /// Stops the background checks (a download in progress is abandoned) and installs a downloaded
+    /// update after this process exits, without starting the program again.
+    /// </summary>
+    public void StopAndApplyOnExit()
+    {
+        _stop.Cancel();
+        try
+        {
+            _loop?.Wait(StopTimeout);
+        }
+        catch (AggregateException)
+        {
+            // The loop ends by reporting its cancellation.
+        }
+
+        if (_coordinator is not null)
+        {
+            _ = _coordinator.ApplyPendingUpdateOnExitAsync(WindowsSession.IsEnding).GetAwaiter().GetResult();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Dispose() => _stop.Dispose();
+}

@@ -39,27 +39,7 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            AppSettings? settings;
-            try
-            {
-                settings = await ReadAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch (FileNotFoundException)
-            {
-                return new AppSettings();
-            }
-            catch (DirectoryNotFoundException)
-            {
-                return new AppSettings();
-            }
-            catch (JsonException)
-            {
-                // Keep the user's file for inspection or recovery instead of overwriting it on the next save.
-                File.Move(_filePath, _filePath + UnreadableSuffix, overwrite: true);
-                return new AppSettings();
-            }
-
-            return Upgrade(settings ?? new AppSettings());
+            return await LoadUnderGateAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -73,6 +53,81 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
         ArgumentNullException.ThrowIfNull(settings);
 
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await SaveUnderGateAsync(settings, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>The load, the change and the save happen under one lock, so no other load or save
+    /// through this store can come in between.</remarks>
+    public async Task<AppSettings> UpdateAsync(Func<AppSettings, AppSettings> change, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var updated = change(await LoadUnderGateAsync(cancellationToken).ConfigureAwait(false));
+            await SaveUnderGateAsync(updated, cancellationToken).ConfigureAwait(false);
+            return updated;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Dispose() => _gate.Dispose();
+
+    private static AppSettings Upgrade(AppSettings settings)
+    {
+        // A hand edit can set a whole section to null; treat that as "not set".
+        if (settings.Updates is null)
+        {
+            settings = settings with { Updates = new() };
+        }
+
+        // Version 1 is the first schema, so there is nothing to migrate yet. Migrations from an
+        // older version go here, one step per version. A newer version is left untouched.
+        return settings.SchemaVersion < AppSettings.CurrentSchemaVersion
+            ? settings with { SchemaVersion = AppSettings.CurrentSchemaVersion }
+            : settings;
+    }
+
+    private async Task<AppSettings> LoadUnderGateAsync(CancellationToken cancellationToken)
+    {
+        AppSettings? settings;
+        try
+        {
+            settings = await ReadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (FileNotFoundException)
+        {
+            return new AppSettings();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return new AppSettings();
+        }
+        catch (JsonException)
+        {
+            // Keep the user's file for inspection or recovery instead of overwriting it on the next save.
+            File.Move(_filePath, _filePath + UnreadableSuffix, overwrite: true);
+            return new AppSettings();
+        }
+
+        return Upgrade(settings ?? new AppSettings());
+    }
+
+    private async Task SaveUnderGateAsync(AppSettings settings, CancellationToken cancellationToken)
+    {
         var tempPath = $"{_filePath}.{Guid.NewGuid():N}{TempSuffix}";
         try
         {
@@ -95,21 +150,7 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
             {
                 File.Delete(tempPath);
             }
-
-            _gate.Release();
         }
-    }
-
-    /// <inheritdoc/>
-    public void Dispose() => _gate.Dispose();
-
-    private static AppSettings Upgrade(AppSettings settings)
-    {
-        // Version 1 is the first schema, so there is nothing to migrate yet. Migrations from an
-        // older version go here, one step per version. A newer version is left untouched.
-        return settings.SchemaVersion < AppSettings.CurrentSchemaVersion
-            ? settings with { SchemaVersion = AppSettings.CurrentSchemaVersion }
-            : settings;
     }
 
     private async Task<AppSettings?> ReadAsync(CancellationToken cancellationToken)

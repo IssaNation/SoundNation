@@ -1,0 +1,172 @@
+name: Release
+
+# Builds a release from a version tag (v1.2.3, or v1.2.3-beta.1 for a pre-release) and attaches it
+# to a DRAFT GitHub release. Nothing reaches users until a maintainer publishes the draft: the
+# updater only reads published releases. See docs/releasing.md.
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+# One release build per tag at a time; a second push of the same tag waits instead of racing.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  release:
+    name: Build and draft the release
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write      # create the draft release and upload its files
+      id-token: write      # sign the build provenance attestation (Sigstore, keyless)
+      attestations: write  # store the attestation
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET (version from global.json)
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Read the version from the tag
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ($env:TAG -notmatch '^v((0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?)$') {
+            throw "Tag '$env:TAG' is not v<major>.<minor>.<patch>[-<pre-release>], for example v0.2.0 or v0.2.0-beta.1."
+          }
+          $version = $Matches[1]
+          $prerelease = if ($version.Contains('-')) { 'true' } else { 'false' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $version, pre-release: $prerelease"
+
+      # The same gate as CI: a release is never built from code whose tests fail.
+      - name: Restore (must match the committed lock files)
+        run: dotnet restore SoundNation.slnx --locked-mode
+
+      - name: Test
+        run: dotnet test SoundNation.slnx --configuration Release --filter "Category!=Hardware"
+
+      # vpk makes a delta package against whatever release it finds in the feed folder, so the
+      # previous release is put there first. Stable builds diff against the latest stable release,
+      # pre-releases against the latest pre-release. The first release has none; that is fine.
+      - name: Download the previous release (base for the delta package)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          dotnet tool restore
+          $vpkArgs = @(
+            'vpk', 'download', 'github', '--skip-updates',
+            '--repoUrl', "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY",
+            '--channel', 'win',
+            '--outputDir', 'artifacts/release/feed',
+            '--token', $env:GH_TOKEN
+          )
+          if ($env:PRERELEASE -eq 'true') { $vpkArgs += '--pre' }
+          dotnet @vpkArgs
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host '::notice::No earlier release was downloaded, so this release has no delta package.'
+          }
+          exit 0
+
+      # Code signing is off until the repository variable SOUNDNATION_SIGN_TEMPLATE is set: a signing
+      # command with {{file}} where the file goes, which vpk runs through cmd.exe for every program
+      # file and the installer. A secret it needs goes in the secret SOUNDNATION_SIGN_SECRET and is
+      # referenced in the template as %SOUNDNATION_SIGN_SECRET%. A provider's own set-up steps (sign-in,
+      # installing its signing library) go next to this one, with the same condition. docs/releasing.md
+      # has the details for SignPath and Azure Artifact Signing.
+      - name: Check the signing set-up
+        if: ${{ vars.SOUNDNATION_SIGN_TEMPLATE != '' }}
+        env:
+          SIGN_TEMPLATE: ${{ vars.SOUNDNATION_SIGN_TEMPLATE }}
+        run: |
+          if (-not $env:SIGN_TEMPLATE.Contains('{{file}}')) {
+            throw 'SOUNDNATION_SIGN_TEMPLATE must contain {{file}}, where the path of the file to sign goes.'
+          }
+          Write-Host 'The release files will be signed.'
+
+      - name: Build the release files
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          SIGN_TEMPLATE: ${{ vars.SOUNDNATION_SIGN_TEMPLATE }}
+          SOUNDNATION_SIGN_SECRET: ${{ secrets.SOUNDNATION_SIGN_SECRET }}
+        run: |
+          $packArgs = @{ Version = $env:VERSION; OutputDir = 'artifacts/release' }
+          if ($env:SIGN_TEMPLATE) { $packArgs.SignTemplate = $env:SIGN_TEMPLATE }
+          ./build/pack.ps1 @packArgs
+
+      - name: Verify the signatures
+        if: ${{ vars.SOUNDNATION_SIGN_TEMPLATE != '' }}
+        run: |
+          $unsigned = @(Get-ChildItem artifacts/release/assets -Filter '*.exe' | Where-Object {
+            (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -ne 'Valid'
+          })
+          if ($unsigned.Count -gt 0) { throw "Not validly signed: $($unsigned.Name -join ', ')" }
+
+      - name: Note an unsigned release
+        if: ${{ vars.SOUNDNATION_SIGN_TEMPLATE == '' }}
+        run: |
+          Write-Host '::warning::This release is not code-signed (SOUNDNATION_SIGN_TEMPLATE is not set).'
+          '> [!WARNING]' >> $env:GITHUB_STEP_SUMMARY
+          '> This release is not code-signed. Windows SmartScreen will warn when Setup.exe is run.' >> $env:GITHUB_STEP_SUMMARY
+
+      # sha256sum format (lower-case hash, two spaces, file name; LF line ends), so both
+      # 'sha256sum -c SHA256SUMS.txt' and Get-FileHash can check it.
+      - name: Write SHA256SUMS.txt
+        run: |
+          $assets = 'artifacts/release/assets'
+          $lines = Get-ChildItem $assets -File | Sort-Object Name | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
+          }
+          [IO.File]::WriteAllText((Join-Path $assets 'SHA256SUMS.txt'), (($lines -join "`n") + "`n"))
+          Get-Content (Join-Path $assets 'SHA256SUMS.txt')
+
+      # SLSA build provenance for every release file, checked with 'gh attestation verify'.
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: artifacts/release/assets/*
+
+      - name: Upload the release files as a workflow artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ steps.version.outputs.version }}
+          path: artifacts/release/assets/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          $files = @(Get-ChildItem artifacts/release/assets -File | ForEach-Object FullName)
+          $ghArgs = @(
+            'release', 'create', $env:TAG,
+            '--repo', $env:GITHUB_REPOSITORY,
+            '--draft', '--verify-tag', '--generate-notes',
+            '--title', "SoundNation $env:VERSION"
+          )
+          if ($env:PRERELEASE -eq 'true') { $ghArgs += '--prerelease' }
+          gh @ghArgs @files
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE." }
