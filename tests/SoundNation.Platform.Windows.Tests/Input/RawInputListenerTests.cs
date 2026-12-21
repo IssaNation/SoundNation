@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using SoundNation.Core.Hotkeys;
 using SoundNation.Platform.Windows.Input;
@@ -68,6 +69,66 @@ public sealed class RawInputListenerTests
         using var next = new RawInputListener();
         next.Start();
         Assert.True(next.IsRunning);
+    }
+
+    [Fact]
+    public void ACallToAListenerThatIsNotRunningFailsAtOnceAndPostsNothing()
+    {
+        // Before the fix, the call went to a window that did not exist yet, so Windows posted it to the
+        // caller's own queue, and the caller waited five seconds for a TimeoutException.
+        var listener = new RawInputListener();
+        var watch = Stopwatch.StartNew();
+        Assert.Throws<InvalidOperationException>(() => listener.Invoke(() => 1));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"The call took {watch.Elapsed}.");
+        Assert.False(TestNativeMethods.PeekMessageW(out _, 0, TestNativeMethods.WmApp, TestNativeMethods.WmApp + 0xFF, TestNativeMethods.PmRemove));
+
+        listener.Start();
+        Assert.Equal(1, listener.Invoke(() => 1));
+        listener.Dispose();
+
+        Assert.Throws<InvalidOperationException>(() => listener.Invoke(() => 1));
+        Assert.False(TestNativeMethods.PeekMessageW(out _, 0, TestNativeMethods.WmApp, TestNativeMethods.WmApp + 0xFF, TestNativeMethods.PmRemove));
+    }
+
+    [Fact]
+    public void DisposingWhileTheListenerStartsNeverLeavesItRunning()
+    {
+        for (var round = 0; round < 40; round++)
+        {
+            var listener = new RawInputListener();
+            using var go = new Barrier(2);
+            Exception? failure = null;
+            var starter = new Thread(() =>
+            {
+                go.SignalAndWait();
+                try
+                {
+                    listener.Start();
+                }
+                catch (InvalidOperationException)
+                {
+                    // Disposed before or while it started.
+                }
+                catch (Exception exception)
+                {
+                    failure = exception;
+                }
+            });
+            starter.Start();
+
+            go.SignalAndWait(TestContext.Current.CancellationToken);
+            Thread.SpinWait(round * 2000);
+            listener.Dispose();
+            Assert.True(starter.Join(TimeSpan.FromSeconds(10)));
+            Assert.Null(failure);
+            listener.Dispose();
+
+            Assert.False(listener.IsRunning);
+
+            // Throws if the first listener was left running.
+            using var next = new RawInputListener();
+            next.Start();
+        }
     }
 
     [Fact]
