@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             x:Class="SoundNation.App.Views.Pages.DevicesPage"
+             x:ClassModifier="internal"
+             x:DataType="vm:DevicesPageViewModel"
+             AutomationProperties.Name="Devices"
+             AutomationProperties.LandmarkType="Main">
+
+  <StackPanel Margin="32" Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
+    <TextBlock Text="Devices" Theme="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="1" />
+    <TextBlock TextWrapping="Wrap"
+               Text="Coming in milestone 7: choose your headphones, speakers and virtual cable; a hotkey to switch output; a fallback order for when a headset disconnects; sending an app to a device; and your own names for devices." />
+  </StackPanel>
+
+</UserControl>

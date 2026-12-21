@@ -1,0 +1,24 @@
+<Project>
+
+  <!-- Settings shared by every test project, on top of the repository-wide ones. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..'))" />
+
+  <PropertyGroup>
+    <!-- xUnit v3 test projects are executables. -->
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      xunit.v3.mtp-off: tests run through VSTest ('dotnet test' with xunit.runner.visualstudio).
+      The default xunit.v3 package also pulls in Microsoft Testing Platform, whose telemetry
+      extension depends on Application Insights; this project ships no telemetry, tests included.
+    -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Native AOT body substitutions, applied by the AOT compiler only (the JIT build is unaffected).
+
+  FluentAvalonia's theme includes control themes for Avalonia.Controls.DataGrid, so DataGrid code is
+  compiled into the app even though SoundNation has no DataGrid. One DataGrid helper resolves property
+  paths with unannotated reflection (IL2070, IL3050 in Avalonia.Controls.DataGrid 12.1.x). Its body is
+  replaced with a throw: the reflection is gone, so the compiler has nothing to warn about, and if a
+  DataGrid is ever added it fails loudly instead of misbehaving silently under AOT.
+
+  Remove this file (and its IlcArg in the project) when DataGrid ships trim annotations, or before
+  using a DataGrid.
+-->
+<linker>
+  <assembly fullname="Avalonia.Controls.DataGrid">
+    <type fullname="Avalonia.Controls.Utils.TypeHelper">
+      <method signature="System.Reflection.PropertyInfo GetPropertyOrIndexer(System.Type,System.String,System.Object[]&amp;)" body="remove" />
+    </type>
+  </assembly>
+</linker>

@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>SoundNation</AssemblyName>
+    <RootNamespace>SoundNation.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <PropertyGroup Label="App icon">
+    <!-- PROVISIONAL: built from design icon concept 1 until the owner chooses the final icon. -->
+    <ApplicationIcon>Assets\SoundNation.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup Label="App icon">
+    <!-- The same file is the window, title bar and tray icon. -->
+    <AvaloniaResource Include="Assets\SoundNation.ico" />
+  </ItemGroup>
+
+  <ItemGroup Label="Licence">
+    <!--
+      Every published copy carries the GPL text and the notices that the bundled components' licences
+      require, so the installer, the update packages, the portable zip and the CI artifact all have them.
+    -->
+    <None Include="..\..\LICENSE" Link="LICENSE" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\THIRD-PARTY-NOTICES-Velopack.txt" Link="THIRD-PARTY-NOTICES-Velopack.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <PropertyGroup Label="Native AOT">
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+
+  <ItemGroup Label="Native AOT">
+    <!-- Removes one unannotated DataGrid helper from the native build; the file explains why. -->
+    <IlcArg Include="--substitution:$(MSBuildThisFileDirectory)NativeAot.Substitutions.xml" />
+    <None Remove="NativeAot.Substitutions.xml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Avalonia's Windows backend directly, instead of Avalonia.Desktop, which also brings the macOS and Linux backends. -->
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.HarfBuzz" />
+    <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="Avalonia.Win32" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="FluentAvaloniaUI" />
+    <PackageReference Include="Velopack" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SoundNation.Audio\SoundNation.Audio.csproj" />
+    <ProjectReference Include="..\SoundNation.Core\SoundNation.Core.csproj" />
+    <ProjectReference Include="..\SoundNation.Platform.Windows\SoundNation.Platform.Windows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SoundNation.App.Tests" />
+  </ItemGroup>
+
+</Project>

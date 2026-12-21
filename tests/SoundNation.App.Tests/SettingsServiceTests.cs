@@ -1,0 +1,127 @@
+using SoundNation.App.Settings;
+using SoundNation.Core.Settings;
+
+namespace SoundNation.App.Tests;
+
+public sealed class SettingsServiceTests : IDisposable
+{
+    private readonly TemporaryDirectory _directory = new();
+
+    public void Dispose() => _directory.Dispose();
+
+    [Fact]
+    public async Task AChangeIsSavedAndReadBackAtTheNextStart()
+    {
+        var path = _directory.Combine(Path.Combine("SoundNation", "settings.json"));
+        using (var firstStore = new JsonSettingsStore(path))
+        {
+            var first = SettingsService.Load(firstStore);
+            await first.UpdateAsync(settings => settings with { CloseToTray = true, LowImpactMode = true });
+        }
+
+        using var secondStore = new JsonSettingsStore(path);
+        var second = SettingsService.Load(secondStore);
+
+        Assert.True(second.AtStartup.CloseToTray);
+        Assert.True(second.AtStartup.LowImpactMode);
+        Assert.Equal(second.AtStartup, second.Current);
+    }
+
+    [Fact]
+    public void AMissingFileGivesTheDefaults()
+    {
+        using var store = new JsonSettingsStore(_directory.Combine("settings.json"));
+        var settings = SettingsService.Load(store);
+
+        Assert.Equal(new AppSettings(), settings.Current);
+        Assert.False(File.Exists(_directory.Combine("settings.json")));
+    }
+
+    [Fact]
+    public async Task AChangeSavedThroughTheSameStoreInBetweenIsKept()
+    {
+        // The updater shares the store and records its checks in the background; a change made on the
+        // Settings page afterwards must not put back the time it had when the app started.
+        using var store = new JsonSettingsStore(_directory.Combine("settings.json"));
+        var settings = SettingsService.Load(store);
+        var checkedAt = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+        await store.UpdateAsync(stored => stored with { Updates = stored.Updates with { LastCheckUtc = checkedAt } }, TestContext.Current.CancellationToken);
+
+        await settings.UpdateAsync(current => current with { CloseToTray = true });
+
+        var saved = await store.LoadAsync(TestContext.Current.CancellationToken);
+        Assert.True(saved.CloseToTray);
+        Assert.Equal(checkedAt, saved.Updates.LastCheckUtc);
+    }
+
+    [Fact]
+    public async Task AtStartupKeepsTheSettingsTheAppStartedWith()
+    {
+        var settings = new SettingsService(new InMemorySettingsStore(), new AppSettings());
+
+        await settings.UpdateAsync(current => current with { LowImpactMode = true });
+
+        Assert.False(settings.AtStartup.LowImpactMode);
+        Assert.True(settings.Current.LowImpactMode);
+    }
+
+    [Fact]
+    public async Task AnUpdateThatChangesNothingIsNotSaved()
+    {
+        var store = new InMemorySettingsStore();
+        var settings = new SettingsService(store, new AppSettings());
+        var changes = 0;
+        settings.Changed += (_, _) => changes++;
+
+        await settings.UpdateAsync(current => current with { CloseToTray = false });
+
+        Assert.Empty(store.Saved);
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
+    public async Task SavesRunInOrderSoTheLastChangeWins()
+    {
+        var store = new InMemorySettingsStore { HoldSaves = new TaskCompletionSource() };
+        var settings = new SettingsService(store, new AppSettings());
+
+        var first = settings.UpdateAsync(current => current with { CloseToTray = true });
+        var second = settings.UpdateAsync(current => current with { CloseToTray = false, LowImpactMode = true });
+        var third = settings.UpdateAsync(current => current with { CloseToTray = true });
+        store.HoldSaves.SetResult();
+        await Task.WhenAll(first, second, third);
+
+        Assert.Equal([true, false, true], store.Saved.Select(saved => saved.CloseToTray));
+        Assert.Equal(settings.Current, store.Stored);
+    }
+
+    [Fact]
+    public async Task AFailedSaveIsReportedAndTheNextChangeIsStillSaved()
+    {
+        var store = new InMemorySettingsStore { FailWith = new IOException("disk full") };
+        var settings = new SettingsService(store, new AppSettings());
+
+        await Assert.ThrowsAsync<IOException>(() => settings.UpdateAsync(current => current with { CloseToTray = true }));
+        store.FailWith = null;
+        await settings.UpdateAsync(current => current with { LowImpactMode = true });
+
+        // The failed change is saved again with the next one.
+        Assert.True(store.Stored.CloseToTray);
+        Assert.True(store.Stored.LowImpactMode);
+    }
+
+    [Fact]
+    public async Task FlushWaitsForPendingSavesAndDoesNotThrow()
+    {
+        var store = new InMemorySettingsStore { HoldSaves = new TaskCompletionSource(), FailWith = new IOException("locked") };
+        var settings = new SettingsService(store, new AppSettings());
+        var save = settings.UpdateAsync(current => current with { CloseToTray = true });
+
+        var flush = settings.FlushAsync();
+        Assert.False(flush.IsCompleted);
+        store.HoldSaves.SetResult();
+
+        await flush;
+        Assert.True(save.IsFaulted);
+    }
+}

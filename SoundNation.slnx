@@ -1,0 +1,33 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitattributes" />
+    <File Path=".gitignore" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="nuget.config" />
+    <File Path="THIRD-PARTY-NOTICES.txt" />
+    <File Path="THIRD-PARTY-NOTICES-Velopack.txt" />
+  </Folder>
+  <Folder Name="/Solution Items/workflows/">
+    <File Path=".github/workflows/ci.yml" />
+    <File Path=".github/workflows/release.yml" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/SoundNation.App/SoundNation.App.csproj" />
+    <Project Path="src/SoundNation.Audio/SoundNation.Audio.csproj" />
+    <Project Path="src/SoundNation.Core/SoundNation.Core.csproj" />
+    <Project Path="src/SoundNation.Platform.Windows/SoundNation.Platform.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SoundNation.App.Tests/SoundNation.App.Tests.csproj" />
+    <Project Path="tests/SoundNation.Audio.Tests/SoundNation.Audio.Tests.csproj" />
+    <Project Path="tests/SoundNation.Core.Tests/SoundNation.Core.Tests.csproj" />
+    <Project Path="tests/SoundNation.Platform.Windows.Tests/SoundNation.Platform.Windows.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/SoundNation.Lab/SoundNation.Lab.csproj" />
+  </Folder>
+</Solution>
