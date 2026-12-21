@@ -6,6 +6,7 @@ using SoundNation.App.Updates;
 using SoundNation.Core;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Settings;
+using SoundNation.Core.Updates;
 using SoundNation.Platform.Windows;
 
 namespace SoundNation.App;
@@ -34,13 +35,24 @@ internal static class Program
         // read now because low-impact mode (software rendering) must be chosen before Avalonia starts.
         using var store = new JsonSettingsStore(paths.SettingsFilePath);
         var settings = SettingsService.Load(store);
+        LogSettingsReset(store, paths.LogsDirectory);
 
         using var instance = new SingleInstance(appInfo.ProductName);
         if (!instance.IsFirstInstance)
         {
             // A copy is already running: bring its window forward instead of opening a second one.
-            _ = instance.TryActivateFirstInstance(ActivationTimeout);
-            return 0;
+            if (instance.TryActivateFirstInstance(ActivationTimeout))
+            {
+                return 0;
+            }
+
+            // It did not answer. If it was exiting, the slot is free now and this copy starts in its
+            // place. If it still holds the slot (for example it runs as administrator, so this copy
+            // cannot reach it), this copy exits.
+            if (!instance.TryClaimSlot())
+            {
+                return 0;
+            }
         }
 
         using var updater = Updater.Create(launch, appInfo, paths, store);
@@ -60,9 +72,24 @@ internal static class Program
             .AfterSetup(_ => instance.ListenForActivation())
             .StartWithClassicDesktopLifetime(args);
 
-        // The window has closed: a downloaded update is installed after this process exits.
+        // The window has closed and cannot be shown again, so a copy started from now on must not be
+        // told it was let in. It finds no one listening and starts once this process has gone.
+        instance.StopListening();
+
+        // A downloaded update is installed after this process exits.
         updater.StopAndApplyOnExit();
         return exitCode;
+    }
+
+    // An unreadable settings file was kept aside and the settings were reset, with update checks off.
+    // The updater's log says why the checks are off; only the file name is written, not the user's path.
+    private static void LogSettingsReset(JsonSettingsStore store, string logsDirectory)
+    {
+        if (store.UnreadableCopyPath is { } copy)
+        {
+            new FileUpdateLog(Path.Combine(logsDirectory, Updater.LogFileName), TimeProvider.System).Failure(
+                $"The settings file could not be read, so the settings were reset and update checks are off. The unreadable file was kept as {Path.GetFileName(copy)}.");
+        }
     }
 
     // Used by the IDE previewer, which runs without the settings file.

@@ -110,7 +110,9 @@ The program decides which case applies from files on disk:
 
 - User data is kept outside the program's install folder. Updates and uninstall never delete your library. A `portable` file inside an install is ignored for this reason.
 - The install folder must never be one of these folders or contain them, because an uninstall removes the whole install folder.
-- Settings files carry a version number and are written atomically, so a crash during a save cannot leave a half-written file. A file that cannot be read is kept aside as `settings.json.unreadable` and the defaults are used.
+- Settings files carry a version number and are written atomically, so a crash during a save cannot leave a half-written file. A file without a version number is read as the oldest version, so every migration runs on it.
+- Settings degrade one value at a time. A value stored by name that this build does not know, such as an update mode added by a newer build, reads as its safe default (update mode Off, the build's own update channel), and the rest of the file is kept. So are keys this build does not know, in every section, when it saves.
+- A file that cannot be read at all is kept aside as `settings.json.unreadable-<UTC time>`, never replacing an earlier copy. The settings are then reset to the defaults with update checks off, and the reset is saved at once, so a broken file never turns network checks back on. The reset is noted in the updater's log.
 - One settings store is opened on the file, in `Program`. The Settings page and the updater both save through it. Each change is applied to the stored document under the store's lock, so neither overwrites the other's change.
 
 ## Startup, window and tray
@@ -121,7 +123,7 @@ Built.
 
 1. The updater hook. When the installer starts the program to install, update or uninstall, Velopack does its work and exits here. Copies that are not installed skip it.
 2. The data folders and the settings. They are read before the UI starts, because low-impact mode (drawing on the CPU instead of the GPU) can only be chosen then.
-3. Single instance. A second copy asks the first to show its window, and exits.
+3. Single instance. The first copy owns a mutex for the user's session; another copy's handle on it never holds the slot, and a copy that crashed frees it. A second copy asks the first to show its window, and exits. If the first copy does not answer because it is exiting, the second copy tries once more to claim the slot and starts normally if it gets it. A copy that may not open the mutex, for example while a copy started as administrator runs, treats the slot as taken. The first copy stops taking these requests as soon as its window has closed for good.
 4. The updater: an update downloaded earlier, but not installed because the app did not quit normally, is installed now, before any window opens. Then the background checks start.
 5. Avalonia and the window. After the window closes, a downloaded update is installed once the program has exited.
 

@@ -67,13 +67,13 @@ internal sealed partial class App : Application
                 host.GetOrCreateWindow();
             }
 
-            desktop.Exit += (_, _) =>
+            DesktopShutdown.Attach(desktop, host, () =>
             {
                 viewModel.Dispose();
                 catalog.Dispose();
                 // A setting changed just before quitting must still reach the disk.
                 settings.FlushAsync().Wait(SaveOnExitTimeout);
-            };
+            });
 
             MainWindow CreateWindow()
             {

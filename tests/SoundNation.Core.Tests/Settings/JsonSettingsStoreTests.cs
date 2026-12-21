@@ -1,5 +1,7 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using SoundNation.Core.Settings;
+using SoundNation.Core.Updates;
 
 namespace SoundNation.Core.Tests.Settings;
 
@@ -89,10 +91,15 @@ public sealed class JsonSettingsStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task ADocumentWithoutASchemaVersionIsReadAsTheCurrentVersion()
+    public async Task ADocumentWithoutASchemaVersionIsReadAsTheOldestVersionAndMigrated()
     {
+        const string Unversioned = """{ "lowImpactMode": true }""";
+
+        // Read as 0, older than every versioned document, so a migration added later runs on it.
+        Assert.Equal(0, JsonSerializer.Deserialize(Unversioned, SettingsJsonContext.Default.AppSettings)!.SchemaVersion);
+
         var path = _directory.Combine("settings.json");
-        await File.WriteAllTextAsync(path, """{ "lowImpactMode": true }""", _cancellationToken);
+        await File.WriteAllTextAsync(path, Unversioned, _cancellationToken);
         using var store = new JsonSettingsStore(path);
 
         var loaded = await store.LoadAsync(_cancellationToken);
@@ -122,7 +129,7 @@ public sealed class JsonSettingsStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task AnUnreadableDocumentIsKeptAsideAndDefaultsAreReturned()
+    public async Task AnUnreadableDocumentIsKeptAsideAndTheSettingsAreReset()
     {
         var path = _directory.Combine("settings.json");
         const string Broken = "{ \"lowImpactMode\": tru";
@@ -131,9 +138,79 @@ public sealed class JsonSettingsStoreTests : IDisposable
 
         var loaded = await store.LoadAsync(_cancellationToken);
 
-        Assert.Equal(new AppSettings(), loaded);
-        Assert.False(File.Exists(path));
-        Assert.Equal(Broken, await File.ReadAllTextAsync(path + JsonSettingsStore.UnreadableSuffix, _cancellationToken));
+        // The defaults, with update checks off, and saved in place of the unreadable document.
+        var reset = new AppSettings { Updates = new() { Mode = UpdateMode.Off } };
+        Assert.Equal(reset, loaded);
+        using var nextStart = new JsonSettingsStore(path);
+        Assert.Equal(reset, await nextStart.LoadAsync(_cancellationToken));
+        var copy = Assert.Single(UnreadableCopies());
+        Assert.Equal(copy, store.UnreadableCopyPath);
+        Assert.Matches(@"settings\.json\.unreadable-\d{8}T\d{6}Z$", copy);
+        Assert.Equal(Broken, await File.ReadAllTextAsync(copy, _cancellationToken));
+    }
+
+    [Fact]
+    public async Task AnUnreadableDocumentNeverReplacesACopyKeptEarlier()
+    {
+        var path = _directory.Combine("settings.json");
+        using var store = new JsonSettingsStore(path);
+
+        // Twice within the same second, so the time alone would give both copies the same name.
+        await File.WriteAllTextAsync(path, "first broken", _cancellationToken);
+        var first = await store.LoadAsync(_cancellationToken);
+        var firstCopy = store.UnreadableCopyPath;
+        await File.WriteAllTextAsync(path, "second broken", _cancellationToken);
+        var second = await store.LoadAsync(_cancellationToken);
+        var secondCopy = store.UnreadableCopyPath;
+
+        Assert.Equal(UpdateMode.Off, first.Updates.Mode);
+        Assert.Equal(UpdateMode.Off, second.Updates.Mode);
+        Assert.Equal(2, UnreadableCopies().Length);
+        Assert.NotEqual(firstCopy, secondCopy);
+        Assert.Equal("first broken", await File.ReadAllTextAsync(firstCopy!, _cancellationToken));
+        Assert.Equal("second broken", await File.ReadAllTextAsync(secondCopy!, _cancellationToken));
+    }
+
+    [Fact]
+    public async Task UnknownKeysSurviveALoadAndSaveInEverySection()
+    {
+        // Every value is set, so that every section is an object in the document. A section added
+        // later needs [JsonExtensionData] of its own, or this test fails once it is set here.
+        var path = _directory.Combine("settings.json");
+        var everything = new AppSettings
+        {
+            LowImpactMode = true,
+            CloseToTray = true,
+            Updates = new() { Mode = UpdateMode.Automatic, Channel = UpdateChannel.Beta, LastCheckUtc = DateTimeOffset.UnixEpoch },
+        };
+        using (var writer = new JsonSettingsStore(path))
+        {
+            await writer.SaveAsync(everything, _cancellationToken);
+        }
+
+        var document = JsonNode.Parse(await File.ReadAllTextAsync(path, _cancellationToken))!.AsObject();
+        var sections = Sections(document, []).ToList();
+        foreach (var (_, section) in sections)
+        {
+            section["fromANewerBuild"] = new JsonObject { ["level"] = 3, ["list"] = new JsonArray(1, 2) };
+        }
+
+        await File.WriteAllTextAsync(path, document.ToJsonString(), _cancellationToken);
+        using var store = new JsonSettingsStore(path);
+
+        var loaded = await store.LoadAsync(_cancellationToken);
+        await store.SaveAsync(loaded with { LowImpactMode = false }, _cancellationToken);
+
+        Assert.True(loaded.CloseToTray);
+        Assert.Equal(everything.Updates.LastCheckUtc, loaded.Updates.LastCheckUtc);
+        var saved = JsonNode.Parse(await File.ReadAllTextAsync(path, _cancellationToken))!;
+        Assert.True(sections.Count >= 2, "The document has the root and the updates section.");
+        foreach (var (sectionPath, _) in sections)
+        {
+            var section = sectionPath.Aggregate(saved, (node, key) => node[key]!);
+            Assert.Equal(3, (int)section["fromANewerBuild"]!["level"]!);
+            Assert.Equal(2, section["fromANewerBuild"]!["list"]!.AsArray().Count);
+        }
     }
 
     [Fact]
@@ -178,4 +255,23 @@ public sealed class JsonSettingsStoreTests : IDisposable
         _ = await store.LoadAsync(_cancellationToken);
         Assert.Equal([path], Directory.GetFiles(_directory.Path));
     }
+
+    // Every object in the document, with the keys that lead to it from the root.
+    private static IEnumerable<(string[] Path, JsonObject Section)> Sections(JsonObject section, string[] path)
+    {
+        yield return (path, section);
+        foreach (var (key, value) in section.ToList())
+        {
+            if (value is JsonObject child)
+            {
+                foreach (var nested in Sections(child, [.. path, key]))
+                {
+                    yield return nested;
+                }
+            }
+        }
+    }
+
+    private string[] UnreadableCopies() =>
+        Directory.GetFiles(_directory.Path, "settings.json" + JsonSettingsStore.UnreadableSuffix + "-*");
 }

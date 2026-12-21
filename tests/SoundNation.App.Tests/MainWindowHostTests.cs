@@ -123,6 +123,24 @@ public sealed class MainWindowHostTests
     }
 
     [AvaloniaFact]
+    public void AfterBeginQuitClosingTheWindowDoesNotShutDownAgain()
+    {
+        // The lifetime is already shutting down and closes the window itself.
+        var (host, counts) = CreateHost(closeToTray: true);
+        host.Show();
+        var window = host.Window!;
+
+        host.BeginQuit();
+        window.Close();
+        host.Show();
+
+        Assert.Equal(0, counts.Shutdowns);
+        Assert.True(host.IsQuitting);
+        Assert.Null(host.Window);
+        Assert.False(window.IsVisible);
+    }
+
+    [AvaloniaFact]
     public void NothingOpensOnceQuitting()
     {
         var (host, counts) = CreateHost(closeToTray: false);

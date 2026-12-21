@@ -18,6 +18,7 @@ public sealed record UpdateSettings
     /// Gets the chosen channel, or <see langword="null"/> to follow the running build: a pre-release
     /// build follows <see cref="UpdateChannel.Beta"/>, any other build <see cref="UpdateChannel.Stable"/>.
     /// </summary>
+    [JsonConverter(typeof(Settings.LenientEnumConverter<UpdateChannel>.Optional))]
     public UpdateChannel? Channel { get; init; }
 
     /// <summary>

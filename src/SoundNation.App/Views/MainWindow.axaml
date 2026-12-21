@@ -27,6 +27,12 @@
     <Style Selector="chrome|WindowDrawnDecorations /template/ TextBlock#TitleTextBlock">
       <Setter Property="IsVisible" Value="False" />
     </Style>
+    <!-- FluentAvalonia gives the navigation pane's toggle button only a tooltip, so a screen reader
+         would say just "button" for the first Tab stop. Its accessible name is the tooltip's text,
+         which FluentAvalonia keeps up to date: "Close Navigation" or "Open Navigation". -->
+    <Style Selector="ui|FANavigationView /template/ Button#TogglePaneButton">
+      <Setter Property="AutomationProperties.Name" Value="{Binding $self.(ToolTip.Tip)}" />
+    </Style>
   </Window.Styles>
 
   <Grid RowDefinitions="48,*">

@@ -8,6 +8,11 @@ namespace SoundNation.Core.Settings;
 /// The user's settings, stored as one JSON document. Instances are immutable snapshots:
 /// change a setting with a <see langword="with"/> expression and save the result.
 /// </summary>
+/// <remarks>
+/// When a document is read, a key it does not have gives the type's default (0, false or
+/// <see langword="null"/>), not the value a property is initialized to here: the source-generated
+/// serializer sets init-only properties in an object initializer, where every one is assigned.
+/// </remarks>
 public sealed record AppSettings
 {
     /// <summary>
@@ -18,6 +23,8 @@ public sealed record AppSettings
     /// <summary>
     /// Gets the schema version of the document. A document written by a newer build keeps its
     /// higher number, so that build does not mistake it for an old document and migrate it again.
+    /// A document without the key reads as 0, older than every versioned document, so it is migrated
+    /// from the first step. New settings get <see cref="CurrentSchemaVersion"/>.
     /// </summary>
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
 
