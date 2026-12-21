@@ -113,3 +113,5 @@ Do not report security problems in a public issue. Follow [SECURITY.md](SECURITY
 ## License
 
 SoundNation is licensed under GPL-3.0-or-later. See [LICENSE](LICENSE). The name and logo are covered separately by [TRADEMARKS.md](TRADEMARKS.md).
+
+Every published build carries `LICENSE` and [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), the licences and notices of the components the app includes. A change that adds, removes or updates a package that ships in the app also updates `THIRD-PARTY-NOTICES.txt` to match.
