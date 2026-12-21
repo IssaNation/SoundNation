@@ -46,14 +46,22 @@ internal static class TestAudio
     }
 
     /// <summary>
-    /// The bytes <paramref name="action"/> allocates on this thread, measured on its second run so
-    /// that one-time initialization does not count.
+    /// The bytes <paramref name="action"/> allocates on this thread, measured after a first run so
+    /// that one-time initialization does not count. The least of three measured runs is returned: now
+    /// and then a run is charged a few hundred bytes that the code under test did not allocate (seen
+    /// in about one test run in ten), while code that does allocate does so on every run.
     /// </summary>
     public static long AllocatedBytes(Action action)
     {
         action();
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        action();
-        return GC.GetAllocatedBytesForCurrentThread() - before;
+        var least = long.MaxValue;
+        for (var run = 0; run < 3; run++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            action();
+            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
+        return least;
     }
 }
