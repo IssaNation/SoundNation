@@ -80,17 +80,121 @@ public sealed class UpdateSettingsStorageTests : IDisposable
         Assert.Equal(UpdateMode.Notify, loaded.Updates.Mode);
     }
 
-    [Fact]
-    public async Task AnUnknownModeMakesTheFileUnreadableAndIsKeptAside()
+    [Theory]
+    [InlineData("\"Sometimes\"")]
+    [InlineData("\"\"")]
+    [InlineData("2")]
+    [InlineData("true")]
+    [InlineData("{ \"every\": \"week\" }")]
+    public async Task AnUnknownModeReadsAsOffAndTheRestOfTheFileIsKept(string mode)
     {
+        // Off, not the Notify default: a mode this build cannot read must not turn network checks on.
         var path = _directory.Combine("settings.json");
-        await File.WriteAllTextAsync(path, """{ "updates": { "mode": "Sometimes" } }""", _cancellationToken);
+        var lastCheck = new DateTimeOffset(2026, 12, 20, 8, 30, 15, TimeSpan.Zero);
+        await File.WriteAllTextAsync(
+            path,
+            $$"""{ "closeToTray": true, "updates": { "mode": {{mode}}, "channel": "Beta", "lastCheckUtc": "2026-12-20T08:30:15+00:00" } }""",
+            _cancellationToken);
         using var store = new JsonSettingsStore(path);
 
         var loaded = await store.LoadAsync(_cancellationToken);
 
-        Assert.Equal(UpdateMode.Notify, loaded.Updates.Mode);
-        Assert.True(File.Exists(path + JsonSettingsStore.UnreadableSuffix));
+        Assert.Equal(UpdateMode.Off, loaded.Updates.Mode);
+        Assert.Equal(UpdateChannel.Beta, loaded.Updates.Channel);
+        Assert.Equal(lastCheck, loaded.Updates.LastCheckUtc);
+        Assert.True(loaded.CloseToTray);
+        Assert.Null(store.UnreadableCopyPath);
+        Assert.Equal([path], Directory.GetFiles(_directory.Path));
+    }
+
+    [Theory]
+    [InlineData("\"Nightly\"")]
+    [InlineData("1")]
+    [InlineData("false")]
+    [InlineData("[\"Beta\"]")]
+    public async Task AnUnknownChannelReadsAsTheRunningBuildsOwnChannel(string channel)
+    {
+        var path = _directory.Combine("settings.json");
+        await File.WriteAllTextAsync(path, $$"""{ "updates": { "mode": "Automatic", "channel": {{channel}} } }""", _cancellationToken);
+        using var store = new JsonSettingsStore(path);
+
+        var loaded = await store.LoadAsync(_cancellationToken);
+
+        Assert.Null(loaded.Updates.Channel);
+        Assert.Equal(UpdateMode.Automatic, loaded.Updates.Mode);
+        Assert.Null(store.UnreadableCopyPath);
+    }
+
+    [Fact]
+    public async Task ANewerDocumentWithUnknownEnumValuesSurvivesALoadAndASave()
+    {
+        // As after going back from a beta to a stable build, or to an earlier release.
+        var path = _directory.Combine("settings.json");
+        await File.WriteAllTextAsync(
+            path,
+            """
+            {
+              "schemaVersion": 7,
+              "lowImpactMode": true,
+              "closeToTray": true,
+              "boards": [{ "name": "Main", "playMode": "Shuffle" }],
+              "updates": {
+                "mode": "Weekly",
+                "channel": "Nightly",
+                "lastCheckUtc": "2026-12-20T08:30:15+00:00",
+                "skippedVersion": "0.4.0"
+              }
+            }
+            """,
+            _cancellationToken);
+        using var store = new JsonSettingsStore(path);
+
+        var loaded = await store.LoadAsync(_cancellationToken);
+        await store.SaveAsync(loaded, _cancellationToken);
+
+        Assert.Null(store.UnreadableCopyPath);
+        Assert.Equal(UpdateMode.Off, loaded.Updates.Mode);
+        Assert.Null(loaded.Updates.Channel);
+        var json = JsonNode.Parse(await File.ReadAllTextAsync(path, _cancellationToken))!.AsObject();
+        Assert.Equal(7, (int)json["schemaVersion"]!);
+        Assert.True((bool)json["lowImpactMode"]!);
+        Assert.True((bool)json["closeToTray"]!);
+        Assert.Equal("Shuffle", (string)json["boards"]![0]!["playMode"]!);
+        var updates = json["updates"]!.AsObject();
+        Assert.Equal("Off", (string)updates["mode"]!);
+        Assert.Null(updates["channel"]);
+        Assert.Equal("2026-12-20T08:30:15+00:00", (string)updates["lastCheckUtc"]!);
+        Assert.Equal("0.4.0", (string)updates["skippedVersion"]!);
+        Assert.Equal([path], Directory.GetFiles(_directory.Path));
+    }
+
+    [Theory]
+    [InlineData("""{ "updates": { "mode": "Off" }, "closeToTray": yes }""")]
+    [InlineData("""{ "updates": { "mode": "Off" }, "lowImpactMode": "true" }""")]
+    [InlineData("""{ "updates": { "mode": "Off", "lastCheckUtc": "yesterday" } }""")]
+    [InlineData("""{ "updates": { "mode": "Off" """)]
+    [InlineData("not json")]
+    public async Task AnUnreadableFileTurnsUpdateChecksOffForThisRunAndTheNext(string broken)
+    {
+        var path = _directory.Combine("settings.json");
+        await File.WriteAllTextAsync(path, broken, _cancellationToken);
+
+        using (var store = new JsonSettingsStore(path))
+        {
+            var loaded = await store.LoadAsync(_cancellationToken);
+
+            Assert.Equal(UpdateMode.Off, loaded.Updates.Mode);
+            Assert.Equal(new AppSettings() with { Updates = new() { Mode = UpdateMode.Off } }, loaded);
+            Assert.NotNull(store.UnreadableCopyPath);
+
+            // A later load in the same run, as the updater does before each check.
+            Assert.Equal(UpdateMode.Off, (await store.LoadAsync(_cancellationToken)).Updates.Mode);
+        }
+
+        // The next start.
+        using var nextStart = new JsonSettingsStore(path);
+        Assert.Equal(UpdateMode.Off, (await nextStart.LoadAsync(_cancellationToken)).Updates.Mode);
+        Assert.Null(nextStart.UnreadableCopyPath);
     }
 
     [Fact]

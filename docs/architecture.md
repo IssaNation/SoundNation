@@ -110,7 +110,9 @@ The program decides which case applies from files on disk:
 
 - User data is kept outside the program's install folder. Updates and uninstall never delete your library. A `portable` file inside an install is ignored for this reason.
 - The install folder must never be one of these folders or contain them, because an uninstall removes the whole install folder.
-- Settings files carry a version number and are written atomically, so a crash during a save cannot leave a half-written file. A file that cannot be read is kept aside as `settings.json.unreadable` and the defaults are used.
+- Settings files carry a version number and are written atomically, so a crash during a save cannot leave a half-written file. A file without a version number is read as the oldest version, so every migration runs on it.
+- Settings degrade one value at a time. A value stored by name that this build does not know, such as an update mode added by a newer build, reads as its safe default (update mode Off, the build's own update channel), and the rest of the file is kept. So are keys this build does not know, in every section, when it saves.
+- A file that cannot be read at all is kept aside as `settings.json.unreadable-<UTC time>`, never replacing an earlier copy. The settings are then reset to the defaults with update checks off, and the reset is saved at once, so a broken file never turns network checks back on. The reset is noted in the updater's log.
 - One settings store is opened on the file, in `Program`. The Settings page and the updater both save through it. Each change is applied to the stored document under the store's lock, so neither overwrites the other's change.
 
 ## Startup, window and tray

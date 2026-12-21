@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json;
+using SoundNation.Core.Updates;
 
 namespace SoundNation.Core.Settings;
 
@@ -6,10 +8,18 @@ namespace SoundNation.Core.Settings;
 /// Stores <see cref="AppSettings"/> as a JSON file. Saves write a temporary file next to the
 /// target and then replace the target in one rename, so a crash never leaves half a file.
 /// </summary>
+/// <remarks>
+/// A stored document that cannot be read at all is moved aside under a name with the time, never
+/// replacing an earlier copy, and the reset settings are saved in its place: the defaults, but with
+/// update checks off. The unreadable document may have turned them off, and a broken file must never
+/// turn them back on. A single value this build does not know, such as an enum name added by a newer
+/// build, does not make the document unreadable; see <see cref="LenientEnumConverter{TEnum}"/>.
+/// </remarks>
 public sealed class JsonSettingsStore : ISettingsStore, IDisposable
 {
     /// <summary>
-    /// The suffix of the copy kept aside when the stored document cannot be read.
+    /// What follows the settings file's name in the name of a copy kept aside because it could not be
+    /// read, before the time it was kept: <c>settings.json.unreadable-20261221T120000Z</c>.
     /// </summary>
     public const string UnreadableSuffix = ".unreadable";
 
@@ -17,6 +27,7 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
 
     private readonly string _filePath;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private volatile string? _unreadableCopyPath;
 
     /// <summary>
     /// Creates a store for the given file. The file and its folder are created on the first save.
@@ -32,6 +43,19 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
     /// Gets the full path of the settings file.
     /// </summary>
     public string FilePath => _filePath;
+
+    /// <summary>
+    /// Gets where the stored document was kept the last time it could not be read through this store,
+    /// or <see langword="null"/> if that has not happened. When set, the settings were reset: the
+    /// defaults, with update checks off.
+    /// </summary>
+    public string? UnreadableCopyPath => _unreadableCopyPath;
+
+    /// <summary>
+    /// Gets the settings used after the stored document could not be read: the defaults, except that
+    /// update checks are off.
+    /// </summary>
+    internal static AppSettings ResetSettings => new() { Updates = new() { Mode = UpdateMode.Off } };
 
     /// <inheritdoc/>
     public async Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default)
@@ -95,7 +119,8 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
         }
 
         // Version 1 is the first schema, so there is nothing to migrate yet. Migrations from an
-        // older version go here, one step per version. A newer version is left untouched.
+        // older version go here, one step per version. A document without a schemaVersion reads as 0,
+        // the oldest, so it goes through every step. A newer version is left untouched.
         return settings.SchemaVersion < AppSettings.CurrentSchemaVersion
             ? settings with { SchemaVersion = AppSettings.CurrentSchemaVersion }
             : settings;
@@ -110,20 +135,71 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
         }
         catch (FileNotFoundException)
         {
-            return new AppSettings();
+            return NothingSaved();
         }
         catch (DirectoryNotFoundException)
         {
-            return new AppSettings();
+            return NothingSaved();
         }
         catch (JsonException)
         {
-            // Keep the user's file for inspection or recovery instead of overwriting it on the next save.
-            File.Move(_filePath, _filePath + UnreadableSuffix, overwrite: true);
-            return new AppSettings();
+            return await ResetUnderGateAsync().ConfigureAwait(false);
         }
 
         return Upgrade(settings ?? new AppSettings());
+    }
+
+    // The defaults, unless this store reset an unreadable document and could not save the reset:
+    // update checks then stay off for the rest of the run.
+    private AppSettings NothingSaved() => _unreadableCopyPath is null ? new AppSettings() : ResetSettings;
+
+    private async Task<AppSettings> ResetUnderGateAsync()
+    {
+        // Keep the user's file for inspection or recovery. A copy kept earlier is never replaced.
+        _unreadableCopyPath = KeepUnreadableDocument();
+
+        // Saved at once, and not cancelled once the file has moved, so the next start also has update
+        // checks off even if nothing else is saved before then.
+        var reset = ResetSettings;
+        try
+        {
+            await SaveUnderGateAsync(reset, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // This run still uses the reset settings; see NothingSaved.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // This run still uses the reset settings; see NothingSaved.
+        }
+
+        return reset;
+    }
+
+    private string KeepUnreadableDocument()
+    {
+        var keptAt = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
+        var baseName = $"{_filePath}{UnreadableSuffix}-{keptAt}";
+        for (var attempt = 1; ; attempt++)
+        {
+            // Two documents kept in the same second get -2, -3 and so on.
+            var copyPath = attempt == 1 ? baseName : $"{baseName}-{attempt}";
+            if (File.Exists(copyPath))
+            {
+                continue;
+            }
+
+            try
+            {
+                File.Move(_filePath, copyPath, overwrite: false);
+                return copyPath;
+            }
+            catch (IOException) when (File.Exists(copyPath))
+            {
+                // Another process took the name in between; try the next one.
+            }
+        }
     }
 
     private async Task SaveUnderGateAsync(AppSettings settings, CancellationToken cancellationToken)

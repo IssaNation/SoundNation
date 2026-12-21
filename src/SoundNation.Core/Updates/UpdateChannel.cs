@@ -5,7 +5,7 @@ namespace SoundNation.Core.Updates;
 /// <summary>
 /// Which releases SoundNation updates to. Stored by name in the settings file.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<UpdateChannel>))]
+[JsonConverter(typeof(Settings.LenientEnumConverter<UpdateChannel>))]
 public enum UpdateChannel
 {
     /// <summary>
