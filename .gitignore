@@ -60,8 +60,9 @@ BenchmarkDotNet.Artifacts/
 *.swp
 *~
 
-# Local Claude Code settings.
+# Local Claude Code settings, and the agent worktrees that live in .claude at the root.
 .claude/settings.local.json
+/.claude/
 
 # ---------------------------------------------------------------------------
 # Operating system files
