@@ -4,7 +4,9 @@
              xmlns:audio="using:SoundNation.Audio"
              x:Class="SoundNation.App.Views.Pages.SettingsPage"
              x:ClassModifier="internal"
-             x:DataType="vm:SettingsPageViewModel">
+             x:DataType="vm:SettingsPageViewModel"
+             AutomationProperties.Name="Settings"
+             AutomationProperties.LandmarkType="Main">
 
   <UserControl.Resources>
     <DataTemplate x:Key="DeviceTemplate" x:DataType="audio:AudioDeviceInfo">
@@ -19,11 +21,11 @@
 
   <ScrollViewer>
     <StackPanel Margin="32" Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
-      <TextBlock Text="Settings" Theme="{StaticResource TitleTextBlockStyle}" />
+      <TextBlock Text="Settings" Theme="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="1" />
       <TextBlock TextWrapping="Wrap"
                  Text="More settings arrive with the features they control: updates, start with Windows, hotkeys and backups." />
 
-      <TextBlock Text="Window" Theme="{StaticResource SubtitleTextBlockStyle}" Margin="0,12,0,0" />
+      <TextBlock Text="Window" Theme="{StaticResource SubtitleTextBlockStyle}" Margin="0,12,0,0" AutomationProperties.HeadingLevel="2" />
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel Spacing="2" VerticalAlignment="Center" Margin="0,0,24,0">
           <TextBlock Text="Keep running in the notification area when the window is closed" TextWrapping="Wrap" />
@@ -49,14 +51,14 @@
                  IsVisible="{Binding SettingsStatus, Converter={x:Static ObjectConverters.IsNotNull}}"
                  TextWrapping="Wrap" />
 
-      <TextBlock Text="About" Theme="{StaticResource SubtitleTextBlockStyle}" Margin="0,12,0,0" />
+      <TextBlock Text="About" Theme="{StaticResource SubtitleTextBlockStyle}" Margin="0,12,0,0" AutomationProperties.HeadingLevel="2" />
       <TextBlock x:Name="VersionText">
         <Run Text="{Binding ProductName}" />
         <Run Text="{Binding Version}" />
       </TextBlock>
 
       <Grid ColumnDefinitions="*,Auto" Margin="0,12,0,0">
-        <TextBlock Text="Audio devices" Theme="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" />
+        <TextBlock Text="Audio devices" Theme="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="2" />
         <Button Grid.Column="1" Content="Refresh" Command="{Binding RefreshDevicesCommand}" />
       </Grid>
       <TextBlock Text="{Binding DeviceStatus}"

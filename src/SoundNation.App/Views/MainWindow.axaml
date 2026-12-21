@@ -3,6 +3,7 @@
         xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:ui="using:FluentAvalonia.UI.Controls"
         xmlns:vm="using:SoundNation.App.ViewModels"
+        xmlns:views="using:SoundNation.App.Views"
         x:Class="SoundNation.App.Views.MainWindow"
         x:ClassModifier="internal"
         x:DataType="vm:MainWindowViewModel"
@@ -45,23 +46,30 @@
     </Grid>
 
     <!-- Pages switch through the bound Content and the reflection-free ViewLocator, not FAFrame:
-         FAFrame's navigation state resolves page types by name, which Native AOT cannot do. -->
+         FAFrame's navigation state resolves page types by name, which Native AOT cannot do.
+         The items are NavigationItem, not FANavigationViewItem, so UI Automation can select them. -->
     <ui:FANavigationView x:Name="Navigation" Grid.Row="1"
                          PaneDisplayMode="Left"
                          IsSettingsVisible="False"
                          IsBackButtonVisible="False"
                          OpenPaneLength="220"
                          Content="{Binding CurrentPage}"
-                         SelectionChanged="OnNavigationSelectionChanged">
+                         SelectionChanged="OnNavigationSelectionChanged"
+                         AutomationProperties.Name="Pages">
       <ui:FANavigationView.MenuItems>
-        <ui:FANavigationViewItem x:Name="MixerItem" Content="Mixer" IconSource="Speaker2" Tag="{x:Static vm:AppPage.Mixer}" />
-        <ui:FANavigationViewItem Content="Soundboard" IconSource="AllApps" Tag="{x:Static vm:AppPage.Soundboard}" />
-        <ui:FANavigationViewItem Content="Microphone" IconSource="Microphone" Tag="{x:Static vm:AppPage.Microphone}" />
-        <ui:FANavigationViewItem Content="Devices" IconSource="Audio" Tag="{x:Static vm:AppPage.Devices}" />
+        <views:NavigationItem x:Name="MixerItem" Content="Mixer" IconSource="Speaker2" Tag="{x:Static vm:AppPage.Mixer}"
+                              AutomationProperties.Name="Mixer" AutomationProperties.AutomationId="MixerNavigationItem" />
+        <views:NavigationItem Content="Soundboard" IconSource="AllApps" Tag="{x:Static vm:AppPage.Soundboard}"
+                              AutomationProperties.Name="Soundboard" AutomationProperties.AutomationId="SoundboardNavigationItem" />
+        <views:NavigationItem Content="Microphone" IconSource="Microphone" Tag="{x:Static vm:AppPage.Microphone}"
+                              AutomationProperties.Name="Microphone" AutomationProperties.AutomationId="MicrophoneNavigationItem" />
+        <views:NavigationItem Content="Devices" IconSource="Audio" Tag="{x:Static vm:AppPage.Devices}"
+                              AutomationProperties.Name="Devices" AutomationProperties.AutomationId="DevicesNavigationItem" />
       </ui:FANavigationView.MenuItems>
       <!-- The built-in settings item is off so all five pages are ordinary items with the same selection logic. -->
       <ui:FANavigationView.FooterMenuItems>
-        <ui:FANavigationViewItem Content="Settings" IconSource="Settings" Tag="{x:Static vm:AppPage.Settings}" />
+        <views:NavigationItem Content="Settings" IconSource="Settings" Tag="{x:Static vm:AppPage.Settings}"
+                              AutomationProperties.Name="Settings" AutomationProperties.AutomationId="SettingsNavigationItem" />
       </ui:FANavigationView.FooterMenuItems>
     </ui:FANavigationView>
 
