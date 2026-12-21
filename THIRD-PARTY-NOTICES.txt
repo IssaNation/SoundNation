@@ -21,7 +21,9 @@ Third-party components
 SoundNation includes the components below. Each one is distributed under its
 own licence. Its section of this file names its version, project and copyright
 holders, and then gives the full licence text and the notices that the
-component itself carries, copied word for word.
+component itself carries, copied word for word. The licences of the Rust code
+in Velopack's programs are in a second file, THIRD-PARTY-NOTICES-Velopack.txt,
+next to this one (section 11).
 
    1. .NET runtime and libraries 10.0.16
       MIT
@@ -45,7 +47,8 @@ component itself carries, copied word for word.
   10. NAudio 3.4.0
       MIT
   11. Velopack 1.2.161
-      MIT; its Rust programs also contain crates under their own licences
+      MIT; its Rust programs also contain the Rust standard library and
+      crates under their own licences, in THIRD-PARTY-NOTICES-Velopack.txt
 
 
 ================================================================================
@@ -6963,10 +6966,23 @@ Licence:   MIT. The text is the LICENSE file of the repository at the commit
 Setup.exe, Update.exe and the launcher are written in Rust. They also contain
 the Rust standard library and third-party Rust crates, linked into the
 programs, each under its own licence. Neither the Velopack packages nor its
-repository include a list of those licences, so they are not reproduced
-here. The crates and their versions are listed in Velopack's Cargo.lock:
+repository include a list of those licences. Their licence texts and notices
+are in the file THIRD-PARTY-NOTICES-Velopack.txt, next to this file. It covers
+every crate in Velopack's Cargo.lock at the commit above:
 https://github.com/velopack/velopack/blob/92d6a1c91716729d449034df5c50307dcce39493/Cargo.lock
-The portable zip does not contain these three programs.
+build/collect-velopack-notices.ps1 in SoundNation's repository makes it from
+the crates' own archives on crates.io.
+
+Velopack builds its Windows programs with a nightly Rust toolchain
+(.github/workflows/build-rust.yml at the commit above), and the programs do
+not record its version. Velopack 1.2.161 was published on 29 September 2026.
+THIRD-PARTY-NOTICES-Velopack.txt therefore gives the licence files of the Rust
+standard library from Rust 1.99.0, the nearest stable release (1 October
+2026). They are the same in Rust 1.98.1 and in the Rust nightly of
+29 September 2026 (commit c1070d6).
+
+The zstd C library in the programs is used under its BSD licence. The portable
+zip does not contain these three programs.
 
 --------------------------------------------------------------------------------
 LICENSE
