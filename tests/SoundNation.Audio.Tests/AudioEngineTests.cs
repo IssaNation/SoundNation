@@ -101,6 +101,26 @@ public sealed class AudioEngineTests
         await Assert.ThrowsAsync<ArgumentException>(() => engine.StartAsync(options, TestContext.Current.CancellationToken));
     }
 
+    [Theory]
+    [InlineData(5)]
+    [InlineData(20)]
+    [InlineData(24)]
+    [InlineData(201)]
+    public void MicrophoneQueuesThatCannotWorkAreRejected(int milliseconds)
+    {
+        var options = Options with { MicrophoneQueueDuration = TimeSpan.FromMilliseconds(milliseconds) };
+
+        Assert.Throws<ArgumentException>(options.Validate);
+    }
+
+    [Fact]
+    public void TheShortestAcceptedMicrophoneQueueIsLongerThanAnOutputRequestAndAPacket()
+    {
+        // A 10 ms device period plus a 10 ms microphone packet, with room for jitter.
+        Assert.Equal(TimeSpan.FromMilliseconds(25), AudioEngineOptions.MinMicrophoneQueueDuration);
+        (Options with { MicrophoneQueueDuration = AudioEngineOptions.MinMicrophoneQueueDuration }).Validate();
+    }
+
     [Fact]
     public async Task AnUnknownDeviceFailsToStartAndLeavesTheEngineStopped()
     {

@@ -32,6 +32,29 @@ public sealed class DriftCorrectorTests
     }
 
     [Fact]
+    public void ATargetShorterThanOneBlockWaitsForAWholeBlockBeforeItStarts()
+    {
+        // A 5 ms target against an output that asks for 10 ms at a time. Starting at the target
+        // would run dry in the same read, every time.
+        var ring = new AudioRingBuffer(Target + 20000);
+        var corrector = new DriftCorrector(ring, 240, MaxBlock);
+        var output = new float[2 * Packet];
+
+        ring.Write(TestAudio.Constant(Packet, 0.5f));
+        corrector.Read(output);
+
+        Assert.False(corrector.IsRunning);
+        Assert.Equal(0, corrector.Underruns);
+
+        ring.Write(TestAudio.Constant(Packet, 0.5f));
+        corrector.Read(output);
+
+        Assert.True(corrector.IsRunning);
+        Assert.Equal(0, corrector.Underruns);
+        Assert.Equal(0.5f, TestAudio.Left(output, Packet - 1), 3);
+    }
+
+    [Fact]
     public void AtEqualClocksItPassesAudioThroughUnchanged()
     {
         var ring = new AudioRingBuffer(Target + 20000);

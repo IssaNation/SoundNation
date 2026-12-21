@@ -90,6 +90,11 @@ and forces a full blocking collection every 2 s, both at below-normal priority; 
 is limited to 5 minutes. Ctrl+C ends a soak early with its summary. The exit code is 0 when nothing
 glitched and 1 otherwise.
 
+`--buffer-ms` (10 to 500, default 40) and `--mic-queue-ms` (25 to 200, default 50) set the
+engine's sizes in both commands. The microphone queue must be longer than the output's device
+period plus one microphone packet: 25 ms is enough against a device that asks every 10 ms, one
+that asks every 20 ms needs about 40 ms.
+
 Example, a 10-minute soak at a 30 ms buffer:
 
 ```

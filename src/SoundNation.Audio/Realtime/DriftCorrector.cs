@@ -117,7 +117,7 @@ internal sealed class DriftCorrector
             throw new ArgumentException("The block is larger than the corrector was sized for.", nameof(destination));
         }
 
-        if (!_running && !TryStart())
+        if (!_running && !TryStart(frames))
         {
             destination.Clear();
             return;
@@ -157,16 +157,19 @@ internal sealed class DriftCorrector
         Compact();
     }
 
-    private bool TryStart()
+    private bool TryStart(int frames)
     {
+        // Start at the target, but never with less than this block reads at the fastest ratio: a
+        // target shorter than one output request would otherwise run dry at once, every time.
+        var startFrames = Math.Max(_targetFrames, (int)((frames - 1) * (1 + MaxCorrection)) + 3);
         var available = _ring.AvailableToRead;
-        if (available < _targetFrames)
+        if (available < startFrames)
         {
             return false;
         }
 
-        // Start at the target exactly: audio that piled up while waiting would only add delay.
-        _ring.Skip(available - _targetFrames);
+        // Audio that piled up while waiting would only add delay.
+        _ring.Skip(available - startFrames);
 
         // One frame of silent history before the first real frame.
         _input.AsSpan(0, Channels).Clear();
