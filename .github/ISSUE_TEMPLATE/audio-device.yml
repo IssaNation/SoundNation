@@ -1,0 +1,101 @@
+name: Audio device report
+description: A problem with a particular audio device, virtual cable or route.
+title: "[Audio device]: "
+labels:
+  - bug
+  - audio-device
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form when sound goes to the wrong place, is missing, crackles or is delayed with a particular device or cable.
+        Device names are as shown in Windows under Settings > System > Sound.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Describe the problem, and when it started.
+    validations:
+      required: true
+  - type: textarea
+    id: heard-where
+    attributes:
+      label: What is heard where
+      description: |
+        For each place, say what you expected to hear and what you actually heard.
+        For example: in your headphones, by others in Discord or the game, in a recording or stream.
+      placeholder: |
+        My headphones: expected the sound, heard it.
+        Others in Discord: expected the sound, heard nothing.
+    validations:
+      required: true
+  - type: textarea
+    id: devices
+    attributes:
+      label: Audio devices
+      description: The exact names of your output and input devices, and how each is connected (USB, Bluetooth, 3.5 mm jack, HDMI).
+      placeholder: |
+        Output: Headphones (Example USB Headset), USB
+        Input: Microphone (Example USB Headset), USB
+    validations:
+      required: true
+  - type: dropdown
+    id: cable
+    attributes:
+      label: Virtual cable
+      description: Which virtual audio cable do you use to send sound to other apps?
+      options:
+        - VB-CABLE
+        - VB-CABLE A+B or C+D
+        - Voicemeeter virtual inputs
+        - Another virtual cable (name it below)
+        - None
+    validations:
+      required: true
+  - type: input
+    id: cable-other
+    attributes:
+      label: Other virtual cable
+      description: If you picked "Another virtual cable", its name.
+    validations:
+      required: false
+  - type: textarea
+    id: apps
+    attributes:
+      label: Apps involved
+      description: |
+        Which apps should hear SoundNation, such as Discord or a game, and which device each one uses as its microphone.
+        Also list other audio software running, such as SteelSeries Sonar, Voicemod, Elgato Wave Link, Voicemeeter or a headset maker's audio app.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SoundNation version
+      description: The version shown in Settings, or the commit you built from.
+    validations:
+      required: true
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows version
+      description: Run `winver` and copy the version and OS build.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        Paste the output of "Copy diagnostics" from Settings, if your version has it.
+        Read it first and remove anything you do not want to share.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the existing issues and this is not a duplicate.
+          required: true
