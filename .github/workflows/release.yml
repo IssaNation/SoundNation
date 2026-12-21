@@ -4,9 +4,10 @@ name: Release
 # to a DRAFT GitHub release. Nothing reaches users until a maintainer publishes the draft: the
 # updater only reads published releases. See docs/releasing.md.
 #
-# Two jobs. "build" runs the repository's code and its third-party build and test code, so it can
-# only read the repository. "publish" holds the write permissions and runs no repository code: it
-# checks out nothing and only attests and uploads the files "build" made.
+# Three jobs. "check" stops the run before the build if the tag already has a release, a draft
+# included. "build" runs the repository's code and its third-party build and test code, so it can
+# only read the repository. "publish" attests and uploads the files "build" made. Only "check" and
+# "publish" hold write permissions, and neither runs repository code: they check out nothing.
 on:
   push:
     tags: ['v*']
@@ -29,8 +30,30 @@ defaults:
     shell: pwsh
 
 jobs:
+  # GitHub shows draft releases only to a token that can write releases, so a draft left from an
+  # earlier run is found here, before the build, and not only by the publish job after it.
+  check:
+    name: Check that the tag has no release yet
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write      # see draft releases; this job checks out nothing and runs only gh
+    steps:
+      - name: Check that the tag has no release yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $answer = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json tagName 2>&1
+          if ($LASTEXITCODE -eq 0) {
+            throw "A release for $env:TAG already exists. Delete the draft for this tag before rebuilding; a published release is never rebuilt, so tag a new version instead."
+          }
+          if ("$answer" -notmatch 'release not found') { throw "Could not check for a release of ${env:TAG}: $answer" }
+          exit 0
+
   build:
     name: Build the release files
+    needs: check
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:
@@ -52,20 +75,6 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
           Write-Host "Version $version, pre-release: $prerelease"
-
-      # Fails early instead of after the build. This job's read-only token may not see drafts, so the
-      # publish job checks again before it creates the draft.
-      - name: Check that the tag has no release yet
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          $answer = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json tagName 2>&1
-          if ($LASTEXITCODE -eq 0) {
-            throw "A release for $env:TAG already exists. Delete the draft for this tag before rebuilding; a published release is never rebuilt, so tag a new version instead."
-          }
-          if ("$answer" -notmatch 'release not found') { throw "Could not check for a release of ${env:TAG}: $answer" }
-          exit 0
 
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -197,7 +206,8 @@ jobs:
           name: release-${{ needs.build.outputs.version }}
           path: assets
 
-      # This token sees drafts too, so a draft left from an earlier run is found here.
+      # The check job looked before the build; this looks again just before the draft is made, in
+      # case a release for the tag was made while this run was building.
       - name: Check that the tag has no release yet
         env:
           GH_TOKEN: ${{ github.token }}
