@@ -32,11 +32,11 @@ The solution contains these projects. [architecture.md](architecture.md) explain
 
 | Project | What it is |
 |---|---|
-| `src\SoundNation.Core` | Core logic, with no UI and no Windows APIs |
-| `src\SoundNation.Audio` | The audio engine, built on NAudio |
-| `src\SoundNation.Platform.Windows` | Win32 interop: hotkeys, single instance, start with Windows, the per-app volume mixer |
-| `src\SoundNation.App` | The Avalonia user interface |
-| `tools\SoundNation.Lab` | A console program for diagnostics |
+| `src\SoundNation.Core` | Core logic, with no UI and no Windows APIs: settings, data folders, hotkey matching, the update policy |
+| `src\SoundNation.Audio` | The audio engine, built on NAudio (an M0 prototype) |
+| `src\SoundNation.Platform.Windows` | Win32 interop: Raw Input hotkeys and single instance (start with Windows and the per-app volume mixer are planned) |
+| `src\SoundNation.App` | The Avalonia user interface, the tray icon and the updater |
+| `tools\SoundNation.Lab` | A console program for diagnostics and hardware checks |
 | `tests\*` | Automated tests |
 
 ## Run
@@ -45,11 +45,18 @@ The solution contains these projects. [architecture.md](architecture.md) explain
 dotnet run --project src\SoundNation.App
 ```
 
-The diagnostics console:
+The app understands two switches: `--minimized` starts it with only the tray icon, and `--theme=light` or `--theme=dark` forces a theme instead of following Windows.
+
+A build from source keeps its settings in `%APPDATA%\SoundNation`, the same file as an installed copy. To keep a build's data apart, put an empty file named `portable` beside its `SoundNation.exe`: it then keeps everything in a `data` folder there.
+
+The diagnostics console lists its commands with `help`:
 
 ```powershell
-dotnet run --project tools\SoundNation.Lab
+dotnet run --project tools\SoundNation.Lab -- help
+dotnet run --project tools\SoundNation.Lab -- devices
 ```
+
+`info` and `devices` only read. `audio-check`, `audio-soak` and `hotkeys` open audio devices or watch the keyboard; read [the Lab's README](../tools/SoundNation.Lab/README.md) before you run them.
 
 ## Test
 
@@ -57,9 +64,16 @@ dotnet run --project tools\SoundNation.Lab
 dotnet test SoundNation.slnx
 ```
 
-This runs the tests that need no special hardware.
+Tests that touch the PC's devices are marked `Category=Hardware`. CI has no audio devices and leaves them all out:
 
-Tests that need real audio hardware, such as a virtual cable or a headset, are opt-in. A normal `dotnet test` run skips them. Run them only on a PC where it is fine for the tests to open your audio devices and play test tones through them.
+```powershell
+dotnet test SoundNation.slnx --filter "Category!=Hardware"
+```
+
+A normal `dotnet test` run includes the harmless ones, which list the audio devices, or listen for keyboard input and briefly reserve a test hotkey without pressing anything. The ones that play sound or press keys skip themselves unless you opt in:
+
+- `SOUNDNATION_TEST_RENDER_DEVICE` names a playback device for the audio engine test. It plays a quiet test tone there, so pick a device nobody listens to.
+- `SOUNDNATION_INPUT_TESTS=1` runs the tests that send F13 to F24 key presses to a test window. Do not type while they run.
 
 ## Check formatting
 
@@ -75,13 +89,14 @@ dotnet format SoundNation.slnx --verify-no-changes
 
 ## Native publish
 
-SoundNation is planned to ship as a native executable, compiled ahead of time (Native AOT). Milestone M0 checks whether that stays possible with the libraries it uses. To produce a native build:
+SoundNation ships as a native executable, compiled ahead of time (Native AOT). Milestone M0 confirmed that the app, with Avalonia, FluentAvalonia and Velopack, and the Lab both publish this way with no warnings. Trim and AOT warnings are errors, so CI fails on any new one. To produce a native build:
 
 ```powershell
 dotnet publish src\SoundNation.App -c Release -r win-x64
+dotnet publish tools\SoundNation.Lab -c Release -r win-x64
 ```
 
-The last lines of the output show the publish folder.
+The last lines of the output show the publish folder. To build the installer, the update packages and the portable zip, see [releasing.md](releasing.md).
 
 Native publishing needs the Microsoft C++ build tools, because the .NET native compiler uses the Microsoft C++ linker. Install **Visual Studio 2022 or later**, or just the **Build Tools for Visual Studio**, with the **Desktop development with C++** workload and its default components. A normal `dotnet build` does not need them.
 

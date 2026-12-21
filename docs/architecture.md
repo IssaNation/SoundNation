@@ -2,7 +2,7 @@
 
 This page explains how SoundNation is put together. It summarizes sections 3 and 5 of the [plan](PLAN.md), which has the reasons behind each choice.
 
-**Almost everything here is planned, not built.** At milestone M0 the projects exist and reference each other as shown below. The audio engine, the mixer, the change journal and the data folders do not exist yet. Each section says which parts are built.
+**Much of this is planned, not built.** Milestone M0 built the first slices: a prototype of the audio engine, the hotkey listener, the updater, the data folders, and the window with its tray icon. They are tested on their own, and the window does not use the audio engine or the hotkeys yet. The mixer, the change journal and the voice changer do not exist yet. Each section says which parts are built.
 
 ## Projects and layers
 
@@ -10,11 +10,11 @@ Built: the projects and the references between them.
 
 | Project | Purpose | May depend on |
 |---|---|---|
-| `src/SoundNation.Core` | Everything without UI or Windows APIs: the sound library, boards, settings, the sound-pack format and hotkey mapping. | No other SoundNation project |
-| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode: devices, the mixer, decoders and loudness. | Core |
-| `src/SoundNation.Platform.Windows` | Win32 interop: Raw Input hotkeys, single instance, start with Windows, and the per-app volume (session) mixer. | Core |
-| `src/SoundNation.App` | The Avalonia user interface: views and view models. | Platform.Windows, Audio, Core |
-| `tools/SoundNation.Lab` | A console program for diagnostics. | Not used by any project in `src` |
+| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), hotkey chords and matching (`Hotkeys`), and the update policy (`Updates`). Planned: the sound library, boards and the sound-pack format. | No other SoundNation project |
+| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine prototype (two outputs, mixing, limiter, drift correction, glitch counters). Planned: decoders, loudness and device reconnect. | Core |
+| `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`) and a check for Windows shutting down. Planned: start with Windows and the per-app volume (session) mixer. | Core |
+| `src/SoundNation.App` | The Avalonia user interface: views and view models, the tray icon, settings, and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
+| `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
 | `tests/*` | Automated tests. | Not used by any project in `src` |
 
 ```text
@@ -35,7 +35,7 @@ The rules:
 
 ## Audio signal flow
 
-Planned (milestone M1).
+Partly built. The M0 prototype in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Planned for M1: the voice bus with a swappable source, decoding and loudness at import, device reconnect, and showing the glitch count in Settings. The app does not run the engine yet; the Lab does.
 
 ```text
 Hotkey thread (Raw Input) ─┐
@@ -49,15 +49,18 @@ UI (Avalonia) ─────────────┼─ commands ─► audi
 
 - The "others" mix goes to a virtual audio cable such as VB-CABLE. In Discord or the game, you pick the cable's output ("CABLE Output") as your microphone.
 - The "me" mix goes to your headphones, so you hear your sounds too.
-- Sounds are decoded once when imported, converted to 48 kHz, measured for loudness, and kept in memory.
-- A limiter on each output stops clipping when sounds overlap.
-- Each output device runs on its own clock. Audio that passes from one device to another, such as microphone to cable, goes through a short bounded queue with drift correction. Two devices that run at slightly different speeds then never build up delay or drop out.
-- Devices are remembered by ID and reopened when they come back, for example when a wireless headset is turned off and on again.
-- The engine counts audio glitches and shows the count in Settings.
+- The engine mixes at 48 kHz, 32-bit float, stereo. Windows converts to each device's own format.
+- Sounds will be decoded once when imported, converted to 48 kHz, measured for loudness, and kept in memory (planned). The prototype loads 48 kHz WAV files only.
+- A limiter on each output (ceiling -1 dBFS) stops clipping when sounds overlap.
+- Each output device runs on its own clock and its own audio thread. Audio that passes from one device to another, such as microphone to cable, goes through a short bounded queue per output with drift correction. Two devices that run at slightly different speeds then never build up delay or drop out.
+- The device buffer is set explicitly: 40 ms by default, with a 50 ms microphone queue. These come from the M0 measurements.
+- The engine opens only the devices it is given. It never falls back to a default device and never changes a device's volume or mute, or Windows' default devices.
+- Devices are remembered by ID and reopened when they come back, for example when a wireless headset is turned off and on again (planned; the prototype stops a stream whose device goes away and records the error).
+- The engine counts audio glitches (underruns, microphone queue problems, capture overruns and gaps). Showing the count in Settings is planned.
 
 ## Channels with sends
 
-Planned (engine channels in M1, app channels in M6).
+Engine channels partly built: the microphone and sounds channels exist in the M0 prototype. The changed voice comes in Stage 2, and app channels in M6.
 
 The whole app uses one model: everything is a channel with a fader, a mute and a level meter.
 
@@ -66,12 +69,12 @@ The whole app uses one model: everything is a channel with a fader, a mute and a
 
 ## Real-time rules for audio threads
 
-Planned. These rules apply to all audio code from the first line written.
+Built into the engine prototype. These rules apply to all audio code from the first line written. The engine's [README](../src/SoundNation.Audio/README.md) explains how each one is met, and the unit tests check that the audio-thread code allocates nothing.
 
 The threads that fill audio buffers must never wait. If a buffer is late, you hear a click or a gap. .NET briefly pauses threads during garbage collection, so the engine is built to avoid causing one and uses a buffer of about 40 to 50 ms. Code that runs on an audio thread:
 
 - **does not allocate memory.** Buffers are created in advance and reused. No new class instances, boxing, LINQ, closures, string formatting or growing collections on the audio path.
-- **takes no locks.** The UI and the hotkey thread send commands through lock-free queues. The audio thread publishes its state the same way.
+- **takes no locks.** The UI and the hotkey thread send commands through lock-free queues, and levels through plain fields that the audio thread ramps to. The audio thread publishes its meters and counters the same way.
 - **does not log.** It updates counters, such as the glitch counter, and another thread reads and logs them.
 - **does not await or block.** No `async`, no file or network access, and no waiting on other threads.
 
@@ -90,17 +93,58 @@ SoundNation must never leave the PC silent or on the wrong device.
 
 ## Where user data lives
 
-Planned (settings storage in M1).
+Built: the folders (`Core/Paths`) and the settings file (`Core/Settings`). The library and its boards come in M1.
 
 | What | Where |
 |---|---|
-| Settings | `%APPDATA%\SoundNation` |
-| Sound library, boards and logs | `%LOCALAPPDATA%\SoundNation` |
-| Everything, in portable mode | beside the program's `.exe` file |
+| Settings | `%APPDATA%\SoundNation\settings.json` |
+| Sound library and boards | `%LOCALAPPDATA%\SoundNation\Library` |
+| Logs | `%LOCALAPPDATA%\SoundNation\Logs` |
+| Everything, in the portable copy | a `data` folder beside `SoundNation.exe` |
 
-- User data is kept outside the program's install folder. Updates and uninstall never delete your library.
+The program decides which case applies from files on disk:
+
+- **Installed:** Velopack's `Update.exe` is one folder up. Data goes to the profile folders above, and this is the only copy that checks for updates.
+- **Portable:** a file named `portable` sits beside `SoundNation.exe`. All data goes to the `data` folder beside it. There is no updater, and nothing is written to the profile folders.
+- **Unpackaged:** anything else, such as a build folder. Data goes to the profile folders, with no updater.
+
+- User data is kept outside the program's install folder. Updates and uninstall never delete your library. A `portable` file inside an install is ignored for this reason.
 - The install folder must never be one of these folders or contain them, because an uninstall removes the whole install folder.
-- Settings files carry a version number and are written atomically, so a crash during a save cannot leave a half-written file.
+- Settings files carry a version number and are written atomically, so a crash during a save cannot leave a half-written file. A file that cannot be read is kept aside as `settings.json.unreadable` and the defaults are used.
+- One settings store is opened on the file, in `Program`. The Settings page and the updater both save through it. Each change is applied to the stored document under the store's lock, so neither overwrites the other's change.
+
+## Startup, window and tray
+
+Built.
+
+`Program.Main` runs in this order:
+
+1. The updater hook. When the installer starts the program to install, update or uninstall, Velopack does its work and exits here. Copies that are not installed skip it.
+2. The data folders and the settings. They are read before the UI starts, because low-impact mode (drawing on the CPU instead of the GPU) can only be chosen then.
+3. Single instance. A second copy asks the first to show its window, and exits.
+4. The updater: an update downloaded earlier, but not installed because the app did not quit normally, is installed now, before any window opens. Then the background checks start.
+5. Avalonia and the window. After the window closes, a downloaded update is installed once the program has exited.
+
+The window has a tray icon (Open and Quit). With "close to tray" on, closing the window hides it; a hidden window draws nothing. `--minimized` starts with only the tray icon. The window asks Windows for the Mica backdrop and uses a solid background where Mica is not available, as in low-impact mode.
+
+## Hotkeys
+
+Built in Core and Platform.Windows, and tried out with `SoundNation.Lab hotkeys`. The app does not use them yet (M3).
+
+- A dedicated thread reads keyboard input, and mouse buttons only while a mouse hotkey is bound, through Raw Input. Keys still reach the game; nothing is loaded into it.
+- A key is identified by its scan code, so a hotkey means the same physical key on every keyboard layout.
+- Only modifier keys and keys bound to an action are tracked. Nothing records or logs other keys.
+- A held hotkey is released if its key-up may have been lost (a focus change, the lock screen, a device change), after checking the real key state.
+- A hotkey can optionally be reserved through Windows (`RegisterHotKey`), so the game does not also get it.
+
+## Updates
+
+Built. Updates come from this repository's GitHub Releases through [Velopack](https://velopack.io). There is no update server. [releasing.md](releasing.md) has the details.
+
+- Three modes: Off, Notify (the default) and Automatic. The first-run question that sets the mode is planned.
+- The first check runs 60 seconds after start, then at most once every 24 hours. Checks run in the background and failures only go to the log.
+- SoundNation never restarts itself to install an update. A downloaded update is installed after you quit, or at the next start if the app did not quit normally.
+- The policy (`Core/Updates`) has no Velopack types; the Velopack code is in `App/Updates`.
 
 ## Later: the voice changer
 
