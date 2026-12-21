@@ -169,8 +169,16 @@ public sealed unsafe class RawInputListener : IDisposable
     /// it from Windows' hotkey message instead (<see cref="RawInputEvent.IsReservedHotkey"/>); the
     /// release still arrives as Raw Input. Reserving a chord this listener already reserved succeeds.
     /// </summary>
+    /// <remarks>
+    /// Only chords on F1 to F24, the keypad keys other than Enter, Pause and the media and volume keys
+    /// can be reserved. Windows tells reserved keys apart only by virtual key, and every other key shares
+    /// its virtual key with another key or changes it with the keyboard layout.
+    /// </remarks>
     /// <param name="chord">The chord.</param>
-    /// <returns>Whether Windows reserved it; <see cref="HotkeyReservationResult.InUse"/> when another app holds it.</returns>
+    /// <returns>
+    /// Whether Windows reserved it; <see cref="HotkeyReservationResult.InUse"/> when another app holds it,
+    /// <see cref="HotkeyReservationResult.NotSupported"/> for a key that cannot be reserved.
+    /// </returns>
     public HotkeyReservationResult Reserve(Chord chord) =>
         IsRunning ? Invoke(() => ReserveOnThread(chord)) : HotkeyReservationResult.Failed;
 
@@ -536,17 +544,8 @@ public sealed unsafe class RawInputListener : IDisposable
             return HotkeyReservationResult.Reserved;
         }
 
-        if (chord.IsEmpty || chord.IsMouse || chord.Key.IsModifier)
-        {
-            return HotkeyReservationResult.NotSupported;
-        }
-
-        var virtualKey = VirtualKeyMap.ToNumpadVirtualKey(chord.Key);
-        if (virtualKey == 0)
-        {
-            virtualKey = VirtualKeyMap.ToVirtualKey(chord.Key, VirtualKeyMap.ForegroundLayout());
-        }
-
+        // Windows reports the press only by virtual key, so the key must be the only one with it.
+        var virtualKey = chord.IsMouse ? 0 : VirtualKeyMap.ToReservableVirtualKey(chord.Key);
         if (virtualKey == 0)
         {
             return HotkeyReservationResult.NotSupported;

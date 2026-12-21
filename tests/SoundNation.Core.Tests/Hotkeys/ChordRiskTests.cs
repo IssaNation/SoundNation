@@ -12,6 +12,8 @@ public sealed class ChordRiskTests
     [InlineData("Mouse4", ChordRisk.None)]
     [InlineData("Mouse3", ChordRisk.None)]
     [InlineData("Ctrl+Alt+F9", ChordRisk.None)]
+    [InlineData("Ctrl+Alt+Numpad5", ChordRisk.None)]
+    [InlineData("Ctrl+Alt+Space", ChordRisk.None)]
     [InlineData("Ctrl+B", ChordRisk.None)]
     [InlineData("Up", ChordRisk.None)]
     [InlineData("A", ChordRisk.CommonKey)]
@@ -36,6 +38,13 @@ public sealed class ChordRiskTests
     [InlineData("Ctrl+Shift+Escape", ChordRisk.CommonShortcut)]
     [InlineData("Ctrl+Alt+Delete", ChordRisk.CommonShortcut)]
     [InlineData("Win+F9", ChordRisk.CommonShortcut)]
+    [InlineData("Ctrl+Alt+Win+Q", ChordRisk.CommonShortcut)]
+    [InlineData("Ctrl+Alt+Q", ChordRisk.AltGrCharacter)]
+    [InlineData("Ctrl+Alt+E", ChordRisk.AltGrCharacter)]
+    [InlineData("Ctrl+Alt+2", ChordRisk.AltGrCharacter)]
+    [InlineData("Ctrl+Alt+BracketLeft", ChordRisk.AltGrCharacter)]
+    [InlineData("Ctrl+Alt+IntlBackslash", ChordRisk.AltGrCharacter)]
+    [InlineData("Ctrl+Alt+Shift+A", ChordRisk.AltGrCharacter)]
     public void ChordsAreClassified(string chord, ChordRisk risk)
     {
         var parsed = Chord.Parse(chord);

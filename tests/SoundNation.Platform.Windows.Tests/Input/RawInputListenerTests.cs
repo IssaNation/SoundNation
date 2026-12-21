@@ -160,12 +160,17 @@ public sealed class RawInputListenerTests
         AssertFreeForOthers();
     }
 
+    // Reserving NumpadEnter would also swallow Enter, and Home would also swallow Numpad 7; a letter
+    // swallows whichever key types it in the layout in front.
     [Theory]
     [InlineData("Mouse4")]
     [InlineData("Ctrl+Mouse1")]
     [InlineData("RightCtrl")]
     [InlineData("Ctrl+LeftShift")]
-    public void MouseAndModifierChordsCannotBeReserved(string chord)
+    [InlineData("NumpadEnter")]
+    [InlineData("Home")]
+    [InlineData("Ctrl+Alt+Shift+Q")]
+    public void MouseModifierAndSharedKeyChordsAreNotReserved(string chord)
     {
         using var listener = new RawInputListener();
         listener.Start();

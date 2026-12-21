@@ -7,15 +7,31 @@ namespace SoundNation.Platform.Windows.Input;
 /// virtual keys: <c>GetAsyncKeyState</c> and <c>RegisterHotKey</c>.
 /// </summary>
 /// <remarks>
-/// Letters and punctuation map through a keyboard layout; this uses the layout of the window in front,
-/// which is the one the user is typing with.
+/// Letters and punctuation map through a keyboard layout; <see cref="ToVirtualKey"/> is given the
+/// layout of the window in front, which is the one the user is typing with.
 /// </remarks>
 internal static unsafe class VirtualKeyMap
 {
     private const uint VirtualKeyPause = 0x13;
-    private const uint VirtualKeyNumLock = 0x90;
     private const uint VirtualKeyNumpad0 = 0x60;
+    private const uint VirtualKeyMultiply = 0x6A;
+    private const uint VirtualKeyAdd = 0x6B;
+    private const uint VirtualKeySubtract = 0x6D;
     private const uint VirtualKeyDecimal = 0x6E;
+    private const uint VirtualKeyDivide = 0x6F;
+    private const uint VirtualKeyF1 = 0x70;
+    private const uint VirtualKeyF11 = 0x7A;
+    private const uint VirtualKeyF12 = 0x7B;
+    private const uint VirtualKeyF13 = 0x7C;
+    private const uint VirtualKeyF24 = 0x87;
+    private const uint VirtualKeyNumLock = 0x90;
+    private const uint VirtualKeyVolumeMute = 0xAD;
+    private const uint VirtualKeyVolumeDown = 0xAE;
+    private const uint VirtualKeyVolumeUp = 0xAF;
+    private const uint VirtualKeyMediaNext = 0xB0;
+    private const uint VirtualKeyMediaPrevious = 0xB1;
+    private const uint VirtualKeyMediaStop = 0xB2;
+    private const uint VirtualKeyMediaPlayPause = 0xB3;
 
     private static readonly KeyId Pause = new(0x45, isExtended: false);
     private static readonly KeyId NumLock = new(0x45, isExtended: true);
@@ -73,6 +89,57 @@ internal static unsafe class VirtualKeyMap
             0x48 => VirtualKeyNumpad0 + 8,
             0x49 => VirtualKeyNumpad0 + 9,
             0x53 => VirtualKeyDecimal,
+            _ => 0,
+        };
+    }
+
+    /// <summary>
+    /// Gets the virtual key that reserves <paramref name="key"/> through <c>RegisterHotKey</c>, or 0 when
+    /// the key cannot be reserved safely.
+    /// </summary>
+    /// <remarks>
+    /// Windows matches a reserved chord by virtual key, and several keys share one: Enter and Numpad
+    /// Enter, Home and Numpad 7 (with Num Lock off), Print Screen and SysRq. Letters, digits and
+    /// punctuation change virtual key with the layout. Reserving such a key would also swallow another
+    /// physical key, whose release never reaches the matcher. So only keys whose virtual key is their own
+    /// in every layout can be reserved: F1 to F24, the keypad digits, Decimal, Divide, Multiply, Subtract
+    /// and Add, Pause, and the media and volume keys.
+    /// </remarks>
+    public static uint ToReservableVirtualKey(KeyId key)
+    {
+        var numpadVirtualKey = ToNumpadVirtualKey(key);
+        if (numpadVirtualKey != 0)
+        {
+            return numpadVirtualKey;
+        }
+
+        if (key.IsExtended)
+        {
+            return key.ScanCode switch
+            {
+                0x35 => VirtualKeyDivide,
+                0x10 => VirtualKeyMediaPrevious,
+                0x19 => VirtualKeyMediaNext,
+                0x20 => VirtualKeyVolumeMute,
+                0x22 => VirtualKeyMediaPlayPause,
+                0x24 => VirtualKeyMediaStop,
+                0x2E => VirtualKeyVolumeDown,
+                0x30 => VirtualKeyVolumeUp,
+                _ => 0,
+            };
+        }
+
+        return key.ScanCode switch
+        {
+            >= 0x3B and <= 0x44 => VirtualKeyF1 + (uint)(key.ScanCode - 0x3B),
+            0x57 => VirtualKeyF11,
+            0x58 => VirtualKeyF12,
+            >= 0x64 and <= 0x6E => VirtualKeyF13 + (uint)(key.ScanCode - 0x64),
+            0x76 => VirtualKeyF24,
+            0x37 => VirtualKeyMultiply,
+            0x4A => VirtualKeySubtract,
+            0x4E => VirtualKeyAdd,
+            0x45 => VirtualKeyPause,
             _ => 0,
         };
     }

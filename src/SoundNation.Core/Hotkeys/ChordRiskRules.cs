@@ -5,6 +5,9 @@ namespace SoundNation.Core.Hotkeys;
 /// </summary>
 internal static class ChordRiskRules
 {
+    // Windows reports AltGr as Left Ctrl plus Right Alt.
+    private const HotkeyModifiers AltGr = HotkeyModifiers.Ctrl | HotkeyModifiers.Alt;
+
     private static readonly KeyId CapsLock = new(0x3A, isExtended: false);
     private static readonly KeyId NumLock = new(0x45, isExtended: true);
     private static readonly KeyId ScrollLock = new(0x46, isExtended: false);
@@ -45,21 +48,31 @@ internal static class ChordRiskRules
             return ChordRisk.CommonShortcut;
         }
 
-        return (chord.Modifiers & (HotkeyModifiers.Ctrl | HotkeyModifiers.Alt)) == 0 && IsCommonKey(key)
+        if ((chord.Modifiers & AltGr) == AltGr && IsCharacterKey(key))
+        {
+            return ChordRisk.AltGrCharacter;
+        }
+
+        return (chord.Modifiers & AltGr) == 0 && IsCommonKey(key)
             ? ChordRisk.CommonKey
             : ChordRisk.None;
     }
 
-    // Letters, digits, punctuation, Space, Enter, Tab, Backspace and Escape of the main block.
-    private static bool IsCommonKey(KeyId key) =>
+    // Letters, digits and punctuation of the main block: the keys that type characters.
+    private static bool IsCharacterKey(KeyId key) =>
         !key.IsExtended && key.ScanCode switch
         {
-            >= 0x01 and <= 0x1C => true,
+            >= 0x02 and <= 0x0D => true,
+            >= 0x10 and <= 0x1B => true,
             >= 0x1E and <= 0x29 => true,
             >= 0x2B and <= 0x35 => true,
-            0x39 or 0x56 or 0x73 or 0x7D => true,
+            0x56 or 0x73 or 0x7D => true,
             _ => false,
         };
+
+    // The character keys, Space, Enter, Tab, Backspace and Escape.
+    private static bool IsCommonKey(KeyId key) =>
+        IsCharacterKey(key) || (!key.IsExtended && key.ScanCode is 0x01 or 0x0E or 0x0F or 0x1C or 0x39);
 
     private static bool IsCommonShortcut(KeyId key, HotkeyModifiers modifiers) => modifiers switch
     {
