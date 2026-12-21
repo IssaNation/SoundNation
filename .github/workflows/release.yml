@@ -77,6 +77,19 @@ jobs:
         with:
           global-json-file: global.json
 
+      # The native app carries the runtime of the AOT compiler pinned in Directory.Build.targets, not
+      # the SDK's. A newer SDK runtime means a .NET servicing release (often with security fixes) is out.
+      - name: Check that the app's .NET runtime is not older than the SDK's
+        run: |
+          $properties = (dotnet msbuild src/SoundNation.App/SoundNation.App.csproj -getProperty:BundledNETCoreAppPackageVersion -getProperty:SoundNationAotPackVersion | ConvertFrom-Json).Properties
+          if ($LASTEXITCODE -ne 0) { throw "dotnet msbuild failed with exit code $LASTEXITCODE." }
+          $sdkRuntime = [version]$properties.BundledNETCoreAppPackageVersion
+          $appRuntime = [version]$properties.SoundNationAotPackVersion
+          Write-Host "SDK runtime $sdkRuntime, app runtime (SoundNationAotPackVersion) $appRuntime"
+          if ($sdkRuntime -gt $appRuntime) {
+            throw "The SDK has .NET runtime $sdkRuntime, newer than SoundNationAotPackVersion $appRuntime in Directory.Build.targets, so this release would ship an outdated runtime. Raise SoundNationAotPackVersion to $sdkRuntime, run 'dotnet restore SoundNation.slnx --force-evaluate', commit the changed lock files, and tag again."
+          }
+
       # The same gate as CI: a release is never built from code whose tests fail.
       - name: Restore (must match the committed lock files)
         run: dotnet restore SoundNation.slnx --locked-mode

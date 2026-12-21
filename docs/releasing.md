@@ -7,17 +7,19 @@ SoundNation is installed and updated with [Velopack](https://velopack.io). Updat
 ## Cut a release
 
 1. Make sure `main` is green in CI and `CHANGELOG.md` describes the release.
-2. Choose the version. Use `0.2.0` for a stable release and `0.2.0-beta.1` (any pre-release suffix) for a beta.
-3. Tag the commit and push the tag:
+2. Raise `SoundNationAotPackVersion` in `Directory.Build.targets` to the newest .NET 10 patch, if it is not already. The native app carries that .NET runtime, not the SDK's, so this is how a .NET security fix reaches users. Changing it changes the lock files: run `dotnet restore SoundNation.slnx --force-evaluate` and commit them. The workflow stops if the SDK on the build machine has a newer runtime than this setting.
+3. Choose the version. Use `0.2.0` for a stable release and `0.2.0-beta.1` (any pre-release suffix) for a beta.
+4. Tag the commit and push the tag:
 
    ```powershell
    git tag -a v0.2.0 -m "SoundNation 0.2.0"
    git push origin v0.2.0
    ```
 
-4. The [Release workflow](../.github/workflows/release.yml) runs on the tag, in two jobs. The **build** job runs the repository's code, and the third-party code its build and tests use, so it can only read the repository. It:
+5. The [Release workflow](../.github/workflows/release.yml) runs on the tag, in two jobs. The **build** job runs the repository's code, and the third-party code its build and tests use, so it can only read the repository. It:
    - checks that the tag is `v<major>.<minor>.<patch>[-<suffix>]`
    - stops if a release for the tag already exists
+   - stops if the SDK's .NET runtime is newer than `SoundNationAotPackVersion`
    - restores in locked mode and runs the tests (hardware tests excluded)
    - downloads the previous release with `vpk download github`, so that a delta package can be made from it: the latest stable release for a stable build, the latest pre-release for a beta
    - runs `build\pack.ps1`, which signs the files if signing is set up (see [Code signing](#code-signing)); the signing secret is in the environment of this step only
@@ -27,8 +29,8 @@ SoundNation is installed and updated with [Velopack](https://velopack.io). Updat
    - checks again that the tag has no release, drafts included
    - creates a build provenance attestation for every file
    - creates a **draft** GitHub release with all the files, marked as a pre-release when the tag has a suffix
-5. Open the draft on GitHub. Check the files and edit the notes.
-6. Publish the draft. Installed copies only see published releases, so nothing reaches users before this step.
+6. Open the draft on GitHub. Check the files and edit the notes.
+7. Publish the draft. Installed copies only see published releases, so nothing reaches users before this step.
 
 To build a tag again, for example after setting up signing or after moving the tag to a fix, delete the draft for this tag before rebuilding. The workflow stops when a release for the tag already exists. The build job may not see drafts, so a draft that is left over is found only by the publish job, after the build. Never move the tag of a published release; release a new version instead.
 
