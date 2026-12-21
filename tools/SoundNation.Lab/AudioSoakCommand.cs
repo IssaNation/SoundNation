@@ -15,6 +15,7 @@ internal static class AudioSoakCommand
 {
     private static readonly string[] ValueOptions = [.. AudioRig.ValueOptions, "--minutes", "--interval-seconds"];
     private static readonly string[] FlagOptions = [.. AudioRig.FlagOptions, "--verify", "--stress-cpu", "--stress-gc", "--pass-mic"];
+    private static readonly TimeSpan LastWaitSlack = TimeSpan.FromMilliseconds(20);
 
     public static async Task<int> RunAsync(IEnumerable<string> args, TextWriter output, TextWriter error)
     {
@@ -98,7 +99,10 @@ internal static class AudioSoakCommand
             var startGc = GcMonitor.ReadCounts();
             var lastGc = startGc;
             using var cancelKey = new ConsoleCancel();
-            while (started.Elapsed < duration && !cancelKey.Requested)
+            // A timer can wake up to one system tick (about 16 ms) early. What is left then is not
+            // another interval: waiting for it rounded down to 0 ms and printed the last row again
+            // and again until the time was up.
+            while (duration - started.Elapsed > LastWaitSlack && !cancelKey.Requested)
             {
                 var wait = Math.Min(interval.Ticks, (duration - started.Elapsed).Ticks);
                 await cancelKey.DelayAsync(TimeSpan.FromTicks(Math.Max(0, wait)), stop);
