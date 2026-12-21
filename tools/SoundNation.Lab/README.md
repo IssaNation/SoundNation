@@ -98,3 +98,12 @@ SoundNation.Lab audio-soak --minutes 10 --buffer-ms 30 --verify
     --guard "CABLE Output (VB-Audio Virtual Cable)" --others-capture "CABLE Output (VB-Audio Virtual Cable)"
     --mic "Microphone (Steam Streaming Microphone)" --mic-feed "Speakers (Steam Streaming Microphone)" --mic-feed-dbfs -60
 ```
+
+## Hotkey checks
+
+`SoundNation.Lab hotkeys`: prints every key and mouse-button event the global hotkey listener
+sees (stable name, layout name, scan code, virtual key, down/up, device), sample hotkeys firing
+(F13, Ctrl+Alt+F9, Numpad5, Pause, RightCtrl, Ctrl+Alt+F10 reserved, Mouse3–5), and the window in
+front with its elevation, until Ctrl+C. Output goes to this console only; nothing is stored. Raw
+Input cannot tell typed from injected input, so every line says "injected: unknown". Mouse
+movement is not shown.
