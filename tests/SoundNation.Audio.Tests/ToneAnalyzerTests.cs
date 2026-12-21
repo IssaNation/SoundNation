@@ -34,6 +34,8 @@ public sealed class ToneAnalyzerTests
         analyzer.Process(signal);
 
         Assert.Equal(1, analyzer.Glitches);
+        Assert.Equal(20000, analyzer.FirstGlitchFrame);
+        Assert.Equal(20000, analyzer.LastGlitchFrame);
     }
 
     [Fact]

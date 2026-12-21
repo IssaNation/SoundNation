@@ -54,9 +54,20 @@ internal static class AudioReport
         var tones = string.Join(", ", analyzer.Frequencies.Select((frequency, index) =>
             $"{frequency} Hz {Db(analyzer.ToneLevelDbfs(index))} dBFS (lowest {Db(analyzer.MinToneLevelDbfs(index))})"));
         output.WriteLine(
-            $"{name,-11} {monitor.Description}: {tones}; {analyzer.LevelBlocks / 10.0:F1} s measured, glitches {analyzer.Glitches}, " +
+            $"{name,-11} {monitor.Description}: {tones}; {analyzer.LevelBlocks / 10.0:F1} s measured, glitches {analyzer.Glitches}{GlitchTimes(analyzer)}, " +
             $"largest prediction error {analyzer.MaxErrorRatio * 100:F2} % of peak, recording discontinuities {monitor.Discontinuities}");
     }
+
+    // Where the glitches were, in seconds from the start of the analysis.
+    private static string GlitchTimes(ToneAnalyzer analyzer) => analyzer.Glitches switch
+    {
+        0 => string.Empty,
+        1 => $" (at {Seconds(analyzer.FirstGlitchFrame)} s)",
+        _ => $" (first at {Seconds(analyzer.FirstGlitchFrame)} s, last at {Seconds(analyzer.LastGlitchFrame)} s)",
+    };
+
+    private static string Seconds(long frames) =>
+        ((double)frames / AudioEngineFormat.SampleRate).ToString("F2", CultureInfo.InvariantCulture);
 
     private static string Priority(int priority) => priority == int.MinValue ? "n/a" : priority.ToString(CultureInfo.InvariantCulture);
 }

@@ -46,6 +46,8 @@ public sealed class ToneAnalyzer
 
     private long _frames;
     private long _glitches;
+    private long _firstGlitchFrame = -1;
+    private long _lastGlitchFrame = -1;
     private long _blocksWithSignal;
     private int _refractoryRemaining;
     private int _historyFilled;
@@ -113,6 +115,12 @@ public sealed class ToneAnalyzer
     /// <summary>Gets the number of glitches found.</summary>
     public long Glitches => Volatile.Read(ref _glitches);
 
+    /// <summary>Gets the position of the first glitch, in frames from the start of the analysis, or -1.</summary>
+    public long FirstGlitchFrame => Volatile.Read(ref _firstGlitchFrame);
+
+    /// <summary>Gets the position of the latest glitch, in frames from the start of the analysis, or -1.</summary>
+    public long LastGlitchFrame => Volatile.Read(ref _lastGlitchFrame);
+
     /// <summary>Gets the largest prediction error seen, relative to the recent peak; under 0.01 is a clean signal.</summary>
     public double MaxErrorRatio => Volatile.Read(ref _maxErrorRatio);
 
@@ -165,14 +173,14 @@ public sealed class ToneAnalyzer
         {
             var left = (double)interleavedStereo[frame * Channels];
             var right = (double)interleavedStereo[(frame * Channels) + 1];
-            CheckPrediction(left, right);
+            CheckPrediction(left, right, _frames + frame);
             Measure(left, right);
         }
 
         Volatile.Write(ref _frames, _frames + frames);
     }
 
-    private void CheckPrediction(double left, double right)
+    private void CheckPrediction(double left, double right, long position)
     {
         if (_historyFilled == _order && _heldPeak > MinAmplitude)
         {
@@ -189,6 +197,12 @@ public sealed class ToneAnalyzer
             }
             else if (ratio > GlitchThreshold)
             {
+                if (_glitches == 0)
+                {
+                    Volatile.Write(ref _firstGlitchFrame, position);
+                }
+
+                Volatile.Write(ref _lastGlitchFrame, position);
                 Volatile.Write(ref _glitches, _glitches + 1);
                 _refractoryRemaining = _refractoryFrames;
             }

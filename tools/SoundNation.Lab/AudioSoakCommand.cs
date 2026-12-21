@@ -64,6 +64,8 @@ internal static class AudioSoakCommand
             engine.PlaySound(ToneGenerator.CreateLoopingTone(AudioCheckCommand.OthersToneHz, AudioRig.TestToneDbfs, TimeSpan.FromSeconds(1)), AudioOutputs.Others, repeat: true);
             if (verify)
             {
+                // Checked from the steady state on, as in audio-check.
+                await Task.Delay(AudioRig.SettleTime, stop);
                 (meAnalyzer, othersAnalyzer) = StartVerifying(rig, output);
                 if (rig.MicrophoneMonitor is not null)
                 {

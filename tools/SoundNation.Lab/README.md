@@ -46,7 +46,8 @@ SoundNation.Lab audio-check --me <device> --others <device> [--mic <device|none>
 ```
 
 A self-test of about ten seconds. It plays 1000 Hz to me and 750 Hz to others (and passes the fed
-440 Hz microphone tone to others), records what reached each device, and checks:
+440 Hz microphone tone to others), records what reached each device, and checks, from one second
+after the tones start (the start-up itself is covered by the engine's own counters):
 
 - each tone arrives at -30 dBFS without a single gap or click (a sample-by-sample predictor; a
   tone on the wrong output shows up as a glitch too);

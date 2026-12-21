@@ -68,13 +68,16 @@ internal static class AudioCheckCommand
             var meAnalyzer = meTones.Count <= 2 ? new ToneAnalyzer(meTones) : null;
             var othersAnalyzer = rig.OthersMonitor is null ? null : new ToneAnalyzer(othersTones);
             var microphoneSourceAnalyzer = rig.MicrophoneMonitor is null ? null : new ToneAnalyzer([AudioRig.MicrophoneToneHz]);
-            rig.MeMonitor!.Analyze(meAnalyzer);
-            rig.OthersMonitor?.Analyze(othersAnalyzer);
-            rig.MicrophoneMonitor?.Analyze(microphoneSourceAnalyzer);
-
             engine.PlaySound(ToneGenerator.CreateLoopingTone(MeToneHz, AudioRig.TestToneDbfs, TimeSpan.FromSeconds(1)), AudioOutputs.Me, repeat: true);
             engine.PlaySound(ToneGenerator.CreateLoopingTone(OthersToneHz, AudioRig.TestToneDbfs, TimeSpan.FromSeconds(1)), AudioOutputs.Others, repeat: true);
             output.WriteLine($"Playing {MeToneHz} Hz to me and {OthersToneHz} Hz to others at {AudioRig.TestToneDbfs} dBFS for {seconds} s...");
+
+            // The recordings are checked from the steady state on: the devices, the recordings
+            // and the tones have all started by then.
+            await Task.Delay(AudioRig.SettleTime, stop);
+            rig.MeMonitor!.Analyze(meAnalyzer);
+            rig.OthersMonitor?.Analyze(othersAnalyzer);
+            rig.MicrophoneMonitor?.Analyze(microphoneSourceAnalyzer);
             await Task.Delay(TimeSpan.FromSeconds(seconds), stop);
 
             var statistics = engine.GetStatistics();

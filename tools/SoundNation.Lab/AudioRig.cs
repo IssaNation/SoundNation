@@ -13,6 +13,13 @@ internal sealed class AudioRig : IAsyncDisposable
     public const int MicrophoneToneHz = 440;
     public const double TestToneDbfs = -30;
 
+    /// <summary>
+    /// How long after the start the recordings begin to be checked. Starting a stream on a virtual
+    /// cable can glitch at its far end once; that is start-up, which the engine's own counters
+    /// cover, not the steady state the checks are about.
+    /// </summary>
+    public static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(1);
+
     public static readonly string[] ValueOptions =
         ["--me", "--others", "--mic", "--mic-feed", "--mic-feed-dbfs", "--others-capture", "--guard", "--buffer-ms", "--mic-queue-ms"];
     public static readonly string[] RepeatableOptions = ["--guard"];
