@@ -12,7 +12,8 @@ namespace SoundNation.App.Updates;
 /// <remarks>
 /// Downgrades are allowed: when the running release is no longer in the feed (it was withdrawn), or
 /// the user moved from the beta to the stable channel, the newest release in the feed is offered
-/// even though it is older. That is how a bad release is rolled back without a server.
+/// even though it is older. That is how a bad release is rolled back without a server. A release
+/// whose package id is not this app's is never offered: the check fails with a message for the log.
 /// </remarks>
 internal sealed class VelopackUpdateService : IUpdateService
 {
@@ -72,6 +73,20 @@ internal sealed class VelopackUpdateService : IUpdateService
         // Velopack's check takes no token; the short limit on each request (ShortTimeoutFileDownloader)
         // ends a request that gets no answer, and WaitAsync returns as soon as the caller gives up.
         var found = await manager.CheckForUpdatesAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        // Velopack takes the newest package in the feed whatever its id, and downgrades are allowed,
+        // so a feed of another app (a test build's) would otherwise be offered as a rollback.
+        if (found is not null && !string.Equals(found.TargetFullRelease.PackageId, manager.AppId, StringComparison.OrdinalIgnoreCase))
+        {
+            lock (_gate)
+            {
+                _lastFound = null;
+            }
+
+            throw new InvalidOperationException(
+                $"The feed's release {found.TargetFullRelease.Version} is a package of another app ({found.TargetFullRelease.PackageId}), not of this one ({manager.AppId}); it is ignored.");
+        }
+
         lock (_gate)
         {
             _lastFound = found;

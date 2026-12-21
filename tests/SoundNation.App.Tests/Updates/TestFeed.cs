@@ -40,11 +40,13 @@ internal sealed class TestFeed : IDisposable
     /// </summary>
     /// <param name="version">The release's version.</param>
     /// <param name="wrongChecksum">Lists a checksum in the feed that does not match the package.</param>
-    public TestFeed WithRelease(string version, bool wrongChecksum = false)
+    /// <param name="packageId">The package id; <see langword="null"/> for <see cref="PackageId"/>.</param>
+    public TestFeed WithRelease(string version, bool wrongChecksum = false, string? packageId = null)
     {
-        var fileName = $"{PackageId}-{version}-full.nupkg";
+        packageId ??= PackageId;
+        var fileName = $"{packageId}-{version}-full.nupkg";
         var path = Path.Combine(FeedDirectory, fileName);
-        WritePackage(path, version);
+        WritePackage(path, packageId, version);
 
         // vpk also writes SHA1, but Velopack checks SHA256 whenever the feed has it.
         var bytes = File.ReadAllBytes(path);
@@ -56,7 +58,7 @@ internal sealed class TestFeed : IDisposable
 
         _assets.Add(new JsonObject
         {
-            ["PackageId"] = PackageId,
+            ["PackageId"] = packageId,
             ["Version"] = version,
             ["Type"] = "Full",
             ["FileName"] = fileName,
@@ -71,14 +73,16 @@ internal sealed class TestFeed : IDisposable
     /// Gets Velopack's view of an install of <paramref name="installedVersion"/> that keeps its packages in
     /// <see cref="PackagesDirectory"/>.
     /// </summary>
-    public TestVelopackLocator Install(string installedVersion) => new(PackageId, installedVersion, PackagesDirectory);
+    /// <param name="installedVersion">The installed version.</param>
+    /// <param name="appId">The installed app's package id; <see langword="null"/> for <see cref="PackageId"/>.</param>
+    public TestVelopackLocator Install(string installedVersion, string? appId = null) => new(appId ?? PackageId, installedVersion, PackagesDirectory);
 
     public void Dispose() => _root.Dispose();
 
-    private static void WritePackage(string path, string version)
+    private static void WritePackage(string path, string packageId, string version)
     {
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
-        var manifest = zip.CreateEntry($"{PackageId}.nuspec");
+        var manifest = zip.CreateEntry($"{packageId}.nuspec");
         using (var writer = new StreamWriter(manifest.Open(), new UTF8Encoding(false)))
         {
             writer.Write(
@@ -86,7 +90,7 @@ internal sealed class TestFeed : IDisposable
                 <?xml version="1.0" encoding="utf-8"?>
                 <package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd">
                   <metadata>
-                    <id>{PackageId}</id>
+                    <id>{packageId}</id>
                     <version>{version}</version>
                     <title>SoundNation.UpdateTest</title>
                     <authors>the SoundNation contributors</authors>

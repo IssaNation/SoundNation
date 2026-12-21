@@ -61,4 +61,39 @@ public sealed class UpdaterTests : IDisposable
         Assert.False(Directory.Exists(_directory.Combine("Roaming")));
         Assert.False(Directory.Exists(_directory.Combine("Local")));
     }
+
+    [Fact]
+    public void AnInstalledTestBuildWithoutATestFeedMakesNoUpdateChecks()
+    {
+        var paths = new AppPaths(_directory.Combine("current"), _directory.Combine("Roaming"), _directory.Combine("Local"), "SoundNation.UpdateTest", _ => false);
+        using var settings = new JsonSettingsStore(paths.SettingsFilePath);
+        var launch = new UpdaterLaunch(AppLayout.Installed, StartedByUpdater: false);
+
+        using (var updater = Updater.Create(launch, new AppInfo("SoundNation.UpdateTest", "0.0.1", sourceRevision: null), paths, settings, readVariable: _ => null))
+        {
+            Assert.False(updater.ApplyPendingUpdateAtStartup([], startedByUpdater: false));
+            updater.Start();
+            updater.StopAndApplyOnExit();
+        }
+
+        var log = File.ReadAllText(Path.Combine(paths.LogsDirectory, Updater.LogFileName));
+        Assert.Contains(
+            "SoundNation.UpdateTest 0.0.1 started (Installed). A test build checks only a test feed, and SOUNDNATION_UPDATE_FEED is not set; no update checks.",
+            log,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnInstalledSoundNationTakesUpdatesFromGitHubWithoutReadingTheTestFeedVariable()
+    {
+        var paths = new AppPaths(_directory.Combine("current"), _directory.Combine("Roaming"), _directory.Combine("Local"), "SoundNation", _ => false);
+        using var settings = new JsonSettingsStore(paths.SettingsFilePath);
+        var launch = new UpdaterLaunch(AppLayout.Installed, StartedByUpdater: false);
+
+        // Only created, never started: nothing here may reach the network or an installer.
+        Updater.Create(launch, new AppInfo("SoundNation", "0.2.0", sourceRevision: null), paths, settings, readVariable: name => throw new InvalidOperationException($"{name} was read.")).Dispose();
+
+        var log = File.ReadAllText(Path.Combine(paths.LogsDirectory, Updater.LogFileName));
+        Assert.Contains("SoundNation 0.2.0 started (Installed). Updates from https://github.com/IssaNation/SoundNation.", log, StringComparison.Ordinal);
+    }
 }

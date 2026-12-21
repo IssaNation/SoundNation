@@ -36,7 +36,9 @@ The output folder. Default: artifacts\release in the repository.
 The Velopack package id, which is also the install folder name under %LOCALAPPDATA%. Default:
 IssaNation.SoundNation. For tests, use another id such as IssaNation.SoundNation.UpdateTest: the build is
 then also renamed (product name = the id without 'IssaNation.', here SoundNation.UpdateTest), so it keeps
-its data in its own folders and has its own single-instance slot and Start menu entry.
+its data in its own folders and has its own single-instance slot and Start menu entry. A test build takes
+updates only from the test feed named by SOUNDNATION_UPDATE_FEED. Never publish one to this repository's
+releases (docs\releasing.md).
 
 .PARAMETER SignParams
 Parameters for signtool.exe ('sign' is added by vpk), for example:
@@ -116,6 +118,11 @@ elseif ($PackageId.StartsWith('IssaNation.')) {
 }
 else {
     $ProductName = $PackageId
+}
+# The updater tells a test build by its product name: only a build not named SoundNation reads the
+# test-feed variable, and it never reads this repository's releases. The name also picks the data folders.
+if ($PackageId -ne $DefaultPackageId -and $ProductName -eq 'SoundNation') {
+    throw "PackageId '$PackageId' would make a test build named SoundNation. Use an id such as IssaNation.SoundNation.UpdateTest."
 }
 
 if ($SignParams -and $SignTemplate) {

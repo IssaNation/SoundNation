@@ -139,7 +139,9 @@ Uninstalling removes the install folder, the Start menu shortcut, the uninstall 
 
 ## Test an update without GitHub
 
-The environment variable `SOUNDNATION_UPDATE_FEED` points an installed copy at a test feed instead of GitHub Releases: a folder that holds `releases.win.json` and the packages, or an `http(s)` address that serves one. Portable copies ignore it.
+The environment variable `SOUNDNATION_UPDATE_FEED` points an installed test build at a test feed: a folder that holds `releases.win.json` and the packages, or an `http(s)` address that serves one. Only a test build, packed under another package id as below, reads it. SoundNation itself never does: it always takes updates from this repository's GitHub Releases. A test build without the variable makes no update checks, so it never reads this repository's releases. Portable copies ignore the variable. Every copy also ignores a release whose package id is not its own, and writes that to its log.
+
+**Never publish a release with a test package id to this repository's releases.** They are SoundNation's update feed. To try updates through GitHub (M0 check 4), publish pre-releases of SoundNation itself; to try them with a test package id, use a local feed as described here.
 
 Build test releases under their own package id, so they install beside a real install without touching it:
 
