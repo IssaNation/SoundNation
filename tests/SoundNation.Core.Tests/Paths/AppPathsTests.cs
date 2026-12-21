@@ -79,23 +79,6 @@ public sealed class AppPathsTests
     }
 
     [Fact]
-    public void TheSelfUpdatingPortableZipKeepsAllDataBesideUpdateExeWhereUpdatesLeaveItAlone()
-    {
-        var zipRoot = Path.Combine(Root, "USB", "SoundNation");
-        var paths = Create(
-            Path.Combine(zipRoot, "current"),
-            Path.Combine(zipRoot, "Update.exe"),
-            Path.Combine(zipRoot, ".portable"));
-
-        var data = Path.Combine(zipRoot, AppPaths.PortableDataFolderName);
-        Assert.Equal(AppLayout.SelfUpdatingPortable, paths.Layout);
-        Assert.True(paths.IsPortable);
-        Assert.Equal(data, paths.SettingsDirectory);
-        Assert.Equal(Path.Combine(data, "Library"), paths.LibraryDirectory);
-        Assert.Equal(Path.Combine(data, "Logs"), paths.LogsDirectory);
-    }
-
-    [Fact]
     public void ATrailingSeparatorOnTheProgramFolderMakesNoDifference()
     {
         // AppContext.BaseDirectory ends with a separator.
@@ -144,9 +127,6 @@ public sealed class AppPathsTests
 
         File.WriteAllText(directory.Combine("Update.exe"), string.Empty);
         Assert.Equal(AppLayout.Installed, AppPaths.DetectLayout(current, File.Exists));
-
-        File.WriteAllText(directory.Combine(".portable"), string.Empty);
-        Assert.Equal(AppLayout.SelfUpdatingPortable, AppPaths.DetectLayout(current, File.Exists));
     }
 
     [Fact]

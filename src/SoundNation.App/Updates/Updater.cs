@@ -27,8 +27,8 @@ internal sealed class Updater : IDisposable
     private Updater(UpdateCoordinator? coordinator) => _coordinator = coordinator;
 
     /// <summary>
-    /// Creates the updater for this start. Copies that cannot update themselves (the no-update
-    /// portable zip, a build folder) get one that does nothing and makes no network requests.
+    /// Creates the updater for this start. Copies that cannot update themselves (the portable
+    /// zip, a build folder) get one that does nothing and makes no network requests.
     /// </summary>
     /// <param name="launch">What <see cref="UpdaterHook.Run"/> found.</param>
     /// <param name="appInfo">The running product and version.</param>

@@ -6,7 +6,7 @@ using Velopack.Sources;
 namespace SoundNation.App.Updates;
 
 /// <summary>
-/// <see cref="IUpdateService"/> on Velopack. Only for copies in an installer layout, after
+/// <see cref="IUpdateService"/> on Velopack. Only for installed copies, after
 /// <see cref="UpdaterHook.Run"/> has run.
 /// </summary>
 /// <remarks>

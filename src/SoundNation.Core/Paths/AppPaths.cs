@@ -6,11 +6,11 @@ namespace SoundNation.Core.Paths;
 /// <remarks>
 /// <para>The layout is decided by files on disk, first match wins:</para>
 /// <list type="number">
-/// <item><c>Update.exe</c> one folder up: an installer layout. With a <c>.portable</c> file there too it is
-/// the self-updating portable zip (<see cref="AppLayout.SelfUpdatingPortable"/>), otherwise an install
-/// (<see cref="AppLayout.Installed"/>). A <c>portable</c> marker beside the program is ignored here, because
-/// every update replaces the program's folder and would delete data kept in it.</item>
-/// <item>A file named <c>portable</c> beside the program: <see cref="AppLayout.Portable"/>.</item>
+/// <item><c>Update.exe</c> one folder up: an install (<see cref="AppLayout.Installed"/>). A <c>portable</c>
+/// marker beside the program is ignored here, because every update replaces the program's folder and
+/// would delete data kept in it.</item>
+/// <item>A file named <c>portable</c> beside the program: the portable zip (<see cref="AppLayout.Portable"/>),
+/// which has no updater.</item>
 /// <item>Anything else: <see cref="AppLayout.Unpackaged"/>.</item>
 /// </list>
 /// <para>Installed and unpackaged copies keep settings in <c>%APPDATA%\SoundNation</c> and the library and
@@ -19,7 +19,7 @@ namespace SoundNation.Core.Paths;
 public sealed class AppPaths : IAppPaths
 {
     /// <summary>
-    /// The name of the marker file that makes a copy portable, without an updater.
+    /// The name of the marker file that makes a copy portable. A portable copy has no updater.
     /// </summary>
     public const string PortableMarkerFileName = "portable";
 
@@ -34,7 +34,6 @@ public sealed class AppPaths : IAppPaths
     public const string SettingsFileName = "settings.json";
 
     private const string UpdaterFileName = "Update.exe";
-    private const string SelfUpdatingPortableMarkerFileName = ".portable";
     private const string LibraryFolderName = "Library";
     private const string LogsFolderName = "Logs";
 
@@ -67,18 +66,14 @@ public sealed class AppPaths : IAppPaths
         Layout = DetectLayout(programDirectory, fileExists);
 
         string localRoot;
-        switch (Layout)
+        if (Layout == AppLayout.Portable)
         {
-            case AppLayout.Portable:
-                SettingsDirectory = localRoot = Path.Combine(programDirectory, PortableDataFolderName);
-                break;
-            case AppLayout.SelfUpdatingPortable:
-                SettingsDirectory = localRoot = Path.Combine(ParentOf(programDirectory), PortableDataFolderName);
-                break;
-            default:
-                SettingsDirectory = Path.Combine(Path.GetFullPath(roamingAppDataDirectory), folderName);
-                localRoot = Path.Combine(Path.GetFullPath(localAppDataDirectory), folderName);
-                break;
+            SettingsDirectory = localRoot = Path.Combine(programDirectory, PortableDataFolderName);
+        }
+        else
+        {
+            SettingsDirectory = Path.Combine(Path.GetFullPath(roamingAppDataDirectory), folderName);
+            localRoot = Path.Combine(Path.GetFullPath(localAppDataDirectory), folderName);
         }
 
         SettingsFilePath = Path.Combine(SettingsDirectory, SettingsFileName);
@@ -90,7 +85,7 @@ public sealed class AppPaths : IAppPaths
     public AppLayout Layout { get; }
 
     /// <inheritdoc/>
-    public bool IsPortable => Layout is AppLayout.Portable or AppLayout.SelfUpdatingPortable;
+    public bool IsPortable => Layout == AppLayout.Portable;
 
     /// <inheritdoc/>
     public string SettingsDirectory { get; }
@@ -130,12 +125,9 @@ public sealed class AppPaths : IAppPaths
         ArgumentNullException.ThrowIfNull(fileExists);
 
         var programDirectory = Path.GetFullPath(executableDirectory);
-        var parent = ParentOf(programDirectory);
-        if (fileExists(Path.Combine(parent, UpdaterFileName)))
+        if (fileExists(Path.Combine(ParentOf(programDirectory), UpdaterFileName)))
         {
-            return fileExists(Path.Combine(parent, SelfUpdatingPortableMarkerFileName))
-                ? AppLayout.SelfUpdatingPortable
-                : AppLayout.Installed;
+            return AppLayout.Installed;
         }
 
         return fileExists(Path.Combine(programDirectory, PortableMarkerFileName))

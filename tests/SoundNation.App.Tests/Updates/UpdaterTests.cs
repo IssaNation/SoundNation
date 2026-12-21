@@ -23,10 +23,9 @@ public sealed class UpdaterTests : IDisposable
 
     [Theory]
     [InlineData(AppLayout.Installed, true)]
-    [InlineData(AppLayout.SelfUpdatingPortable, true)]
     [InlineData(AppLayout.Portable, false)]
     [InlineData(AppLayout.Unpackaged, false)]
-    public void OnlyInstallerLayoutsCanUpdate(AppLayout layout, bool canUpdate)
+    public void OnlyAnInstalledCopyCanUpdate(AppLayout layout, bool canUpdate)
     {
         Assert.Equal(canUpdate, new UpdaterLaunch(layout, StartedByUpdater: false).CanUpdate);
     }
@@ -34,7 +33,7 @@ public sealed class UpdaterTests : IDisposable
     [Fact]
     public void APortableCopyWithoutAnUpdaterOnlyLogsThatItHasNone()
     {
-        // The no-update portable zip: a 'portable' marker beside the program, no Update.exe.
+        // The portable zip: a 'portable' marker beside the program, no Update.exe.
         var program = Directory.CreateDirectory(_directory.Combine("SoundNation")).FullName;
         File.WriteAllText(Path.Combine(program, AppPaths.PortableMarkerFileName), string.Empty);
         var paths = new AppPaths(program, _directory.Combine("Roaming"), _directory.Combine("Local"), "SoundNation", File.Exists);

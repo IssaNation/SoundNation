@@ -22,7 +22,7 @@ internal static class UpdaterHook
         if (!launch.CanUpdate)
         {
             // Without Update.exe nothing can send a hook, and Velopack would only create its log
-            // folder in %LOCALAPPDATA%. The no-update portable zip must not write outside its folder.
+            // folder in %LOCALAPPDATA%. The portable zip must not write outside its folder.
             return launch;
         }
 

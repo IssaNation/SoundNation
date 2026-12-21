@@ -8,16 +8,17 @@ Builds a SoundNation release: the Native AOT app packed by Velopack, plus a port
    is a complete Velopack feed: if it already holds an earlier release (copy it there, or run
    'dotnet vpk download github -o <OutputDir>\feed' first), vpk also makes a delta package from it.
 3. Copies the files for this version into <OutputDir>\assets, ready to attach to a GitHub release:
-     <Product>-<Version>-Setup.exe                 installer (per user, no admin rights)
-     <Product>-<Version>-portable.zip              Velopack's self-updating portable copy
-     <Product>-<Version>-portable-noupdate.zip     plain program files + the 'portable' marker, no Update.exe
-     <PackageId>-<Version>-full.nupkg              full update package
-     <PackageId>-<Version>-delta.nupkg             delta update package (only when a base release was present)
-     releases.win.json                             the update feed for this release only
+     <Product>-<Version>-Setup.exe        installer (per user, no admin rights)
+     <Product>-<Version>-portable.zip     plain program files + the 'portable' marker; no updater
+     <PackageId>-<Version>-full.nupkg     full update package
+     <PackageId>-<Version>-delta.nupkg    delta update package (only when a base release was present)
+     releases.win.json                    the update feed for this release only
    The .nupkg names must not change: the feed refers to them.
+   Velopack's own self-updating portable zip stays in <OutputDir>\feed and is never published: the
+   portable copy has no updater (PRIVACY.md). It is only where the signed program files come from.
 
 Signing: -SignParams or -SignTemplate are passed to vpk, which signs every program file before packing,
-then Update.exe, the launcher stub and Setup.exe. The no-update zip is made from the packed (signed) files.
+then Update.exe, the launcher stub and Setup.exe. The portable zip is made from the packed (signed) files.
 Nothing secret belongs in this repository: pass certificates and credentials in from outside.
 
 .PARAMETER Version
@@ -211,9 +212,7 @@ else {
 }
 
 $setup = Join-Path $AssetsDir "$ProductName-$Version-Setup.exe"
-$portable = Join-Path $AssetsDir "$ProductName-$Version-portable.zip"
 Copy-Item -LiteralPath (Join-Path $FeedDir "$PackageId-$VelopackChannel-Setup.exe") -Destination $setup
-Copy-Item -LiteralPath (Join-Path $FeedDir "$PackageId-$VelopackChannel-Portable.zip") -Destination $portable
 
 # The feed vpk writes lists every release in the feed folder. A GitHub release must list only its own
 # packages: the updater reads the feed of every release and downloads each package from the release
@@ -228,19 +227,20 @@ $feed.Assets = $ownAssets
 $utf8 = New-Object System.Text.UTF8Encoding -ArgumentList $false
 [IO.File]::WriteAllText((Join-Path $AssetsDir $feedName), ($feed | ConvertTo-Json -Depth 10 -Compress), $utf8)
 
-# The no-update zip holds the program files exactly as packed (and signed) by vpk: the 'current'
-# folder of the portable zip, without Velopack's manifest, plus the marker that makes it portable.
+# The portable zip holds the program files exactly as packed (and signed) by vpk: the 'current'
+# folder of Velopack's own portable zip, without Velopack's manifest or Update.exe, plus the marker
+# that makes it portable. Velopack's zip itself is not published.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $unpacked = Join-Path $WorkDir 'portable'
-[IO.Compression.ZipFile]::ExtractToDirectory($portable, $unpacked)
+[IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $FeedDir "$PackageId-$VelopackChannel-Portable.zip"), $unpacked)
 $programFiles = Join-Path $unpacked 'current'
 if (-not (Test-Path -LiteralPath (Join-Path $programFiles $MainExe))) {
     throw "The Velopack portable zip has no current\$MainExe; its layout has changed."
 }
 Remove-Item -LiteralPath (Join-Path $programFiles 'sq.version') -ErrorAction SilentlyContinue
 [IO.File]::WriteAllText((Join-Path $programFiles 'portable'), "This file makes SoundNation portable: all data is kept in the data folder here, and it never checks for updates.`r`n", $utf8)
-$noUpdate = Join-Path $AssetsDir "$ProductName-$Version-portable-noupdate.zip"
-[IO.Compression.ZipFile]::CreateFromDirectory($programFiles, $noUpdate, [IO.Compression.CompressionLevel]::Optimal, $false)
+$portable = Join-Path $AssetsDir "$ProductName-$Version-portable.zip"
+[IO.Compression.ZipFile]::CreateFromDirectory($programFiles, $portable, [IO.Compression.CompressionLevel]::Optimal, $false)
 Remove-Item -LiteralPath $WorkDir -Recurse -Force
 
 Write-Host ''

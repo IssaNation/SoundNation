@@ -35,14 +35,15 @@ The version in `Directory.Build.props` is only for local builds. A release build
 | File | What it is |
 |---|---|
 | `SoundNation-<version>-Setup.exe` | The installer. It installs for the current user only, in `%LOCALAPPDATA%\IssaNation.SoundNation`, without administrator rights, and adds a Start menu shortcut. |
-| `SoundNation-<version>-portable.zip` | A portable copy made by Velopack. It can update itself. Its data is kept in a `data` folder beside `Update.exe`. |
-| `SoundNation-<version>-portable-noupdate.zip` | A portable copy with no updater: the program files and a file named `portable`. Its data is kept in a `data` folder beside `SoundNation.exe`. It never checks for updates and makes no network requests. |
+| `SoundNation-<version>-portable.zip` | The portable copy: the program files and a file named `portable`, with no updater. Its data is kept in a `data` folder beside `SoundNation.exe`. It never checks for updates and makes no network requests. |
 | `IssaNation.SoundNation-<version>-full.nupkg` | The full update package. |
 | `IssaNation.SoundNation-<version>-delta.nupkg` | The delta update package from the previous release. It is missing when there was no previous release. |
 | `releases.win.json` | The update feed for this release. It lists only this release's packages. |
 | `SHA256SUMS.txt` | SHA-256 checksums of all the files above. |
 
 Do not rename the `.nupkg` files or `releases.win.json`. The updater looks for them by these names.
+
+`vpk` also makes its own self-updating portable zip. It is not published, because the portable copy has no updater ([PRIVACY.md](../PRIVACY.md)). The script only takes the signed program files from it.
 
 To build the same files on your own PC:
 
@@ -96,7 +97,7 @@ A user who moves from the beta channel to stable while running a beta that is ne
 
 Release files are not signed until signing is set up. Unsigned installers work, but Windows SmartScreen warns when they are run. The workflow then shows a warning on the run's summary page.
 
-`build\pack.ps1` passes signing to `vpk pack`, which signs `SoundNation.exe`, `Update.exe`, the launcher, and finally `Setup.exe`. Third-party DLLs that are already signed by their publisher keep their own signatures. The no-update zip is made from the signed files.
+`build\pack.ps1` passes signing to `vpk pack`, which signs `SoundNation.exe`, `Update.exe`, the launcher, and finally `Setup.exe`. Third-party DLLs that are already signed by their publisher keep their own signatures. The portable zip is made from the signed files.
 
 There are two ways to pass signing to the script:
 
@@ -128,10 +129,9 @@ The installer puts the program in `%LOCALAPPDATA%\IssaNation.SoundNation`. **Uni
 |---|---|
 | Settings | `%APPDATA%\SoundNation` |
 | Sound library and logs | `%LOCALAPPDATA%\SoundNation` |
-| Everything, in the no-update portable copy | `data` beside `SoundNation.exe` |
-| Everything, in the self-updating portable copy | `data` beside `Update.exe` |
+| Everything, in the portable copy | `data` beside `SoundNation.exe` |
 
-A file named `portable` beside `SoundNation.exe` turns on the no-update portable mode. Inside an install it is ignored, because the next update would delete data kept in the program folder.
+A file named `portable` beside `SoundNation.exe` turns on portable mode, which has no updater. Inside an install it is ignored, because the next update would delete data kept in the program folder.
 
 Uninstalling removes the install folder, the Start menu shortcut, the uninstall entry in Windows, and Velopack's temporary folder. It keeps the settings, the library and the logs. To remove everything, delete `%APPDATA%\SoundNation` and `%LOCALAPPDATA%\SoundNation` after uninstalling. Velopack also keeps its own log, `%LOCALAPPDATA%\velopack\velopack_IssaNation.SoundNation.log`, which the uninstaller does not delete.
 

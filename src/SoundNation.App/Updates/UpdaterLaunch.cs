@@ -10,7 +10,7 @@ namespace SoundNation.App.Updates;
 internal readonly record struct UpdaterLaunch(AppLayout Layout, bool StartedByUpdater)
 {
     /// <summary>
-    /// Gets a value indicating whether this copy can update itself: only copies in an installer layout can.
+    /// Gets a value indicating whether this copy can update itself: only an installed copy can.
     /// </summary>
-    public bool CanUpdate => Layout is AppLayout.Installed or AppLayout.SelfUpdatingPortable;
+    public bool CanUpdate => Layout == AppLayout.Installed;
 }
