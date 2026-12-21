@@ -17,7 +17,7 @@ namespace SoundNation.Core.Hotkeys;
 /// <para>
 /// Privacy: the matcher keeps no history. It remembers only which modifier keys are held and which
 /// bound keys and buttons are held; any other key is dropped at the first check, before anything is
-/// stored.
+/// stored. It asks the real key state only about keys it tracks or that a new map binds.
 /// </para>
 /// <para>
 /// A key release can be lost, for example when the key goes up on the secure desktop or in a window
