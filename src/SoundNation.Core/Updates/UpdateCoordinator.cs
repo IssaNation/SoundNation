@@ -22,6 +22,13 @@ public sealed class UpdateCoordinator
     /// </summary>
     public static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(30);
 
+    /// <summary>
+    /// The longest the scheduler waits before it looks at the clock again: 1 hour. Timers do not run
+    /// while the PC sleeps, so one long wait would put the next check off by every hour of sleep.
+    /// It is also how long the scheduler waits after the settings could not be read or saved.
+    /// </summary>
+    public static readonly TimeSpan LongestWait = TimeSpan.FromHours(1);
+
     private readonly IUpdateService _service;
     private readonly ISettingsStore _settings;
     private readonly TimeProvider _clock;
@@ -69,9 +76,10 @@ public sealed class UpdateCoordinator
     /// <returns>A task that completes when the loop stops.</returns>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        try
+        while (true)
         {
-            while (true)
+            TimeSpan wait;
+            try
             {
                 var settings = await LoadUpdateSettingsAsync(cancellationToken).ConfigureAwait(false);
                 if (settings.Mode == UpdateMode.Off)
@@ -81,25 +89,29 @@ public sealed class UpdateCoordinator
                 }
 
                 var delay = _schedule.DelayUntilNextCheck(settings.LastCheckUtc);
-                if (delay > TimeSpan.Zero)
+                if (delay <= TimeSpan.Zero)
                 {
-                    await Task.Delay(delay, _clock, cancellationToken).ConfigureAwait(false);
-
-                    // The choice may have changed while waiting, or another copy may have checked.
+                    await CheckOnceAsync(settings, cancellationToken).ConfigureAwait(false);
                     continue;
                 }
 
-                await CheckOnceAsync(settings, cancellationToken).ConfigureAwait(false);
+                // The time left is worked out again from the wall clock after each wait, so time
+                // spent asleep counts. The choice may also have changed, or another copy checked.
+                wait = delay < LongestWait ? delay : LongestWait;
             }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            // The settings could not be read or written. Stop rather than retry in a tight loop.
-            _log.Failure("The update scheduler stopped.", exception);
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                // The settings could not be read or saved, for example because another program had
+                // the file open. Try again later; the wait means this cannot spin.
+                _log.Failure("The update settings could not be read or saved; trying again in an hour.", exception);
+                wait = LongestWait;
+            }
+
+            await Task.Delay(wait, _clock, cancellationToken).ConfigureAwait(false);
         }
     }
 

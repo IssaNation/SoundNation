@@ -71,8 +71,8 @@ public sealed class UpdateCoordinatorTests
         Assert.Equal(new AvailableUpdate("0.0.2", false), service.PendingUpdate);
 
         // A day in the background must not install it either: only quitting or the next start does.
-        await _clock.WaitForTimerAsync(FirstCheck.AddHours(24));
-        _clock.Advance(TimeSpan.FromHours(24));
+        await WaitForCheckTimerAsync(FirstCheck.AddHours(24));
+        _clock.Advance(FirstCheck.AddHours(24) - _clock.GetUtcNow());
         await WaitUntilAsync(() => service.CheckCalls == 2);
         AssertNeverInstalled(service);
         Assert.Single(service.Downloads);
@@ -116,13 +116,38 @@ public sealed class UpdateCoordinatorTests
         await WaitUntilAsync(() => _log.Contains("ERROR Update check failed (test feed, Stable). | HttpRequestException"));
 
         Assert.Equal(FirstCheck, store.Current.Updates.LastCheckUtc);
-        await _clock.WaitForTimerAsync(FirstCheck.AddHours(24));
-        _clock.Advance(TimeSpan.FromHours(24) - TimeSpan.FromSeconds(1));
+        await WaitForCheckTimerAsync(FirstCheck.AddHours(24));
+        _clock.Advance(FirstCheck.AddHours(24) - _clock.GetUtcNow() - TimeSpan.FromSeconds(1));
         Assert.Equal(1, service.CheckCalls);
         Assert.False(run.IsCompleted);
 
         _clock.Advance(TimeSpan.FromSeconds(1));
         await WaitUntilAsync(() => service.CheckCalls == 2);
+
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+    }
+
+    [Fact]
+    public async Task TimeAsleepCountsTowardsTheNextCheck()
+    {
+        // The last check was an hour ago, so the next one is due 23 hours from now by the wall clock.
+        // Timers do not run while the PC sleeps, so one 23-hour wait would end only after 23 hours awake.
+        var service = new FakeUpdateService();
+        var due = Start.AddHours(23);
+        var coordinator = Coordinator(service, Store(UpdateMode.Notify, lastCheckUtc: Start.AddHours(-1)));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(_cancellationToken);
+
+        var run = coordinator.RunAsync(stop.Token);
+        await _clock.WaitForTimerAsync(Start.Add(UpdateCoordinator.LongestWait));
+        _clock.Sleep(TimeSpan.FromHours(16));
+        _clock.Advance(TimeSpan.FromHours(1));
+
+        // 17 hours have passed by the wall clock; 6 more hours awake reach the due time.
+        await WaitForCheckTimerAsync(due);
+        Assert.Equal(0, service.CheckCalls);
+        _clock.Advance(due - _clock.GetUtcNow());
+        await WaitUntilAsync(() => service.CheckCalls == 1);
 
         stop.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
@@ -266,14 +291,49 @@ public sealed class UpdateCoordinatorTests
     }
 
     [Fact]
-    public async Task UnreadableSettingsStopTheSchedulerWithALogLine()
+    public async Task UnreadableSettingsAreLoggedAndTriedAgainAnHourLater()
     {
+        var service = new FakeUpdateService();
         var store = Store(UpdateMode.Notify);
         store.LoadFailure = new IOException("Locked.");
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(_cancellationToken);
 
-        await Coordinator(new FakeUpdateService(), store).RunAsync(_cancellationToken);
+        var run = Coordinator(service, store).RunAsync(stop.Token);
+        await _clock.WaitForTimerAsync(Start.Add(UpdateCoordinator.LongestWait));
+        Assert.Contains("ERROR The update settings could not be read or saved; trying again in an hour. | IOException", _log.Lines);
+        Assert.False(run.IsCompleted);
 
-        Assert.Contains("ERROR The update scheduler stopped. | IOException", _log.Lines);
+        store.LoadFailure = null;
+        _clock.Advance(UpdateCoordinator.LongestWait);
+        await WaitUntilAsync(() => service.CheckCalls == 1);
+
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+    }
+
+    [Fact]
+    public async Task SettingsThatCannotBeSavedDoNotStopTheChecks()
+    {
+        // For example, another program holds settings.json open while the time of the check is saved.
+        var service = new FakeUpdateService();
+        var store = Store(UpdateMode.Notify);
+        store.SaveFailure = new IOException("The file is in use.");
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(_cancellationToken);
+
+        var run = Coordinator(service, store).RunAsync(stop.Token);
+        await _clock.WaitForTimerAsync(FirstCheck);
+        _clock.Advance(TimeSpan.FromSeconds(60));
+        await _clock.WaitForTimerAsync(FirstCheck.Add(UpdateCoordinator.LongestWait));
+        Assert.Contains("ERROR The update settings could not be read or saved; trying again in an hour. | IOException", _log.Lines);
+        Assert.Equal(0, service.CheckCalls);
+
+        store.SaveFailure = null;
+        _clock.Advance(UpdateCoordinator.LongestWait);
+        await WaitUntilAsync(() => service.CheckCalls == 1);
+        Assert.Equal(FirstCheck.Add(UpdateCoordinator.LongestWait), store.Current.Updates.LastCheckUtc);
+
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
     }
 
     [Fact]
@@ -374,6 +434,19 @@ public sealed class UpdateCoordinatorTests
     {
         Assert.Equal(0, service.ApplyOnExitCalls);
         Assert.Empty(service.ApplyThenStartCalls);
+    }
+
+    // The scheduler waits at most an hour at a time. Steps the clock through those waits until the
+    // scheduler is waiting for 'due' itself.
+    private async Task WaitForCheckTimerAsync(DateTimeOffset due)
+    {
+        while (due - _clock.GetUtcNow() > UpdateCoordinator.LongestWait)
+        {
+            await _clock.WaitForTimerAsync(_clock.GetUtcNow() + UpdateCoordinator.LongestWait);
+            _clock.Advance(UpdateCoordinator.LongestWait);
+        }
+
+        await _clock.WaitForTimerAsync(due);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

@@ -4,8 +4,9 @@ using Microsoft.Extensions.Time.Testing;
 namespace SoundNation.Core.Tests.Updates;
 
 /// <summary>
-/// A <see cref="FakeTimeProvider"/> that also records when each timer is due, so a test can wait until
-/// the code under test is really waiting for a given time before it moves the clock.
+/// A <see cref="FakeTimeProvider"/> that also records when each timer is due (by the wall clock), so a
+/// test can wait until the code under test is really waiting for a given time before it moves the
+/// clock. <see cref="Sleep"/> moves the wall clock without the timers, as a PC's sleep does.
 /// </summary>
 internal sealed class TestClock : TimeProvider
 {
@@ -13,6 +14,7 @@ internal sealed class TestClock : TimeProvider
 
     private readonly FakeTimeProvider _inner;
     private readonly ConcurrentQueue<DateTimeOffset> _dueTimes = new();
+    private long _sleptTicks;
 
     public TestClock(DateTimeOffset start) => _inner = new FakeTimeProvider(start);
 
@@ -20,7 +22,7 @@ internal sealed class TestClock : TimeProvider
 
     public override long TimestampFrequency => _inner.TimestampFrequency;
 
-    public override DateTimeOffset GetUtcNow() => _inner.GetUtcNow();
+    public override DateTimeOffset GetUtcNow() => _inner.GetUtcNow() + TimeSpan.FromTicks(Interlocked.Read(ref _sleptTicks));
 
     public override long GetTimestamp() => _inner.GetTimestamp();
 
@@ -35,6 +37,12 @@ internal sealed class TestClock : TimeProvider
     /// Moves the clock forward, firing the timers that come due on this thread.
     /// </summary>
     public void Advance(TimeSpan by) => _inner.Advance(by);
+
+    /// <summary>
+    /// Moves the wall clock forward without firing or moving any timer. On Windows, timers count only
+    /// the time the PC is awake, so this is what a sleep or hibernation looks like to the program.
+    /// </summary>
+    public void Sleep(TimeSpan duration) => Interlocked.Add(ref _sleptTicks, duration.Ticks);
 
     /// <summary>
     /// Waits, in real time, until a timer has been set to fire at <paramref name="dueAt"/>.
@@ -57,7 +65,7 @@ internal sealed class TestClock : TimeProvider
     {
         if (dueTime != Timeout.InfiniteTimeSpan)
         {
-            _dueTimes.Enqueue(_inner.GetUtcNow() + dueTime);
+            _dueTimes.Enqueue(GetUtcNow() + dueTime);
         }
     }
 
