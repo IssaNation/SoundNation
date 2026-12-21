@@ -18,7 +18,7 @@ namespace SoundNation.Audio.Realtime;
 /// its target (one underrun is counted per episode). When the queue grows far past the target, for
 /// example after the output stalled, it drops the excess at once and counts a resync.
 /// </para>
-/// <para>Reader thread only, except the read-only properties. Never allocates after construction.</para>
+/// <para>Reader thread only, except the read-only properties and <see cref="Close"/>. Never allocates after construction.</para>
 /// </remarks>
 internal sealed class DriftCorrector
 {
@@ -100,6 +100,12 @@ internal sealed class DriftCorrector
     public WindowedRange Level { get; } = new();
 
     /// <summary>
+    /// Tells the queue's writer that nothing reads it any more, because the output has stopped. Any
+    /// thread. The writer then skips the queue rather than fill it and count overruns.
+    /// </summary>
+    public void Close() => _ring.CloseReader();
+
+    /// <summary>
     /// Fills <paramref name="destination"/> with interleaved stereo frames from the queue, or with
     /// silence while the queue is filling up.
     /// </summary>
@@ -111,7 +117,7 @@ internal sealed class DriftCorrector
             throw new ArgumentException("The block is larger than the corrector was sized for.", nameof(destination));
         }
 
-        if (!_running && !TryStart())
+        if (!_running && !TryStart(frames))
         {
             destination.Clear();
             return;
@@ -151,16 +157,19 @@ internal sealed class DriftCorrector
         Compact();
     }
 
-    private bool TryStart()
+    private bool TryStart(int frames)
     {
+        // Start at the target, but never with less than this block reads at the fastest ratio: a
+        // target shorter than one output request would otherwise run dry at once, every time.
+        var startFrames = Math.Max(_targetFrames, (int)((frames - 1) * (1 + MaxCorrection)) + 3);
         var available = _ring.AvailableToRead;
-        if (available < _targetFrames)
+        if (available < startFrames)
         {
             return false;
         }
 
-        // Start at the target exactly: audio that piled up while waiting would only add delay.
-        _ring.Skip(available - _targetFrames);
+        // Audio that piled up while waiting would only add delay.
+        _ring.Skip(available - startFrames);
 
         // One frame of silent history before the first real frame.
         _input.AsSpan(0, Channels).Clear();

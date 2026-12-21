@@ -9,7 +9,7 @@ namespace SoundNation.Audio.Wasapi;
 /// The open devices of one engine run, from <see cref="AudioEngine.StartAsync"/> to
 /// <see cref="AudioEngine.StopAsync"/>: two outputs and an optional microphone.
 /// </summary>
-internal sealed class EngineSession : IDisposable
+internal sealed class EngineSession : IEngineSession
 {
     // The queue reserves room for a stall this long beyond its target before audio is dropped.
     private static readonly TimeSpan QueueHeadroom = TimeSpan.FromMilliseconds(250);
@@ -97,7 +97,7 @@ internal sealed class EngineSession : IDisposable
         }
     }
 
-    /// <summary>Sends a command to the audio thread of each output in <paramref name="outputs"/>. Callers serialize.</summary>
+    /// <inheritdoc/>
     public void Send(in EngineCommand command, AudioOutputs outputs)
     {
         if (outputs.HasFlag(AudioOutputs.Me) && !Me.Mixer.Commands.TryEnqueue(command))

@@ -21,6 +21,12 @@ public readonly record struct AudioEngineStatistics
     /// Gets the total number of audible glitches: output underruns, microphone queue underruns and
     /// resyncs, capture overruns and capture discontinuities.
     /// </summary>
+    /// <remarks>
+    /// A microphone queue fault counts only while its output is playing: underruns and resyncs happen
+    /// only when the output reads the queue, and once an output has stopped its queue is skipped by
+    /// the capture thread, so it cannot overrun. A lost device is reported once, by
+    /// <see cref="OutputStatistics.IsPlaying"/> and <see cref="OutputStatistics.Error"/>.
+    /// </remarks>
     public long GlitchCount =>
         Me.Underruns + Others.Underruns
         + Me.MicrophoneQueue.Underruns + Others.MicrophoneQueue.Underruns

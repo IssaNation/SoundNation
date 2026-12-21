@@ -8,7 +8,9 @@ namespace SoundNation.Audio;
 /// </summary>
 /// <remarks>
 /// A stand-in until milestone M1 brings full decoding (MP3, OGG, FLAC and others) and resampling.
-/// Files at other sample rates are rejected rather than played at the wrong speed.
+/// Files at other sample rates are rejected rather than played at the wrong speed. Memory is sized
+/// by the audio actually there, never by the length the header claims, and a data length of 0 or
+/// 0xFFFFFFFF (a header never finished, or one written to a pipe) means the audio runs to the end.
 /// </remarks>
 public static class WavReader
 {
@@ -146,34 +148,74 @@ public static class WavReader
 
     private static SoundClip ReadSamples(Stream stream, WavSampleFormat format, uint dataLength)
     {
+        const int Channels = AudioEngineFormat.ChannelCount;
         var frameLength = format.Channels * format.BytesPerSample;
-        var maxFrames = AudioEngineFormat.ToFrames(MaxDuration);
-        var declaredFrames = dataLength / (uint)frameLength;
-        if (declaredFrames > (uint)maxFrames)
+        long maxFrames = AudioEngineFormat.ToFrames(MaxDuration);
+
+        // 0 is a header that was never finished and 0xFFFFFFFF one written to a pipe (ffmpeg does):
+        // either way the audio runs to the end of the file.
+        var toEnd = dataLength is 0 or uint.MaxValue;
+        var frameLimit = toEnd ? maxFrames + 1 : dataLength / frameLength;
+        if (frameLimit > maxFrames && !toEnd)
         {
-            throw new NotSupportedException($"The sound is longer than {MaxDuration.TotalMinutes} minutes.");
+            throw TooLong();
         }
 
-        var samples = new float[declaredFrames * AudioEngineFormat.ChannelCount];
-        var buffer = new byte[CopyBufferLength - (CopyBufferLength % frameLength)];
-        var framesRead = 0;
-        while (framesRead < declaredFrames)
+        // The header's length is not trusted with the allocation: a file of a few bytes can declare
+        // 30 minutes. A seekable stream says how much is really there; otherwise the buffer grows
+        // with what is read.
+        long capacityFrames;
+        if (stream.CanSeek)
         {
-            var wanted = (int)Math.Min(buffer.Length, (declaredFrames - framesRead) * frameLength);
+            frameLimit = Math.Min(frameLimit, Math.Max(0, stream.Length - stream.Position) / frameLength);
+            if (frameLimit > maxFrames)
+            {
+                throw TooLong();
+            }
+
+            capacityFrames = frameLimit;
+        }
+        else
+        {
+            capacityFrames = Math.Min(frameLimit, AudioEngineFormat.SampleRate);
+        }
+
+        var samples = new float[capacityFrames * Channels];
+        var buffer = new byte[CopyBufferLength - (CopyBufferLength % frameLength)];
+        long framesRead = 0;
+        while (framesRead < frameLimit)
+        {
+            var wanted = (int)Math.Min(buffer.Length / frameLength, frameLimit - framesRead) * frameLength;
             var got = ReadUpTo(stream, buffer.AsSpan(0, wanted));
             var frames = got / frameLength;
-            Convert(buffer.AsSpan(0, frames * frameLength), format, samples.AsSpan(framesRead * AudioEngineFormat.ChannelCount));
+            if (framesRead + frames > maxFrames)
+            {
+                throw TooLong();
+            }
+
+            if ((framesRead + frames) * Channels > samples.Length)
+            {
+                Array.Resize(ref samples, (int)(Math.Min(Math.Max(samples.Length / Channels * 2, framesRead + frames), maxFrames) * Channels));
+            }
+
+            Convert(buffer.AsSpan(0, frames * frameLength), format, samples.AsSpan((int)(framesRead * Channels)));
             framesRead += frames;
             if (got < wanted)
             {
-                // A truncated file: keep the whole frames that are there.
-                Array.Resize(ref samples, framesRead * AudioEngineFormat.ChannelCount);
+                // The end of the file, or a truncated one: keep the whole frames that are there.
                 break;
             }
         }
 
+        if (samples.Length != framesRead * Channels)
+        {
+            Array.Resize(ref samples, (int)(framesRead * Channels));
+        }
+
         return SoundClip.FromOwnedSamples(samples);
     }
+
+    private static NotSupportedException TooLong() => new($"The sound is longer than {MaxDuration.TotalMinutes} minutes.");
 
     private static void Convert(ReadOnlySpan<byte> source, WavSampleFormat format, Span<float> destination)
     {

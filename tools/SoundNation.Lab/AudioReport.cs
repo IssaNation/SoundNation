@@ -46,6 +46,7 @@ internal static class AudioReport
             $"{"microphone",-11} {(statistics.IsCapturing ? "capturing" : "STOPPED")}{(statistics.Error is { } error ? $" ({error})" : string.Empty)}; " +
             $"packets {statistics.Packets}, discontinuities {statistics.Discontinuities}, overruns {statistics.Overruns} " +
             $"({statistics.DroppedFrames} frames dropped), longest gap {Ms(statistics.MaxPacketIntervalMilliseconds)} ms; " +
+            $"position jumps {statistics.PositionJumps} (a diagnostic, not counted as glitches); " +
             $"audio thread priority {Priority(statistics.AudioThreadPriority)}, allocated {statistics.AudioThreadAllocatedBytes} B");
     }
 

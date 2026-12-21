@@ -40,13 +40,31 @@ internal sealed class SignalMonitor : IDisposable
     /// <summary>Gets the packets Windows flagged as following a gap in the recording itself.</summary>
     public long Discontinuities => Volatile.Read(ref _discontinuities);
 
-    /// <summary>Records what Windows sends to a playback device.</summary>
+    /// <summary>Records what Windows sends to a playback device, from every program.</summary>
     public static SignalMonitor StartLoopback(MMDevice renderDevice) =>
-        Start(new WasapiRecorderBuilder().WithDevice(renderDevice).WithLoopbackCapture(), $"loopback of '{renderDevice.FriendlyName}'");
+        Start(Configure(new WasapiRecorderBuilder().WithDevice(renderDevice).WithLoopbackCapture()).Build(), $"loopback of '{renderDevice.FriendlyName}'");
 
     /// <summary>Records from a capture device.</summary>
     public static SignalMonitor StartCapture(MMDevice captureDevice) =>
-        Start(new WasapiRecorderBuilder().WithDevice(captureDevice), $"recording from '{captureDevice.FriendlyName}'");
+        Start(Configure(new WasapiRecorderBuilder().WithDevice(captureDevice)).Build(), $"recording from '{captureDevice.FriendlyName}'");
+
+    /// <summary>
+    /// Records only what this process plays, on all its devices together, and nothing other programs
+    /// play (Windows' process loopback).
+    /// </summary>
+    public static async Task<SignalMonitor> StartOwnLoopbackAsync()
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+        {
+            throw new InvalidOperationException("Recording the Lab's own sound needs Windows 10 version 2004 or later.");
+        }
+
+        var recorder = await Configure(new WasapiRecorderBuilder()
+            .WithProcessLoopback((uint)Environment.ProcessId, ProcessLoopbackMode.IncludeTargetProcessTree))
+            .BuildAsync()
+            .ConfigureAwait(false);
+        return Start(recorder, "process loopback of the Lab's own sound");
+    }
 
     /// <summary>Starts (or with <see langword="null"/>, stops) feeding the recording to an analyzer.</summary>
     public void Analyze(ToneAnalyzer? analyzer) => Volatile.Write(ref _analyzer, analyzer);
@@ -76,15 +94,15 @@ internal sealed class SignalMonitor : IDisposable
         _recorder.Dispose();
     }
 
-    private static SignalMonitor Start(WasapiRecorderBuilder builder, string description)
+    // The recording runs at the same priority as the engine, so that a gap it finds is not its own.
+    private static WasapiRecorderBuilder Configure(WasapiRecorderBuilder builder) => builder
+        .WithSharedMode()
+        .WithFormat(WaveFormat.CreateIeeeFloatWaveFormat(AudioEngineFormat.SampleRate, AudioEngineFormat.ChannelCount))
+        .WithBufferLength(100)
+        .WithMmcssThreadPriority("Pro Audio");
+
+    private static SignalMonitor Start(WasapiRecorder recorder, string description)
     {
-        // The recording runs at the same priority as the engine, so that a gap it finds is not its own.
-        var recorder = builder
-            .WithSharedMode()
-            .WithFormat(WaveFormat.CreateIeeeFloatWaveFormat(AudioEngineFormat.SampleRate, AudioEngineFormat.ChannelCount))
-            .WithBufferLength(100)
-            .WithMmcssThreadPriority("Pro Audio")
-            .Build();
         var monitor = new SignalMonitor(recorder, description);
         try
         {

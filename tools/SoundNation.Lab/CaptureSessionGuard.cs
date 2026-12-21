@@ -98,9 +98,10 @@ internal sealed class CaptureSessionGuard : IDisposable
                 {
                     reason = Check(_devices);
                 }
-                catch (Exception exception) when (exception is COMException or InvalidOperationException or ArgumentException)
+                catch (Exception exception)
                 {
-                    reason = $"the capture sessions could not be checked ({exception.Message})";
+                    // Fail closed: a check that cannot run must stop the test, not end the watch.
+                    reason = $"the capture sessions could not be checked ({exception.GetType().Name}: {exception.Message})";
                 }
 
                 if (reason is not null)

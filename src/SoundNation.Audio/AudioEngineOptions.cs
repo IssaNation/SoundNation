@@ -27,8 +27,13 @@ public sealed record AudioEngineOptions
     /// <summary>The longest accepted <see cref="BufferDuration"/>.</summary>
     public static readonly TimeSpan MaxBufferDuration = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>The shortest accepted <see cref="MicrophoneQueueDuration"/>.</summary>
-    public static readonly TimeSpan MinMicrophoneQueueDuration = TimeSpan.FromMilliseconds(5);
+    /// <summary>
+    /// The shortest accepted <see cref="MicrophoneQueueDuration"/>: 25 ms. A queue must hold more than
+    /// one output request (the device period, 10 ms on most devices) plus one microphone packet and
+    /// their jitter, or it runs dry again and again. In simulation with clocks 500 ppm apart, 20 ms
+    /// ran dry about once a second against a 10 ms device and 25 ms never did.
+    /// </summary>
+    public static readonly TimeSpan MinMicrophoneQueueDuration = TimeSpan.FromMilliseconds(25);
 
     /// <summary>The longest accepted <see cref="MicrophoneQueueDuration"/>.</summary>
     public static readonly TimeSpan MaxMicrophoneQueueDuration = TimeSpan.FromMilliseconds(200);
@@ -58,6 +63,10 @@ public sealed record AudioEngineOptions
     /// Gets the level the microphone queue is kept at between the microphone and each output. It
     /// absorbs the two devices' timing jitter and adds this much delay to the microphone.
     /// </summary>
+    /// <remarks>
+    /// It must be longer than the output's device period plus one microphone packet. A device that
+    /// asks every 20 ms (some virtual ones do) needs about 40 ms; the default suits both.
+    /// </remarks>
     public TimeSpan MicrophoneQueueDuration { get; init; } = DefaultMicrophoneQueueDuration;
 
     /// <summary>

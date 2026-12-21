@@ -22,14 +22,14 @@ internal static class AudioCheckCommand
 
     public static async Task<int> RunAsync(IEnumerable<string> args, TextWriter output, TextWriter error)
     {
-        var arguments = LabArguments.Parse(args, ValueOptions, [], AudioRig.RepeatableOptions);
+        var arguments = LabArguments.Parse(args, ValueOptions, AudioRig.FlagOptions, AudioRig.RepeatableOptions);
         var seconds = arguments.GetInt("--seconds", 5, 2, 120);
 
         await using var rig = AudioRig.Create(arguments);
         rig.Describe(output);
         output.WriteLine();
 
-        if (await rig.StartAsync(monitorOutputs: true, CancellationToken.None) is { } refusal)
+        if (await rig.StartAsync(monitorOutputs: true, recordOwnSoundAtMe: false, CancellationToken.None) is { } refusal)
         {
             error.WriteLine($"Refused: {refusal}. Nothing was played.");
             return AudioCommands.Refused;
@@ -40,16 +40,12 @@ internal static class AudioCheckCommand
         var checks = new List<(string Name, bool Passed)>();
         try
         {
+            // A microphone without a --mic-feed tone was muted before the engine started (an unknown
+            // signal would hide the test tones); its queues are still checked.
             var hasMicrophone = rig.MicrophoneDevice is not null;
             if (hasMicrophone)
             {
                 await WaitForMicrophoneQueuesAsync(engine, stop);
-                if (rig.MicrophoneFeedDevice is null)
-                {
-                    // An unknown signal would hide the test tones; the queues are still checked.
-                    engine.SetChannelMuted(EngineChannel.Microphone, true);
-                    output.WriteLine("The microphone has no --mic-feed tone, so it is muted: its queues are checked but not its sound.");
-                }
             }
 
             // Each output gets its own tone, so that a tone on the wrong output shows up as a glitch.

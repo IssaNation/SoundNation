@@ -14,7 +14,8 @@ namespace SoundNation.Lab;
 internal static class AudioSoakCommand
 {
     private static readonly string[] ValueOptions = [.. AudioRig.ValueOptions, "--minutes", "--interval-seconds"];
-    private static readonly string[] FlagOptions = ["--verify", "--stress-cpu", "--stress-gc"];
+    private static readonly string[] FlagOptions = [.. AudioRig.FlagOptions, "--verify", "--stress-cpu", "--stress-gc", "--pass-mic"];
+    private static readonly TimeSpan LastWaitSlack = TimeSpan.FromMilliseconds(20);
 
     public static async Task<int> RunAsync(IEnumerable<string> args, TextWriter output, TextWriter error)
     {
@@ -36,10 +37,18 @@ internal static class AudioSoakCommand
         }
 
         var verify = arguments.HasFlag("--verify");
+        if (verify && arguments.HasFlag("--pass-mic"))
+        {
+            throw new LabUsageException("--pass-mic puts a live microphone on others, which --verify cannot check; use one or the other.");
+        }
 
         await using var rig = AudioRig.Create(arguments);
         rig.Describe(output);
-        if (await rig.StartAsync(monitorOutputs: verify, CancellationToken.None) is { } refusal)
+        // The me side records only the Lab's own sound, so that a game or a call playing to the same
+        // headset is not counted as a glitch. With a fed microphone that sound holds three tones,
+        // more than the analyzer follows, so me is then recorded at its device (a virtual rig).
+        var recordOwnSoundAtMe = rig.MicrophoneFeedDevice is null;
+        if (await rig.StartAsync(monitorOutputs: verify, recordOwnSoundAtMe, CancellationToken.None) is { } refusal)
         {
             error.WriteLine($"Refused: {refusal}. Nothing was played.");
             return AudioCommands.Refused;
@@ -66,7 +75,7 @@ internal static class AudioSoakCommand
             {
                 // Checked from the steady state on, as in audio-check.
                 await Task.Delay(AudioRig.SettleTime, stop);
-                (meAnalyzer, othersAnalyzer) = StartVerifying(rig, output);
+                (meAnalyzer, othersAnalyzer) = StartVerifying(rig);
                 if (rig.MicrophoneMonitor is not null)
                 {
                     microphoneSourceAnalyzer = new ToneAnalyzer([AudioRig.MicrophoneToneHz]);
@@ -90,7 +99,10 @@ internal static class AudioSoakCommand
             var startGc = GcMonitor.ReadCounts();
             var lastGc = startGc;
             using var cancelKey = new ConsoleCancel();
-            while (started.Elapsed < duration && !cancelKey.Requested)
+            // A timer can wake up to one system tick (about 16 ms) early. What is left then is not
+            // another interval: waiting for it rounded down to 0 ms and printed the last row again
+            // and again until the time was up.
+            while (duration - started.Elapsed > LastWaitSlack && !cancelKey.Requested)
             {
                 var wait = Math.Min(interval.Ticks, (duration - started.Elapsed).Ticks);
                 await cancelKey.DelayAsync(TimeSpan.FromTicks(Math.Max(0, wait)), stop);
@@ -152,31 +164,21 @@ internal static class AudioSoakCommand
         }
     }
 
-    private static (ToneAnalyzer? Me, ToneAnalyzer? Others) StartVerifying(AudioRig rig, TextWriter output)
+    private static (ToneAnalyzer? Me, ToneAnalyzer? Others) StartVerifying(AudioRig rig)
     {
+        // A microphone without a --mic-feed tone has been muted since before the engine started.
         List<double> othersTones = [AudioCheckCommand.OthersToneHz];
         if (rig.MicrophoneFeedDevice is not null)
         {
             othersTones.Add(AudioRig.MicrophoneToneHz);
         }
-        else if (rig.MicrophoneDevice is not null)
-        {
-            rig.Engine.SetChannelMuted(EngineChannel.Microphone, true);
-            output.WriteLine("verify:     the microphone has no --mic-feed tone, so it is muted to keep the recordings checkable.");
-        }
 
-        ToneAnalyzer? me;
-        ToneAnalyzer? others = null;
-        if (rig.OutputsRecordedTogether)
-        {
-            List<double> tones = [AudioCheckCommand.MeToneHz, .. othersTones];
-            me = tones.Count <= 2 ? new ToneAnalyzer(tones) : null;
-        }
-        else
-        {
-            me = new ToneAnalyzer([AudioCheckCommand.MeToneHz]);
-            others = new ToneAnalyzer(othersTones);
-        }
+        // The Lab's own sound, recorded at me, holds both outputs' tones.
+        List<double> meTones = rig.MeRecordsOwnSound || rig.OutputsRecordedTogether
+            ? [AudioCheckCommand.MeToneHz, .. othersTones]
+            : [AudioCheckCommand.MeToneHz];
+        var me = meTones.Count <= 2 ? new ToneAnalyzer(meTones) : null;
+        var others = rig.OthersMonitor is null ? null : new ToneAnalyzer(othersTones);
 
         rig.MeMonitor?.Analyze(me);
         rig.OthersMonitor?.Analyze(others);
@@ -198,7 +200,7 @@ internal static class AudioSoakCommand
         if (statistics.Microphone.Packets > 0)
         {
             row += $" | mic q me {Queue(statistics.Me.MicrophoneQueue)} others {Queue(statistics.Others.MicrophoneQueue)}"
-                + $" ovr {statistics.Microphone.Overruns} disc {statistics.Microphone.Discontinuities}";
+                + $" ovr {statistics.Microphone.Overruns} disc {statistics.Microphone.Discontinuities} jumps {statistics.Microphone.PositionJumps}";
         }
 
         row += $" | gc {gcWindow.Gen0}/{gcWindow.Gen1}/{gcWindow.Gen2} max {AudioReport.Ms(maxPause.TotalMilliseconds)} ms";

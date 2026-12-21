@@ -22,6 +22,10 @@ The audio engine and the device catalog. Windows only: WASAPI shared mode throug
   defaults come from the measurements described in `AudioEngineOptions`.
 - The engine opens exactly the devices in `AudioEngineOptions`. It never falls back to a default
   device and never touches device volume, mute or Windows' default devices.
+- Starting, stopping and disposing take turns (one `SemaphoreSlim`, on the control side only). A
+  stop or dispose that comes while a start is still opening devices waits for it and closes what it
+  opened, and a start waits until a stop has closed everything. A cancelled stop still closes the
+  devices and clears the meters; the token only stops the caller waiting.
 
 ## Real-time rules
 
@@ -62,7 +66,17 @@ tests check the same for every audio-thread type without hardware.
 - microphone queue underruns (the queue ran dry) and resyncs (it had grown far past its target
   and was cut back);
 - capture overruns (a queue was full, so microphone audio was dropped) and capture
-  discontinuities (Windows flagged a gap, or the device position jumped).
+  discontinuities (Windows flagged a packet with `AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY`).
+
+`MicrophoneStatistics.PositionJumps` counts packets whose device position advanced by well over
+one packet. It is a diagnostic only, outside `GlitchCount`: Microsoft does not document the unit of
+the position when Windows converts the format, so a microphone at another rate might advance it
+by more than a packet every time. Positions flagged `AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR` are not
+compared. The Lab prints it, so real microphones can show whether it means anything.
+
+A microphone queue counts only while its output plays. When an output stops (its device went
+away), its queue is marked closed and the capture thread skips it, so a lost headset is reported
+once, by the output's `IsPlaying` and `Error`, and not as about a hundred overruns a second.
 
 Late callbacks, the minimum headroom, the longest callback interval and the write-to-endpoint
 latency are diagnostics around them. The first few callbacks after a stream starts are not

@@ -19,16 +19,14 @@ internal sealed class WasapiMicrophoneInput : IDisposable
     private readonly AudioRingBuffer[] _queues;
     private readonly PeakMeter _meter;
     private readonly int _bufferMilliseconds;
+    private readonly CaptureContinuity _continuity = new();
     private WasapiRecorder? _recorder;
 
     // Written only by the capture thread.
     private long _packets;
-    private long _discontinuities;
     private long _overruns;
     private long _droppedFrames;
     private long _lastTimestamp;
-    private long _lastDevicePosition;
-    private int _lastFrames;
     private long _allocatedAtLastPacket;
     private long _allocatedBytes;
     private int _threadPriority = int.MinValue;
@@ -78,7 +76,8 @@ internal sealed class WasapiMicrophoneInput : IDisposable
         IsCapturing = Volatile.Read(ref _isCapturing),
         Error = Volatile.Read(ref _error),
         Packets = Volatile.Read(ref _packets),
-        Discontinuities = Volatile.Read(ref _discontinuities),
+        Discontinuities = _continuity.Discontinuities,
+        PositionJumps = _continuity.PositionJumps,
         Overruns = Volatile.Read(ref _overruns),
         DroppedFrames = Volatile.Read(ref _droppedFrames),
         MaxPacketIntervalMilliseconds = PacketInterval.Max,
@@ -117,29 +116,14 @@ internal sealed class WasapiMicrophoneInput : IDisposable
         else
         {
             PacketInterval.Add((timestamp - _lastTimestamp) * 1000.0 / Stopwatch.Frequency);
-
-            // Windows flags a gap itself; a device position that jumps by well over one packet is a gap
-            // too. The margin tolerates positions counted in the device's own rate.
-            var advance = devicePosition - _lastDevicePosition;
-            if ((flags & AudioClientBufferFlags.DataDiscontinuity) != 0 || advance > (_lastFrames * 3 / 2) + 2)
-            {
-                Volatile.Write(ref _discontinuities, _discontinuities + 1);
-            }
         }
 
-        var overflowed = false;
-        foreach (var queue in _queues)
-        {
-            var written = queue.Write(samples);
-            if (written < frames)
-            {
-                overflowed = true;
-                Volatile.Write(ref _droppedFrames, _droppedFrames + (frames - written));
-            }
-        }
+        _continuity.OnPacket(flags, devicePosition, frames);
 
-        if (overflowed)
+        var dropped = WriteToQueues(samples, _queues);
+        if (dropped > 0)
         {
+            Volatile.Write(ref _droppedFrames, _droppedFrames + dropped);
             Volatile.Write(ref _overruns, _overruns + 1);
         }
 
@@ -152,9 +136,30 @@ internal sealed class WasapiMicrophoneInput : IDisposable
 
         _allocatedAtLastPacket = allocated;
         _lastTimestamp = timestamp;
-        _lastDevicePosition = devicePosition;
-        _lastFrames = frames;
         Volatile.Write(ref _packets, packet);
+    }
+
+    /// <summary>
+    /// Writes one packet into the queue of every output that still reads it. Capture thread only.
+    /// </summary>
+    /// <param name="samples">The packet, interleaved stereo.</param>
+    /// <param name="queues">One queue per output.</param>
+    /// <returns>The frames that did not fit, added up over the queues: 0 unless a queue was full.</returns>
+    internal static int WriteToQueues(ReadOnlySpan<float> samples, AudioRingBuffer[] queues)
+    {
+        var frames = samples.Length / AudioEngineFormat.ChannelCount;
+        var dropped = 0;
+        foreach (var queue in queues)
+        {
+            // The output of a closed queue has stopped (its device went away). Filling the queue
+            // would count every packet after that as an overrun, though nobody hears a gap.
+            if (!queue.IsReaderClosed)
+            {
+                dropped += frames - queue.Write(samples);
+            }
+        }
+
+        return dropped;
     }
 
     private void OnRecordingStopped(object? sender, StoppedEventArgs e)

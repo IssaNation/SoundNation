@@ -35,18 +35,25 @@ public interface IAudioEngine : IAsyncDisposable
     AudioEngineMeters Meters { get; }
 
     /// <summary>
-    /// Opens the devices named in <paramref name="options"/> and starts mixing.
+    /// Opens the devices named in <paramref name="options"/> and starts mixing. Waits first for a
+    /// stop that is still closing devices.
     /// </summary>
     /// <param name="options">The devices and buffer size to use.</param>
-    /// <param name="cancellationToken">Cancels opening the devices.</param>
+    /// <param name="cancellationToken">
+    /// Cancels the start. Devices already being opened are closed again before the task ends.
+    /// </param>
     /// <returns>A task that completes when audio is flowing.</returns>
     /// <exception cref="InvalidOperationException">The engine is already running, or a device is missing or cannot be opened.</exception>
     Task StartAsync(AudioEngineOptions options, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Stops mixing and closes the devices. Does nothing when the engine is not running.
+    /// Stops mixing and closes the devices. A start still opening devices is waited for, and what it
+    /// opened is closed. Does nothing when the engine is not running.
     /// </summary>
-    /// <param name="cancellationToken">Cancels waiting for the devices to close.</param>
+    /// <param name="cancellationToken">
+    /// Stops waiting for the devices to close. They are closed all the same, and a later
+    /// <see cref="StartAsync"/> waits until they are.
+    /// </param>
     /// <returns>A task that completes when the devices are closed.</returns>
     Task StopAsync(CancellationToken cancellationToken = default);
 

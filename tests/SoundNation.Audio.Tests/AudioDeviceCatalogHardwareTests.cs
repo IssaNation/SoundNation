@@ -19,8 +19,9 @@ public sealed class AudioDeviceCatalogHardwareTests
         {
             Assert.False(string.IsNullOrWhiteSpace(endpoint.Id));
             Assert.False(string.IsNullOrWhiteSpace(endpoint.Name));
-            Assert.InRange(endpoint.SampleRate, 8000, 768000);
-            Assert.InRange(endpoint.ChannelCount, 1, 32);
+            // 0 is documented as "Windows did not report one" (AudioDeviceInfo).
+            Assert.True(endpoint.SampleRate is 0 or (>= 8000 and <= 768000), $"{endpoint.Name}: sample rate {endpoint.SampleRate}");
+            Assert.True(endpoint.ChannelCount is 0 or (>= 1 and <= 32), $"{endpoint.Name}: channel count {endpoint.ChannelCount}");
         });
     }
 
