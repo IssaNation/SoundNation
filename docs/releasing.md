@@ -155,13 +155,19 @@ The environment variable `SOUNDNATION_UPDATE_FEED` points an installed test buil
 
 **Never publish a release with a test package id to this repository's releases.** They are SoundNation's update feed. To try updates through GitHub (M0 check 4), publish pre-releases of SoundNation itself; to try them with a test package id, use a local feed as described here.
 
-Build test releases under their own package id, so they install beside a real install without touching it:
+Build test releases under their own package id, so they install beside a real install without touching it. Build and install the first version:
 
 ```powershell
 .\build\pack.ps1 -Version 0.0.1 -PackageId IssaNation.SoundNation.UpdateTest -OutputDir $env:TEMP\sn-test
+& "$env:TEMP\sn-test\assets\SoundNation.UpdateTest-0.0.1-Setup.exe" --silent
+```
+
+Then build the next version into the same folder. Each run replaces the `assets` folder, so install (or copy aside) the earlier version's files first:
+
+```powershell
 .\build\pack.ps1 -Version 0.0.2 -PackageId IssaNation.SoundNation.UpdateTest -OutputDir $env:TEMP\sn-test
 ```
 
 The second run makes a delta package from the first, because both use the same feed folder. A test build is named `SoundNation.UpdateTest`. It installs in `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest`, keeps its data in `%APPDATA%\SoundNation.UpdateTest` and `%LOCALAPPDATA%\SoundNation.UpdateTest`, and has its own Start menu entry and single-instance slot.
 
-Install the first version with `SoundNation.UpdateTest-0.0.1-Setup.exe --silent`. Then start `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest\current\SoundNation.exe` with `SOUNDNATION_UPDATE_FEED` set to the `feed` folder. To see a check without waiting 24 hours for the next one, quit the test build and remove `lastCheckUtc` from its `settings.json`. Remove the test install with `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest\Update.exe --uninstall --silent`.
+Start `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest\current\SoundNation.exe` with `SOUNDNATION_UPDATE_FEED` set to the `feed` folder (`$env:TEMP\sn-test\feed`). To see a check without waiting 24 hours for the next one, quit the test build and remove `lastCheckUtc` from its `settings.json`. Remove the test install with `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest\Update.exe --uninstall --silent`.
