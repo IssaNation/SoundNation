@@ -23,9 +23,9 @@ public interface ISettingsStore
     Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Loads the settings, applies <paramref name="change"/> and saves the result. Use it for changes
-    /// made in the background (such as the updater recording a check), so they cannot overwrite a
-    /// change saved in between. <see cref="JsonSettingsStore"/> does the three steps as one; this
+    /// Loads the settings, applies <paramref name="change"/> and saves the result. The app saves every
+    /// change this way (the Settings page and the updater share one store), so no change can overwrite
+    /// another saved in between. <see cref="JsonSettingsStore"/> does the three steps as one; this
     /// default does them one after another, which is enough for stores used by one caller.
     /// </summary>
     /// <param name="change">Returns the new settings, given the stored ones.</param>

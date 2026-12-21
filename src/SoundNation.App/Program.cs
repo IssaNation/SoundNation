@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Threading;
+using SoundNation.App.Settings;
+using SoundNation.App.Startup;
 using SoundNation.App.Updates;
 using SoundNation.Core;
 using SoundNation.Core.Paths;
@@ -28,6 +30,11 @@ internal static class Program
         var appInfo = AppInfo.FromAssembly(typeof(Program).Assembly);
         var paths = AppPaths.ForCurrentProcess(appInfo.ProductName);
 
+        // The only store on the settings file, shared by the window and the updater. The settings are
+        // read now because low-impact mode (software rendering) must be chosen before Avalonia starts.
+        using var store = new JsonSettingsStore(paths.SettingsFilePath);
+        var settings = SettingsService.Load(store);
+
         using var instance = new SingleInstance(appInfo.ProductName);
         if (!instance.IsFirstInstance)
         {
@@ -36,8 +43,7 @@ internal static class Program
             return 0;
         }
 
-        using var settings = new JsonSettingsStore(paths.SettingsFilePath);
-        using var updater = Updater.Create(launch, appInfo, paths, settings);
+        using var updater = Updater.Create(launch, appInfo, paths, store);
         if (updater.ApplyPendingUpdateAtStartup(args, launch.StartedByUpdater))
         {
             // An update downloaded in an earlier session is installed now, before any window has
@@ -49,7 +55,8 @@ internal static class Program
 
         // Requests are accepted only after setup, once Avalonia's dispatcher exists to receive them.
         instance.ActivationRequested += (_, _) => Dispatcher.UIThread.Post(MainWindowActivator.Activate);
-        var exitCode = BuildAvaloniaApp()
+        var exitCode = ConfigureAvalonia(AppBuilder.Configure(() => new App(settings)))
+            .With(RenderingOptions.ForSettings(settings.AtStartup))
             .AfterSetup(_ => instance.ListenForActivation())
             .StartWithClassicDesktopLifetime(args);
 
@@ -58,19 +65,14 @@ internal static class Program
         return exitCode;
     }
 
-    // Also used by the IDE previewer. SoundNation is Windows-only, so the Windows backend is named
-    // directly instead of detecting the platform.
-    public static AppBuilder BuildAvaloniaApp()
-    {
-        // WINDOW SHELL: the settings are read here, before Avalonia starts, because low-impact mode
-        // (software rendering) can only be chosen now. The App takes them over for the rest of the run.
-        // Names are qualified so that this change stays inside this method.
-        var settings = Settings.SettingsService.Load(Settings.SettingsService.DefaultFilePath);
-        return AppBuilder.Configure(() => new App(settings))
+    // Used by the IDE previewer, which runs without the settings file.
+    public static AppBuilder BuildAvaloniaApp() => ConfigureAvalonia(AppBuilder.Configure<App>());
+
+    // SoundNation is Windows-only, so the Windows backend is named directly instead of detecting the platform.
+    private static AppBuilder ConfigureAvalonia(AppBuilder builder) =>
+        builder
             .UseWin32()
             .UseSkia()
             .UseHarfBuzz()
-            .With(Startup.RenderingOptions.ForSettings(settings.AtStartup))
             .LogToTrace();
-    }
 }

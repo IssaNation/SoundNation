@@ -21,7 +21,7 @@ internal sealed partial class App : Application
     private readonly SettingsService? _startupSettings;
 
     /// <summary>
-    /// Used by the IDE previewer and the headless UI tests.
+    /// Used by the IDE previewer and the headless UI tests, which do not start the desktop app.
     /// </summary>
     public App()
     {
@@ -29,6 +29,7 @@ internal sealed partial class App : Application
 
     /// <summary>
     /// Used by Program: the settings were read before Avalonia started, to choose the rendering mode.
+    /// Program owns them and their store, which the updater still uses after the window has closed.
     /// </summary>
     public App(SettingsService settings) => _startupSettings = settings;
 
@@ -44,7 +45,8 @@ internal sealed partial class App : Application
         // The composition root: the only place that chooses concrete implementations.
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var settings = _startupSettings ?? SettingsService.Load(SettingsService.DefaultFilePath);
+            var settings = _startupSettings
+                ?? throw new InvalidOperationException("The desktop app is started by Program, which passes in the settings.");
             var arguments = StartupArguments.Parse(desktop.Args ?? []);
             var catalog = new AudioDeviceCatalog();
             var appInfo = AppInfo.FromAssembly(typeof(App).Assembly);
@@ -71,7 +73,6 @@ internal sealed partial class App : Application
                 catalog.Dispose();
                 // A setting changed just before quitting must still reach the disk.
                 settings.FlushAsync().Wait(SaveOnExitTimeout);
-                settings.Dispose();
             };
 
             MainWindow CreateWindow()

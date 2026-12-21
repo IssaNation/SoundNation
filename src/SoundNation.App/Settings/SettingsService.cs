@@ -7,26 +7,27 @@ namespace SoundNation.App.Settings;
 /// time and in order, so the file always ends up holding the last change.
 /// </summary>
 /// <remarks>
-/// Changes are made on the UI thread. Saving happens in the background.
+/// <para>Changes are made on the UI thread. Saving happens in the background.</para>
+/// <para>The store is the one <c>Program</c> creates for the settings file, shared with the updater.
+/// Each change is applied to the stored document under the store's lock
+/// (<see cref="ISettingsStore.UpdateAsync"/>) rather than overwriting it with <see cref="Current"/>,
+/// so a value the updater saved in between, such as the time of its last check, is kept.</para>
 /// </remarks>
-internal sealed class SettingsService : IDisposable
+internal sealed class SettingsService
 {
     private readonly ISettingsStore _store;
-    private readonly IDisposable? _ownedStore;
     private Task _lastSave = Task.CompletedTask;
 
-    public SettingsService(ISettingsStore store, AppSettings loaded)
-        : this(store, loaded, ownedStore: null)
-    {
-    }
+    // Changes whose save failed. The next save applies them again, so the file catches up with what
+    // the page shows. Only the save chain touches it, one save at a time.
+    private Func<AppSettings, AppSettings>? _unsaved;
 
-    private SettingsService(ISettingsStore store, AppSettings loaded, IDisposable? ownedStore)
+    public SettingsService(ISettingsStore store, AppSettings loaded)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(loaded);
 
         _store = store;
-        _ownedStore = ownedStore;
         AtStartup = loaded;
         Current = loaded;
     }
@@ -35,12 +36,6 @@ internal sealed class SettingsService : IDisposable
     /// Raised on the UI thread after <see cref="Current"/> changes.
     /// </summary>
     public event EventHandler? Changed;
-
-    /// <summary>
-    /// Gets the settings file in the user's roaming app data folder (docs/architecture.md, "Where user data lives").
-    /// </summary>
-    public static string DefaultFilePath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SoundNation", "settings.json");
 
     /// <summary>
     /// Gets the settings as they were when the app started. Settings that take effect only at
@@ -54,13 +49,15 @@ internal sealed class SettingsService : IDisposable
     public AppSettings Current { get; private set; }
 
     /// <summary>
-    /// Loads the settings file and blocks until it is read. Used before the UI starts, because the
+    /// Loads the settings and blocks until they are read. Used before the UI starts, because the
     /// rendering mode has to be chosen then. A file that cannot be opened at all (for example one
     /// locked by another program) gives the defaults, so the app still starts.
     /// </summary>
-    public static SettingsService Load(string filePath)
+    /// <param name="store">The store on the settings file.</param>
+    public static SettingsService Load(ISettingsStore store)
     {
-        var store = new JsonSettingsStore(filePath);
+        ArgumentNullException.ThrowIfNull(store);
+
         AppSettings loaded;
         try
         {
@@ -76,13 +73,14 @@ internal sealed class SettingsService : IDisposable
             loaded = new AppSettings();
         }
 
-        return new SettingsService(store, loaded, ownedStore: store);
+        return new SettingsService(store, loaded);
     }
 
     /// <summary>
-    /// Applies a change and saves the result.
+    /// Applies a change and saves it.
     /// </summary>
-    /// <param name="change">Returns the new settings from the current ones, normally with a <see langword="with"/> expression.</param>
+    /// <param name="change">Returns the new settings from the given ones, normally with a <see langword="with"/> expression.
+    /// It is applied to <see cref="Current"/> at once and to the stored document when saving.</param>
     /// <returns>A task that completes when this change is on disk, and fails if it could not be saved.</returns>
     public Task UpdateAsync(Func<AppSettings, AppSettings> change)
     {
@@ -96,7 +94,7 @@ internal sealed class SettingsService : IDisposable
 
         Current = updated;
         Changed?.Invoke(this, EventArgs.Empty);
-        _lastSave = SaveAfterAsync(_lastSave, updated);
+        _lastSave = SaveAfterAsync(_lastSave, change);
         return _lastSave;
     }
 
@@ -105,12 +103,22 @@ internal sealed class SettingsService : IDisposable
     /// </summary>
     public Task FlushAsync() => Task.WhenAny(_lastSave);
 
-    public void Dispose() => _ownedStore?.Dispose();
-
-    private async Task SaveAfterAsync(Task previous, AppSettings settings)
+    private async Task SaveAfterAsync(Task previous, Func<AppSettings, AppSettings> change)
     {
         // Saves run in order. A failed earlier save was already reported to its caller, so only its completion matters here.
         await Task.WhenAny(previous).ConfigureAwait(false);
-        await _store.SaveAsync(settings).ConfigureAwait(false);
+
+        var unsaved = _unsaved;
+        var changes = unsaved is null ? change : stored => change(unsaved(stored));
+        try
+        {
+            await _store.UpdateAsync(changes).ConfigureAwait(false);
+            _unsaved = null;
+        }
+        catch
+        {
+            _unsaved = changes;
+            throw;
+        }
     }
 }
