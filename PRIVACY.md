@@ -29,7 +29,7 @@ Uninstalling SoundNation removes the program but keeps your settings and library
 
 The only network request SoundNation makes is the optional update check.
 
-- **Where it goes:** to GitHub only. The app asks `api.github.com` for the latest release of this repository. When an update is downloaded, the files come from this repository's GitHub Releases on `github.com` or `api.github.com`, which may redirect the download to GitHub's own file servers.
+- **Where it goes:** to GitHub only. Each check asks `api.github.com` for the newest releases of this repository (up to 10), and then reads a small feed file (`releases.win.json`) from each of them. When an update is downloaded, the update file comes from the same releases. All of these requests go to `github.com` or `api.github.com`, which may redirect them to GitHub's own file servers.
 - **What it reveals:** your IP address, and which version of SoundNation you have (the update files it downloads depend on your version). GitHub sees this in the same way as for any download from GitHub. GitHub's own [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) applies to that request.
 - **How to turn it off:** updates have three modes: Off, Notify and Automatic. The app asks you at first run, with Notify selected. With Off, SoundNation makes no network requests at all. The portable zip has no updater and makes no requests.
 
