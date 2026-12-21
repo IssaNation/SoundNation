@@ -1,0 +1,245 @@
+using System.Diagnostics;
+using SoundNation.Audio;
+using SoundNation.Audio.Diagnostics;
+
+namespace SoundNation.Lab;
+
+/// <summary>
+/// <c>audio-check</c>: a short automated self-test of the engine on real devices. It plays a
+/// different quiet tone to each output (and passes a fed tone through the microphone if asked),
+/// records what reached each device, and checks levels, continuity, glitch counters, audio-thread
+/// allocations and priority. Then it times short pulses from <c>PlaySound</c> to the device.
+/// </summary>
+internal static class AudioCheckCommand
+{
+    public const int MeToneHz = 1000;
+    public const int OthersToneHz = 750;
+
+    private const int LatencyPulses = 5;
+    private const int PulseToneHz = 2000;
+
+    private static readonly string[] ValueOptions = [.. AudioRig.ValueOptions, "--seconds"];
+
+    public static async Task<int> RunAsync(IEnumerable<string> args, TextWriter output, TextWriter error)
+    {
+        var arguments = LabArguments.Parse(args, ValueOptions, [], AudioRig.RepeatableOptions);
+        var seconds = arguments.GetInt("--seconds", 5, 2, 120);
+
+        await using var rig = AudioRig.Create(arguments);
+        rig.Describe(output);
+        output.WriteLine();
+
+        if (await rig.StartAsync(monitorOutputs: true, CancellationToken.None) is { } refusal)
+        {
+            error.WriteLine($"Refused: {refusal}. Nothing was played.");
+            return AudioCommands.Refused;
+        }
+
+        var engine = rig.Engine;
+        var stop = rig.GuardTripped;
+        var checks = new List<(string Name, bool Passed)>();
+        try
+        {
+            var hasMicrophone = rig.MicrophoneDevice is not null;
+            if (hasMicrophone)
+            {
+                await WaitForMicrophoneQueuesAsync(engine, stop);
+                if (rig.MicrophoneFeedDevice is null)
+                {
+                    // An unknown signal would hide the test tones; the queues are still checked.
+                    engine.SetChannelMuted(EngineChannel.Microphone, true);
+                    output.WriteLine("The microphone has no --mic-feed tone, so it is muted: its queues are checked but not its sound.");
+                }
+            }
+
+            // Each output gets its own tone, so that a tone on the wrong output shows up as a glitch.
+            List<double> meTones = [MeToneHz];
+            List<double> othersTones = [OthersToneHz];
+            if (hasMicrophone && rig.MicrophoneFeedDevice is not null)
+            {
+                othersTones.Add(AudioRig.MicrophoneToneHz);
+            }
+
+            if (rig.OutputsRecordedTogether)
+            {
+                meTones.AddRange(othersTones);
+            }
+
+            var meAnalyzer = meTones.Count <= 2 ? new ToneAnalyzer(meTones) : null;
+            var othersAnalyzer = rig.OthersMonitor is null ? null : new ToneAnalyzer(othersTones);
+            var microphoneSourceAnalyzer = rig.MicrophoneMonitor is null ? null : new ToneAnalyzer([AudioRig.MicrophoneToneHz]);
+            rig.MeMonitor!.Analyze(meAnalyzer);
+            rig.OthersMonitor?.Analyze(othersAnalyzer);
+            rig.MicrophoneMonitor?.Analyze(microphoneSourceAnalyzer);
+
+            engine.PlaySound(ToneGenerator.CreateLoopingTone(MeToneHz, AudioRig.TestToneDbfs, TimeSpan.FromSeconds(1)), AudioOutputs.Me, repeat: true);
+            engine.PlaySound(ToneGenerator.CreateLoopingTone(OthersToneHz, AudioRig.TestToneDbfs, TimeSpan.FromSeconds(1)), AudioOutputs.Others, repeat: true);
+            output.WriteLine($"Playing {MeToneHz} Hz to me and {OthersToneHz} Hz to others at {AudioRig.TestToneDbfs} dBFS for {seconds} s...");
+            await Task.Delay(TimeSpan.FromSeconds(seconds), stop);
+
+            var statistics = engine.GetStatistics();
+            rig.MeMonitor.Analyze(null);
+            rig.OthersMonitor?.Analyze(null);
+            rig.MicrophoneMonitor?.Analyze(null);
+
+            // Latency: silence everything, then time short pulses from PlaySound to the device.
+            engine.StopAllSounds();
+            engine.SetChannelMuted(EngineChannel.Microphone, true);
+            await Task.Delay(TimeSpan.FromMilliseconds(300), stop);
+            var (meDelays, othersDelays) = await MeasurePlayLatencyAsync(rig, stop);
+
+            output.WriteLine();
+            AudioReport.WriteOutput(output, "me", statistics.Me);
+            AudioReport.WriteOutput(output, "others", statistics.Others);
+            if (hasMicrophone)
+            {
+                AudioReport.WriteMicrophone(output, statistics.Microphone);
+            }
+
+            if (meAnalyzer is not null)
+            {
+                AudioReport.WriteSignal(output, "at me", rig.MeMonitor, meAnalyzer);
+            }
+            else
+            {
+                output.WriteLine("at me       not analyzed: one device carries more than two tones.");
+            }
+
+            if (othersAnalyzer is not null)
+            {
+                AudioReport.WriteSignal(output, "at others", rig.OthersMonitor!, othersAnalyzer);
+            }
+
+            if (microphoneSourceAnalyzer is not null)
+            {
+                AudioReport.WriteSignal(output, "at mic", rig.MicrophoneMonitor!, microphoneSourceAnalyzer);
+            }
+
+            WriteDelays(output, "me", meDelays);
+            if (!rig.OutputsRecordedTogether)
+            {
+                WriteDelays(output, "others", othersDelays);
+            }
+
+            // The verdict.
+            checks.Add(("both outputs playing", statistics.Me.IsPlaying && statistics.Others.IsPlaying));
+            checks.Add(("no glitches counted by the engine", statistics.GlitchCount == 0));
+            checks.Add(("no allocations on the output threads", statistics.Me.AudioThreadAllocatedBytes == 0 && statistics.Others.AudioThreadAllocatedBytes == 0));
+            checks.Add(("output threads run at raised (MMCSS) priority", statistics.Me.AudioThreadPriority > 0 && statistics.Others.AudioThreadPriority > 0));
+            if (hasMicrophone)
+            {
+                checks.Add(("microphone capturing, no allocations, raised priority", statistics.Microphone.IsCapturing
+                    && statistics.Microphone.AudioThreadAllocatedBytes == 0 && statistics.Microphone.AudioThreadPriority > 0));
+                checks.Add(("microphone queues running", statistics.Me.MicrophoneQueue.IsRunning && statistics.Others.MicrophoneQueue.IsRunning));
+            }
+
+            var expectedBlocks = (seconds * 10) - 10;
+            if (meAnalyzer is not null)
+            {
+                checks.Add(($"me carries its tone whole at {AudioRig.TestToneDbfs} dBFS", SignalPassed(meAnalyzer, expectedBlocks, meTones.Count == 1 ? 1 : 2)));
+            }
+
+            if (microphoneSourceAnalyzer is not null)
+            {
+                // A gap already in the source reaches others too; it is the feed's or the virtual
+                // device's, so it is reported here and not held against the engine below.
+                checks.Add(("the fed microphone arrives whole at its source (a test-rig check, not the engine)", microphoneSourceAnalyzer.Glitches == 0));
+            }
+
+            if (othersAnalyzer is not null)
+            {
+                checks.Add(($"others carries its tone whole at {AudioRig.TestToneDbfs} dBFS", SignalPassed(othersAnalyzer, expectedBlocks, 1, microphoneSourceAnalyzer?.Glitches ?? 0)));
+            }
+
+            var microphoneAnalyzer = othersAnalyzer ?? meAnalyzer;
+            if (microphoneAnalyzer is not null && microphoneAnalyzer.Frequencies.Contains(AudioRig.MicrophoneToneHz))
+            {
+                var level = microphoneAnalyzer.ToneLevelDbfs(microphoneAnalyzer.Frequencies.Count - 1);
+                output.WriteLine($"microphone  the fed tone arrived at {AudioReport.Db(level)} dBFS; expected {AudioReport.Db(rig.ExpectedMicrophoneDbfs)} (feed plus the microphone's own level)");
+                checks.Add(("others carries the microphone at the expected level (within 3 dB)", Math.Abs(level - rig.ExpectedMicrophoneDbfs) <= 3));
+            }
+
+            checks.Add(("every latency pulse arrived", meDelays.Count == LatencyPulses && (rig.OutputsRecordedTogether || othersDelays.Count == LatencyPulses)));
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            error.WriteLine($"Stopped: {rig.GuardReason}. Both outputs were muted at once.");
+            return AudioCommands.Refused;
+        }
+
+        await engine.StopAsync();
+        output.WriteLine();
+        foreach (var (name, passed) in checks)
+        {
+            output.WriteLine($"  {(passed ? "pass" : "FAIL")}  {name}");
+        }
+
+        var allPassed = checks.All(check => check.Passed);
+        output.WriteLine(allPassed ? "audio-check passed." : "audio-check FAILED.");
+        return allPassed ? LabCommandLine.Success : AudioCommands.Failed;
+    }
+
+    /// <summary>Waits until both outputs read the microphone, then a little longer, so the check starts in steady state.</summary>
+    internal static async Task WaitForMicrophoneQueuesAsync(AudioEngine engine, CancellationToken stop)
+    {
+        var deadline = Stopwatch.StartNew();
+        while (deadline.Elapsed < TimeSpan.FromSeconds(3))
+        {
+            var statistics = engine.GetStatistics();
+            if (statistics.Me.MicrophoneQueue.IsRunning && statistics.Others.MicrophoneQueue.IsRunning)
+            {
+                break;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(20), stop);
+        }
+
+        await Task.Delay(TimeSpan.FromMilliseconds(500), stop);
+    }
+
+    private static bool SignalPassed(ToneAnalyzer analyzer, int expectedBlocks, int tonesAtTestLevel, long sourceGlitches = 0)
+    {
+        var levelsOk = Enumerable.Range(0, tonesAtTestLevel).All(index => Math.Abs(analyzer.ToneLevelDbfs(index) - AudioRig.TestToneDbfs) <= 1);
+        return analyzer.Glitches <= sourceGlitches && analyzer.LevelBlocks >= expectedBlocks && levelsOk;
+    }
+
+    private static async Task<(List<TimeSpan> Me, List<TimeSpan> Others)> MeasurePlayLatencyAsync(AudioRig rig, CancellationToken stop)
+    {
+        var pulse = ToneGenerator.CreatePulse(PulseToneHz, AudioRig.TestToneDbfs, TimeSpan.FromMilliseconds(30), TimeSpan.FromMilliseconds(30));
+        var me = new List<TimeSpan>();
+        var others = new List<TimeSpan>();
+        for (var i = 0; i < LatencyPulses; i++)
+        {
+            var started = Stopwatch.GetTimestamp();
+            rig.MeMonitor!.ArmOnset(started);
+            rig.OthersMonitor?.ArmOnset(started);
+            rig.Engine.PlaySound(pulse, AudioOutputs.Both);
+            await Task.Delay(TimeSpan.FromMilliseconds(400), stop);
+            if (rig.MeMonitor.TryGetOnset(out var meDelay))
+            {
+                me.Add(meDelay);
+            }
+
+            if (rig.OthersMonitor is not null && rig.OthersMonitor.TryGetOnset(out var othersDelay))
+            {
+                others.Add(othersDelay);
+            }
+        }
+
+        return (me, others);
+    }
+
+    private static void WriteDelays(TextWriter output, string name, List<TimeSpan> delays)
+    {
+        if (delays.Count == 0)
+        {
+            output.WriteLine($"{"play to " + name,-11} no pulse arrived");
+            return;
+        }
+
+        var milliseconds = delays.Select(delay => delay.TotalMilliseconds).ToList();
+        output.WriteLine(
+            $"{"play to " + name,-11} PlaySound to first sample at the device: mean {AudioReport.Ms(milliseconds.Average())} ms, " +
+            $"{AudioReport.Ms(milliseconds.Min())} to {AudioReport.Ms(milliseconds.Max())} ms over {delays.Count} pulses");
+    }
+}
