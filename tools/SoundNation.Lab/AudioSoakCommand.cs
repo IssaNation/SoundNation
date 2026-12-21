@@ -198,7 +198,7 @@ internal static class AudioSoakCommand
         if (statistics.Microphone.Packets > 0)
         {
             row += $" | mic q me {Queue(statistics.Me.MicrophoneQueue)} others {Queue(statistics.Others.MicrophoneQueue)}"
-                + $" ovr {statistics.Microphone.Overruns} disc {statistics.Microphone.Discontinuities}";
+                + $" ovr {statistics.Microphone.Overruns} disc {statistics.Microphone.Discontinuities} jumps {statistics.Microphone.PositionJumps}";
         }
 
         row += $" | gc {gcWindow.Gen0}/{gcWindow.Gen1}/{gcWindow.Gen2} max {AudioReport.Ms(maxPause.TotalMilliseconds)} ms";

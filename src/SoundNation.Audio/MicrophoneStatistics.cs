@@ -19,10 +19,18 @@ public readonly record struct MicrophoneStatistics
     public long Packets { get; init; }
 
     /// <summary>
-    /// Gets the number of gaps in the captured stream: packets Windows flagged as discontinuous, or
-    /// whose device position skipped. Each is a glitch in what others hear.
+    /// Gets the number of gaps in the captured stream: packets Windows flagged as following a gap
+    /// (AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY). Each is a glitch in what others hear.
     /// </summary>
     public long Discontinuities { get; init; }
+
+    /// <summary>
+    /// Gets the number of packets whose device position advanced by well over one packet. A
+    /// diagnostic, not part of <see cref="AudioEngineStatistics.GlitchCount"/>: it may be a gap Windows
+    /// did not flag, or only a device that counts positions in its own rate. Positions Windows flags
+    /// as invalid (AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR) are left out.
+    /// </summary>
+    public long PositionJumps { get; init; }
 
     /// <summary>
     /// Gets the number of packets that did not fit into an output's queue (overruns). The queue of an

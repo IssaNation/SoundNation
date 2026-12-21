@@ -66,7 +66,13 @@ tests check the same for every audio-thread type without hardware.
 - microphone queue underruns (the queue ran dry) and resyncs (it had grown far past its target
   and was cut back);
 - capture overruns (a queue was full, so microphone audio was dropped) and capture
-  discontinuities (Windows flagged a gap, or the device position jumped).
+  discontinuities (Windows flagged a packet with `AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY`).
+
+`MicrophoneStatistics.PositionJumps` counts packets whose device position advanced by well over
+one packet. It is a diagnostic only, outside `GlitchCount`: Microsoft does not document the unit of
+the position when Windows converts the format, so a microphone at another rate might advance it
+by more than a packet every time. Positions flagged `AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR` are not
+compared. The Lab prints it, so real microphones can show whether it means anything.
 
 A microphone queue counts only while its output plays. When an output stops (its device went
 away), its queue is marked closed and the capture thread skips it, so a lost headset is reported
