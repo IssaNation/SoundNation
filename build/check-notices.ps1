@@ -9,6 +9,10 @@ to a section of THIRD-PARTY-NOTICES.txt, by the table below. Its version must ap
 section: the text between the section's title and its first licence text. vpk's version must appear in
 the Velopack section and in the head of THIRD-PARTY-NOTICES-Velopack.txt.
 
+The other way round is checked too: a version in a section's title or on its "Version:" line that no
+shipped package of that section has fails the check. That catches a section that still names the old
+version of one package after an update, when another package of the section happens to have that version.
+
 A package that is in no section of the table, and is not one of the build-only packages, fails the check
 too. When a package is added, add its notices and a line to the table.
 
@@ -16,11 +20,16 @@ Runs in Windows PowerShell 5.1 and PowerShell 7. CI runs it (.github\workflows\c
 #>
 [CmdletBinding()]
 param(
-    [string] $RepoRoot = (Split-Path -Parent $PSScriptRoot)
+    [string] $RepoRoot
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+# Not a parameter default: Windows PowerShell leaves $PSScriptRoot empty there when started with -File.
+if (-not $RepoRoot) {
+    $RepoRoot = Split-Path -Parent $PSScriptRoot
+}
 
 # Package id (regular expression) -> the title of its section in THIRD-PARTY-NOTICES.txt, without the
 # number and version.
@@ -79,8 +88,27 @@ function Get-SectionHead {
     $heads[$found[0]]
 }
 
+# The version numbers in a section's title and on its "Version:" line (with the lines that continue it).
+function Get-NamedVersions {
+    param([string] $Head)
+    $headLines = $Head -split "`n"
+    $text = $headLines[0]
+    for ($n = 1; $n -lt $headLines.Count; $n++) {
+        if ($headLines[$n] -match '^Version:') {
+            $text += ' ' + $headLines[$n]
+            for ($m = $n + 1; $m -lt $headLines.Count -and $headLines[$m] -match '^\s+\S'; $m++) {
+                $text += ' ' + $headLines[$m]
+            }
+            break
+        }
+    }
+    [regex]::Matches($text, '(?<![0-9A-Za-z.\-])\d+(\.\d+)+(-[0-9A-Za-z.]+)?(?![0-9A-Za-z])') | ForEach-Object { $_.Value }
+}
+
 $problems = New-Object System.Collections.Generic.List[string]
 $checked = 0
+# Section name -> the versions of the shipped packages that belong to it.
+$shipped = @{}
 
 $lock = Get-Content -LiteralPath $lockPath -Raw | ConvertFrom-Json
 $packages = @{}
@@ -114,6 +142,10 @@ foreach ($package in ($packages.Values | Sort-Object Id, Version)) {
         continue
     }
     $checked++
+    if (-not $shipped.ContainsKey($section)) {
+        $shipped[$section] = New-Object System.Collections.Generic.List[string]
+    }
+    $shipped[$section].Add($package.Version)
     if (-not (Test-NamesVersion $head $package.Version)) {
         $problems.Add("$($package.Id) $($package.Version): the section '$section' of THIRD-PARTY-NOTICES.txt does not name version $($package.Version).")
     }
@@ -142,6 +174,19 @@ else {
     $checked++
     if ($generatedHead -notmatch ('(?m)^Velopack:\s+' + [regex]::Escape($vpkVersion) + '\s')) {
         $problems.Add("vpk $vpkVersion (.config\dotnet-tools.json): THIRD-PARTY-NOTICES-Velopack.txt was not made for this version. Run build\collect-velopack-notices.ps1.")
+    }
+}
+
+if (-not $shipped.ContainsKey('Velopack')) {
+    $shipped['Velopack'] = New-Object System.Collections.Generic.List[string]
+}
+$shipped['Velopack'].Add($vpkVersion)
+foreach ($section in ($shipped.Keys | Sort-Object)) {
+    $checked++
+    foreach ($named in @(Get-NamedVersions (Get-SectionHead $section) | Select-Object -Unique)) {
+        if ($shipped[$section] -notcontains $named) {
+            $problems.Add("The section '$section' of THIRD-PARTY-NOTICES.txt names version $named in its title or Version line, but no shipped package of that section has it.")
+        }
     }
 }
 
