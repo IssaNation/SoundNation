@@ -22,6 +22,10 @@ The audio engine and the device catalog. Windows only: WASAPI shared mode throug
   defaults come from the measurements described in `AudioEngineOptions`.
 - The engine opens exactly the devices in `AudioEngineOptions`. It never falls back to a default
   device and never touches device volume, mute or Windows' default devices.
+- Starting, stopping and disposing take turns (one `SemaphoreSlim`, on the control side only). A
+  stop or dispose that comes while a start is still opening devices waits for it and closes what it
+  opened, and a start waits until a stop has closed everything. A cancelled stop still closes the
+  devices and clears the meters; the token only stops the caller waiting.
 
 ## Real-time rules
 

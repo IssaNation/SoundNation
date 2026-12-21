@@ -17,14 +17,32 @@ public sealed class AudioEngine : IAudioEngine
     /// <summary>The highest accepted linear gain, level or send: 16, which is +24 dB.</summary>
     public const float MaxGain = 16f;
 
-    // Serializes the control side: starting, stopping and sending commands. The audio threads never
-    // take it; to them this side is a single producer.
+    private readonly Func<AudioEngineOptions, MixerParameters, AudioEngineMeters, IEngineSession> _openSession;
+
+    // Starting, stopping and disposing take turns: each waits for the one before it to finish, so a
+    // stop that comes while a start is opening devices closes what that start opened, and a start
+    // never overlaps a session that is still closing. The audio threads never take it.
+    private readonly SemaphoreSlim _transition = new(1, 1);
+
+    // Serializes publishing the session and sending commands. The audio threads never take it; to
+    // them this side is a single producer.
     private readonly Lock _gate = new();
     private readonly MixerParameters _parameters = new();
-    private EngineSession? _session;
-    private bool _transitioning;
+    private IEngineSession? _session;
     private bool _disposed;
     private long _lastVoiceId;
+
+    /// <summary>Creates an engine. It opens no device until <see cref="StartAsync"/>.</summary>
+    public AudioEngine()
+        : this(EngineSession.Open)
+    {
+    }
+
+    /// <summary>Creates an engine that opens its devices with <paramref name="openSession"/>, for tests.</summary>
+    internal AudioEngine(Func<AudioEngineOptions, MixerParameters, AudioEngineMeters, IEngineSession> openSession)
+    {
+        _openSession = openSession;
+    }
 
     /// <inheritdoc/>
     public bool IsRunning => Volatile.Read(ref _session) is not null;
@@ -40,70 +58,43 @@ public sealed class AudioEngine : IAudioEngine
     {
         ArgumentNullException.ThrowIfNull(options);
         options.Validate();
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
 
-        lock (_gate)
+        await _transition.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_session is not null || _transitioning)
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
+            if (_session is not null)
             {
                 throw new InvalidOperationException("The audio engine is already running.");
             }
 
-            _transitioning = true;
-        }
-
-        try
-        {
-            // Opening devices makes blocking COM calls; keep them off the caller's (UI) thread.
-            var session = await Task.Run(() => EngineSession.Open(options, _parameters, Meters), cancellationToken)
+            // Opening devices makes blocking COM calls; keep them off the caller's (UI) thread. Once
+            // opening has begun it runs to the end, so that whatever it opens is closed again here.
+            var session = await Task.Run(() => _openSession(options, _parameters, Meters), cancellationToken)
                 .ConfigureAwait(false);
             if (cancellationToken.IsCancellationRequested)
             {
-                session.Dispose();
+                await CloseAsync(session).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
             }
 
             lock (_gate)
             {
-                if (!_disposed)
-                {
-                    Volatile.Write(ref _session, session);
-                    return;
-                }
+                Volatile.Write(ref _session, session);
             }
-
-            // Disposed while the devices were opening.
-            session.Dispose();
-            throw new ObjectDisposedException(nameof(AudioEngine));
         }
         finally
         {
-            lock (_gate)
-            {
-                _transitioning = false;
-            }
+            _transition.Release();
         }
     }
 
     /// <inheritdoc/>
-    public async Task StopAsync(CancellationToken cancellationToken = default)
-    {
-        EngineSession? session;
-        lock (_gate)
-        {
-            session = _session;
-            Volatile.Write(ref _session, null);
-        }
-
-        if (session is null)
-        {
-            return;
-        }
-
-        // Closing joins the audio threads. If the caller stops waiting, closing still finishes.
-        await Task.Run(session.Dispose, CancellationToken.None).WaitAsync(cancellationToken).ConfigureAwait(false);
-        Meters.Clear();
-    }
+    public Task StopAsync(CancellationToken cancellationToken = default) =>
+        // Stopping always runs to the end, so that no device is left open and the meters are cleared;
+        // the token only stops the caller waiting for it.
+        StopCoreAsync().WaitAsync(cancellationToken);
 
     /// <inheritdoc/>
     public VoiceId PlaySound(SoundClip clip, AudioOutputs outputs = AudioOutputs.Both, float gain = 1f, bool repeat = false)
@@ -182,15 +173,53 @@ public sealed class AudioEngine : IAudioEngine
     /// <inheritdoc/>
     public void ResetMinMaxStatistics() => Volatile.Read(ref _session)?.ResetWindows();
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Stops the engine for good: waits for a start or stop in progress, then closes the devices.
+    /// </summary>
+    /// <returns>A task that completes when the devices are closed.</returns>
     public async ValueTask DisposeAsync()
     {
-        lock (_gate)
-        {
-            _disposed = true;
-        }
+        // From here on nothing new starts; a start already opening devices finishes first, and what
+        // it opened is closed below with the rest.
+        Volatile.Write(ref _disposed, true);
+        await StopCoreAsync().ConfigureAwait(false);
+    }
 
-        await StopAsync().ConfigureAwait(false);
+    private async Task StopCoreAsync()
+    {
+        await _transition.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            IEngineSession? session;
+            lock (_gate)
+            {
+                session = _session;
+                Volatile.Write(ref _session, null);
+            }
+
+            if (session is not null)
+            {
+                await CloseAsync(session).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _transition.Release();
+        }
+    }
+
+    private async Task CloseAsync(IEngineSession session)
+    {
+        try
+        {
+            // Closing joins the audio threads; keep it off the caller's thread.
+            await Task.Run(session.Dispose, CancellationToken.None).ConfigureAwait(false);
+        }
+        finally
+        {
+            // The audio threads have stopped writing to the meters.
+            Meters.Clear();
+        }
     }
 
     private static void ValidateGain(float gain, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(gain))] string? name = null)
