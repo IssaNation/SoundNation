@@ -33,7 +33,7 @@ You need Windows and the .NET 10 SDK. From the repository folder:
 
 ```powershell
 dotnet build SoundNation.slnx
-dotnet test SoundNation.slnx
+dotnet test SoundNation.slnx --filter "Category!=Hardware"
 dotnet run --project src\SoundNation.App
 ```
 

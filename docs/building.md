@@ -62,20 +62,24 @@ dotnet run --project tools\SoundNation.Lab -- devices
 
 ## Test
 
-```powershell
-dotnet test SoundNation.slnx
-```
-
-Tests that touch the PC's devices are marked `Category=Hardware`. CI has no audio devices and leaves them all out:
+Run the tests the way CI runs them:
 
 ```powershell
 dotnet test SoundNation.slnx --filter "Category!=Hardware"
 ```
 
-A normal `dotnet test` run includes the harmless ones, which list the audio devices, or listen for keyboard input and briefly reserve a test hotkey without pressing anything. The ones that play sound or press keys skip themselves unless you opt in:
+The filter leaves out the tests marked `Category=Hardware`, which use the PC's own audio devices and keyboard input. They need a Windows desktop session (not SSH or a service) on a PC with audio devices, so they fail on CI runners and on most virtual machines. On such a desktop you can run all the tests, the hardware tests included:
+
+```powershell
+dotnet test SoundNation.slnx
+```
+
+Most hardware tests only list the audio devices, or listen for keyboard input and briefly reserve a test hotkey without pressing anything. The ones that play sound or press keys skip themselves unless you opt in:
 
 - `SOUNDNATION_TEST_RENDER_DEVICE` names a playback device for the audio engine test. It plays a quiet test tone there, so pick a device nobody listens to.
 - `SOUNDNATION_INPUT_TESTS=1` runs the tests that send F13 to F24 key presses to a test window. Do not type while they run.
+
+Some checks need a person, a real headset and a real game; [manual-checks.md](manual-checks.md) lists these hand checks.
 
 ## Package security advisories
 

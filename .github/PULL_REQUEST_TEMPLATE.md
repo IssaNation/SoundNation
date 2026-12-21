@@ -8,7 +8,7 @@
 
 ## Checklist
 
-- [ ] I added or updated tests for this change, and `dotnet test SoundNation.slnx` passes.
+- [ ] I added or updated tests for this change, and `dotnet test SoundNation.slnx --filter "Category!=Hardware"` passes.
 - [ ] `dotnet format SoundNation.slnx --verify-no-changes` passes.
 - [ ] Every commit is signed off (`git commit -s`) under the [Developer Certificate of Origin](https://developercertificate.org/).
 - [ ] The change adds no forbidden files: no voice models, engine binaries, copyrighted sound clips, secrets or build output ([CONTRIBUTING.md](https://github.com/IssaNation/SoundNation/blob/main/CONTRIBUTING.md#never-commit-these)).

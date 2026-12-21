@@ -12,9 +12,11 @@ You need Windows and the .NET 10 SDK. The exact SDK version is pinned in `global
 
 ```powershell
 dotnet build SoundNation.slnx
-dotnet test SoundNation.slnx
+dotnet test SoundNation.slnx --filter "Category!=Hardware"
 dotnet run --project src\SoundNation.App
 ```
+
+The test command is the one CI runs. See [Tests](#tests) for the hardware tests it leaves out.
 
 No build sends Avalonia's build telemetry: `Directory.Build.targets` turns it off, so you do not need to set `AVALONIA_TELEMETRY_OPTOUT` yourself. The .NET SDK's own usage data is a separate setting, explained in [docs/building.md](docs/building.md).
 
@@ -24,7 +26,7 @@ No build sends Avalonia's build telemetry: `Directory.Build.targets` turns it of
 
 1. Fork the repository and create a branch from `main`. Give it a short name that says what it does, such as `fix-device-reconnect`.
 2. Make your change. Keep each pull request to one topic. Small pull requests are reviewed faster.
-3. Add or update tests, and run `dotnet test SoundNation.slnx`.
+3. Add or update tests, and run `dotnet test SoundNation.slnx --filter "Category!=Hardware"`.
 4. Format the code (see [Code style](#code-style)).
 5. Commit with a sign-off: `git commit -s`.
 6. Push the branch and open a pull request against `main`. Fill in the template.
@@ -79,7 +81,7 @@ Code that runs on an audio thread has extra rules: no memory allocation, no lock
 
 Every change in behavior comes with tests. A bug fix comes with a test that fails without the fix. Pull requests without tests are not merged unless the change cannot be tested, and the pull request says why.
 
-Tests that need real audio devices, such as a virtual cable, are opt-in. A normal `dotnet test` run skips them. See [docs/building.md](docs/building.md).
+Tests that use the PC's own audio devices or keyboard input are marked `Category=Hardware`, and the test command above, like CI, leaves them out. They need a Windows desktop session on a PC with audio devices, and the ones that play sound or press keys also need you to opt in. [docs/building.md](docs/building.md#test) explains how to run them.
 
 Generate test audio in code where you can, for example a sine tone. If a test needs an audio file, it must be one you made yourself or one released as CC0, with its source noted next to it.
 
