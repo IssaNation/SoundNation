@@ -69,8 +69,8 @@ internal sealed class VelopackUpdateService : IUpdateService
     {
         var manager = CreateManager();
 
-        // Velopack's check takes no token; the short request timeout (ShortTimeoutFileDownloader)
-        // ends the underlying requests, and WaitAsync returns as soon as the caller gives up.
+        // Velopack's check takes no token; the short limit on each request (ShortTimeoutFileDownloader)
+        // ends a request that gets no answer, and WaitAsync returns as soon as the caller gives up.
         var found = await manager.CheckForUpdatesAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
         lock (_gate)
         {

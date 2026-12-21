@@ -10,9 +10,12 @@ namespace SoundNation.Core.Updates;
 public sealed class UpdateCoordinator
 {
     /// <summary>
-    /// How long one update check may take before it is abandoned.
+    /// How long one whole update check may take before it is abandoned: 2 minutes. A check is several
+    /// requests one after another (the release list, then a feed file from each release), so on a slow
+    /// link it takes many seconds. Each request has its own short limit against a server that does
+    /// not answer; this one only ends a check that never finishes.
     /// </summary>
-    public static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan CheckTimeout = TimeSpan.FromMinutes(2);
 
     /// <summary>
     /// How long one download may take before it is abandoned.

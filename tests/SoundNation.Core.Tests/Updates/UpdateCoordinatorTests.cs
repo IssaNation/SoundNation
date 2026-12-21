@@ -129,7 +129,7 @@ public sealed class UpdateCoordinatorTests
     }
 
     [Fact]
-    public async Task ACheckThatHangsIsAbandonedAfterTenSeconds()
+    public async Task ACheckThatHangsIsAbandonedAfterTwoMinutes()
     {
         // The check ignores its cancellation token, so only the coordinator's own timeout can end it.
         var hung = new TaskCompletionSource<AvailableUpdate?>();
@@ -137,18 +137,37 @@ public sealed class UpdateCoordinatorTests
         var coordinator = Coordinator(service, Store(UpdateMode.Automatic));
 
         var check = coordinator.CheckOnceAsync(new UpdateSettings { Mode = UpdateMode.Automatic }, _cancellationToken);
-        _clock.Advance(TimeSpan.FromSeconds(9.9));
+        _clock.Advance(TimeSpan.FromMinutes(2) - TimeSpan.FromSeconds(0.1));
         Assert.False(check.IsCompleted);
 
         _clock.Advance(TimeSpan.FromSeconds(0.1));
         await check.WaitAsync(TimeSpan.FromSeconds(10), _cancellationToken);
 
+        Assert.Equal(TimeSpan.FromMinutes(2), UpdateCoordinator.CheckTimeout);
         Assert.Contains("ERROR Update check failed (test feed, Stable). | TimeoutException", _log.Lines);
         Assert.Empty(service.Downloads);
     }
 
     [Fact]
-    public async Task ACheckThatHonoursCancellationIsCancelledAfterTenSeconds()
+    public async Task ASlowCheckOfManyRequestsIsNotCutOff()
+    {
+        // On a slow link the release list and ten feed files, one after another, take far longer than
+        // the 10 seconds each request may take on its own.
+        var answer = new TaskCompletionSource<AvailableUpdate?>();
+        var service = new FakeUpdateService { OnCheck = _ => answer.Task };
+        var coordinator = Coordinator(service, Store(UpdateMode.Notify));
+
+        var check = coordinator.CheckOnceAsync(new UpdateSettings(), _cancellationToken);
+        _clock.Advance(TimeSpan.FromSeconds(60));
+        answer.SetResult(new AvailableUpdate("0.0.2", IsDowngrade: false));
+        await check.WaitAsync(TimeSpan.FromSeconds(10), _cancellationToken);
+
+        Assert.Contains("INFO Update available: 0.0.1 -> 0.0.2 (test feed, Stable).", _log.Lines);
+        Assert.False(_log.HasFailures);
+    }
+
+    [Fact]
+    public async Task ACheckThatHonoursCancellationIsCancelledAtTheTimeout()
     {
         var service = new FakeUpdateService
         {
