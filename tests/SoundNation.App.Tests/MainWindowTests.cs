@@ -131,11 +131,52 @@ public sealed class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void EveryVisibleFocusableControlHasAnAutomationName()
+    {
+        var (window, _) = ShowWindow();
+
+        foreach (var label in ExpectedNavigation)
+        {
+            SelectThroughAutomation(window, label);
+
+            var unnamed = window.GetVisualDescendants()
+                .OfType<Control>()
+                .Where(control => control.Focusable && control.IsEffectivelyVisible)
+                .Where(control => string.IsNullOrWhiteSpace(Peer(control).GetName()))
+                .Select(control => $"{label} page: {control.GetType().Name} {control.Name}");
+            Assert.Empty(unnamed);
+        }
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ThePaneToggleButtonIsNamedAfterWhatItDoes()
+    {
+        var (window, _) = ShowWindow();
+        var toggle = PaneToggleButton(window);
+
+        // FluentAvalonia's own tooltip text, which follows the pane's state.
+        var whenOpen = Peer(toggle).GetName();
+        Assert.False(string.IsNullOrWhiteSpace(whenOpen));
+        Assert.Equal(ToolTip.GetTip(toggle), whenOpen);
+        Assert.True(toggle.IsEffectivelyVisible);
+
+        Peer(toggle).GetProvider<IInvokeProvider>()!.Invoke();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(window.FindControl<FANavigationView>("Navigation")!.IsPaneOpen);
+        Assert.NotEqual(whenOpen, Peer(toggle).GetName());
+        Assert.Equal(ToolTip.GetTip(toggle), Peer(toggle).GetName());
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void TabReachesTheNavigationAndArrowsWithEnterSwitchPages()
     {
         var (window, viewModel) = ShowWindow();
 
-        var focused = TabToNavigation(window);
+        var focused = TabToTheMixerItem(window);
         Assert.Equal("Mixer", focused.Content);
 
         Press(window, Key.Down, PhysicalKey.ArrowDown);
@@ -162,7 +203,7 @@ public sealed class MainWindowTests
         // As in WinUI's navigation view, the menu items and the footer items are one tab stop each;
         // the arrow keys move within them.
         var (window, viewModel) = ShowWindow();
-        TabToNavigation(window);
+        TabToTheMixerItem(window);
 
         Press(window, Key.Tab, PhysicalKey.Tab);
         Assert.Equal("Settings", Focused(window)?.Content);
@@ -226,18 +267,22 @@ public sealed class MainWindowTests
     private static FANavigationViewItem? Focused(MainWindow window) =>
         window.FocusManager?.GetFocusedElement() as FANavigationViewItem;
 
-    private static FANavigationViewItem TabToNavigation(MainWindow window)
-    {
-        for (var i = 0; i < 10; i++)
-        {
-            Press(window, Key.Tab, PhysicalKey.Tab);
-            if (Focused(window) is { } item)
-            {
-                return item;
-            }
-        }
+    private static Button PaneToggleButton(MainWindow window) =>
+        window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "TogglePaneButton");
 
-        throw new InvalidOperationException("Tab never reached a navigation item.");
+    private static FANavigationViewItem TabToTheMixerItem(MainWindow window)
+    {
+        // The first Tab stop is the navigation pane's toggle button, with its accessible name.
+        Press(window, Key.Tab, PhysicalKey.Tab);
+        var toggle = PaneToggleButton(window);
+        Assert.Same(toggle, window.FocusManager?.GetFocusedElement());
+        Assert.False(string.IsNullOrWhiteSpace(Peer(toggle).GetName()));
+
+        // The second is the first page.
+        Press(window, Key.Tab, PhysicalKey.Tab);
+        var item = Assert.IsAssignableFrom<FANavigationViewItem>(window.FocusManager?.GetFocusedElement());
+        Assert.Equal("Mixer", item.Content);
+        return item;
     }
 
     private static void Press(MainWindow window, Key key, PhysicalKey physicalKey)
