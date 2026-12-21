@@ -62,8 +62,11 @@ public sealed class InputInjectionTests : IDisposable
 
         Assert.Equal("+sound.f14", NextAction());
         Assert.Equal("-sound.f14", NextAction());
-        Thread.Sleep(200);
+
+        // Each reserved press counts as a new press, so Raw Input must not see it a second time.
+        Assert.False(_actionSignal.Wait(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken), "The press also arrived through Raw Input.");
         Assert.Equal(0, _window!.FunctionKeyPresses);
+        Assert.Equal(1, _hotkeys.Listener.Statistics.ReservedHotkeyMessages);
     }
 
     [Fact]

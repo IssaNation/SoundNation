@@ -117,6 +117,39 @@ public sealed class HotkeyMatcher
     }
 
     /// <summary>
+    /// Presses the action of a chord that Windows reserved and reported with its hotkey message, which
+    /// stands in for the key press that Windows swallowed. Windows has already checked the modifiers and
+    /// reports each physical press once, so the modifiers seen so far do not matter and the press is
+    /// never taken for a repeat. Windows can keep key events from SoundNation while it still reports
+    /// reserved chords, for example while a window run as administrator is in front; when the key is
+    /// still tracked as held, its release was lost, and the action is released first. The release of
+    /// the key arrives through <see cref="Process"/> as usual. Allocation-free.
+    /// </summary>
+    /// <param name="chord">The reserved chord, exactly as Windows matched it.</param>
+    /// <param name="timestamp">When the press arrived, in <see cref="Stopwatch"/> ticks.</param>
+    public void PressReserved(Chord chord, long timestamp)
+    {
+        // Modifier keys cannot be reserved. A chord missing from the map was unbound after Windows
+        // reported it.
+        if (ModifierKeyTable.IsModifierKey(chord.Key) || !_map.TryGetBinding(chord, out var binding))
+        {
+            return;
+        }
+
+        var slot = chord.TriggerSlot;
+        var word = slot >> 6;
+        var mask = 1UL << (slot & 63);
+        if ((_heldTriggers[word] & mask) != 0)
+        {
+            _heldTriggers[word] &= ~mask;
+            Release(slot, timestamp);
+        }
+
+        _heldTriggers[word] |= mask;
+        PressBinding(slot, binding, timestamp);
+    }
+
+    /// <summary>
     /// Releases every pressed action and forgets every held key and button, for example when hotkeys
     /// are switched off.
     /// </summary>
@@ -201,11 +234,14 @@ public sealed class HotkeyMatcher
 
     private void Press(int slot, HotkeyModifiers held, long timestamp)
     {
-        if (!_map.TryMatch(slot, held, out var binding))
+        if (_map.TryMatch(slot, held, out var binding))
         {
-            return;
+            PressBinding(slot, binding, timestamp);
         }
+    }
 
+    private void PressBinding(int slot, HotkeyBinding binding, long timestamp)
+    {
         if (_pressedCount == _pressedSlots.Length)
         {
             // Only reached with more than eight actions held at once.

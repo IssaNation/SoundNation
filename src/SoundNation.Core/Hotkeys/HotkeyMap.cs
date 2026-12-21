@@ -217,6 +217,21 @@ public sealed class HotkeyMap
     internal bool IsTrigger(int slot) => _triggers[slot] is not null;
 
     /// <summary>
+    /// Gets the binding of exactly this chord. Allocation-free.
+    /// </summary>
+    internal bool TryGetBinding(Chord chord, out HotkeyBinding binding)
+    {
+        if (_indexByChord.TryGetValue(chord, out var index))
+        {
+            binding = _bindings[index];
+            return true;
+        }
+
+        binding = default;
+        return false;
+    }
+
+    /// <summary>
     /// Finds the most specific binding on <paramref name="slot"/> whose modifiers are all held.
     /// Allocation-free.
     /// </summary>

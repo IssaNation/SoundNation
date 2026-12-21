@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using SoundNation.Core.Hotkeys;
 using SoundNation.Platform.Windows.Input;
@@ -222,6 +223,28 @@ public sealed class RawInputListenerTests
         hotkeys.SetMap(MapOf(new HotkeyBinding("sound.rare", RareChord, reserved: true)));
         hotkeys.Dispose();
         AssertFreeForOthers();
+    }
+
+    [Fact]
+    public void EveryReservedPressFiresEvenWhenRawInputSawNeitherTheModifiersNorTheRelease()
+    {
+        using var hotkeys = new GlobalHotkeys();
+        var actions = new ConcurrentQueue<string>();
+        hotkeys.ActionTriggered += (in HotkeyActionEvent action) => actions.Enqueue((action.IsPressed ? "+" : "-") + action.ActionId);
+        hotkeys.SetMap(MapOf(new HotkeyBinding("sound.rare", RareChord, reserved: true)));
+        hotkeys.Start();
+        Assert.Equal(HotkeyReservationResult.Reserved, Assert.Single(hotkeys.Reservations).Result);
+
+        // The message Windows posts for each press of the chord, also while it keeps every key from
+        // Raw Input (an administrator window in front). A listener's first reservation has ID 1.
+        var lParam = (nint)((VirtualKeyF20 << 16) | (RareChordModifiers & 0x000F));
+        var thread = (uint)hotkeys.Listener.NativeThreadId;
+        Assert.True(TestNativeMethods.PostThreadMessageW(thread, TestNativeMethods.WmHotkey, 1, lParam));
+        Assert.True(TestNativeMethods.PostThreadMessageW(thread, TestNativeMethods.WmHotkey, 1, lParam));
+
+        Assert.True(SpinWait.SpinUntil(() => actions.Count >= 3, TimeSpan.FromSeconds(2)));
+        Assert.Equal(["+sound.rare", "-sound.rare", "+sound.rare"], actions);
+        Assert.Equal(2, hotkeys.Listener.Statistics.ReservedHotkeyMessages);
     }
 
     [Fact]

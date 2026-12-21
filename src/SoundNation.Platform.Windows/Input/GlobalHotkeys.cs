@@ -106,7 +106,19 @@ public sealed class GlobalHotkeys : IDisposable
     /// </summary>
     public void Dispose() => _listener.Dispose();
 
-    private void OnInput(in RawInputEvent input) => _matcher.Process(input.Input);
+    private void OnInput(in RawInputEvent input)
+    {
+        if (input.IsReservedHotkey)
+        {
+            // Windows matched the chord itself; the modifier state seen through Raw Input may be
+            // missing, for example while a window run as administrator is in front.
+            _matcher.PressReserved(input.ReservedChord, input.Input.Timestamp);
+        }
+        else
+        {
+            _matcher.Process(input.Input);
+        }
+    }
 
     private void OnInputMayBeStale(object? sender, EventArgs e) => _matcher.Resync(_keyState);
 

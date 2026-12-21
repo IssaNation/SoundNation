@@ -220,6 +220,66 @@ public sealed class HotkeyMatcherTests
     }
 
     [Fact]
+    public void AReservedPressFiresWithoutTheModifiersRawInputMissed()
+    {
+        var script = new MatcherScript(("a", "Ctrl+Alt+F10"));
+
+        script.PressReserved("Ctrl+Alt+F10").Play("F10+ F10+ F10-");
+
+        Assert.Equal(["+a", "-a"], script.Fired);
+        Assert.Equal(0, script.Matcher.TrackedInputCount);
+    }
+
+    [Fact]
+    public void TwoReservedPressesWithNoReleaseBetweenThemPressReleaseAndPressAgain()
+    {
+        var script = new MatcherScript(("a", "F14"));
+
+        script.PressReserved("F14").PressReserved("F14");
+
+        Assert.Equal(["+a", "-a", "+a"], script.Fired);
+        Assert.Equal(1, script.Matcher.PressedCount);
+
+        script.Play("F14-");
+
+        Assert.Equal(["+a", "-a", "+a", "-a"], script.Fired);
+        Assert.Equal(0, script.Matcher.PressedCount);
+    }
+
+    [Fact]
+    public void AReservedPressIsNotTakenForARepeatOfAKeyWhoseReleaseWasLost()
+    {
+        // F10 went down without Ctrl and Alt seen, and its release was lost.
+        var script = new MatcherScript(("a", "Ctrl+Alt+F10")).Play("F10+");
+
+        script.PressReserved("Ctrl+Alt+F10");
+
+        Assert.Equal(["+a"], script.Fired);
+    }
+
+    [Fact]
+    public void AReservedPressPressesExactlyItsOwnChord()
+    {
+        var script = new MatcherScript(("plain", "F10"), ("ctrl-alt", "Ctrl+Alt+F10")).Play("Ctrl+ Alt+ Shift+");
+
+        script.PressReserved("Ctrl+Alt+F10").Play("F10-");
+        script.PressReserved("F10").Play("F10-");
+
+        Assert.Equal(["+ctrl-alt", "-ctrl-alt", "+plain", "-plain"], script.Fired);
+    }
+
+    [Fact]
+    public void AReservedPressOfAChordNoLongerBoundDoesNothing()
+    {
+        var script = new MatcherScript(("a", "F10"));
+
+        script.PressReserved("Ctrl+F10").PressReserved("F11").PressReserved("RightCtrl");
+
+        Assert.Empty(script.Fired);
+        Assert.Equal(0, script.Matcher.TrackedInputCount);
+    }
+
+    [Fact]
     public void ResyncReleasesAnActionWhoseKeyUpWasLost()
     {
         var script = new MatcherScript(("hold", "F9")).Play("F9+");

@@ -488,7 +488,7 @@ public sealed unsafe class RawInputListener : IDisposable
         }
 
         var virtualKey = (ushort)((lParam >> 16) & 0xFFFF);
-        var input = new RawInputEvent(InputEvent.ForKey(chord.Key, isDown: true, Stopwatch.GetTimestamp(), virtualKey), device: 0, extraInformation: 0, isReservedHotkey: true);
+        var input = new RawInputEvent(InputEvent.ForKey(chord.Key, isDown: true, Stopwatch.GetTimestamp(), virtualKey), device: 0, extraInformation: 0, reservedChord: chord);
         try
         {
             handler(in input);

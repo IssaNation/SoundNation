@@ -50,6 +50,16 @@ internal sealed class MatcherScript
         return this;
     }
 
+    /// <summary>
+    /// Plays the press of a reserved chord, as Windows reports it with its hotkey message.
+    /// </summary>
+    public MatcherScript PressReserved(string chord)
+    {
+        _time += 10;
+        Matcher.PressReserved(Chord.Parse(chord), _time);
+        return this;
+    }
+
     public MatcherScript Clear()
     {
         Fired.Clear();
