@@ -7,24 +7,32 @@ SoundNation is installed and updated with [Velopack](https://velopack.io). Updat
 ## Cut a release
 
 1. Make sure `main` is green in CI and `CHANGELOG.md` describes the release.
-2. Choose the version. Use `0.2.0` for a stable release and `0.2.0-beta.1` (any pre-release suffix) for a beta.
-3. Tag the commit and push the tag:
+2. Raise `SoundNationAotPackVersion` in `Directory.Build.targets` to the newest .NET 10 patch, if it is not already. The native app carries that .NET runtime, not the SDK's, so this is how a .NET security fix reaches users. Changing it changes the lock files: run `dotnet restore SoundNation.slnx --force-evaluate` and commit them. The workflow stops if the SDK on the build machine has a newer runtime than this setting.
+3. Choose the version. Use `0.2.0` for a stable release and `0.2.0-beta.1` (any pre-release suffix) for a beta.
+4. Tag the commit and push the tag:
 
    ```powershell
    git tag -a v0.2.0 -m "SoundNation 0.2.0"
    git push origin v0.2.0
    ```
 
-4. The [Release workflow](../.github/workflows/release.yml) runs on the tag. It:
+5. The [Release workflow](../.github/workflows/release.yml) runs on the tag, in two jobs. The **build** job runs the repository's code, and the third-party code its build and tests use, so it can only read the repository. It:
    - checks that the tag is `v<major>.<minor>.<patch>[-<suffix>]`
+   - stops if a release for the tag already exists
+   - stops if the SDK's .NET runtime is newer than `SoundNationAotPackVersion`
    - restores in locked mode and runs the tests (hardware tests excluded)
    - downloads the previous release with `vpk download github`, so that a delta package can be made from it: the latest stable release for a stable build, the latest pre-release for a beta
-   - runs `build\pack.ps1`, which signs the files if signing is set up (see [Code signing](#code-signing))
-   - writes `SHA256SUMS.txt`
+   - runs `build\pack.ps1`, which signs the files if signing is set up (see [Code signing](#code-signing)); the signing secret is in the environment of this step only
+   - writes `SHA256SUMS.txt` and keeps all the files as a workflow artifact
+
+   The **publish** job holds the permissions to write releases and to sign attestations. It checks out nothing and runs no repository code. It:
+   - checks again that the tag has no release, drafts included
    - creates a build provenance attestation for every file
    - creates a **draft** GitHub release with all the files, marked as a pre-release when the tag has a suffix
-5. Open the draft on GitHub. Check the files and edit the notes.
-6. Publish the draft. Installed copies only see published releases, so nothing reaches users before this step.
+6. Open the draft on GitHub. Check the files and edit the notes.
+7. Publish the draft. Installed copies only see published releases, so nothing reaches users before this step.
+
+To build a tag again, for example after setting up signing or after moving the tag to a fix, delete the draft for this tag before rebuilding. The workflow stops when a release for the tag already exists. The build job may not see drafts, so a draft that is left over is found only by the publish job, after the build. Never move the tag of a published release; release a new version instead.
 
 Publish or delete a draft before you tag the next release. The next build makes its delta package from the newest release it can see, and a draft that is never published makes a useless delta. Updates then fall back to the full package, which works but is larger.
 
@@ -43,6 +51,8 @@ The version in `Directory.Build.props` is only for local builds. A release build
 
 Do not rename the `.nupkg` files or `releases.win.json`. The updater looks for them by these names.
 
+The update package (which the installer also holds) and the portable zip contain every file of the publish folder, such as the license and notices files, except debug symbols (`.pdb`). The script stops with an error if a file is missing from either.
+
 `vpk` also makes its own self-updating portable zip. It is not published, because the portable copy has no updater ([PRIVACY.md](../PRIVACY.md)). The script only takes the signed program files from it.
 
 To build the same files on your own PC:
@@ -51,7 +61,7 @@ To build the same files on your own PC:
 .\build\pack.ps1 -Version 0.2.0
 ```
 
-The files are written to `artifacts\release\assets`. The script needs what a Native AOT publish needs (see [building.md](building.md#native-publish)). It restores `vpk`, Velopack's packaging tool, from `.config\dotnet-tools.json`. `vpk` must stay at the same version as the `Velopack` package in `Directory.Packages.props`; update both together.
+The files are written to `artifacts\release\assets`. `-OutputDir` chooses another output folder instead of `artifacts\release`; a relative path is taken from the current PowerShell folder. The script empties the `publish`, `assets` and `work` folders inside the output folder, so it refuses a drive root or your user profile folder. The script needs what a Native AOT publish needs (see [building.md](building.md#native-publish)). It restores `vpk`, Velopack's packaging tool, from `.config\dotnet-tools.json`. `vpk` must stay at the same version as the `Velopack` package in `Directory.Packages.props`; update both together.
 
 For a delta package, put the previous release's full `.nupkg` and its `releases.win.json` in `artifacts\release\feed` first, or run `dotnet vpk download github --repoUrl https://github.com/IssaNation/SoundNation -o artifacts\release\feed`.
 
@@ -76,7 +86,7 @@ gh attestation verify .\SoundNation-0.2.0-Setup.exe --repo IssaNation/SoundNatio
 ## How updates reach users
 
 - Updates have three modes: **Off**, **Notify** and **Automatic**. The default is Notify. With Off, SoundNation makes no network requests.
-- The first check runs 60 seconds after SoundNation starts, and checks run at most once every 24 hours, counted across restarts. A check that fails waits for the next interval; it is not retried sooner. A check gives up after 10 seconds. Checks run in the background, never show a dialog, and failures are only written to the log.
+- The first check runs 60 seconds after SoundNation starts, and checks run at most once every 24 hours by the clock, counted across restarts, with time the PC spends asleep included. A check that fails waits for the next interval; it is not retried sooner. A check is several requests, one after another; each request gives up after 10 seconds without an answer, and the whole check gives up after 2 minutes. Checks run in the background, never show a dialog, and failures are only written to the log.
 - The updater asks GitHub for this repository's 10 newest published releases and reads `releases.win.json` from each.
 - There are two channels, **stable** and **beta**. They are not separate feeds; the GitHub pre-release flag decides. Stable copies ignore pre-releases. Beta copies take the newest release of either kind. A copy follows the channel of its own version until the user chooses one.
 - In Automatic mode the update is downloaded in the background. The delta package is used when the installed version is its base; otherwise the full package is downloaded. Every package is checked against the size and SHA-256 in the feed.
@@ -104,17 +114,19 @@ There are two ways to pass signing to the script:
 - `-SignParams`: parameters for `signtool.exe sign`, for example `/fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f C:\path\cert.pfx /p <password>`.
 - `-SignTemplate`: a complete signing command with `{{file}}` where the path of the file to sign goes. `vpk` runs it once for each file, through `cmd.exe`.
 
-In the Release workflow, signing is turned on by setting the repository variable `SOUNDNATION_SIGN_TEMPLATE` (Settings, Secrets and variables, Actions, Variables). The workflow passes it to the script as `-SignTemplate`. If the command needs a secret, store it as the repository secret `SOUNDNATION_SIGN_SECRET` and write `%SOUNDNATION_SIGN_SECRET%` in the template. `cmd.exe` fills it in at run time, so the secret is never part of the variable. When the variable is set, the workflow also fails if an `.exe` file in the release is not validly signed.
+In the Release workflow, signing is turned on by setting the repository variable `SOUNDNATION_SIGN_TEMPLATE` (Settings, Secrets and variables, Actions, Variables). The workflow passes it to the script as `-SignTemplate`. If the command needs a secret, store it as the repository secret `SOUNDNATION_SIGN_SECRET` and write `%SOUNDNATION_SIGN_SECRET%` in the template. `cmd.exe` fills it in at run time, so the secret is never part of the variable. The secret is in the environment of the "Build the release files" step only. When the variable is set, the workflow also fails if an `.exe` file in the release is not validly signed.
 
-Any set-up a signing service needs before signing, such as signing in or installing its tool, goes in extra workflow steps before "Build the release files", with the condition `if: ${{ vars.SOUNDNATION_SIGN_TEMPLATE != '' }}`.
+Any set-up a signing service needs before signing, such as signing in or installing its tool, goes in extra steps of the build job before "Build the release files", with the condition `if: ${{ vars.SOUNDNATION_SIGN_TEMPLATE != '' }}`. Signing happens while the files are packed, so it has to happen in the build job, which also runs third-party build and test code.
 
 Neither of the services below has been set up or tested yet. Check their current documentation before you use these outlines.
 
-- **Azure Artifact Signing** (formerly Trusted Signing). Add a step that signs in to Azure with OpenID Connect (`azure/login`; the job already has `id-token: write`), and a step that installs the `Microsoft.ArtifactSigning.Client` NuGet package and writes a `metadata.json` with the endpoint, account name and certificate profile name. Then set the template to the Windows SDK's signtool with the signing library:
+- **Azure Artifact Signing** (formerly Trusted Signing). Add a step that signs in to Azure with OpenID Connect (`azure/login`), and a step that installs the `Microsoft.ArtifactSigning.Client` NuGet package and writes a `metadata.json` with the endpoint, account name and certificate profile name. Then set the template to the Windows SDK's signtool with the signing library:
 
   ```text
   "C:\Program Files (x86)\Windows Kits\10\bin\<version>\x64\signtool.exe" sign /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 /dlib "<path>\bin\x64\Azure.CodeSigning.Dlib.dll" /dmdf "<path>\metadata.json" {{file}}
   ```
+
+  Signing in through OpenID Connect needs `id-token: write` in the build job, which it does not have now: the build job runs third-party build and test code, so whether to give it that permission is a later decision, to be made when signing is set up.
 
   `vpk` also has an `--azureTrustedSignFile` option, but the `vpk` version used here does not include the signing library, so use the template.
 - **SignPath** (free for open-source projects through the SignPath Foundation). Velopack must sign the program files before it packs them, so SignPath has to sign single files during the build. One way is SignPath's PowerShell module in the template, with the API token in `SOUNDNATION_SIGN_SECRET`. Check with SignPath which flows its open-source program allows; it may require submitting whole build artifacts instead.
@@ -133,19 +145,29 @@ The installer puts the program in `%LOCALAPPDATA%\IssaNation.SoundNation`. **Uni
 
 A file named `portable` beside `SoundNation.exe` turns on portable mode, which has no updater. Inside an install it is ignored, because the next update would delete data kept in the program folder.
 
+A copy counts as installed only when Velopack's `Update.exe` is one folder up and Velopack's manifest `sq.version` is beside `SoundNation.exe`, which is also how Velopack itself recognises an install. The script removes `sq.version` from the portable zip, so a portable copy unpacked next to some other program's `Update.exe` stays portable.
+
 Uninstalling removes the install folder, the Start menu shortcut, the uninstall entry in Windows, and Velopack's temporary folder. It keeps the settings, the library and the logs. To remove everything, delete `%APPDATA%\SoundNation` and `%LOCALAPPDATA%\SoundNation` after uninstalling. Velopack also keeps its own log, `%LOCALAPPDATA%\velopack\velopack_IssaNation.SoundNation.log`, which the uninstaller does not delete.
 
 ## Test an update without GitHub
 
-The environment variable `SOUNDNATION_UPDATE_FEED` points an installed copy at a test feed instead of GitHub Releases: a folder that holds `releases.win.json` and the packages, or an `http(s)` address that serves one. Portable copies ignore it.
+The environment variable `SOUNDNATION_UPDATE_FEED` points an installed test build at a test feed: a folder that holds `releases.win.json` and the packages, or an `http(s)` address that serves one. Only a test build, packed under another package id as below, reads it. SoundNation itself never does: it always takes updates from this repository's GitHub Releases. A test build without the variable makes no update checks, so it never reads this repository's releases. Portable copies ignore the variable. Every copy also ignores a release whose package id is not its own, and writes that to its log.
 
-Build test releases under their own package id, so they install beside a real install without touching it:
+**Never publish a release with a test package id to this repository's releases.** They are SoundNation's update feed. To try updates through GitHub (M0 check 4), publish pre-releases of SoundNation itself; to try them with a test package id, use a local feed as described here.
+
+Build test releases under their own package id, so they install beside a real install without touching it. Build and install the first version:
 
 ```powershell
 .\build\pack.ps1 -Version 0.0.1 -PackageId IssaNation.SoundNation.UpdateTest -OutputDir $env:TEMP\sn-test
+& "$env:TEMP\sn-test\assets\SoundNation.UpdateTest-0.0.1-Setup.exe" --silent
+```
+
+Then build the next version into the same folder. Each run replaces the `assets` folder, so install (or copy aside) the earlier version's files first:
+
+```powershell
 .\build\pack.ps1 -Version 0.0.2 -PackageId IssaNation.SoundNation.UpdateTest -OutputDir $env:TEMP\sn-test
 ```
 
 The second run makes a delta package from the first, because both use the same feed folder. A test build is named `SoundNation.UpdateTest`. It installs in `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest`, keeps its data in `%APPDATA%\SoundNation.UpdateTest` and `%LOCALAPPDATA%\SoundNation.UpdateTest`, and has its own Start menu entry and single-instance slot.
 
-Install the first version with `SoundNation.UpdateTest-0.0.1-Setup.exe --silent`. Then start `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest\current\SoundNation.exe` with `SOUNDNATION_UPDATE_FEED` set to the `feed` folder. To see a check without waiting 24 hours for the next one, quit the test build and remove `lastCheckUtc` from its `settings.json`. Remove the test install with `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest\Update.exe --uninstall --silent`.
+Start `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest\current\SoundNation.exe` with `SOUNDNATION_UPDATE_FEED` set to the `feed` folder (`$env:TEMP\sn-test\feed`). To see a check without waiting 24 hours for the next one, quit the test build and remove `lastCheckUtc` from its `settings.json`. Remove the test install with `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest\Update.exe --uninstall --silent`.

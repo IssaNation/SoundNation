@@ -104,7 +104,7 @@ Built: the folders (`Core/Paths`) and the settings file (`Core/Settings`). The l
 
 The program decides which case applies from files on disk:
 
-- **Installed:** Velopack's `Update.exe` is one folder up. Data goes to the profile folders above, and this is the only copy that checks for updates.
+- **Installed:** Velopack's `Update.exe` is one folder up and its manifest `sq.version` is beside `SoundNation.exe`. Data goes to the profile folders above, and this is the only copy that checks for updates.
 - **Portable:** a file named `portable` sits beside `SoundNation.exe`. All data goes to the `data` folder beside it. There is no updater, and nothing is written to the profile folders.
 - **Unpackaged:** anything else, such as a build folder. Data goes to the profile folders, with no updater.
 

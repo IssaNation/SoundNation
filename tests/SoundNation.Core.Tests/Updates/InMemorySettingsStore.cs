@@ -39,11 +39,21 @@ internal sealed class InMemorySettingsStore : ISettingsStore
     /// </summary>
     public Exception? LoadFailure { get; set; }
 
+    /// <summary>
+    /// Gets or sets an exception every save throws, to simulate a settings file another program holds open.
+    /// </summary>
+    public Exception? SaveFailure { get; set; }
+
     public Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default) =>
         LoadFailure is { } failure ? Task.FromException<AppSettings>(failure) : Task.FromResult(Current);
 
     public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default)
     {
+        if (SaveFailure is { } failure)
+        {
+            return Task.FromException(failure);
+        }
+
         Current = settings;
         Interlocked.Increment(ref _saves);
         return Task.CompletedTask;

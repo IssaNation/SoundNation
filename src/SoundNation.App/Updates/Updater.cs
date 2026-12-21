@@ -28,14 +28,16 @@ internal sealed class Updater : IDisposable
 
     /// <summary>
     /// Creates the updater for this start. Copies that cannot update themselves (the portable
-    /// zip, a build folder) get one that does nothing and makes no network requests.
+    /// zip, a build folder), and test builds with no test feed, get one that does nothing and makes
+    /// no network requests.
     /// </summary>
     /// <param name="launch">What <see cref="UpdaterHook.Run"/> found.</param>
     /// <param name="appInfo">The running product and version.</param>
     /// <param name="paths">Where the log goes.</param>
     /// <param name="settings">The settings store holding the update choices.</param>
+    /// <param name="readVariable">Reads an environment variable; <see langword="null"/> for the real environment (tests pass their own).</param>
     /// <returns>The updater.</returns>
-    public static Updater Create(UpdaterLaunch launch, AppInfo appInfo, IAppPaths paths, ISettingsStore settings)
+    public static Updater Create(UpdaterLaunch launch, AppInfo appInfo, IAppPaths paths, ISettingsStore settings, Func<string, string?>? readVariable = null)
     {
         ArgumentNullException.ThrowIfNull(appInfo);
         ArgumentNullException.ThrowIfNull(paths);
@@ -48,8 +50,15 @@ internal sealed class Updater : IDisposable
             return new Updater(coordinator: null);
         }
 
-        // Read only here, so a portable copy never even looks at the variable.
-        var feed = UpdateFeed.FromOverride(Environment.GetEnvironmentVariable(UpdateFeed.OverrideVariable));
+        // Only a test build reads the test-feed variable, and only here, so a portable copy or
+        // SoundNation itself never even looks at it.
+        var feed = UpdateFeed.ForProduct(appInfo.ProductName, readVariable ?? Environment.GetEnvironmentVariable);
+        if (feed is null)
+        {
+            log.Info($"{appInfo} started ({launch.Layout}). A test build checks only a test feed, and {UpdateFeed.OverrideVariable} is not set; no update checks.");
+            return new Updater(coordinator: null);
+        }
+
         var service = new VelopackUpdateService(appInfo.Version, feed);
         log.Info($"{appInfo} started ({launch.Layout}{(launch.StartedByUpdater ? ", by the installer" : string.Empty)}). Updates from {feed.Description}.");
         return new Updater(new UpdateCoordinator(service, settings, TimeProvider.System, log));

@@ -42,6 +42,30 @@ public sealed class VelopackUpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AFeedOfAnotherAppIsNotOfferedAsARollback()
+    {
+        // SoundNation 0.2.0 pointed at a test build's feed: its 0.0.2 would otherwise be a "rollback".
+        _feed.WithRelease("0.0.1").WithRelease("0.0.2");
+        var service = new VelopackUpdateService("0.2.0", new UpdateFeed(UpdateFeedKind.Folder, _feed.FeedDirectory), _feed.Install("0.2.0", appId: "IssaNation.SoundNation"));
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAsync(_cancellationToken));
+
+        Assert.Equal(
+            $"The feed's release 0.0.2 is a package of another app ({TestFeed.PackageId}), not of this one (IssaNation.SoundNation); it is ignored.",
+            failure.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.DownloadAsync(new AvailableUpdate("0.0.2", IsDowngrade: true), progress: null, _cancellationToken));
+        Assert.Null(service.PendingUpdate);
+    }
+
+    [Fact]
+    public async Task ANewerPackageOfAnotherAppInTheFeedIsNotOffered()
+    {
+        _feed.WithRelease("0.0.1").WithRelease("0.0.2").WithRelease("0.0.3", packageId: "IssaNation.SomethingElse");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service("0.0.1").CheckAsync(_cancellationToken));
+    }
+
+    [Fact]
     public async Task ADownloadedUpdateIsVerifiedAndPending()
     {
         _feed.WithRelease("0.0.1").WithRelease("0.0.2");

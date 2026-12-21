@@ -30,13 +30,17 @@ with the version: both channels share one Velopack feed, and the GitHub pre-rele
 release workflow from the tag) is what keeps beta releases away from stable users.
 
 .PARAMETER OutputDir
-The output folder. Default: artifacts\release in the repository.
+The output folder. Default: artifacts\release in the repository. A relative path is relative to the
+current PowerShell location. The script empties the publish, assets and work folders in it, so a drive
+root or the user profile folder is refused.
 
 .PARAMETER PackageId
 The Velopack package id, which is also the install folder name under %LOCALAPPDATA%. Default:
 IssaNation.SoundNation. For tests, use another id such as IssaNation.SoundNation.UpdateTest: the build is
 then also renamed (product name = the id without 'IssaNation.', here SoundNation.UpdateTest), so it keeps
-its data in its own folders and has its own single-instance slot and Start menu entry.
+its data in its own folders and has its own single-instance slot and Start menu entry. A test build takes
+updates only from the test feed named by SOUNDNATION_UPDATE_FEED. Never publish one to this repository's
+releases (docs\releasing.md).
 
 .PARAMETER SignParams
 Parameters for signtool.exe ('sign' is added by vpk), for example:
@@ -92,6 +96,13 @@ function Reset-Directory {
     New-Item -ItemType Directory -Path $Path | Out-Null
 }
 
+# The paths of all files in a folder and its subfolders, relative to it.
+function Get-RelativeFilePath {
+    param([string] $Folder)
+    $root = (Get-Item -LiteralPath $Folder).FullName.TrimEnd('\') + '\'
+    Get-ChildItem -LiteralPath $Folder -File -Recurse -Force | ForEach-Object { $_.FullName.Substring($root.Length) }
+}
+
 # ---- Inputs -------------------------------------------------------------------------------------
 
 if ($Version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$') {
@@ -117,6 +128,11 @@ elseif ($PackageId.StartsWith('IssaNation.')) {
 else {
     $ProductName = $PackageId
 }
+# The updater tells a test build by its product name: only a build not named SoundNation reads the
+# test-feed variable, and it never reads this repository's releases. The name also picks the data folders.
+if ($PackageId -ne $DefaultPackageId -and $ProductName -eq 'SoundNation') {
+    throw "PackageId '$PackageId' would make a test build named SoundNation. Use an id such as IssaNation.SoundNation.UpdateTest."
+}
 
 if ($SignParams -and $SignTemplate) {
     throw 'Pass -SignParams or -SignTemplate, not both.'
@@ -126,7 +142,15 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 if (-not $OutputDir) {
     $OutputDir = Join-Path $RepoRoot 'artifacts\release'
 }
-$OutputDir = [IO.Path]::GetFullPath($OutputDir)
+# A relative path is relative to the PowerShell location. [IO.Path]::GetFullPath alone would use the
+# process's folder, which Set-Location does not change.
+$OutputDir = [IO.Path]::GetFullPath($PSCmdlet.GetUnresolvedProviderPathFromPSPath($OutputDir))
+# The script empties folders named publish, assets and work inside the output folder.
+$outputFolder = $OutputDir.TrimEnd('\', '/')
+$userProfile = [Environment]::GetFolderPath('UserProfile').TrimEnd('\', '/')
+if ($outputFolder -eq ([IO.Path]::GetPathRoot($OutputDir)).TrimEnd('\', '/') -or ($userProfile -and $outputFolder -eq $userProfile)) {
+    throw "The output folder '$OutputDir' is a drive root or your user profile folder. Choose a folder of its own, such as artifacts\release."
+}
 $PublishDir = Join-Path $OutputDir 'publish'
 $FeedDir = Join-Path $OutputDir 'feed'
 $AssetsDir = Join-Path $OutputDir 'assets'
@@ -159,6 +183,20 @@ if (-not (Test-Path -LiteralPath (Join-Path $PublishDir $MainExe))) {
     throw "The publish output has no $MainExe."
 }
 
+# Every file of the publish folder ships, in the update package (which the installer also holds) and in
+# the portable zip: the license and notices files as well as the program. Only debug symbols stay out;
+# they are large and of no use to users.
+$SymbolsPattern = '\.pdb$'
+$ShippedFiles = @(Get-RelativeFilePath $PublishDir | Where-Object { $_ -notmatch $SymbolsPattern })
+
+function Assert-ShipsEveryFile {
+    param([string] $What, [string[]] $Files)
+    $missing = @($ShippedFiles | Where-Object { $Files -notcontains $_ })
+    if ($missing.Count -gt 0) {
+        throw "$What is missing files of the publish folder: $($missing -join ', ')"
+    }
+}
+
 # ---- 2. vpk pack ----------------------------------------------------------------------------------
 
 New-Item -ItemType Directory -Path $FeedDir -Force | Out-Null
@@ -179,6 +217,8 @@ try {
             '--packTitle', $ProductName,
             '--packAuthors', $Authors,
             '--packDir', $PublishDir,
+            # The same rule as $ShippedFiles (vpk's own default leaves out *.pdb too).
+            '--exclude', $SymbolsPattern,
             '--mainExe', $MainExe,
             # Without it vpk bundles the 32-bit Setup.exe and Update.exe.
             '--runtime', 'win-x64',
@@ -200,9 +240,23 @@ finally {
 
 Reset-Directory $AssetsDir
 Reset-Directory $WorkDir
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
 $fullName = "$PackageId-$Version-full.nupkg"
 $deltaName = "$PackageId-$Version-delta.nupkg"
+
+# The program files are under lib/app in the package (names in a package may be %-escaped).
+$package = [IO.Compression.ZipFile]::OpenRead((Join-Path $FeedDir $fullName))
+try {
+    $packaged = @($package.Entries |
+        Where-Object { $_.Name -and $_.FullName.StartsWith('lib/app/', [StringComparison]::Ordinal) } |
+        ForEach-Object { [Uri]::UnescapeDataString($_.FullName.Substring('lib/app/'.Length)).Replace('/', '\') })
+}
+finally {
+    $package.Dispose()
+}
+Assert-ShipsEveryFile "The full package $fullName" $packaged
+
 Copy-Item -LiteralPath (Join-Path $FeedDir $fullName) -Destination $AssetsDir
 if (Test-Path -LiteralPath (Join-Path $FeedDir $deltaName)) {
     Copy-Item -LiteralPath (Join-Path $FeedDir $deltaName) -Destination $AssetsDir
@@ -230,15 +284,17 @@ $utf8 = New-Object System.Text.UTF8Encoding -ArgumentList $false
 # The portable zip holds the program files exactly as packed (and signed) by vpk: the 'current'
 # folder of Velopack's own portable zip, without Velopack's manifest or Update.exe, plus the marker
 # that makes it portable. Velopack's zip itself is not published.
-Add-Type -AssemblyName System.IO.Compression.FileSystem
 $unpacked = Join-Path $WorkDir 'portable'
 [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $FeedDir "$PackageId-$VelopackChannel-Portable.zip"), $unpacked)
 $programFiles = Join-Path $unpacked 'current'
 if (-not (Test-Path -LiteralPath (Join-Path $programFiles $MainExe))) {
     throw "The Velopack portable zip has no current\$MainExe; its layout has changed."
 }
+# Without Velopack's manifest the copy is never taken for an install, even next to some other
+# program's Update.exe (AppPaths.DetectLayout).
 Remove-Item -LiteralPath (Join-Path $programFiles 'sq.version') -ErrorAction SilentlyContinue
 [IO.File]::WriteAllText((Join-Path $programFiles 'portable'), "This file makes SoundNation portable: all data is kept in the data folder here, and it never checks for updates.`r`n", $utf8)
+Assert-ShipsEveryFile 'The portable zip' @(Get-RelativeFilePath $programFiles)
 $portable = Join-Path $AssetsDir "$ProductName-$Version-portable.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($programFiles, $portable, [IO.Compression.CompressionLevel]::Optimal, $false)
 Remove-Item -LiteralPath $WorkDir -Recurse -Force

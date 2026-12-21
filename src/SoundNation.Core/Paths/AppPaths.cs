@@ -6,9 +6,11 @@ namespace SoundNation.Core.Paths;
 /// <remarks>
 /// <para>The layout is decided by files on disk, first match wins:</para>
 /// <list type="number">
-/// <item><c>Update.exe</c> one folder up: an install (<see cref="AppLayout.Installed"/>). A <c>portable</c>
-/// marker beside the program is ignored here, because every update replaces the program's folder and
-/// would delete data kept in it.</item>
+/// <item>Velopack's <c>Update.exe</c> one folder up and its manifest <c>sq.version</c> beside the program:
+/// an install (<see cref="AppLayout.Installed"/>). Both are needed, as for Velopack itself: a file named
+/// <c>Update.exe</c> is common, and the portable zip is often unpacked next to some other program's.
+/// A <c>portable</c> marker beside an installed program is ignored, because every update replaces the
+/// program's folder and would delete data kept in it.</item>
 /// <item>A file named <c>portable</c> beside the program: the portable zip (<see cref="AppLayout.Portable"/>),
 /// which has no updater.</item>
 /// <item>Anything else: <see cref="AppLayout.Unpackaged"/>.</item>
@@ -33,7 +35,16 @@ public sealed class AppPaths : IAppPaths
     /// </summary>
     public const string SettingsFileName = "settings.json";
 
-    private const string UpdaterFileName = "Update.exe";
+    /// <summary>
+    /// The name of Velopack's installer and updater, one folder above an installed program.
+    /// </summary>
+    public const string UpdaterFileName = "Update.exe";
+
+    /// <summary>
+    /// The name of Velopack's manifest beside an installed program. The portable zip has none.
+    /// </summary>
+    public const string InstallManifestFileName = "sq.version";
+
     private const string LibraryFolderName = "Library";
     private const string LogsFolderName = "Logs";
 
@@ -125,7 +136,8 @@ public sealed class AppPaths : IAppPaths
         ArgumentNullException.ThrowIfNull(fileExists);
 
         var programDirectory = Path.GetFullPath(executableDirectory);
-        if (fileExists(Path.Combine(ParentOf(programDirectory), UpdaterFileName)))
+        if (fileExists(Path.Combine(ParentOf(programDirectory), UpdaterFileName))
+            && fileExists(Path.Combine(programDirectory, InstallManifestFileName)))
         {
             return AppLayout.Installed;
         }
