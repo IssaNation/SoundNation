@@ -53,6 +53,20 @@ jobs:
           "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
           Write-Host "Version $version, pre-release: $prerelease"
 
+      # Fails early instead of after the build. This job's read-only token may not see drafts, so the
+      # publish job checks again before it creates the draft.
+      - name: Check that the tag has no release yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $answer = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json tagName 2>&1
+          if ($LASTEXITCODE -eq 0) {
+            throw "A release for $env:TAG already exists. Delete the draft for this tag before rebuilding; a published release is never rebuilt, so tag a new version instead."
+          }
+          if ("$answer" -notmatch 'release not found') { throw "Could not check for a release of ${env:TAG}: $answer" }
+          exit 0
+
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -169,6 +183,19 @@ jobs:
         with:
           name: release-${{ needs.build.outputs.version }}
           path: assets
+
+      # This token sees drafts too, so a draft left from an earlier run is found here.
+      - name: Check that the tag has no release yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $answer = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json tagName 2>&1
+          if ($LASTEXITCODE -eq 0) {
+            throw "A release for $env:TAG already exists. Delete the draft for this tag before rebuilding; a published release is never rebuilt, so tag a new version instead."
+          }
+          if ("$answer" -notmatch 'release not found') { throw "Could not check for a release of ${env:TAG}: $answer" }
+          exit 0
 
       # SLSA build provenance for every release file, checked with 'gh attestation verify'.
       - name: Attest build provenance

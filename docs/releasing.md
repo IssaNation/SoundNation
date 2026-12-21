@@ -17,16 +17,20 @@ SoundNation is installed and updated with [Velopack](https://velopack.io). Updat
 
 4. The [Release workflow](../.github/workflows/release.yml) runs on the tag, in two jobs. The **build** job runs the repository's code, and the third-party code its build and tests use, so it can only read the repository. It:
    - checks that the tag is `v<major>.<minor>.<patch>[-<suffix>]`
+   - stops if a release for the tag already exists
    - restores in locked mode and runs the tests (hardware tests excluded)
    - downloads the previous release with `vpk download github`, so that a delta package can be made from it: the latest stable release for a stable build, the latest pre-release for a beta
    - runs `build\pack.ps1`, which signs the files if signing is set up (see [Code signing](#code-signing)); the signing secret is in the environment of this step only
    - writes `SHA256SUMS.txt` and keeps all the files as a workflow artifact
 
    The **publish** job holds the permissions to write releases and to sign attestations. It checks out nothing and runs no repository code. It:
+   - checks again that the tag has no release, drafts included
    - creates a build provenance attestation for every file
    - creates a **draft** GitHub release with all the files, marked as a pre-release when the tag has a suffix
 5. Open the draft on GitHub. Check the files and edit the notes.
 6. Publish the draft. Installed copies only see published releases, so nothing reaches users before this step.
+
+To build a tag again, for example after setting up signing or after moving the tag to a fix, delete the draft for this tag before rebuilding. The workflow stops when a release for the tag already exists. The build job may not see drafts, so a draft that is left over is found only by the publish job, after the build. Never move the tag of a published release; release a new version instead.
 
 Publish or delete a draft before you tag the next release. The next build makes its delta package from the newest release it can see, and a draft that is never published makes a useless delta. Updates then fall back to the full package, which works but is larger.
 
