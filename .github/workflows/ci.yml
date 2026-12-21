@@ -89,14 +89,16 @@ jobs:
         shell: pwsh
         run: Get-ChildItem artifacts/publish/app | Format-Table Name, Length -AutoSize
 
-      # Every copy that is passed on must carry the licence and the third-party notices.
-      - name: Check the licence and notices are published
+      # Every copy that is passed on must carry the licence and the third-party notices, and the notices
+      # must name the versions of the packages that ship (build/check-notices.ps1).
+      - name: Check the licence and notices are published and current
         shell: pwsh
         run: |
-          $missing = @('LICENSE', 'THIRD-PARTY-NOTICES.txt' | Where-Object {
+          $missing = @('LICENSE', 'THIRD-PARTY-NOTICES.txt', 'THIRD-PARTY-NOTICES-Velopack.txt' | Where-Object {
             -not (Test-Path -LiteralPath (Join-Path 'artifacts/publish/app' $_) -PathType Leaf)
           })
           if ($missing.Count -gt 0) { throw "Missing from the published app: $($missing -join ', ')" }
+          ./build/check-notices.ps1
 
       # Debug symbols stay out of the artifact; it holds only what a user would run.
       - name: Upload SoundNation (win-x64, Native AOT)

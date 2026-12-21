@@ -21,14 +21,16 @@ Third-party components
 SoundNation includes the components below. Each one is distributed under its
 own licence. Its section of this file names its version, project and copyright
 holders, and then gives the full licence text and the notices that the
-component itself carries, copied word for word.
+component itself carries, copied word for word. The licences of the Rust code
+in Velopack's programs are in a second file, THIRD-PARTY-NOTICES-Velopack.txt,
+next to this one (section 11).
 
    1. .NET runtime and libraries 10.0.16
       MIT
    2. System.Numerics.Tensors 9.0.0
       MIT
    3. Avalonia 12.2.2
-      MIT
+      MIT, with the Roboto Light font under Apache-2.0
    4. Avalonia.Controls.DataGrid 12.1.0
       MIT
    5. ANGLE (Avalonia.Angle.Windows.Natives) 2.1.27548.20260419
@@ -38,13 +40,15 @@ component itself carries, copied word for word.
    7. MicroCom.Runtime 0.11.7
       MIT
    8. FluentAvalonia 3.1.0
-      MIT
+      MIT, with a symbol font made from Fluent UI System Icons (MIT) and
+      Line Awesome (MIT or the Good Boy License)
    9. CommunityToolkit.Mvvm 8.4.2
       MIT
   10. NAudio 3.4.0
       MIT
   11. Velopack 1.2.161
-      MIT; its Rust programs also contain crates under their own licences
+      MIT; its Rust programs also contain the Rust standard library and
+      crates under their own licences, in THIRD-PARTY-NOTICES-Velopack.txt
 
 
 ================================================================================
@@ -3067,6 +3071,16 @@ Licence:   MIT, then Avalonia's notices for the code it includes from other
            projects. Both texts are licence.md and NOTICE.md of the Avalonia
            repository at the commits the packages were built from (544998e for
            12.2.2, a21b9f5 for 12.1.0; the texts are the same in both).
+
+Avalonia.Dialogs, part of the Avalonia package and compiled into SoundNation.exe,
+contains the font Roboto Light, version 2.137 (src/Avalonia.Dialogs/Assets/
+Roboto-Light.ttf in the Avalonia repository). The font's own notices read:
+
+  Copyright 2011 Google Inc. All Rights Reserved.
+  Licensed under the Apache License, Version 2.0
+  Roboto is a trademark of Google.
+
+The full text of the Apache License 2.0 is in section 5, under "Abseil LICENSE".
 
 --------------------------------------------------------------------------------
 licence.md
@@ -6549,8 +6563,34 @@ Parts of FluentAvalonia's controls are adapted from WinUI
 (https://github.com/microsoft/microsoft-ui-xaml), which FluentAvalonia credits.
 WinUI is also under the MIT licence; its LICENSE file follows FluentAvalonia's.
 
-FluentAvalonia also contains a symbol font, FluentAvalonia.ttf, whose own
-copyright notice reads: Copyright (c) 2023, SymbolIconManager
+FluentAvalonia also contains a symbol font, FluentAvalonia.ttf (font name
+"Symbols", version 001.000), which is compiled into SoundNation.exe. The font's
+own copyright notice reads: Copyright (c) 2023, SymbolIconManager
+FluentAvalonia ships the font under its MIT licence and names no other licence
+for it. Its sources say this about where the font comes from:
+
+- It was built with SymbolIconManager (https://github.com/robloo/SymbolIconManager,
+  MIT licence), whose font builder writes "Copyright (c) <year>,
+  SymbolIconManager" into the fonts it builds (Source/Models/FontBuilder.cs).
+  The font names FontForge and 29-3-2023 as its build; FluentAvalonia's commit
+  ad8181b ("Update font & symbol enum") added it that day.
+- Its glyphs come from Microsoft's Fluent UI System Icons
+  (https://github.com/microsoft/fluentui-system-icons, MIT licence).
+  FluentAvalonia's FASymbol enum describes its symbols as "derived from the
+  FluentUI Icons font", and FluentAvalonia's issues #40 and #321 describe the
+  font as Fluent UI System Icons that SymbolIconManager places at the code
+  points of Windows' Segoe Fluent Icons.
+- SymbolIconManager's mapping for this font (Source/Data/Mappings/
+  FluentAvalonia.json at commit 4f07fd7, 26 March 2023) takes all its glyphs
+  from Fluent UI System Icons except two from Line Awesome by Icons8
+  (https://github.com/icons8/line-awesome), which Icons8 releases under either
+  the MIT licence or the Good Boy License.
+
+Their licences follow WinUI's: the LICENSE file of Fluent UI System Icons at
+version 1.1.193 (the version in SymbolIconManager's data), Line Awesome's
+LICENSE.md at commit 0222bcc (from 2019 to September 2026 that file gave the
+same choice of licences, without the text of the MIT licence), and
+SymbolIconManager's License.txt at commit 4f07fd7.
 
 --------------------------------------------------------------------------------
 LICENSE
@@ -6603,6 +6643,114 @@ WinUI LICENSE
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE
+
+--------------------------------------------------------------------------------
+Fluent UI System Icons LICENSE
+--------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2020 Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+Line Awesome LICENSE.md
+--------------------------------------------------------------------------------
+
+# License
+
+We’ve released the icon pack under either MIT or the [Good Boy License](https://icons8.com/good-boy-license/).
+
+## MIT License
+
+Copyright (c) Icons8
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Good Boy License
+
+We invented it. Please do _whatever your mom would approve of:_
+
+### Permitted Use
+
+* Download in any format
+* Change
+* Fork
+
+### Prohibited Use
+
+* No tattoos
+* No touching with unwashed hands
+* No exchanging for drugs.
+
+## Notices
+
+Icon names, CSS class names and codepoints follow Font Awesome Free 5.11.2 for
+drop-in compatibility. Font Awesome is a trademark of Fonticons, Inc.; the
+compatibility stylesheet in `dist/font-awesome-line-awesome` keeps its original
+Font Awesome Free license header.
+
+Brand icons represent trademarks of their respective owners. Their use does not
+imply endorsement.
+
+--------------------------------------------------------------------------------
+SymbolIconManager License.txt
+--------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2021 robloo
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ================================================================================
 9. CommunityToolkit.Mvvm 8.4.2
@@ -6818,10 +6966,23 @@ Licence:   MIT. The text is the LICENSE file of the repository at the commit
 Setup.exe, Update.exe and the launcher are written in Rust. They also contain
 the Rust standard library and third-party Rust crates, linked into the
 programs, each under its own licence. Neither the Velopack packages nor its
-repository include a list of those licences, so they are not reproduced
-here. The crates and their versions are listed in Velopack's Cargo.lock:
+repository include a list of those licences. Their licence texts and notices
+are in the file THIRD-PARTY-NOTICES-Velopack.txt, next to this file. It covers
+every crate in Velopack's Cargo.lock at the commit above:
 https://github.com/velopack/velopack/blob/92d6a1c91716729d449034df5c50307dcce39493/Cargo.lock
-The portable zip does not contain these three programs.
+build/collect-velopack-notices.ps1 in SoundNation's repository makes it from
+the crates' own archives on crates.io.
+
+Velopack builds its Windows programs with a nightly Rust toolchain
+(.github/workflows/build-rust.yml at the commit above), and the programs do
+not record its version. Velopack 1.2.161 was published on 29 September 2026.
+THIRD-PARTY-NOTICES-Velopack.txt therefore gives the licence files of the Rust
+standard library from Rust 1.99.0, the nearest stable release (1 October
+2026). They are the same in Rust 1.98.1 and in the Rust nightly of
+29 September 2026 (commit c1070d6).
+
+The zstd C library in the programs is used under its BSD licence. The portable
+zip does not contain these three programs.
 
 --------------------------------------------------------------------------------
 LICENSE

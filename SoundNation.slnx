@@ -9,6 +9,7 @@
     <File Path="global.json" />
     <File Path="nuget.config" />
     <File Path="THIRD-PARTY-NOTICES.txt" />
+    <File Path="THIRD-PARTY-NOTICES-Velopack.txt" />
   </Folder>
   <Folder Name="/Solution Items/workflows/">
     <File Path=".github/workflows/ci.yml" />

@@ -8,7 +8,8 @@ SoundNation is installed and updated with [Velopack](https://velopack.io). Updat
 
 1. Make sure `main` is green in CI and `CHANGELOG.md` describes the release.
    - Before the first public release, confirm that Dependabot alerts and Dependabot security updates are turned on in the repository's settings (see [Package security advisories](building.md#package-security-advisories)).
-2. Raise `SoundNationAotPackVersion` in `Directory.Build.targets` to the newest .NET 10 patch, if it is not already. The native app carries that .NET runtime, not the SDK's, so this is how a .NET security fix reaches users. Changing it changes the lock files: run `dotnet restore SoundNation.slnx --force-evaluate` and commit them. The workflow stops if the SDK on the build machine has a newer runtime than this setting.
+   - When the Velopack version has changed, regenerate the Velopack notices with `build\collect-velopack-notices.ps1`. The notices check (`build\check-notices.ps1`) must pass.
+2. Raise `SoundNationAotPackVersion` in `Directory.Build.targets` to the newest .NET 10 patch, if it is not already. The native app carries that .NET runtime, not the SDK's, so this is how a .NET security fix reaches users. Changing it changes the lock files: run `dotnet restore SoundNation.slnx --force-evaluate` and commit them. Also update the .NET version in `THIRD-PARTY-NOTICES.txt`, or the notices check fails. The workflow stops if the SDK on the build machine has a newer runtime than this setting.
 3. Choose the version. Use `0.2.0` for a stable release and `0.2.0-beta.1` (any pre-release suffix) for a beta.
 4. Tag the commit and push the tag:
 
