@@ -64,7 +64,11 @@ public sealed class SoundAndAudioSettingsTests : IDisposable
         const string Json = """
             {
               "schemaVersion": 1,
-              "sounds": { "normalize": false, "targetLufs": -16.5, "memoryBudgetMb": 512, "x": 1 },
+              "sounds": { "normalize": false, "targetLufs": -16.5, "memoryBudgetMb": 512, "oneAtATime": true, "x": 1 },
+              "hotkeys": {
+                "paused": true, "stopAll": { "keys": "F5", "reserved": true, "x": 9 }, "muteMicrophone": { "keys": "Mouse4", "reserved": false },
+                "hearYourself": { "keys": "F6", "reserved": false }, "pause": { "keys": "F7", "reserved": false }, "muteTones": false, "x": 10
+              },
               "audio": {
                 "me": { "deviceId": "{me}", "name": "Headphones", "x": 2 },
                 "others": { "deviceId": "{others}", "name": "Cable", "x": 3 },

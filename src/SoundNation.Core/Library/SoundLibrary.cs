@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.IO.Enumeration;
 using System.Runtime.ExceptionServices;
+using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Storage;
 
 namespace SoundNation.Core.Library;
@@ -286,6 +287,27 @@ public sealed class SoundLibrary : IAsyncDisposable
     /// <returns>Whether the library has the sound.</returns>
     public bool SetSoundFavorite(SoundId id, bool isFavorite) =>
         EditSound(id, LibraryChangeKind.SoundsEdited, (_, sound) => sound with { IsFavorite = isFavorite ? true : null });
+
+    /// <summary>
+    /// Sets how a sound plays.
+    /// </summary>
+    /// <param name="id">The sound.</param>
+    /// <param name="play">The settings.</param>
+    /// <returns>Whether the library has the sound.</returns>
+    public bool SetSoundPlay(SoundId id, SoundPlaySettings play)
+    {
+        ArgumentNullException.ThrowIfNull(play);
+        return EditSound(id, LibraryChangeKind.SoundsEdited, (_, sound) => sound with { Play = play == SoundPlaySettings.Default ? null : play });
+    }
+
+    /// <summary>
+    /// Sets a sound's hotkey. Whether something else has the same one is not looked at.
+    /// </summary>
+    /// <param name="id">The sound.</param>
+    /// <param name="hotkey">The hotkey, or <see langword="null"/> for none.</param>
+    /// <returns>Whether the library has the sound.</returns>
+    public bool SetSoundHotkey(SoundId id, HotkeySetting? hotkey) =>
+        EditSound(id, LibraryChangeKind.SoundsEdited, (_, sound) => sound with { Hotkey = hotkey });
 
     /// <summary>
     /// Sets everything that makes up how a sound is shown, in one step.

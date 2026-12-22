@@ -35,6 +35,11 @@ public sealed record SoundSettings
     /// <summary>Gets the memory for decoded sounds, in MB.</summary>
     public int? MemoryBudgetMb { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether starting a sound stops every other one, also one that overlaps itself.
+    /// </summary>
+    public bool OneAtATime { get; init; }
+
     /// <summary>Gets a value indicating whether to even out loudness. On unless turned off.</summary>
     [JsonIgnore]
     public bool EffectiveNormalize => Normalize ?? true;
