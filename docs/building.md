@@ -36,7 +36,7 @@ The solution contains these projects. [architecture.md](architecture.md) explain
 |---|---|
 | `src\SoundNation.Core` | Core logic, with no UI and no Windows APIs: settings, data folders, hotkey matching, the update policy |
 | `src\SoundNation.Audio` | The audio engine, built on NAudio |
-| `src\SoundNation.Platform.Windows` | Win32 interop: Raw Input hotkeys and single instance (start with Windows and the per-app volume mixer are planned) |
+| `src\SoundNation.Platform.Windows` | Win32 interop: Raw Input hotkeys, single instance and start with Windows (the per-app volume mixer is planned) |
 | `src\SoundNation.App` | The Avalonia user interface, the tray icon and the updater |
 | `tools\SoundNation.Lab` | A console program for diagnostics and hardware checks |
 | `tests\*` | Automated tests |
