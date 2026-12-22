@@ -52,6 +52,14 @@ SoundNation copies every sound you import, so moving or deleting the original do
       "color": "blue",
       "emoji": "📣",
       "image": { "sha256": "5d41402abc4b2a76b9719d911017c592ae3f1e0c5a5d0c0e4c0b0a9f8e7d6c5b" },
+      "play": {
+        "mode": "Pause",
+        "loop": true,
+        "audience": "Everyone",
+        "stopOthers": false,
+        "muteMicrophone": true
+      },
+      "hotkey": { "keys": "Ctrl+Numpad1", "reserved": false },
       "addedUtc": "2026-12-21T10:15:00+00:00"
     }
   ],
@@ -80,6 +88,15 @@ SoundNation copies every sound you import, so moving or deleting the original do
 | `sounds[].color` | `blue`, `yellow`, `red`, `green`, `pink`, `purple`, `orange` or `teal`. Left out, or a name this version does not know: a colour that follows from the ID |
 | `sounds[].emoji` | One emoji (or any other single character) to show for the sound |
 | `sounds[].image` | The picture to show for the sound. It goes before the emoji; without both, the first letter of the name is shown |
+| `sounds[].play` | How the sound plays when its tile or hotkey is pressed. Left out when all of it is as usual |
+| `sounds[].play.mode` | What a press does while the sound plays: `Stop`, `Pause` (the next one goes on), `Restart`, `Overlap` (once more on top) or `Hold` (plays while the hotkey is held). `Stop` if left out or not known to this version |
+| `sounds[].play.loop` | Whether the sound repeats until it is stopped |
+| `sounds[].play.audience` | Who hears it: `Everyone`, `Me` or `Others`. `Everyone` if left out or not known to this version |
+| `sounds[].play.stopOthers` | Whether all other sounds stop when it starts |
+| `sounds[].play.muteMicrophone` | Whether the microphone is silent while others hear the sound |
+| `sounds[].hotkey` | The sound's hotkey. Left out if it has none |
+| `sounds[].hotkey.keys` | The modifiers and the key, or a mouse button, such as `F6`, `Ctrl+Alt+Numpad1` or `Mouse4`. A key is named after its place on a US keyboard. A text this version cannot read is kept and counts as no hotkey |
+| `sounds[].hotkey.reserved` | Whether Windows is asked to keep the key from other programs. Ignored for keys where it cannot |
 | `boards` | The boards, in the order of their tabs. Each lists a sound at most once |
 
 Whether a file is missing or damaged is worked out while the program runs and is never stored.
