@@ -129,6 +129,14 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_MuteEverythingHint}" />
+            <Border Classes="Divider" />
+            <Grid Classes="Hotkey" ColumnDefinitions="*,320" ColumnSpacing="20">
+              <StackPanel>
+                <TextBlock Text="{x:Static texts:Texts.Outputs_HotkeyName}" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Outputs_HotkeyHint}" />
+              </StackPanel>
+              <hotkeys:HotkeyBox x:Name="SwitchOutputBox" DataContext="{Binding SwitchOutput}" />
+            </Grid>
           </StackPanel>
         </Border>
 

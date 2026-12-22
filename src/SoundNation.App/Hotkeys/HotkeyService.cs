@@ -35,6 +35,7 @@ internal sealed class HotkeyService : IDisposable
     private readonly Playback _playback;
     private readonly AudioControl _audio;
     private readonly Func<IMixer> _mixer;
+    private readonly Action _switchOutput;
     private readonly Notices _notices;
     private readonly Action<MuteTone> _playTone;
     private readonly Action<string> _log;
@@ -59,6 +60,7 @@ internal sealed class HotkeyService : IDisposable
         Playback playback,
         AudioControl audio,
         Func<IMixer> mixer,
+        Action switchOutput,
         Notices notices,
         Action<MuteTone> playTone,
         Action<string> log)
@@ -69,6 +71,7 @@ internal sealed class HotkeyService : IDisposable
         ArgumentNullException.ThrowIfNull(playback);
         ArgumentNullException.ThrowIfNull(audio);
         ArgumentNullException.ThrowIfNull(mixer);
+        ArgumentNullException.ThrowIfNull(switchOutput);
         ArgumentNullException.ThrowIfNull(notices);
         ArgumentNullException.ThrowIfNull(playTone);
         ArgumentNullException.ThrowIfNull(log);
@@ -79,6 +82,7 @@ internal sealed class HotkeyService : IDisposable
         _playback = playback;
         _audio = audio;
         _mixer = mixer;
+        _switchOutput = switchOutput;
         _notices = notices;
         _playTone = playTone;
         _log = log;
@@ -193,6 +197,7 @@ internal sealed class HotkeyService : IDisposable
         HotkeyAction.BalanceToGame => Texts.Hotkeys_BalanceToGame,
         HotkeyAction.BalanceToChat => Texts.Hotkeys_BalanceToChat,
         HotkeyAction.MuteEverything => Texts.Hotkeys_MuteEverything,
+        HotkeyAction.SwitchOutput => Texts.Outputs_HotkeyName,
         _ => _session.Snapshot.TryGetSound(target.Sound, out var sound) ? sound.Name : Texts.Hotkey_UnknownSound,
     };
 
@@ -568,6 +573,11 @@ internal sealed class HotkeyService : IDisposable
             case HotkeyAction.MuteEverything:
                 _mixer().SetAllMuted(!_mixer().State.IsAllMuted);
                 Adjusted?.Invoke(this, action);
+                break;
+
+            // It takes a moment, and tells by itself what became of it.
+            case HotkeyAction.SwitchOutput when _audio.Trial is null:
+                _switchOutput();
                 break;
         }
 

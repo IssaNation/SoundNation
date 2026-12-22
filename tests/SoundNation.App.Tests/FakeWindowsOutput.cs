@@ -1,0 +1,57 @@
+using SoundNation.Audio;
+using SoundNation.Core.Outputs;
+
+namespace SoundNation.App.Tests;
+
+/// <summary>
+/// Windows' default devices, among those of the fake catalog. It tells the app of a change, as Windows does.
+/// </summary>
+internal sealed class FakeWindowsOutput(FakeAudioDeviceCatalog catalog) : IWindowsOutput
+{
+    private string? _communications;
+
+    /// <summary>Gets what was asked for so far.</summary>
+    public List<(string Id, bool Main, bool Communications)> Changes { get; } = [];
+
+    /// <summary>Gets or sets the device for calls. It is the default one unless set.</summary>
+    public string? Communications
+    {
+        get => _communications ?? Main;
+        set => _communications = value;
+    }
+
+    /// <summary>Gets the default device.</summary>
+    public string? Main => catalog.Devices.FirstOrDefault(IsMain)?.Id;
+
+    /// <summary>Gets or sets a value indicating whether Windows does not do what it is asked to.</summary>
+    public bool Refuses { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether Windows does not even say what it uses.</summary>
+    public bool IsSilent { get; set; }
+
+    /// <summary>Gets or sets what a change waits for.</summary>
+    public TaskCompletionSource? Hold { get; set; }
+
+    public OutputDefaults? Read() => IsSilent ? null : new(Main, Communications);
+
+    public void Change(string id, bool main, bool communications)
+    {
+        Changes.Add((id, main, communications));
+        Hold?.Task.Wait(TimeSpan.FromSeconds(20));
+        if (Refuses)
+        {
+            return;
+        }
+
+        var calls = communications ? id : Communications;
+        if (main)
+        {
+            catalog.Devices = [.. catalog.Devices.Select(device => device.Direction == AudioDeviceDirection.Render ? device with { IsDefault = device.Id == id } : device)];
+        }
+
+        _communications = calls;
+        catalog.RaiseDevicesChanged();
+    }
+
+    private static bool IsMain(AudioDeviceInfo device) => device is { Direction: AudioDeviceDirection.Render, IsDefault: true };
+}

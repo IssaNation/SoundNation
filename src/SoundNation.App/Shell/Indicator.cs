@@ -1,5 +1,5 @@
 using SoundNation.App.Services;
-using SoundNation.Core.Settings;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Shell;
 
@@ -16,15 +16,16 @@ internal sealed class Indicator
         ArgumentNullException.ThrowIfNull(services);
 
         _services = services;
-        services.Hotkeys.Adjusted += OnAdjusted;
+        services.Hotkeys.Adjusted += (_, action) => Show(IndicatorContent.For(action, services));
+        services.Outputs.Answered += (_, text) => Show(new(Texts.Outputs_Output, text));
     }
 
     /// <summary>Gets the window, or <see langword="null"/> before it is first needed.</summary>
     internal IndicatorWindow? Window { get; private set; }
 
-    private void OnAdjusted(object? sender, HotkeyAction action)
+    private void Show(IndicatorContent? content)
     {
-        if (_services.Settings.Current.Hotkeys.EffectiveShowChanges && IndicatorContent.For(action, _services) is { } content)
+        if (content is not null && _services.Settings.Current.Hotkeys.EffectiveShowChanges)
         {
             Window ??= new();
             Window.Show(content);

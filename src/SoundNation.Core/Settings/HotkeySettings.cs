@@ -60,6 +60,9 @@ public sealed record HotkeySettings
     /// <summary>Gets the hotkey that mutes everything, or ends that.</summary>
     public HotkeySetting? MuteEverything { get; init; }
 
+    /// <summary>Gets the hotkey that switches to the next output.</summary>
+    public HotkeySetting? SwitchOutput { get; init; }
+
     /// <summary>Gets whether a short tone tells the user that a hotkey muted or unmuted the microphone, or <see langword="null"/> for the default.</summary>
     public bool? MuteTones { get; init; }
 
@@ -101,6 +104,7 @@ public sealed record HotkeySettings
         HotkeyAction.BalanceToGame => BalanceToGame,
         HotkeyAction.BalanceToChat => BalanceToChat,
         HotkeyAction.MuteEverything => MuteEverything,
+        HotkeyAction.SwitchOutput => SwitchOutput,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action."),
     };
 
@@ -127,6 +131,7 @@ public sealed record HotkeySettings
         HotkeyAction.BalanceToGame => this with { BalanceToGame = hotkey },
         HotkeyAction.BalanceToChat => this with { BalanceToChat = hotkey },
         HotkeyAction.MuteEverything => this with { MuteEverything = hotkey },
+        HotkeyAction.SwitchOutput => this with { SwitchOutput = hotkey },
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action."),
     };
 }

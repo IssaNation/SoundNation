@@ -73,6 +73,7 @@ internal sealed class TestApp : IDisposable
         }
 
         Current = this;
+        WindowsOutput = new(Catalog);
         _log = new(paths.LogsDirectory, TimeProvider.System);
         Services = new(TestViewModels.Info, paths, Settings, Engine, Catalog, Dialogs, Hotkeys, decoders ?? MediaDecoders.InThisProcess(), _log)
         {
@@ -81,6 +82,7 @@ internal sealed class TestApp : IDisposable
             IsElevated = isElevated,
             BackupReport = backupReport ?? new(),
             Mixer = Mixer,
+            WindowsOutput = WindowsOutput,
         };
     }
 
@@ -118,6 +120,8 @@ internal sealed class TestApp : IDisposable
         .. Mixer.State.Apps.SelectMany(app => app.Sessions.Select(session => session.DeviceName).Append(app.Name)),
         .. Mixer.State.Changes.SelectMany(change => new[] { change.AppName, change.DeviceName }),
         .. Catalog.Devices.Select(device => device.Name),
+        .. Settings.Current.Outputs.Order.Select(device => device.Name).OfType<string>(),
+        .. Settings.Current.Devices.Values.Select(device => device.Name).OfType<string>(),
     ];
 
     public string Directory { get; }
@@ -129,6 +133,9 @@ internal sealed class TestApp : IDisposable
     public FakeAudioEngine Engine { get; } = new();
 
     public FakeAudioDeviceCatalog Catalog { get; } = new(Headphones, Cable, Microphone);
+
+    /// <summary>Gets what Windows plays to.</summary>
+    public FakeWindowsOutput WindowsOutput { get; }
 
     public FakeDialogs Dialogs { get; } = new();
 

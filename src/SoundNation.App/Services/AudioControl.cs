@@ -28,6 +28,7 @@ internal sealed class AudioControl : IDisposable
 
     private readonly IAudioEngine _engine;
     private readonly SettingsService _settings;
+    private readonly DeviceNames _names;
     private readonly Action<string> _log;
     private readonly DispatcherTimer _saveTimer;
     private readonly UiRefresh _statusRefresh;
@@ -48,14 +49,16 @@ internal sealed class AudioControl : IDisposable
     private bool _configuring;
     private bool _disposed;
 
-    public AudioControl(IAudioEngine engine, SettingsService settings, Action<string> log)
+    public AudioControl(IAudioEngine engine, SettingsService settings, DeviceNames names, Action<string> log)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(names);
         ArgumentNullException.ThrowIfNull(log);
 
         _engine = engine;
         _settings = settings;
+        _names = names;
         _log = log;
         _current = Follow();
         _sent = _current;
@@ -142,9 +145,13 @@ internal sealed class AudioControl : IDisposable
     public bool IsMicrophoneOn => _settings.Current.Audio.EffectiveVoiceSource != VoiceSourceChoice.None;
 
     /// <summary>
-    /// Gets the status of a device.
+    /// Gets the status of a device, with the name to show for it. While the setup tries devices, that is Windows' name.
     /// </summary>
-    public EndpointStatus GetStatus(EndpointRole role) => _statuses[(int)role];
+    public EndpointStatus GetStatus(EndpointRole role)
+    {
+        var status = _statuses[(int)role];
+        return Trial is null ? status with { DeviceName = _names.Of(status.DeviceId, status.DeviceName) } : status;
+    }
 
     /// <summary>
     /// Gets the status of a device in words.
