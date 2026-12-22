@@ -49,6 +49,25 @@ public sealed class CableRouteTestTests
     }
 
     [Fact]
+    public async Task ALevelAboveFullDoesNotMakeTheToneLouder()
+    {
+        await using var bench = await StartAsync();
+        bench.Engine.SetChannelLevel(EngineChannel.Sounds, 16);
+        bench.Engine.SetSendLevel(EngineChannel.Sounds, AudioOutputs.Others, 16);
+        bench.Run(50);
+        var peak = 0f;
+
+        var result = await FinishAsync(bench, Test(bench), sent =>
+        {
+            peak = Math.Max(peak, TestAudio.Peak(sent));
+            return sent;
+        });
+
+        Assert.Equal(CableRouteOutcome.Heard, result.Outcome);
+        Assert.InRange(ToneGenerator.LinearToDbfs(peak), CableRouteTest.ToneDbfs - 1, CableRouteTest.ToneDbfs + 0.1);
+    }
+
+    [Fact]
     public async Task ACableThatLosesTheToneIsSilent()
     {
         await using var bench = await StartAsync();
@@ -166,6 +185,7 @@ public sealed class CableRouteTestTests
         Assert.Equal(new(CableRouteOutcome.CouldNotRecord, EndpointProblem.Unresponsive), result);
         bench.CableFarEnd.OpenGate.Release();
         await EngineBench.WaitUntilAsync(() => bench.System.StreamsOf(OtherEnd) is [{ IsDisposed: true }], "The late device stayed open.");
+        Assert.False(bench.System.StreamsOf(OtherEnd)[0].IsStarted);
     }
 
     [Fact]

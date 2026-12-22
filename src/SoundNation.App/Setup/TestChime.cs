@@ -9,7 +9,7 @@ namespace SoundNation.App.Setup;
 internal static class TestChime
 {
     // Every other sound comes from the library and through Playback. This one is made here, and never goes to others.
-    private static readonly PlayOptions OnlyMe = new() { OthersSend = 0 };
+    private static readonly PlayOptions OnlyMe = new() { OthersSend = 0, WithoutBoost = true };
 
     // Below this the sounds' own level makes a test pointless.
     private const float MinLevel = 0.05f;

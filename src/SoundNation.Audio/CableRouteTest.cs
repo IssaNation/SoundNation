@@ -150,7 +150,7 @@ public sealed class CableRouteTest
             var before = recording.Listen();
             await Task.Delay(QuietTime, _time, stop).ConfigureAwait(false);
             var during = recording.Listen();
-            var played = _engine.PlaySound(CreateTone(), new() { MeSend = 0 });
+            var played = _engine.PlaySound(CreateTone(), new() { MeSend = 0, WithoutBoost = true });
             voice = played.Voice;
             if (!played.PlayingOn.HasFlag(AudioOutputs.Others))
             {
@@ -218,6 +218,8 @@ public sealed class CableRouteTest
     private async Task<(ICaptureDevice? Device, CableRouteResult Refusal)> OpenAsync(
         Run run, IEndpointSystem system, Recording recording, CancellationToken stop)
     {
+        // For a driver that answers only after the test has given up on it.
+        var isGivenUp = false;
         var opening = TimeLimit.RunAsync(
             () =>
             {
@@ -227,11 +229,11 @@ public sealed class CableRouteTest
                     return (Device: null, IsAllowed: false);
                 }
 
-                stop.ThrowIfCancellationRequested();
+                ThrowIfUnwanted();
                 var device = system.OpenCapture(run.EndId, RecordBuffer);
                 try
                 {
-                    stop.ThrowIfCancellationRequested();
+                    ThrowIfUnwanted();
                     device.Start(recording);
                     return (Device: (ICaptureDevice?)device, IsAllowed: true);
                 }
@@ -247,9 +249,13 @@ public sealed class CableRouteTest
         try
         {
             var (completed, opened) = await opening.WaitAsync(stop).ConfigureAwait(false);
-            return completed
-                ? (opened.Device, new(CableRouteOutcome.OtherEndNotFound))
-                : (null, new(CableRouteOutcome.CouldNotRecord, EndpointProblem.Unresponsive));
+            if (!completed)
+            {
+                Volatile.Write(ref isGivenUp, true);
+                return (null, new(CableRouteOutcome.CouldNotRecord, EndpointProblem.Unresponsive));
+            }
+
+            return (opened.Device, new(CableRouteOutcome.OtherEndNotFound));
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -260,6 +266,15 @@ public sealed class CableRouteTest
         catch (Exception exception)
         {
             return (null, FailedToRecord(exception));
+        }
+
+        void ThrowIfUnwanted()
+        {
+            stop.ThrowIfCancellationRequested();
+            if (Volatile.Read(ref isGivenUp))
+            {
+                throw new OperationCanceledException();
+            }
         }
 
         async Task CloseWhenOpenedAsync()

@@ -278,13 +278,21 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
             CollectVoices();
             result = _voices.Play(
                 clip,
-                options,
+                options.WithoutBoost ? CancelBoost(options) : options,
                 _me is { IsPlaying: true } me ? me.Mixer : null,
                 _others is { IsPlaying: true } others ? others.Mixer : null);
         }
 
         _events.Wake();
         return result;
+    }
+
+    private PlayOptions CancelBoost(PlayOptions options)
+    {
+        return options with { MeSend = Cancel(options.MeSend, AudioOutputs.Me), OthersSend = Cancel(options.OthersSend, AudioOutputs.Others) };
+
+        float Cancel(float send, AudioOutputs output) =>
+            send / Math.Max(1f, _parameters.GetEffectiveGain(EngineChannel.Sounds, output));
     }
 
     /// <inheritdoc/>
@@ -452,8 +460,10 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
     }
 
     /// <inheritdoc/>
-    IEndpointStream IEndpointHost.Open(EndpointRole role, EndpointDescription description, EndpointTarget target, Action<Exception?> onStopped)
+    IEndpointStream IEndpointHost.Open(
+        EndpointRole role, EndpointDescription description, EndpointTarget target, Func<bool> isWanted, Action<Exception?> onStopped)
     {
+        ThrowIfUnwanted(isWanted);
         var deviceId = description.Device.Id;
         if (role == EndpointRole.Microphone)
         {
@@ -466,13 +476,13 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
             var bus = new VoiceBus(_routing, _parameters, Meters.Voice, _time, epoch, target.Buffer, CaptureDelay);
             var microphone = new MicrophoneStream(
                 description, _system.OpenCapture(deviceId, target.Buffer), bus, Meters.Microphone, onStopped, _time);
-            return Start(microphone, microphone.Start);
+            return Start(microphone, microphone.Start, isWanted);
         }
 
         var output = OutputOf(role);
         var mixer = new OutputMixer(output, _parameters, Meters.For(output), _time, RenderMonitor.WarmUpCallbacks);
         var stream = new OutputStream(description, _system.OpenRender(deviceId, target.Buffer), mixer, onStopped, _time);
-        return Start(stream, stream.Start);
+        return Start(stream, stream.Start, isWanted);
     }
 
     /// <inheritdoc/>
@@ -594,10 +604,12 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         }
     }
 
-    private static IEndpointStream Start(IEndpointStream stream, Action start)
+    private static IEndpointStream Start(IEndpointStream stream, Action start, Func<bool> isWanted)
     {
         try
         {
+            // Opening can take seconds. A microphone that was turned off meanwhile must not start to record.
+            ThrowIfUnwanted(isWanted);
             start();
             return stream;
         }
@@ -605,6 +617,14 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         {
             stream.Dispose();
             throw;
+        }
+    }
+
+    private static void ThrowIfUnwanted(Func<bool> isWanted)
+    {
+        if (!isWanted())
+        {
+            throw new OperationCanceledException();
         }
     }
 

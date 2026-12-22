@@ -20,6 +20,12 @@ public sealed record PlayOptions
     /// <summary>Gets a value indicating whether the sound repeats until it is stopped.</summary>
     public bool Loop { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether the level and sends of the sounds, as they are when it starts, can only make it
+    /// quieter and not louder. For test tones, whose loudness nobody expects to be turned up.
+    /// </summary>
+    public bool WithoutBoost { get; init; }
+
     /// <summary>Gets a number of the caller's own, such as the sound's place in the library. Events and voice lists carry it back.</summary>
     public long Tag { get; init; }
 
