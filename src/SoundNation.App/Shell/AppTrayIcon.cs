@@ -7,7 +7,7 @@ namespace SoundNation.App.Shell;
 
 /// <summary>
 /// The notification area (tray) icon. A left click opens the window; the right-click menu has what is
-/// needed without the window: opening it, the microphone's mute, stopping all sounds, and quitting.
+/// needed without the window: opening it, the microphone's mute, the hotkeys, stopping all sounds, and quitting.
 /// </summary>
 internal static class AppTrayIcon
 {
@@ -36,10 +36,20 @@ internal static class AppTrayIcon
         services.Settings.Changed += (_, _) => UpdateMute();
         UpdateMute();
 
+        var hotkeys = new NativeMenuItem("Hotkeys") { ToggleType = MenuItemToggleType.CheckBox };
+        hotkeys.Click += (_, _) =>
+        {
+            services.Hotkeys.IsPaused = !services.Hotkeys.IsPaused;
+            UpdateHotkeys();
+        };
+        services.Hotkeys.Changed += (_, _) => UpdateHotkeys();
+        UpdateHotkeys();
+
         var menu = new NativeMenu();
         menu.Items.Add(new NativeMenuItem($"Open {productName}") { Command = show });
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(mute);
+        menu.Items.Add(hotkeys);
         menu.Items.Add(new NativeMenuItem("Stop all sounds") { Command = new RelayCommand(services.Playback.StopAll) });
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(new NativeMenuItem($"Quit {productName}") { Command = new RelayCommand(host.Quit) });
@@ -59,5 +69,7 @@ internal static class AppTrayIcon
             mute.IsEnabled = audio.IsMicrophoneOn && audio.Trial is null;
             mute.IsChecked = audio.Microphone.Muted;
         }
+
+        void UpdateHotkeys() => hotkeys.IsChecked = !services.Hotkeys.IsPaused;
     }
 }

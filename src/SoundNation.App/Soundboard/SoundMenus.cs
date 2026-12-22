@@ -29,13 +29,24 @@ internal sealed class SoundMenus(SoundboardPageViewModel page)
         var isFirst = index <= 0;
         var isLast = index == page.Tiles.Count - 1;
         var menu = new MenuFlyout();
-        menu.Items.Add(Create(tile.IsActive ? "Stop" : "Play", () => page.ClickCommand.Execute(tile)));
+
+        // A press may do something else to a sound that plays, such as pause it. This always stops it.
+        menu.Items.Add(page.Playback.IsPlaying(tile.Id)
+            ? Create("Stop", () => page.Playback.Stop(tile.Id))
+            : Create("Play", () => page.Play(tile)));
+        var isPreviewing = page.Playback.IsPreviewing(tile.Id);
+        var listen = isPreviewing
+            ? Create("Stop listening", () => page.Playback.StopPreview(tile.Id))
+            : Create("Listen (only you hear it)", () => page.Playback.Preview(tile.Id));
+        listen.IsEnabled = isPreviewing || !tile.IsBroken;
+        menu.Items.Add(listen);
         if (tile.IsBroken)
         {
             menu.Items.Add(CreateEdit("Find file...", () => _ = page.FindFileAsync(tile)));
         }
 
         menu.Items.Add(CreateEdit("Edit...", () => _ = page.EditAsync(tile), new(Key.F2)));
+        menu.Items.Add(CreateEdit("Hotkey and playing...", () => _ = page.EditAsync(tile, onPlaying: true)));
         menu.Items.Add(CreateEdit(tile.IsFavorite ? "Remove from favorites" : "Add to favorites", () => page.ToggleFavorite(tile)));
 
         var boards = CreateEdit("Add to board", null);

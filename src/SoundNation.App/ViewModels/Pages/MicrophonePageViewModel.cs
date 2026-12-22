@@ -16,6 +16,9 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
     // Not only whether the level is above 0, or the slider would vanish under the user's finger at 0.
     private bool _hearsSelf;
 
+    // The last level that _hearsSelf goes with. A hotkey can set another one while the page is open.
+    private double _ownLevel;
+
     public MicrophonePageViewModel(AppServices services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -70,7 +73,11 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
     public double OwnLevel
     {
         get => _services.Audio.Microphone.Me;
-        set => _services.Audio.SetSend(EngineChannel.Microphone, AudioOutputs.Me, value);
+        set
+        {
+            _ownLevel = value;
+            _services.Audio.SetSend(EngineChannel.Microphone, AudioOutputs.Me, value);
+        }
     }
 
     /// <summary>Gets the peak of the microphone, before its level and mute.</summary>
@@ -99,8 +106,7 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
         _services.Audio.StatusChanged += OnChanged;
         _services.Settings.Changed += OnChanged;
         _poll = _services.Poll.Register(frame => Peak = frame.Microphone);
-        _hearsSelf = OwnLevel > 0;
-        OnPropertyChanged(nameof(HearsSelf));
+        FollowOwnLevel();
         OnChanged(this, EventArgs.Empty);
         _ = _services.Devices.Load();
     }
@@ -118,6 +124,11 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
     private void OnChanged(object? sender, EventArgs e)
     {
         Device.Refresh();
+        if (OwnLevel != _ownLevel)
+        {
+            FollowOwnLevel();
+        }
+
         OnPropertyChanged(nameof(IsOn));
         OnPropertyChanged(nameof(IsMuted));
         OnPropertyChanged(nameof(MuteText));
@@ -125,6 +136,12 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
         OnPropertyChanged(nameof(OwnLevel));
         OnPropertyChanged(nameof(Status));
         (OthersHear, IsHeard, NeedsOthers) = DescribeOthers();
+    }
+
+    private void FollowOwnLevel()
+    {
+        _ownLevel = OwnLevel;
+        SetProperty(ref _hearsSelf, _ownLevel > 0, nameof(HearsSelf));
     }
 
     // The first reason counts: with the microphone off, nobody needs to hear about the cable.
@@ -167,6 +184,11 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
         {
             // It is open, but the engine keeps it from others. The device's own line says why.
             return ("Others do not hear you yet: your microphone is still being checked.", false, false);
+        }
+
+        if (_services.Audio.SilencedBySound)
+        {
+            return ("Others do not hear you while a sound plays that mutes your microphone.", false, false);
         }
 
         return ($"Others hear you now, through {others.DeviceName}.", true, false);

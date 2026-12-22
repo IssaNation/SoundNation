@@ -48,8 +48,15 @@
                          AutomationProperties.AccessibilityView="Raw" />
             </Panel>
           </StackPanel>
-          <Decorator Name="PART_Status" Margin="11,11,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
-                     AutomationProperties.AccessibilityView="Raw" />
+          <!-- What is wrong or going on, then the hotkey. They leave the other corner to the star. -->
+          <DockPanel Margin="8,9,38,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <Decorator Name="PART_Status" DockPanel.Dock="Left" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
+            <Border Name="HotkeyBadge" IsVisible="False" CornerRadius="4" BorderThickness="1" Padding="4,1" VerticalAlignment="Top"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+              <TextBlock Name="PART_Hotkey" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                         AutomationProperties.AccessibilityView="Raw" />
+            </Border>
+          </DockPanel>
           <!-- For the mouse. With the keyboard, the tile's menu has it. -->
           <Button Name="PART_Star" Classes="Subtle" Padding="6" Margin="4" HorizontalAlignment="Right" VerticalAlignment="Top"
                   Focusable="False" IsVisible="False" AutomationProperties.AccessibilityView="Raw" ToolTip.ShowOnDisabled="True">
@@ -65,6 +72,9 @@
     <Style Selector="^:favorite /template/ ui|FASymbolIcon#StarIcon">
       <Setter Property="Symbol" Value="StarFilled" />
       <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+    </Style>
+    <Style Selector="^:hotkey /template/ Border#HotkeyBadge">
+      <Setter Property="IsVisible" Value="True" />
     </Style>
     <Style Selector="^:broken">
       <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />

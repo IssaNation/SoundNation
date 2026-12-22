@@ -8,7 +8,7 @@ using SoundNation.Core.Library;
 namespace SoundNation.App.Editor;
 
 /// <summary>
-/// The dialog that changes one sound: name, look, volume, boards. It can also delete it.
+/// The dialog that changes one sound: name, look, boards, how it plays and its hotkey. It can also delete it.
 /// </summary>
 internal static class SoundEditor
 {
@@ -17,17 +17,18 @@ internal static class SoundEditor
     /// </summary>
     /// <param name="services">The app's services.</param>
     /// <param name="id">The sound.</param>
+    /// <param name="onPlaying">Whether to open it on the tab with the hotkey and all about playing.</param>
     /// <returns>A task that completes when the dialog is closed.</returns>
-    public static Task ShowAsync(AppServices services, SoundId id)
+    public static Task ShowAsync(AppServices services, SoundId id, bool onPlaying = false)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return ShowAsync(services, id, services.Dialogs);
+        return ShowAsync(services, id, onPlaying, services.Dialogs);
     }
 
     /// <summary>
     /// The same with other dialogs than the app's, for tests in a window.
     /// </summary>
-    internal static async Task ShowAsync(AppServices services, SoundId id, IDialogs dialogs)
+    internal static async Task ShowAsync(AppServices services, SoundId id, bool onPlaying, IDialogs dialogs)
     {
         if (services.Session.EditObstacle is { } obstacle)
         {
@@ -40,7 +41,7 @@ internal static class SoundEditor
             return;
         }
 
-        using var viewModel = new SoundEditorViewModel(services, sound);
+        using var viewModel = new SoundEditorViewModel(services, sound) { PageIndex = onPlaying ? SoundEditorViewModel.PlayingPage : 0 };
 
         // The dialog comes back with everything still in it when the sound is not deleted after all, or when
         // something changed between pressing Save and saving.
@@ -68,7 +69,7 @@ internal static class SoundEditor
         SoundEditorView view = null!;
         view = new(viewModel, Close);
         dialog.Content = view;
-        dialog.Opened += (_, _) => Dispatcher.UIThread.Post(view.FocusName, DispatcherPriority.Input);
+        dialog.Opened += (_, _) => Dispatcher.UIThread.Post(view.FocusFirst, DispatcherPriority.Input);
         dialog.PrimaryButtonClick += (_, e) => e.Cancel = !CanSave();
 
         // The dialog acts when Enter or Escape is released. That would also be the Enter that opened it, or the

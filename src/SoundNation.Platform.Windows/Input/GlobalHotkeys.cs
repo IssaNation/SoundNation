@@ -12,7 +12,7 @@ namespace SoundNation.Platform.Windows.Input;
 /// <see cref="ActionTriggered"/> and the listener's events run on the hotkey thread. All other members
 /// may be called from any thread.
 /// </remarks>
-public sealed class GlobalHotkeys : IDisposable
+public sealed class GlobalHotkeys : IGlobalHotkeys
 {
     private readonly RawInputListener _listener = new();
     private readonly HotkeyMatcher _matcher = new();
@@ -20,6 +20,10 @@ public sealed class GlobalHotkeys : IDisposable
     private readonly HashSet<Chord> _reserved = [];
     private HotkeyMap _map = HotkeyMap.Empty;
     private IReadOnlyList<HotkeyReservation> _reservations = [];
+
+    // Both belong to the hotkey thread, and are set during a capture.
+    private ChordCapture? _capture;
+    private Action<Chord>? _captured;
 
     /// <summary>
     /// Creates the hotkeys, stopped and with an empty map.
@@ -37,6 +41,7 @@ public sealed class GlobalHotkeys : IDisposable
         _keyState = keyState;
         _listener.InputReceived += OnInput;
         _listener.ForegroundChanged += OnInputMayBeStale;
+        _listener.ForegroundChanged += OnForegroundChanged;
         _listener.DevicesChanged += OnInputMayBeStale;
     }
 
@@ -49,11 +54,16 @@ public sealed class GlobalHotkeys : IDisposable
         remove => _matcher.ActionTriggered -= value;
     }
 
+    /// <inheritdoc/>
+    public event EventHandler<ForegroundProcessInfo>? Blocked;
+
     /// <summary>
-    /// Gets the listener, for its statistics, its foreground events, and the raw key events a "press
-    /// a key" box needs while the user picks a hotkey.
+    /// Gets the listener, for its statistics and its foreground events.
     /// </summary>
     public RawInputListener Listener => _listener;
+
+    /// <inheritdoc/>
+    public bool IsBlocked => ForegroundProcess.Query() is { BlocksHotkeys: true };
 
     /// <summary>
     /// Gets the current hotkeys.
@@ -122,8 +132,50 @@ public sealed class GlobalHotkeys : IDisposable
     /// </summary>
     public void Dispose() => _listener.Dispose();
 
+    /// <summary>
+    /// Gets whether Windows can keep a chord from other programs; see <see cref="RawInputListener.Reserve"/>.
+    /// </summary>
+    /// <param name="chord">The chord.</param>
+    /// <returns>Whether it can be asked to. Another program may hold the chord already.</returns>
+    public static bool CanReserve(Chord chord) => !chord.IsEmpty && !chord.IsMouse && VirtualKeyMap.ToReservableVirtualKey(chord.Key) != 0;
+
+    /// <inheritdoc/>
+    public void BeginCapture(Action<Chord> captured)
+    {
+        ArgumentNullException.ThrowIfNull(captured);
+        _listener.Invoke(() =>
+        {
+            _capture = new();
+            _captured = captured;
+            _matcher.TracksUnbound = true;
+            Apply(Map);
+        });
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<HotkeyReservation> EndCapture() => !_listener.IsRunning
+        ? []
+        : _listener.Invoke(() =>
+        {
+            if (_capture is null)
+            {
+                return Reservations;
+            }
+
+            _capture = null;
+            _captured = null;
+            _matcher.TracksUnbound = false;
+            return Apply(Map);
+        });
+
     private void OnInput(in RawInputEvent input)
     {
+        // The matcher goes on with an empty map, so that it knows the held keys when the hotkeys come back.
+        if (_capture is not null && !input.IsReservedHotkey && _capture.TryComplete(input.Input, out var chord))
+        {
+            _captured?.Invoke(chord);
+        }
+
         if (input.IsReservedHotkey)
         {
             // Windows matched the chord itself; the modifier state seen through Raw Input may be
@@ -140,8 +192,22 @@ public sealed class GlobalHotkeys : IDisposable
         }
     }
 
+    private void OnForegroundChanged(object? sender, EventArgs e)
+    {
+        if (Blocked is { } blocked && ForegroundProcess.Query() is { BlocksHotkeys: true } process)
+        {
+            blocked(this, process);
+        }
+    }
+
     private void OnInputMayBeStale(object? sender, EventArgs e)
     {
+        if (_capture is not null)
+        {
+            // It may have missed that a modifier was let go.
+            _capture = new();
+        }
+
         _matcher.Resync(_keyState);
         UpdateMouseListening();
     }
@@ -150,7 +216,7 @@ public sealed class GlobalHotkeys : IDisposable
     // no mouse button is held, so the release of a held mouse action still arrives.
     private void UpdateMouseListening()
     {
-        var wanted = _matcher.Map.HasMouseChords || _matcher.IsMouseButtonHeld;
+        var wanted = _matcher.Map.HasMouseChords || _matcher.IsMouseButtonHeld || _capture is not null;
         if (wanted != _listener.ListenToMouse)
         {
             _listener.ListenToMouse = wanted;
@@ -160,6 +226,11 @@ public sealed class GlobalHotkeys : IDisposable
     // Runs on the hotkey thread.
     private List<HotkeyReservation> Apply(HotkeyMap map)
     {
+        if (_capture is not null)
+        {
+            map = HotkeyMap.Empty;
+        }
+
         _matcher.SetMap(map, _keyState);
         UpdateMouseListening();
 

@@ -11,6 +11,7 @@ using Avalonia.Media.Immutable;
 using FluentAvalonia.Styling;
 using FluentAvalonia.UI.Controls;
 using SoundNation.App.Controls;
+using SoundNation.App.Hotkeys;
 using SoundNation.App.Services;
 
 namespace SoundNation.App.Soundboard;
@@ -26,7 +27,8 @@ namespace SoundNation.App.Soundboard;
 [TemplatePart(NamePart, typeof(TextBlock))]
 [TemplatePart(StatusPart, typeof(Decorator))]
 [TemplatePart(StarPart, typeof(Button))]
-[PseudoClasses(BrokenClass, DraggedClass, FavoriteClass)]
+[TemplatePart(HotkeyPart, typeof(TextBlock))]
+[PseudoClasses(BrokenClass, DraggedClass, FavoriteClass, HotkeyClass)]
 internal sealed class SoundTile : Button
 {
     public static readonly StyledProperty<SoundPictures?> PicturesProperty = SoundArt.PicturesProperty.AddOwner<SoundTile>();
@@ -39,9 +41,11 @@ internal sealed class SoundTile : Button
     private const string NamePart = "PART_Name";
     private const string StatusPart = "PART_Status";
     private const string StarPart = "PART_Star";
+    private const string HotkeyPart = "PART_Hotkey";
     private const string BrokenClass = ":broken";
     private const string DraggedClass = ":dragged";
     private const string FavoriteClass = ":favorite";
+    private const string HotkeyClass = ":hotkey";
 
     private const double Corner = 8;
     private const double MarkWidth = 26;
@@ -63,6 +67,7 @@ internal sealed class SoundTile : Button
     private TextBlock? _name;
     private Decorator? _status;
     private Button? _star;
+    private TextBlock? _hotkey;
     private bool _isAttached;
     private int _step;
 
@@ -134,6 +139,7 @@ internal sealed class SoundTile : Button
         _name = e.NameScope.Find<TextBlock>(NamePart);
         _status = e.NameScope.Find<Decorator>(StatusPart);
         _star = e.NameScope.Find<Button>(StarPart);
+        _hotkey = e.NameScope.Find<TextBlock>(HotkeyPart);
         _star?.Click += (_, click) =>
         {
             // The tile below would play.
@@ -252,8 +258,10 @@ internal sealed class SoundTile : Button
         _name?.Text = tile.Sound.Name;
         AutomationProperties.SetName(this, tile.Sound.Name);
         AutomationProperties.SetItemStatus(this, tile.Status);
-        ToolTip.SetTip(this, tile.Sound.Name);
+        _hotkey?.Text = HotkeyText.FormatShort(tile.Hotkey);
         PseudoClasses.Set(FavoriteClass, tile.IsFavorite);
+        PseudoClasses.Set(HotkeyClass, !tile.Hotkey.IsEmpty);
+        ShowHelp();
         ShowStar();
         InvalidateVisual();
     }
@@ -266,9 +274,8 @@ internal sealed class SoundTile : Button
         }
 
         AutomationProperties.SetItemStatus(this, tile.Status);
-        var isBroken = tile.State is TileState.Missing or TileState.Damaged or TileState.Unsupported;
-        AutomationProperties.SetHelpText(this, isBroken ? "Press to see what you can do." : null);
-        ToolTip.SetTip(this, isBroken ? $"{tile.Sound.Name}: {tile.Status}" : tile.Sound.Name);
+        var isBroken = IsBroken(tile);
+        ShowHelp();
         PseudoClasses.Set(BrokenClass, isBroken);
         PseudoClasses.Set(DraggedClass, tile.IsDragged && Parent is TileGrid);
 
@@ -277,6 +284,7 @@ internal sealed class SoundTile : Button
         {
             TileState.Loading => new FAProgressRing { Width = 18, Height = 18 },
             TileState.Paused => new FASymbolIcon { Symbol = FASymbol.Pause, FontSize = 18 },
+            TileState.Listening => new PathIcon { Width = 18, Height = 18, [!PathIcon.DataProperty] = new DynamicResourceExtension("HeadphonesIcon") },
             _ when isBroken => new PathIcon
             {
                 Width = 18,
@@ -286,8 +294,31 @@ internal sealed class SoundTile : Button
             },
             _ => null,
         };
+        _status?.Child?.Margin = new(3, 2, 5, 0);
         ShowProgress();
         InvalidateVisual();
+    }
+
+    private static bool IsBroken(TileViewModel tile) => tile.State is TileState.Missing or TileState.Damaged or TileState.Unsupported;
+
+    // What a screen reader and the pointer are told beside the name.
+    private void ShowHelp()
+    {
+        if (_tile is not { } tile)
+        {
+            return;
+        }
+
+        var isBroken = IsBroken(tile);
+        var hotkey = tile.Hotkey.IsEmpty ? null : $"Hotkey: {HotkeyText.Format(tile.Hotkey)}";
+        AutomationProperties.SetHelpText(this, (isBroken, hotkey) switch
+        {
+            (true, null) => "Press to see what you can do.",
+            (true, _) => $"Press to see what you can do. {hotkey}",
+            _ => hotkey,
+        });
+        var tip = isBroken ? $"{tile.Sound.Name}: {tile.Status}" : tile.Sound.Name;
+        ToolTip.SetTip(this, hotkey is null ? tip : $"{tip}\n{hotkey}");
     }
 
     private void ShowStar()

@@ -2,7 +2,9 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
+using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Library;
+using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Tests;
 
@@ -86,6 +88,25 @@ public sealed class StatusStripTests
         using var strip = new StatusStripViewModel(app.Services);
         Dispatcher.UIThread.RunJobs();
 
+        Assert.False(strip.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void HotkeysThatAreOffAreToldOnlyWhenThereAreAny()
+    {
+        using var app = new TestApp();
+        using var strip = new StatusStripViewModel(app.Services);
+        app.Services.Hotkeys.IsPaused = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(strip.IsVisible);
+
+        app.Services.Hotkeys.Set(HotkeyAction.StopAll, HotkeySetting.For(Chord.Parse("F6")));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(("Hotkeys are off.", "Turn on", false), (strip.Text, strip.ActionText, strip.IsWarning));
+
+        strip.ActCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(app.Services.Hotkeys.IsPaused);
         Assert.False(strip.IsVisible);
     }
 

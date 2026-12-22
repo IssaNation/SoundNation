@@ -63,6 +63,13 @@
           <StackPanel Spacing="20">
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
+                <TextBlock Text="One sound at a time" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="Starting a sound stops the one that plays." />
+              </StackPanel>
+              <ToggleSwitch x:Name="OneAtATimeSwitch" IsChecked="{Binding OneAtATime}" AutomationProperties.Name="One sound at a time" />
+            </Grid>
+            <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+              <StackPanel>
                 <TextBlock Text="Make all sounds about equally loud" TextWrapping="Wrap" />
                 <TextBlock Classes="Secondary" Text="Turns loud sounds down and quiet ones up. The files stay as they are. You can change it for a single sound when you edit it." />
               </StackPanel>

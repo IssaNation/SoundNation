@@ -100,6 +100,8 @@
             <ui:FAPathIconSource Data="{StaticResource HeadphonesIcon}" Stretch="Uniform" />
           </views:NavigationItem.IconSource>
         </views:NavigationItem>
+        <views:NavigationItem Content="Hotkeys" IconSource="Keyboard" Tag="{x:Static vm:AppPage.Hotkeys}"
+                              AutomationProperties.Name="Hotkeys" AutomationProperties.AutomationId="HotkeysNavigationItem" />
       </ui:FANavigationView.MenuItems>
       <!-- The built-in settings item is off so all pages are ordinary items with the same selection logic. -->
       <ui:FANavigationView.FooterMenuItems>

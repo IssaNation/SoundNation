@@ -198,6 +198,12 @@ public sealed class HotkeyMatcher
     }
 
     /// <summary>
+    /// Gets or sets a value indicating whether keys that nothing is bound to are tracked too, for the time the
+    /// user chooses a hotkey. The chosen key is still held when it is bound, and its auto-repeat must not press it.
+    /// </summary>
+    public bool TracksUnbound { get; set; }
+
+    /// <summary>
     /// Releases every pressed action, for example when hotkeys are switched off. Keys and buttons
     /// still held stay tracked as held, so their auto-repeat does not press again and the modifiers
     /// still count; a key presses again once it has been let go and pressed. When an event handler
@@ -279,7 +285,7 @@ public sealed class HotkeyMatcher
         if (isDown)
         {
             // A held key repeating, or a key that nothing is bound to: nothing to do or store.
-            if (isHeld || !_map.IsTrigger(slot))
+            if (isHeld || (!_map.IsTrigger(slot) && !TracksUnbound))
             {
                 return;
             }

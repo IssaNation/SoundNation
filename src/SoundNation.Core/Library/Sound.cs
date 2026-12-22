@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SoundNation.Core.Hotkeys;
 
 namespace SoundNation.Core.Library;
 
@@ -49,6 +50,19 @@ public sealed record Sound
 
     /// <summary>Gets the picture shown for the sound, or <see langword="null"/>.</summary>
     public SoundImage? Image { get; init; }
+
+    /// <summary>
+    /// Gets how the sound plays, or <see langword="null"/> if that was never changed. Use
+    /// <see cref="EffectivePlay"/> to play it.
+    /// </summary>
+    public SoundPlaySettings? Play { get; init; }
+
+    /// <summary>Gets how the sound plays.</summary>
+    [JsonIgnore]
+    public SoundPlaySettings EffectivePlay => Play ?? SoundPlaySettings.Default;
+
+    /// <summary>Gets the sound's hotkey, or <see langword="null"/> if it has none.</summary>
+    public HotkeySetting? Hotkey { get; init; }
 
     /// <summary>Gets when the sound was added.</summary>
     public DateTimeOffset? AddedUtc { get; init; }

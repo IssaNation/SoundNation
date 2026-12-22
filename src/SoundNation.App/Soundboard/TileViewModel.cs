@@ -1,6 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
+using SoundNation.Audio.Library;
+using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Library;
 
 namespace SoundNation.App.Soundboard;
@@ -18,7 +20,7 @@ internal sealed partial class TileViewModel : ViewModelBase
     private MediaState _media;
     private bool _isLoading;
 
-    // The voice that started last, as of the frame with this number.
+    // The voice that counts, as of the frame with this number.
     private long _frame;
     private VoiceInfo _voice;
     private bool _isFollowed;
@@ -55,14 +57,19 @@ internal sealed partial class TileViewModel : ViewModelBase
     /// <summary>Gets a value indicating whether the sound is one of the user's favorites.</summary>
     public bool IsFavorite => Sound.IsFavorite == true;
 
+    /// <summary>Gets the sound's hotkey, which can be empty.</summary>
+    public Chord Hotkey => Sound.Hotkey?.Chord ?? default;
+
     /// <summary>Gets how much of the sound has played, from 0 to 1.</summary>
     public double Progress { get; private set; }
 
     /// <summary>Gets a value indicating whether the sound plays or is paused.</summary>
-    public bool IsActive => State is TileState.Playing or TileState.Paused;
+    public bool IsActive => State is TileState.Playing or TileState.Listening or TileState.Paused;
 
     /// <summary>Gets a value indicating whether the sound's file cannot be played.</summary>
     public bool IsBroken => _media is MediaState.Missing or MediaState.Damaged or MediaState.Unsupported;
+
+    private bool IsPreview => LibrarySoundPlayer.IsPreview(_voice.Tag);
 
     /// <summary>Gets the state in words, for a screen reader, or <see langword="null"/>.</summary>
     public string? Status
@@ -73,6 +80,7 @@ internal sealed partial class TileViewModel : ViewModelBase
             {
                 TileState.Loading => "Loading",
                 TileState.Playing => "Playing",
+                TileState.Listening => "Playing for you only",
                 TileState.Paused => "Paused",
                 TileState.Missing => "File missing",
                 TileState.Damaged => "File damaged",
@@ -112,14 +120,16 @@ internal sealed partial class TileViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Takes one of the sound's voices from a frame. When there are several, the one that started last counts.
+    /// Takes one of the sound's voices from a frame. When there are several, the one that started last counts, and
+    /// one that only the user tries out counts less than any other.
     /// </summary>
     /// <param name="voice">The voice.</param>
     /// <param name="frame">The number of the frame.</param>
     /// <returns>Whether the sound was not followed before. Then call <see cref="EndFrame"/> for it from now on.</returns>
     public bool Follow(in VoiceInfo voice, long frame)
     {
-        if (_frame != frame || voice.Voice.Value > _voice.Voice.Value)
+        var isPreview = LibrarySoundPlayer.IsPreview(voice.Tag);
+        if (_frame != frame || (IsPreview == isPreview ? voice.Voice.Value > _voice.Voice.Value : IsPreview))
         {
             _frame = frame;
             _voice = voice;
@@ -151,7 +161,7 @@ internal sealed partial class TileViewModel : ViewModelBase
 
     // A sound that plays from memory while its file is gone still plays.
     private void UpdateState() => State =
-        _isFollowed ? (_voice.State == VoicePlayState.Paused ? TileState.Paused : TileState.Playing)
+        _isFollowed ? (IsPreview ? TileState.Listening : _voice.State == VoicePlayState.Paused ? TileState.Paused : TileState.Playing)
         : _isLoading ? TileState.Loading
         : _media switch
         {

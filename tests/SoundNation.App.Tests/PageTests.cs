@@ -143,6 +143,7 @@ public sealed class PageTests
 
         Assert.True(app.Settings.Current.CloseToTray);
         Assert.True(app.Settings.Current.LowImpactMode);
+        Assert.True(app.Settings.Current.Sounds.OneAtATime);
         window.Close();
     }
 

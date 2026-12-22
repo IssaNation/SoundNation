@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using SoundNation.App.Shell;
 using SoundNation.App.ViewModels;
 using SoundNation.App.Views;
@@ -18,7 +19,7 @@ public sealed class AppTrayIconTests
 
         var headers = tray.Menu!.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator).Select(item => item.Header);
 
-        Assert.Equal(["Open SoundNation", "Mute microphone", "Stop all sounds", "Quit SoundNation"], headers);
+        Assert.Equal(["Open SoundNation", "Mute microphone", "Hotkeys", "Stop all sounds", "Quit SoundNation"], headers);
         Assert.Equal("SoundNation", tray.ToolTipText);
         Assert.NotNull(tray.Icon);
     }
@@ -84,6 +85,22 @@ public sealed class AppTrayIconTests
         Assert.False(mute.IsEnabled);
         app.Services.Audio.SetMicrophoneOn(true);
         Assert.True(mute.IsEnabled);
+    }
+
+    [AvaloniaFact]
+    public void HotkeysTurnsThemOffAndOnAndItsMarkFollows()
+    {
+        using var app = new TestApp();
+        var (tray, _) = CreateTray(app);
+        Assert.True(Item(tray, "Hotkeys").IsChecked);
+
+        Click(tray, "Hotkeys");
+        Assert.True(app.Services.Hotkeys.IsPaused);
+        Assert.False(Item(tray, "Hotkeys").IsChecked);
+
+        app.Services.Hotkeys.IsPaused = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Item(tray, "Hotkeys").IsChecked);
     }
 
     [AvaloniaFact]

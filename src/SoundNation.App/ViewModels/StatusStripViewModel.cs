@@ -28,6 +28,7 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
         services.Audio.Changed += OnChanged;
         services.Session.StateChanged += OnChanged;
         services.Settings.SaveEnded += OnSaveEnded;
+        services.Hotkeys.Changed += OnChanged;
         Update();
     }
 
@@ -53,6 +54,7 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
         _services.Audio.Changed -= OnChanged;
         _services.Session.StateChanged -= OnChanged;
         _services.Settings.SaveEnded -= OnSaveEnded;
+        _services.Hotkeys.Changed -= OnChanged;
         _refresh.Dispose();
     }
 
@@ -137,6 +139,11 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
         foreach (var (role, advice) in devices.Where(device => device.Advice.Severity == Severity.Information))
         {
             yield return new(advice.Text, Severity.Information, advice.ActionText, () => _services.Do(role, advice.Action));
+        }
+
+        if (_services.Hotkeys is { IsPaused: true, HasAny: true } hotkeys)
+        {
+            yield return new("Hotkeys are off.", Severity.Information, "Turn on", () => hotkeys.IsPaused = false);
         }
     }
 

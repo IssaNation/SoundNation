@@ -1,4 +1,4 @@
-# Hand checks for milestones M0 to M2
+# Hand checks for milestones M0 to M3
 
 The automated tests and the agents' own runs covered what a program can check by itself, on virtual devices and with simulated clicks. The checks below need a person, your real headset and microphone, and a real game. Each one says why it matters, what to run, what to do and what counts as a pass. If a check fails, copy the console text (or take a screenshot) and send it in.
 
@@ -165,7 +165,7 @@ It is the real app, so it saves its settings in `%APPDATA%\SoundNation`. At its 
 
 | Check | What to do | Pass |
 |---|---|---|
-| Tray icon | Click the arrow at the right of the taskbar that shows hidden icons. Left-click the SoundNation icon. Then right-click it and choose **Quit SoundNation**. | Left-click opens the window or brings it to the front. The right-click menu has **Open SoundNation**, **Mute microphone**, **Stop all sounds** and **Quit SoundNation**. While the microphone is off, **Mute microphone** is grey. Quit closes the app within five seconds. |
+| Tray icon | Click the arrow at the right of the taskbar that shows hidden icons. Left-click the SoundNation icon. Then right-click it and choose **Quit SoundNation**. | Left-click opens the window or brings it to the front. The right-click menu has **Open SoundNation**, **Mute microphone**, **Hotkeys**, **Stop all sounds** and **Quit SoundNation**. While the microphone is off, **Mute microphone** is grey. Quit closes the app within five seconds. |
 | Close to tray | Open **Settings** in the app and turn on **Keep running in the notification area when the window is closed**. Close the window with its X button. Then open it again from the tray and close it with Alt+F4. | Both times the window disappears and the tray icon stays. Left-click on the tray icon brings the window back. With the switch off, X closes the app. |
 | Signing out | With that switch on and the app running, sign out of Windows and sign back in. | Signing out is not held up by SoundNation, and the app is no longer running afterwards. |
 | Snap and drag | Hover the maximize button. Drag the window by its title bar. Double-click the title bar twice. | The snap layout panel appears on hover. Dragging moves the window. Double-click maximizes, and the second one restores it. |
@@ -192,6 +192,25 @@ Run the setup for real first: start the app and go through its four steps (or pr
 | Headset off | While a sound plays, turn off or unplug the headset, wait 10 seconds and turn it on again. | The player says what is wrong, and you hear the sounds again by themselves within a few seconds. |
 | Drop files | Drag a few sound files, then a folder, then a text file from File Explorer onto the board. | The sounds are added. The text file is named with a reason why it was not. |
 | Reorder | On a board of your own, drag a tile to another place, also past the edge of the visible part. Drag a tile onto another board's tab. | The other tiles make room, the board scrolls, and the order is still there after a restart. |
-| Editor | Right-click a sound, choose to edit it, and change its name, colour and volume. Pick an emoji with Win+period, then a picture, then paste a picture from the clipboard. Press **Save**. | The preview shows each change, and the tile shows them after **Save**. |
+| Editor | Right-click a sound, choose to edit it, and change its name and colour, and its volume on the **Playing** tab. Pick an emoji with Win+period, then a picture, then paste a picture from the clipboard. Press **Save**. | The preview shows each change, and the tile shows them after **Save**. |
 | Two screens | If you have screens with different scaling, drag the window from one to the other. | Text and tiles stay sharp and in proportion. |
 | Narrator | With Narrator on, move through the tiles, play one, and open the editor. | Each tile is read with its name and whether it plays. Every button in the editor has a name. |
+
+## 5. Hotkeys and play modes in the app
+
+**Why:** the tests press simulated keys and play into a simulated engine. Whether a hotkey feels right in a game, and whether choosing one takes every key, needs a real keyboard and mouse. Section 2 checks the listener alone; do it first.
+
+Give a few sounds hotkeys: right-click a tile and choose **Hotkey and playing...**.
+
+| Check | What to do | Pass |
+|---|---|---|
+| Choosing a hotkey | On the **Hotkeys** page, press **Set** and then, one after the other in new tries: F6, Space, Enter, Tab, Alt+F4, F10, a mouse side button and the wheel button. Then press the Windows key by itself. | Each one is shown as the hotkey, and does nothing else: no other button is pressed, the window stays open, and the page does not scroll. The Windows key by itself is never taken: it opens the Start menu, and the box goes back to what it showed. |
+| Not choosing one | Press **Set**, then Escape. Press **Set**, then click somewhere else. Press **Set**, then Alt+Tab to another program or minimize the window. | Each time the box goes back to what it showed, and your hotkeys work again. |
+| In a game | In a game, press the hotkeys of a few sounds, and the ones for muting and for stopping all sounds. | The sounds play, the game goes on getting its keys, and the tones tell you whether you are muted. |
+| Kept from the game | Give a sound a function key and turn on **Keep it from other programs**. Press it in the game, also in one that runs as administrator. | The sound plays, and the game does not react to the key. |
+| Play modes | Try each choice of **When pressed again** with a sound of at least ten seconds, with its hotkey and with a click. For **Play while held**, hold the key in the game and let go. | Each does what the line below the choice says. A held sound stops when you let go, also if you Alt+Tab before that. |
+| Who hears it | In a call, play a sound for **Only me**, one for **Only others**, and one with **Mute my microphone while others hear it** while you speak. | Your friend hears only the second and third, and not your voice during the third. Your voice is back as soon as it ends. |
+| Listen | In a call, press **Listen** in the editor, change the volume and press it again. Close the editor while it plays. | Only you hear it, each time as loud as chosen, and it stops with the editor. |
+| Off and on | Turn **Hotkeys** off in the tray menu, press a few, and turn them on again from the line at the top of the window. | While they are off, only the hotkey that turns them on again works, if you gave it one. All do afterwards. |
+| Another keyboard layout | If you use one, switch Windows to another layout and press the hotkeys again. | The same physical keys still work. |
+| Narrator | With Narrator on, choose a hotkey, and clear it. | Narrator says what to do, then the new hotkey and any warning. A tile's hotkey is read with the tile. |

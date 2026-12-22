@@ -44,8 +44,14 @@ internal sealed partial class SoundEditorView : UserControl
     /// <summary>
     /// Puts the keyboard where the user starts.
     /// </summary>
-    public void FocusName()
+    public void FocusFirst()
     {
+        if (_viewModel.PageIndex == SoundEditorViewModel.PlayingPage)
+        {
+            HotkeyBox.FocusButton();
+            return;
+        }
+
         NameBox.Focus();
         NameBox.SelectAll();
     }
@@ -61,6 +67,7 @@ internal sealed partial class SoundEditorView : UserControl
         }
         else if (_viewModel.EmojiProblem is not null)
         {
+            ShowLook();
             EmojiBox.Focus();
             EmojiProblemText.BringIntoView();
         }
@@ -72,12 +79,15 @@ internal sealed partial class SoundEditorView : UserControl
         base.OnKeyDown(e);
 
         // A text field that has the focus has taken it already.
-        if (!e.Handled && e is { Key: Key.V, KeyModifiers: KeyModifiers.Control })
+        if (!e.Handled && _viewModel.PageIndex != SoundEditorViewModel.PlayingPage && e is { Key: Key.V, KeyModifiers: KeyModifiers.Control })
         {
             e.Handled = true;
             _ = PasteAsync();
         }
     }
+
+    // The tab with the picture and what is wrong with it.
+    private void ShowLook() => _viewModel.PageIndex = 0;
 
     private void AddColors()
     {
@@ -176,6 +186,7 @@ internal sealed partial class SoundEditorView : UserControl
     private void OnDrop(object? sender, DragEventArgs e)
     {
         e.Handled = true;
+        ShowLook();
         Func<Task<Stream>>? open;
         try
         {

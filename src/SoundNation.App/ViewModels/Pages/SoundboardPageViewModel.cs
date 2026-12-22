@@ -78,6 +78,9 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     /// <summary>Gets the tiles that show.</summary>
     public TileList Tiles { get; } = [];
 
+    /// <summary>Gets what plays and stops sounds.</summary>
+    public Playback Playback => _services.Playback;
+
     /// <summary>
     /// Gets or sets how the user picks files. The page sets it, because only a window can ask.
     /// </summary>
@@ -322,10 +325,12 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     /// <summary>
     /// Opens the dialog that changes a sound.
     /// </summary>
-    public Task EditAsync(TileViewModel tile)
+    /// <param name="tile">The sound.</param>
+    /// <param name="onPlaying">Whether to open it at the hotkey and how the sound plays.</param>
+    public Task EditAsync(TileViewModel tile, bool onPlaying = false)
     {
         ArgumentNullException.ThrowIfNull(tile);
-        return SoundEditor.ShowAsync(_services, tile.Id);
+        return SoundEditor.ShowAsync(_services, tile.Id, onPlaying);
     }
 
     /// <summary>
@@ -672,10 +677,34 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     [RelayCommand]
     private void ToggleTileFavorite(TileViewModel tile) => ToggleFavorite(tile);
 
+    /// <summary>
+    /// Plays a sound for whoever hears it, also while the user listens to it alone.
+    /// </summary>
+    public void Play(TileViewModel tile)
+    {
+        ArgumentNullException.ThrowIfNull(tile);
+
+        if (tile.State == TileState.Listening)
+        {
+            Playback.Press(tile.Id);
+        }
+        else
+        {
+            ClickCommand.Execute(tile);
+        }
+    }
+
     // Plays it, or stops it if it plays. A sound whose file is gone may still play from memory; then a click stops it.
     [RelayCommand]
     private async Task ClickAsync(TileViewModel tile)
     {
+        // What only the user hears must never go to others because the user wants to end it.
+        if (tile.State == TileState.Listening)
+        {
+            Playback.StopPreview(tile.Id);
+            return;
+        }
+
         if (tile.State == TileState.Missing && _services.Session.Library is { } library)
         {
             // It may be back, for example on a drive that was plugged in again.
@@ -689,7 +718,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         }
         else
         {
-            _services.Playback.Toggle(tile.Id);
+            _services.Playback.Press(tile.Id);
         }
     }
 

@@ -11,7 +11,7 @@ internal static class ChordRiskRules
     private static readonly KeyId CapsLock = new(0x3A, isExtended: false);
     private static readonly KeyId NumLock = new(0x45, isExtended: true);
     private static readonly KeyId ScrollLock = new(0x46, isExtended: false);
-    private static readonly KeyId Escape = new(0x01, isExtended: false);
+    internal static readonly KeyId Escape = new(0x01, isExtended: false);
     private static readonly KeyId Tab = new(0x0F, isExtended: false);
     private static readonly KeyId Space = new(0x39, isExtended: false);
     private static readonly KeyId F4 = new(0x3E, isExtended: false);

@@ -55,6 +55,13 @@ public sealed record AppSettings
         init => field = value ?? new();
     } = new();
 
+    /// <summary>Gets the hotkeys of the program itself.</summary>
+    public HotkeySettings Hotkeys
+    {
+        get;
+        init => field = value ?? new();
+    } = new();
+
     /// <summary>
     /// Gets the audio devices and levels. A missing section reads as nothing set.
     /// </summary>

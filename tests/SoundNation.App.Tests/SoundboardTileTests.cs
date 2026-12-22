@@ -5,8 +5,10 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
+using SoundNation.App.Editor;
 using SoundNation.App.Soundboard;
 using SoundNation.Audio;
+using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Library;
 
 namespace SoundNation.App.Tests;
@@ -69,12 +71,12 @@ public sealed class SoundboardTileTests
         cache.MemoryBudgetBytes = 1;
         cache.MemoryBudgetBytes = budget;
 
-        app.Services.Playback.Toggle(driver.Id("Airhorn"));
+        app.Services.Playback.Press(driver.Id("Airhorn"));
         Assert.Equal("Loading", SoundboardDriver.StatusOf(driver.Tile("Airhorn")));
         SoundboardDriver.Settle();
         Assert.Single(driver.Tile("Airhorn").GetVisualDescendants().OfType<FAProgressRing>());
 
-        app.Services.Playback.Toggle(driver.Id("Airhorn"));
+        app.Services.Playback.Press(driver.Id("Airhorn"));
         Assert.Null(SoundboardDriver.StatusOf(driver.Tile("Airhorn")));
         await cache.PreloadAsync([driver.Id("Airhorn")]);
     }
@@ -381,6 +383,126 @@ public sealed class SoundboardTileTests
         OpenMenu(driver, "Crickets", withKeyboard);
         driver.Choose("Delete sound...");
         Assert.Equal("Delete Crickets?", app.Dialogs.Shown[^1]);
+    }
+
+    [AvaloniaFact]
+    public async Task TheMenuStopsASoundThatAPressWouldOnlyPause()
+    {
+        using var app = new TestApp();
+        using var driver = await SoundboardDriver.OpenAsync(app, "Airhorn");
+        app.Services.Session.TryEdit(library => library.SetSoundPlay(driver.Id("Airhorn"), new() { Mode = PlayMode.Pause }));
+        SoundboardDriver.Settle();
+        driver.Click(driver.Tile("Airhorn"));
+        driver.Click(driver.Tile("Airhorn"));
+        Assert.Equal(VoicePlayState.Paused, VoiceOf(app).State);
+
+        OpenMenu(driver, "Airhorn", withKeyboard: true);
+        driver.Choose("Stop");
+
+        Assert.Equal(0, app.Engine.ActiveVoiceCount);
+    }
+
+    [AvaloniaFact]
+    public async Task TheMenuLetsTheUserListenAlone()
+    {
+        using var app = new TestApp();
+        using var driver = await SoundboardDriver.OpenAsync(app, "Airhorn");
+        OpenMenu(driver, "Airhorn", withKeyboard: true);
+        driver.Choose("Listen (only you hear it)");
+        Assert.Equal(AudioOutputs.Me, VoiceOf(app).PlayingOn);
+        driver.Poll();
+
+        // It can still be played for everybody.
+        OpenMenu(driver, "Airhorn", withKeyboard: true);
+        Assert.True(driver.MenuItemNamed("Play").IsEnabled);
+        driver.Choose("Stop listening");
+        Assert.Equal(0, app.Engine.ActiveVoiceCount);
+
+        driver.LoseFiles();
+        OpenMenu(driver, "Airhorn", withKeyboard: true);
+        Assert.False(driver.MenuItemNamed("Listen (only you hear it)").IsEnabled);
+        driver.Press(Key.Escape);
+    }
+
+    [AvaloniaFact]
+    public async Task AClickOnASoundThatOnlyTheUserHearsEndsThatAndNeverSendsItToOthers()
+    {
+        using var app = new TestApp();
+        using var driver = await SoundboardDriver.OpenAsync(app, "Airhorn");
+        var id = driver.Id("Airhorn");
+        app.Services.Playback.Preview(id);
+        driver.Poll();
+        Assert.Equal(TileState.Listening, driver.Model("Airhorn").State);
+        Assert.Equal("Playing for you only", SoundboardDriver.StatusOf(driver.Tile("Airhorn")));
+        Assert.Equal("Only for you", driver.Page.PlayerBar.StateText);
+        using (var picture = TestApp.Capture(driver.Window))
+        {
+            PlayerBarTests.Themes.Keep(picture, "soundboard-listening");
+        }
+
+        driver.Click(driver.Tile("Airhorn"));
+        Assert.Equal(0, app.Engine.ActiveVoiceCount);
+
+        // Also when it ended by itself and the tile does not know yet.
+        app.Services.Playback.Preview(id);
+        driver.Poll();
+        app.Services.Playback.StopPreview(id);
+        driver.Page.ClickCommand.Execute(driver.Model("Airhorn"));
+        Assert.Equal(0, app.Engine.ActiveVoiceCount);
+
+        // The menu says what it does.
+        app.Services.Playback.Preview(id);
+        driver.Poll();
+        OpenMenu(driver, "Airhorn", withKeyboard: true);
+        driver.Choose("Play");
+        Assert.Equal(AudioOutputs.Both, VoiceOf(app).PlayingOn);
+    }
+
+    [AvaloniaFact]
+    public async Task StopListeningStartsNothingWhenItEndedWhileTheMenuWasOpen()
+    {
+        using var app = new TestApp();
+        using var driver = await SoundboardDriver.OpenAsync(app, "Airhorn");
+        app.Services.Playback.Preview(driver.Id("Airhorn"));
+        driver.Poll();
+        OpenMenu(driver, "Airhorn", withKeyboard: true);
+        app.Services.Playback.StopAll();
+
+        driver.Choose("Stop listening");
+
+        Assert.Equal(0, app.Engine.ActiveVoiceCount);
+    }
+
+    [AvaloniaFact]
+    public async Task ATileShowsAndTellsItsHotkeyAndTheMenuOpensTheEditorThere()
+    {
+        using var app = new TestApp();
+        using var driver = await SoundboardDriver.OpenAsync(app, "Airhorn", "Crickets");
+        var tile = driver.Tile("Airhorn");
+        Assert.False(Badge().IsEffectivelyVisible);
+        Assert.Null(AutomationProperties.GetHelpText(tile));
+
+        app.Services.Hotkeys.Set(driver.Id("Airhorn"), HotkeySetting.For(Chord.Parse("Ctrl+F6")));
+        SoundboardDriver.Settle();
+        Assert.True(Badge().IsEffectivelyVisible);
+        Assert.Equal("Ctrl+F6", Badge().Text);
+        Assert.Equal("Hotkey: Ctrl + F6", AutomationProperties.GetHelpText(tile));
+        Assert.Equal("Airhorn", AutomationProperties.GetName(tile));
+
+        driver.LoseFiles();
+        Assert.Equal("Press to see what you can do. Hotkey: Ctrl + F6", AutomationProperties.GetHelpText(tile));
+
+        var page = -1;
+        app.Dialogs.OnShow = dialog =>
+        {
+            page = ((SoundEditorViewModel)((SoundEditorView)dialog.Content!).DataContext!).PageIndex;
+            return FAContentDialogResult.None;
+        };
+        OpenMenu(driver, "Airhorn", withKeyboard: true);
+        driver.Choose("Hotkey and playing...");
+        Assert.Equal(SoundEditorViewModel.PlayingPage, page);
+
+        TextBlock Badge() => tile.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PART_Hotkey");
     }
 
     [AvaloniaFact]

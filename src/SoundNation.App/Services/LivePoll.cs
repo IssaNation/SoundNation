@@ -45,6 +45,9 @@ internal sealed class LivePoll : IDisposable
     /// <summary>The time between frames while only the meters can move.</summary>
     internal static readonly TimeSpan MeterInterval = TimeSpan.FromSeconds(1.0 / 15);
 
+    /// <summary>The most voices the engine ever has: 32 sounds and 16 that fade out.</summary>
+    internal const int MaxVoices = 48;
+
     // How many frames a meter gets to fall to nothing after its device closed.
     private const int LastFrames = 30;
 
@@ -53,8 +56,7 @@ internal sealed class LivePoll : IDisposable
     private readonly UiRefresh _wake;
     private readonly List<Registration> _registrations = [];
 
-    // The engine never has more: 32 sounds and 16 that fade out.
-    private readonly VoiceInfo[] _voices = new VoiceInfo[48];
+    private readonly VoiceInfo[] _voices = new VoiceInfo[MaxVoices];
     private int _idleFrames;
     private bool _ticking;
     private bool _disposed;

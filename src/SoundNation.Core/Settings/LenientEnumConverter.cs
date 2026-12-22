@@ -18,14 +18,23 @@ namespace SoundNation.Core.Settings;
 /// so this works with the source-generated serializer and in Native AOT.</para>
 /// </remarks>
 /// <typeparam name="TEnum">The enum stored by name.</typeparam>
-internal sealed class LenientEnumConverter<TEnum> : JsonConverter<TEnum>
+internal class LenientEnumConverter<TEnum> : JsonConverter<TEnum>
     where TEnum : struct, Enum
 {
+    private readonly TEnum _unknown;
+
     private static readonly TEnum[] Values = Enum.GetValues<TEnum>();
     private static readonly string[] Names = Enum.GetNames<TEnum>();
 
+    public LenientEnumConverter()
+        : this(default)
+    {
+    }
+
+    protected LenientEnumConverter(TEnum unknown) => _unknown = unknown;
+
     public override TEnum Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-        TryReadName(ref reader, out var value) ? value : default;
+        TryReadName(ref reader, out var value) ? value : _unknown;
 
     public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options) =>
         writer.WriteStringValue(NameOf(value));
