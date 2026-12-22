@@ -127,11 +127,9 @@ public class LibraryRepairTests
 
     [Theory]
     [InlineData(@"..\..\x", ".mp3")]
-    [InlineData("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", ".mp3")]
     [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", ".mp3")]
     [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", ".mp3")]
     [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", ".exe")]
-    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", ".MP3")]
     [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", @".mp3\..\x")]
     [InlineData(null, null)]
     public void MediaThatNamesNoLibraryFileIsDropped(string? hash, string? extension)
@@ -143,6 +141,20 @@ public class LibraryRepairTests
 
         Assert.Equal(1, repairs);
         Assert.Null(document.Sounds[0].Media);
+    }
+
+    [Fact]
+    public void TheCaseOfAMediaFilesNameIsCorrected()
+    {
+        var sound = Valid();
+
+        var (document, repairs) = LibraryRepair.Apply(new()
+        {
+            Sounds = [sound with { Media = sound.Media! with { Sha256 = Hash.ToUpperInvariant(), Extension = ".Mp3" } }],
+        });
+
+        Assert.Equal(1, repairs);
+        Assert.Equal(sound, document.Sounds[0]);
     }
 
     private static Sound Valid() => new()

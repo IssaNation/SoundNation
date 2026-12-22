@@ -14,8 +14,14 @@ internal static class IdJson
             return Guid.TryParse(reader.GetString(), out var value) ? value : Guid.Empty;
         }
 
-        // Moves past an object or an array; does nothing for a single token.
-        reader.Skip();
+        // Moves past an object or an array; does nothing for a single token. Skip would throw whenever the
+        // file is read in several blocks. The serializer has the whole value in memory before it calls a
+        // converter, so TrySkip does not fail.
+        if (!reader.TrySkip())
+        {
+            throw new JsonException();
+        }
+
         return Guid.Empty;
     }
 }

@@ -14,6 +14,11 @@ internal sealed class MediaFoundationDecoder : ISoundDecoder
     // A file that delivers less than this share of the length it states was cut short.
     private const double CompleteShare = 0.95;
 
+    // Left, right, center, back center: the standard layout of four channels in AAC and ALAC. NAudio does
+    // not show the channel mask Windows gives, so a rare AAC file with a layout of its own is taken for this
+    // too. In FLAC, four channels are two in front and two behind.
+    private const uint FourChannelMpegMask = 0x107;
+
     private readonly DetectedFormat _format;
     private readonly StreamMediaFoundationReader _reader;
     private readonly byte[] _buffer = new byte[64 * 1024];
@@ -51,7 +56,7 @@ internal sealed class MediaFoundationDecoder : ISoundDecoder
             }
 
             SampleRate = output.SampleRate;
-            Speakers = SpeakerLayout.Wave(output.Channels);
+            Speakers = SpeakerLayout.Wave(output.Channels, output.Channels == 4 && format.Name is "M4A" or "AAC" ? FourChannelMpegMask : 0);
 
             // MP3 and plain AAC files do not state their length; Windows guesses it from the bit rate.
             if (format.Name is "FLAC" or "M4A" && length > TimeSpan.Zero)

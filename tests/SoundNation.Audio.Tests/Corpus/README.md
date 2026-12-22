@@ -8,7 +8,8 @@ We made every file ourselves from synthetic sine tones: 0.25 s of silence, then
 - mono: 1000 Hz at -6 dBFS;
 - stereo: 1000 Hz on the left and 1500 Hz on the right, each at -6 dBFS;
 - 5.1: 500 Hz front left, 700 Hz front right, 900 Hz center, 60 Hz LFE, 1100 Hz back left and
-  1300 Hz back right, each at -14 dBFS.
+  1300 Hz back right, each at -14 dBFS;
+- 4.0: 500 Hz front left, 700 Hz front right, 900 Hz center and 1100 Hz back center, each at -14 dBFS.
 
 They last 1 s unless the table says otherwise. The tests make WAV files and damaged files themselves
 while they run.
@@ -26,6 +27,7 @@ rights to the sound files in this folder: they are released under
 | `Supported/aac-22k-mono.m4a` | AAC; Windows corrects the format after the first block | 5677 | `908413c6b434cb658676897b34d62e4eeb2405575103917680d7435ad90f51a0` |
 | `Supported/aac-44k.aac` | AAC without a container (ADTS) | 8133 | `c682f6e1defffd10c4666568e59c7e461ee75633e0426347f6c3abaafe1a72d0` |
 | `Supported/aac-44k.m4a` | AAC | 8768 | `f9fc97854250b52d25060513a04c562dc4ec1c110e7622e9eb4127313cd9fd28` |
+| `Supported/aac-48k-40.m4a` | AAC, 4.0 | 16478 | `d2210ee63ccfe18565d9fbeaa643cb6383dcbd3f97eda7f33f2fd360dc7f75fb` |
 | `Supported/aac-48k-51.m4a` | AAC, 5.1 | 22503 | `7e52b8bf1f35759edcbfe239f640cf15719f3a00859ae1c80a39716d49317b12` |
 | `Supported/alac-22k-mono.m4a` | ALAC, 0.5 s | 16875 | `bf068734a065471517e7e7397c1bb8da360b3398572ab85e2122c257165cf97c` |
 | `Supported/flac-16bit-22k-mono.flac` | 0.5 s | 16991 | `e5fbefd072edb39e051571708e471f9c1c0814d547cd64bbdefc2abcaca7353b` |

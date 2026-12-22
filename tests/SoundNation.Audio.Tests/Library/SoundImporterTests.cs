@@ -80,6 +80,28 @@ public sealed class SoundImporterTests : LibraryTestBase
         Assert.Equal(2, Library.Snapshot.Boards[0].Items.Length);
     }
 
+    [Theory]
+    [InlineData(null)] // missing
+    [InlineData("horn 9999")] // damaged
+    public async Task ContentUnderAnotherExtensionRestoresTheSound(string? damaged)
+    {
+        var horn = await AddAsync("horn");
+        await Cache.LoadNowAsync(horn.Id, Cancellation);
+        File.Delete(MediaPath(horn));
+        if (damaged is not null)
+        {
+            await File.WriteAllTextAsync(MediaPath(horn), damaged, Cancellation);
+            Library.SetMediaState(horn.Media!, MediaState.Damaged);
+        }
+
+        var report = await Importer().ImportAsync([Source("horn", extension: ".mp4")], cancellationToken: Cancellation);
+
+        Assert.Equal(SoundImportOutcome.AlreadyInLibrary, Assert.Single(report.Results).Outcome);
+        Assert.Equal(MediaState.Available, Library.GetMediaState(horn.Id));
+        Assert.Equal("horn 1000", await File.ReadAllTextAsync(MediaPath(horn), Cancellation));
+        Assert.Single(Directory.GetFiles(MediaFolder));
+    }
+
     [Fact]
     public async Task FoldersAreSearchedWithinLimitsAndLinksAreNotFollowed()
     {

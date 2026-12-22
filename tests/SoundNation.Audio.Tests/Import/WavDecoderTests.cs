@@ -154,6 +154,24 @@ public sealed class WavDecoderTests
     public void AnEmptyDataChunkIsNoAudio() =>
         AssertFails(SoundDecodeFailure.NoAudio, WavFile.Create(tag: 1, channels: 2, bits: 16, []));
 
+    [Fact]
+    public void AnEmptyDataChunkBeforeAnotherChunkIsNoAudio()
+    {
+        var file = WavFile.Create(tag: 1, channels: 2, bits: 16, []);
+
+        AssertFails(SoundDecodeFailure.NoAudio, [.. file, .. "LIST"u8, 200, 0, 0, 0, .. new byte[200]]);
+        AssertFails(SoundDecodeFailure.NoAudio, [.. file, .. "id3 "u8, 0, 0, 0, 0]);
+    }
+
+    [Fact]
+    public void SoundThatIsNoChunkIsReadWithoutALength()
+    {
+        // ASCII, but what follows is no length that fits in the file.
+        byte[] data = [.. "LIST"u8, 0, 0, 0, 64, .. new byte[40]];
+
+        Assert.Equal(12, Decode(WavFile.Create(tag: 1, channels: 2, bits: 16, data, dataLength: 0)).Clip.FrameCount);
+    }
+
     private static DecodedSound Decode(byte[] file) => new SoundFileDecoder().Decode(new MemoryStream(file), "sound.wav");
 
     private static void AssertFails(SoundDecodeFailure failure, byte[] file) =>
