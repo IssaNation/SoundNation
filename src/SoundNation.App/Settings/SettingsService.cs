@@ -17,6 +17,7 @@ internal sealed class SettingsService
 {
     private readonly ISettingsStore _store;
     private volatile AppSettings _current;
+    private volatile AppSettings? _lastSaved;
     private volatile bool _isSaveFailing;
     private Task _lastSave = Task.CompletedTask;
 
@@ -61,6 +62,12 @@ internal sealed class SettingsService
     /// Gets the current settings. They can be read on any thread.
     /// </summary>
     public AppSettings Current => _current;
+
+    /// <summary>
+    /// Gets what the last save that worked wrote, or <see langword="null"/> before the first one. It can be older than
+    /// <see cref="Current"/>, while more saves wait. It can be read on any thread.
+    /// </summary>
+    public AppSettings? LastSaved => _lastSaved;
 
     /// <summary>
     /// Gets a value indicating whether the last save failed, so that the file is older than <see cref="Current"/>.
@@ -145,7 +152,7 @@ internal sealed class SettingsService
         var changes = unsaved is null ? change : stored => change(unsaved(stored));
         try
         {
-            await _store.UpdateAsync(changes).ConfigureAwait(false);
+            _lastSaved = await _store.UpdateAsync(changes).ConfigureAwait(false);
             _unsaved = null;
             _isSaveFailing = false;
             SaveEnded?.Invoke(this, null);

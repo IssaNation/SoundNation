@@ -272,6 +272,48 @@ public sealed class MicrophoneRuleTests
         store.HoldSaves.SetResult();
     }
 
+    [AvaloniaFact]
+    public void AMicrophoneTakenOutOfUseThatCouldNotBeSavedStaysClosedAtTheNextStart()
+    {
+        var store = new InMemorySettingsStore(TestApp.SetUp) { FailWith = new IOException("The disk is full.") };
+        using var app = new TestApp(store: store);
+        app.Services.Audio.Start();
+        app.Services.Audio.SelectDevice(EndpointRole.Microphone, null);
+        app.Quit();
+
+        using var next = new TestApp(store: new(store.Stored), directory: app.Directory);
+        next.Services.Audio.Start();
+
+        Assert.False(next.Engine.WasMicrophoneOpened);
+        Assert.NotNull(next.Services.StartNote);
+    }
+
+    [AvaloniaFact]
+    public async Task AnEarlierSaveThatEndsAfterQuittingDoesNotUndoALaterOff()
+    {
+        var hold = new TaskCompletionSource();
+        var store = new InMemorySettingsStore(TestApp.SetUp) { HoldSaves = hold };
+        using var app = new TestApp(store: store);
+        app.Services.Audio.Start();
+        app.Settings.Save(settings => settings with { CloseToTray = true });
+        app.Services.Audio.SetMicrophoneOn(false);
+        app.Quit(TimeSpan.FromMilliseconds(200));
+
+        // The first save works after all, and the process ends before the second one does.
+        store.HoldSaves = new();
+        var ended = new TaskCompletionSource();
+        app.Settings.SaveEnded += (_, _) => ended.TrySetResult();
+        hold.SetResult();
+        await ended.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Equal(VoiceSourceChoice.Microphone, store.Stored.Audio.EffectiveVoiceSource);
+
+        using var next = new TestApp(store: new(store.Stored), directory: app.Directory);
+        next.Services.Audio.Start();
+
+        Assert.False(next.Engine.WasMicrophoneOpened);
+        store.HoldSaves.SetResult();
+    }
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]

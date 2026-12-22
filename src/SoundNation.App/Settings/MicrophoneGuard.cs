@@ -106,6 +106,7 @@ internal sealed class MicrophoneGuard
 
     private static Silence SilenceIn(AudioSettings audio) =>
         audio.EffectiveVoiceSource == VoiceSourceChoice.None ? Silence.Off
+        : audio is { EffectiveVoiceSource: VoiceSourceChoice.Microphone, Microphone: null } ? Silence.Off
         : audio.MicrophoneMix.Muted ? Silence.Muted
         : Silence.None;
 
@@ -124,9 +125,15 @@ internal sealed class MicrophoneGuard
             return;
         }
 
-        // A save holds every change whose save failed before.
         lock (_gate)
         {
+            // A save holds every change whose save failed before, but not one made since it began. While the file is
+            // less silent than the user wants, a marker from quitting stays.
+            if (_settings.LastSaved is not { } saved || SilenceIn(saved.Audio) < SilenceIn(_settings.Current.Audio))
+            {
+                return;
+            }
+
             foreach (var path in _markers)
             {
                 try
