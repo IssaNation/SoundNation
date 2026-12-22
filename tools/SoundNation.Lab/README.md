@@ -102,7 +102,7 @@ check fails for any reason, it stops too. In a test here a recorder that started
 ```
 SoundNation.Lab audio-check --me <device> --others <device> [--mic <device|none>] [--mic-feed <device>]
     [--mic-feed-dbfs N] [--others-capture <recording device>] [--guard <recording device>]...
-    [--unguarded] [--buffer-ms N] [--mic-queue-ms N] [--seconds N]
+    [--unguarded] [--buffer-ms N] [--mic-queue-ms N] [--seconds N] [--library <folder>]
 ```
 
 A self-test of about ten seconds. It plays 1000 Hz to me and 750 Hz to others (and passes the fed
@@ -137,6 +137,13 @@ VB-Cable drops a little now and then: in 16 checks here, 3 had a gap at the far 
 the loopback only. A gap at the far end fails the check either way, on its own line. Loopback records every program's
 sound on the device, so run `audio-check` on devices nothing else plays to.
 
+With `--library`, it ends with files. It imports a 1 kHz tone per format into the library in that folder
+(created if needed, never your own): AAC, ALAC, FLAC, MP3, Opus and Vorbis files of the decoder tests, which are built into
+the Lab, and a WAV file it writes. It sets their volume so that they play at -30 dBFS, and plays each one through the library,
+the cache and the engine to both outputs. Each must arrive within 1 dB of the level its gain gives, without a gap or
+click, and at its full length (to 2 ms, the fade the engine puts on the end of a clip). As above, a fault that is only at the far end is
+the cable's and has its own line. It needs two different devices as me and others.
+
 Exit codes: 0 all checks passed, 1 a check failed, 2 bad command line, 3 the guard refused or stopped.
 
 ### audio-soak
@@ -146,6 +153,7 @@ SoundNation.Lab audio-soak --minutes N --me <device> --others <device> --mic <de
     [--mic-feed <device>] [--mic-feed-dbfs N] [--pass-mic] [--others-capture <recording device>]
     [--guard <recording device>]... [--unguarded] [--buffer-ms N] [--mic-queue-ms N]
     [--verify] [--expect-reconnect] [--expect-mixed-rates] [--stress-cpu] [--stress-gc] [--interval-seconds N]
+    [--library <folder>]
 ```
 
 Runs the engine for N minutes with a quiet repeating test clip on both outputs and prints a line
@@ -173,6 +181,17 @@ it through live instead; it cannot be combined with `--verify`, whose checks nee
   too. With `--mic-feed` it would hold three tones, more than the check can follow, so me is then
   recorded by loopback of the me device, as in `audio-check`, which hears every program on it.
 
+The summary also has the private bytes, threads and handles of the Lab at the start and at the end.
+
+With `--library`, the soak also plays the sounds of that library, made with `library import`. They come in random
+order from a fixed seed, up to 12 at once, on one or both outputs; some repeat, some are stopped, some are paused
+and resumed, and none plays for longer than 15 s. After 5 minutes, and then every 10, the cache is emptied and loaded again,
+because loading allocates large pieces of memory; use a library with some sounds of several minutes to make them large.
+
+The library's sounds are played very quietly, together at or below -72 dBFS, under the test tones. The outputs get no louder, and
+`--verify` can go on checking the tones: a gap in the mix is a gap in the tones as well. You will not hear the sounds. The soak
+fails if a sound could not be played, or if a voice had not ended a few seconds after everything was stopped.
+
 A device that goes away during the soak is an outage: it is listed after the summary, with how long it
 was away and how soon it ran again. It is not a glitch, but it fails the soak. With
 `--expect-reconnect` it does not, if the device runs again within 10 s of coming back; the me side is
@@ -185,7 +204,7 @@ meant to test other sample rates cannot pass without one.
 `--stress-cpu` runs busy threads on half the logical processors and `--stress-gc` allocates 256 MB/s
 and forces a full blocking collection every 2 s, both at below-normal priority; with either, a soak
 is limited to 5 minutes. Ctrl+C ends a soak early with its summary. The exit code is 0 when nothing
-glitched and no outage counted as failed, and 1 otherwise.
+glitched, no outage counted as failed and the library's sounds passed, and 1 otherwise.
 
 `--buffer-ms` (10 to 500, default 40) and `--mic-queue-ms` (25 to 200, default 50) set the
 engine's sizes in both commands. The microphone queue must be longer than the output's device

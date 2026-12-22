@@ -11,7 +11,7 @@ Built: the projects and the references between them.
 | Project | Purpose | May depend on |
 |---|---|---|
 | `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), and the update policy (`Updates`). Planned: the sound-pack format. | No other SoundNation project |
-| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library and keeping them in memory (`Library`). | Core |
+| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`). | Core |
 | `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`) and a check for Windows shutting down. Planned: start with Windows and the per-app volume (session) mixer. | Core |
 | `src/SoundNation.App` | The Avalonia user interface: views and view models, the tray icon, settings, and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
 | `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks, sound files and libraries, and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
@@ -35,7 +35,7 @@ The rules:
 
 ## Audio signal flow
 
-Mostly built. The engine in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction, device reconnect, the voice bus with a swappable source and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Importing sounds, measuring their loudness and keeping them decoded in memory are built too. Planned: showing the glitch count in Settings. The app does not run the engine yet; the Lab does.
+Mostly built. The engine in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction, device reconnect, the voice bus with a swappable source and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Importing sounds, measuring their loudness, keeping them decoded in memory and playing them by their ID are built too. Planned: showing the glitch count in Settings. The app does not run the engine yet; the Lab does.
 
 ```text
 Hotkey thread (Raw Input) ─┐
@@ -52,6 +52,7 @@ UI (Avalonia) ─────────────┼─ commands ─► audi
 - The engine mixes at 48 kHz, 32-bit float, stereo. Windows converts to each device's own format.
 - Sounds are decoded once, converted to 48 kHz stereo, measured for loudness, and kept in memory. WAV, Ogg Vorbis and Opus files are read by managed code, MP3, AAC (M4A) and FLAC by Windows (Media Foundation). Built in `SoundFileDecoder`.
 - `SoundImporter` copies files into the library and `SoundCache` keeps the decoded sounds in memory, up to a budget (1 GB by default). Decoding runs on up to two background threads with below-normal priority; a sound the user plays goes first. Nothing decoded is stored on disk, so sounds are decoded again after each start. A file that hangs its decoder is given up after two minutes, so it cannot stop the other sounds from loading for good, nor the app from closing.
+- `LibrarySoundPlayer` connects the two: it takes a sound's ID, gets the decoded sound from the cache, works out its gain and plays it on the engine. A sound that still has to be loaded starts by itself only if that takes no more than half a second; one that came later would surprise.
 - A limiter on each output (ceiling -1 dBFS) stops clipping when sounds overlap.
 - Each output device runs on its own clock and its own audio thread. Audio that passes from one device to another, such as microphone to cable, goes through a short bounded queue per output with drift correction. Two devices that run at slightly different speeds then never build up delay or drop out.
 - The device buffer is set explicitly: 40 ms by default, with a 50 ms microphone queue. Both are provisional. They come from M0 runs on virtual devices only, and stay provisional until the hand check with a real headset, microphone and game ([manual-checks.md](manual-checks.md), check 1a) has been run.

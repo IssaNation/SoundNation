@@ -26,7 +26,7 @@ Each takes a minute or two. The `artifacts` folder is never committed.
 
 **Why:** the audio engine was only tested on virtual devices, which all share one clock. A real headset and a real microphone each run on their own clock, at slightly different speeds, and a game puts the PC under real load. This check shows whether the engine keeps the sound clean (no clicks or gaps) at its default buffer size, and so whether that size can stay.
 
-**What it does:** it plays a quiet tone in your headset and another into the virtual cable, records both back and counts every glitch. At your headset it records only the Lab's own sound, so the game's sound is not counted. It opens your microphone, but mutes it in the mix before anything starts, so your voice never goes into the cable.
+**What it does:** it plays a quiet tone in your headset and another into the virtual cable, records both back and counts every glitch. At your headset it records only the Lab's own sound, so the game's sound is not counted. It opens your microphone, but mutes it in the mix before anything starts, so your voice never goes into the cable. Under the tones it plays your own sound files too, far too quietly to hear, and loads them again now and then, to show that this causes no gaps either.
 
 1. Leave any voice call, and close Discord or make sure it is not using **CABLE Output** as its microphone. If something is recording from the cable, the Lab refuses to start, and if something starts recording from it during the run, the Lab stops at once; that is its safety check.
 2. Find your device names:
@@ -36,17 +36,24 @@ Each takes a minute or two. The `artifacts` folder is never committed.
    ```
 
    Note your headset under the playback endpoints and your microphone under the recording ones. Part of the name is enough, as long as it matches only one device.
-3. Turn your headset volume down a little. The tone is quiet, but it plays the whole time.
-4. Start a game (a practice mode or bot match is fine), then switch back to PowerShell and run this, with your own names in place of `YOUR HEADSET` and `YOUR MIC`:
+3. Put some sound files into a library for the test. Use a folder with files of your own, best with a few songs of several minutes among them, in place of `YOUR SOUNDS`:
 
    ```powershell
-   .\artifacts\lab\SoundNation.Lab.exe audio-soak --minutes 30 --verify --me "YOUR HEADSET" --mic "YOUR MIC" --others "CABLE Input" --others-capture "CABLE Output"
+   .\artifacts\lab\SoundNation.Lab.exe library import "YOUR SOUNDS" --library artifacts\soak-library
    ```
 
-5. Go back to the game and play normally until the 30 minutes are up. Listen to the tone in your headset for clicks, crackles or short gaps.
-6. When it ends, read the last line.
+   The files are copied; yours are not changed.
+4. Turn your headset volume down a little. The tone is quiet, but it plays the whole time.
+5. Start a game (a practice mode or bot match is fine), then switch back to PowerShell and run this, with your own names in place of `YOUR HEADSET` and `YOUR MIC`:
 
-**Pass:** the last line starts with `audio-soak: no glitches`, and you heard no clicks or gaps in the tone. Copy the last 15 lines either way: the `mic q` numbers show how far apart your headset's and microphone's clocks are, which is what this check is really after.
+   ```powershell
+   .\artifacts\lab\SoundNation.Lab.exe audio-soak --minutes 30 --verify --library artifacts\soak-library --me "YOUR HEADSET" --mic "YOUR MIC" --others "CABLE Input" --others-capture "CABLE Output"
+   ```
+
+6. Go back to the game and play normally until the 30 minutes are up. Listen to the tone in your headset for clicks, crackles or short gaps.
+7. When it ends, read the last line.
+
+**Pass:** the last line starts with `audio-soak: no glitches`, does not say that the library's sounds failed, and you heard no clicks or gaps in the tone. Copy everything from `Summary` on either way: the `microphone queue` lines show how far apart your headset's and microphone's clocks are, which is what this check is really after.
 
 The `heard at me` count comes from a recording of everything the Lab plays, the headset tone and the cable tone together, so a gap in the cable is counted there too. That recording was only tried on virtual devices, never with a real headset beside the cable. If `heard at me` is the only count above 0 and you heard nothing wrong, say so when you send the lines in: the recording may be at fault rather than the sound.
 
@@ -77,7 +84,7 @@ The `heard at me` count comes from a recording of everything the Lab plays, the 
 2. Otherwise change one: Windows **Settings > System > Sound**, click the headset, and under **Output settings > Format** pick a 44100 or 96000 Hz entry. Note the old one, to put it back afterwards.
 3. Run the command of check 1a with `--expect-mixed-rates` added. If every device is at 48 kHz after all, it says so and stops at once.
 
-**Pass:** as in check 1a. Copy the last 15 lines, and the `Running at ... Hz` lines from the start.
+**Pass:** as in check 1a. Copy everything from `Summary` on, and the `Running at ... Hz` lines from the start.
 
 ## 2. Hotkeys
 
