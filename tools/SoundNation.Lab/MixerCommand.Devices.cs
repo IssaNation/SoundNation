@@ -28,6 +28,10 @@ internal static partial class MixerCommand
     private static string? FindPlayback(AudioDeviceCatalog catalog, string deviceName) =>
         catalog.Enumerate().FirstOrDefault(device => device.Direction == AudioDeviceDirection.Render && device.DeviceName == deviceName)?.Id;
 
+    private static bool IsSame(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsNoted(string notes) => File.Exists(notes) && File.ReadAllText(notes).Contains(MixerHelper.FileName, StringComparison.OrdinalIgnoreCase);
+
     // What Windows has stored about every program but the helper, to see that none of it changes.
     private static string[] StoredForOthers()
     {
@@ -43,6 +47,43 @@ internal static partial class MixerCommand
         }
 
         return [.. found.Order(StringComparer.Ordinal)];
+    }
+
+    // What the stand-in sees Windows through: it says when a note is on the disk as Windows is about to be told, and when Windows has taken a device.
+    private sealed class ToldSessions(WindowsSessions sessions, string notes, TextWriter output) : ISessionSource, IAppDevices
+    {
+        public const string Noted = "noted";
+        public const string Taken = "taken";
+
+        public IAppDevices? Devices => sessions.Devices is null ? null : this;
+
+        public void Start() => sessions.Start();
+
+        public void Dispose() => sessions.Dispose();
+
+        public string? ReadDevice(uint processId, string program, AppDeviceRole role) => sessions.Devices!.ReadDevice(processId, program, role);
+
+        public bool SetDevice(uint processId, string program, AppDeviceRole role, string deviceId)
+        {
+            if (IsNoted(notes))
+            {
+                output.WriteLine(Noted);
+            }
+
+            var isTaken = sessions.Devices!.SetDevice(processId, program, role, deviceId) && IsSame(ReadDevice(processId, program, role), deviceId);
+            if (isTaken)
+            {
+                output.WriteLine(Taken);
+            }
+
+            return isTaken;
+        }
+
+        public bool CanPlayOn(string deviceId) => sessions.Devices!.CanPlayOn(deviceId);
+
+        public bool IsDefault(string deviceId) => sessions.Devices!.IsDefault(deviceId);
+
+        public string? FindName(string deviceId) => sessions.Devices!.FindName(deviceId);
     }
 
     private sealed partial class Trial
@@ -159,11 +200,14 @@ internal static partial class MixerCommand
 
         private async Task DeviceCrashesAsync()
         {
+            var (noted, taken) = (0, 0);
             for (var i = 0; i < 12; i++)
             {
                 using var app = Start();
                 app.Follow(_first!, _second!);
-                await KillStandInAsync(app, "choosing");
+                var said = (await KillStandInAsync(app, "choosing")).Split(Environment.NewLine);
+                noted += said.Contains(ToldSessions.Noted) ? 1 : 0;
+                taken += said.Contains(ToldSessions.Taken) ? 1 : 0;
                 var left = PlaysOn(app, _first) ? "the old" : "the other";
                 StartMixer(new());
                 await SeenAsync();
@@ -171,6 +215,9 @@ internal static partial class MixerCommand
                 await CheckAsync("and the app is where it was", () => IsOn(_first) && PlaysOn(app, _first));
                 StopMixer();
             }
+
+            // Without that, nothing above was tried.
+            Check($"before it was killed, a note was on the disk in {noted} of 12 runs, and Windows had taken another device in {taken}", noted > 0 && taken > 0);
 
             // Killed when the note was on the disk, and Windows not told yet.
             using var last = Start();
@@ -233,12 +280,10 @@ internal static partial class MixerCommand
             Directory.Delete(folder, recursive: true);
         }
 
-        private static bool IsSame(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
-
         // What the mixer says that Windows has.
         private bool IsOn(string? deviceId) => _snapshot?.Apps is [{ Device: { Kind: MixerDeviceKind.Chosen, Id: { } id } }] && IsSame(id, deviceId);
 
-        private bool IsNoted() => File.Exists(Devices) && File.ReadAllText(Devices).Contains(MixerHelper.FileName, StringComparison.OrdinalIgnoreCase);
+        private bool IsNoted() => MixerCommand.IsNoted(Devices);
 
         // Where its sound really goes, without the mixer.
         private static bool PlaysOn(MixerHelperProcess app, string? deviceId)

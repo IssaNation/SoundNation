@@ -78,7 +78,11 @@ internal static partial class MixerCommand
         using var mixer = new MixerThread(
             args[0],
             args[1],
-            sink => new WindowsSessions(sink, catalog, Only([processId]), _ => { }) { FeedsMicrophone = FeedsMicrophoneExcept(devices.LastOrDefault()) },
+            sink =>
+            {
+                var sessions = new WindowsSessions(sink, catalog, Only([processId]), _ => { }) { FeedsMicrophone = FeedsMicrophoneExcept(devices.LastOrDefault()) };
+                return devices.Length > 0 ? new ToldSessions(sessions, args[1], output) : sessions;
+            },
             devices.Length > 0 ? new() : Wish(50, isMuted: true),
             _ => { });
         mixer.Changed += snapshot =>
@@ -438,8 +442,8 @@ internal static partial class MixerCommand
             }
         });
 
-        // Lets a second Lab be SoundNation for a moment, and kills it.
-        private async Task KillStandInAsync(MixerHelperProcess app, string how)
+        // Lets a second Lab be SoundNation for a moment, and kills it. Returns what it said until then.
+        private async Task<string> KillStandInAsync(MixerHelperProcess app, string how)
         {
             string[] devices = how == "choosing" ? [_first!, _second!] : [];
             using var mixer = Process.Start(new ProcessStartInfo(
@@ -450,9 +454,13 @@ internal static partial class MixerCommand
                 UseShellExecute = false,
             })!;
             await mixer.StandardOutput.ReadLineAsync();
+
+            // Read all the time: it would stand still once nobody takes what it says.
+            var said = mixer.StandardOutput.ReadToEndAsync();
             await Task.Delay(Random.Shared.Next(300, 900));
             mixer.Kill();
             await mixer.WaitForExitAsync();
+            return await said;
         }
 
         private MixerThread Create(MixerWish wish, string journal, string devices) => new(

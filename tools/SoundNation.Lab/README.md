@@ -267,9 +267,9 @@ being killed at rest and while a fader moves, and uninstalling after that. At th
 
 If the PC has the two silent devices that Steam installs, "Steam Streaming Speakers" and "Steam Streaming Microphone", it also
 checks the device of an app on the same helper: choosing it, a stream that moves while it plays, an app that does not follow,
-a restart, a change by somebody else, restoring at once and later, SoundNation being killed while it changes the device,
-and uninstalling. It compares what Windows has stored for every other program before and after. The helper plays only on
-these two. It takes about four minutes in all, because it waits for what Windows remembers.
+a restart, a change by somebody else, restoring at once and later, SoundNation being killed while it changes the device, and
+uninstalling. The kills count only if Windows really took another device before at least one of them. It compares what
+Windows has stored for every other program before and after. The helper plays only on these two. It takes about four minutes in all, because it waits for what Windows remembers.
 
 Exit codes: 0 all checks passed, 1 a check failed, 2 bad command line.
 
