@@ -14,7 +14,9 @@
   </ItemGroup>
 
   <ItemGroup Label="Audio">
+    <PackageVersion Include="Concentus" Version="2.2.3" />
     <PackageVersion Include="NAudio.Wasapi" Version="3.4.0" />
+    <PackageVersion Include="NVorbis" Version="0.10.5" />
   </ItemGroup>
 
   <ItemGroup Label="Updates">
