@@ -1,16 +1,46 @@
+using System.Collections.ObjectModel;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using FluentAvalonia.UI.Controls;
+using SoundNation.App.Editor;
 using SoundNation.App.Services;
+using SoundNation.App.Soundboard;
+using SoundNation.Audio;
 using SoundNation.Core.Library;
 
 namespace SoundNation.App.ViewModels.Pages;
 
 /// <summary>
-/// The home page: the user's sounds, and the player bar under them.
+/// The home page: the user's sounds on their boards, and the player bar under them.
 /// </summary>
+/// <remarks>
+/// Everything shown is worked out again from the library's latest snapshot whenever that changed, and nothing
+/// is ever written back from what is shown: each edit names the sounds it is about.
+/// </remarks>
 internal sealed partial class SoundboardPageViewModel : PageViewModel
 {
+    private const string AddSoundsText = "Add sounds";
+
     private readonly AppServices _services;
+
+    // What the page shows now. Files that are being added change the library's own snapshot at any moment.
+    private LibrarySnapshot _snapshot = LibrarySnapshot.Empty;
+
+    // Every sound in it, whether it shows or not.
+    private readonly Dictionary<SoundId, TileViewModel> _tiles = [];
+
+    // Those that play, as of the last frame.
+    private readonly List<TileViewModel> _playing = [];
+    private readonly DispatcherTimer _tileSizeTimer;
+    private IDisposable? _poll;
+    private long _frame;
+    private BoardTab _openTab;
+    private bool _hasOpenedLastTab;
+    private bool _isTabShownAnew;
+    private Action? _act;
 
     public SoundboardPageViewModel(AppServices services)
     {
@@ -18,7 +48,20 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
 
         _services = services;
         PlayerBar = new(services);
+        Import = new(services);
+        Tabs = [BoardTab.ForAllSounds(), BoardTab.ForFavorites()];
+        _openTab = Tabs[0];
+        TileSize = services.Settings.Current.Window.EffectiveTileSize;
+
+        // The slider moves many times a second, and one save after it is enough.
+        _tileSizeTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+        _tileSizeTimer.Tick += (_, _) => SaveTileSize();
     }
+
+    /// <summary>
+    /// Raised when other sounds show because another tab was opened or the search changed, so that the page starts at the top.
+    /// </summary>
+    public event EventHandler? ViewChanged;
 
     /// <summary>Gets the player bar, which has a view model and a view of its own.</summary>
     public PlayerBarViewModel PlayerBar { get; }
@@ -26,18 +69,103 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     /// <summary>Gets the pictures of the sounds.</summary>
     public SoundPictures Pictures => _services.Pictures;
 
-    /// <summary>Gets the sounds to show.</summary>
+    /// <summary>Gets the adding of files.</summary>
+    public SoundImport Import { get; }
+
+    /// <summary>Gets the tabs.</summary>
+    public ObservableCollection<BoardTab> Tabs { get; }
+
+    /// <summary>Gets the tiles that show.</summary>
+    public TileList Tiles { get; } = [];
+
+    /// <summary>
+    /// Gets or sets how the user picks files. The page sets it, because only a window can ask.
+    /// </summary>
+    public Func<SoundPick, Task<IReadOnlyList<string>>> Pick { get; set; } = _ => Task.FromResult<IReadOnlyList<string>>([]);
+
+    /// <summary>
+    /// Gets or sets the open tab, or <see langword="null"/> while the results of a search show, which come from
+    /// all sounds. Opening a tab ends the search.
+    /// </summary>
+    public BoardTab? SelectedTab
+    {
+        get => IsSearching || _isTabShownAnew ? null : _openTab;
+        set
+        {
+            // The tabs say null while they are rebuilt.
+            if (value is null || value == SelectedTab)
+            {
+                return;
+            }
+
+            _openTab = value;
+            _services.Settings.Save(settings => settings with { Window = settings.Window with { LastBoard = value.Key } });
+            SearchText = "";
+            OnPropertyChanged();
+            OnViewChanged();
+        }
+    }
+
+    /// <summary>Gets or sets what is searched for.</summary>
     [ObservableProperty]
-    public partial IReadOnlyList<Sound> Sounds { get; private set; } = [];
+    public partial string SearchText { get; set; } = "";
+
+    /// <summary>Gets a value indicating whether the results of a search show.</summary>
+    public bool IsSearching => !string.IsNullOrWhiteSpace(SearchText);
+
+    /// <summary>Gets how many sounds a search found, in words, or <see langword="null"/>.</summary>
+    [ObservableProperty]
+    public partial string? SearchResult { get; private set; }
+
+    /// <summary>Gets or sets the least width of a tile.</summary>
+    [ObservableProperty]
+    public partial double TileSize { get; set; }
+
+    /// <summary>
+    /// Gets why the library cannot be changed, or <see langword="null"/> if it can. It is the tooltip of
+    /// everything that is disabled for it.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEdit))]
+    public partial string? EditObstacle { get; private set; }
+
+    /// <summary>Gets a value indicating whether the library can be changed.</summary>
+    public bool CanEdit => EditObstacle is null;
 
     /// <summary>Gets what there is to say instead of sounds, or <see langword="null"/>.</summary>
     [ObservableProperty]
     public partial string? Message { get; private set; }
 
+    /// <summary>Gets what the user can do about it, or <see langword="null"/>.</summary>
+    [ObservableProperty]
+    public partial string? Hint { get; private set; }
+
+    /// <summary>Gets the words on the message's button, or <see langword="null"/> for none.</summary>
+    [ObservableProperty]
+    public partial string? ActionText { get; private set; }
+
+    /// <summary>Gets where files that are dropped now would go, in words.</summary>
+    public string DropText => EditObstacle ?? (IsSearching || OpenTab is { Board: null, IsFavorites: false }
+        ? "Drop to add to your sounds"
+        : $"Drop to add to {OpenTab.Name}");
+
+    /// <summary>Gets the tab that is open, or would be without the search.</summary>
+    public BoardTab OpenTab => _openTab;
+
+    /// <summary>
+    /// Gets the board whose sounds show and can be put in order, or <see langword="null"/>.
+    /// </summary>
+    public BoardId? OpenBoard => IsSearching ? null : _openTab.Board;
+
+    // Where files go: the search shows all sounds, so files dropped on it go there too.
+    private BoardTab ImportTab => IsSearching ? Tabs[0] : _openTab;
+
     public override void OnNavigatedTo()
     {
         _services.Session.StateChanged += OnSessionChanged;
         _services.Session.LibraryChanged += OnSessionChanged;
+        _services.Playback.LoadingChanged += OnLoadingChanged;
+        _poll = _services.Poll.Register(OnFrame);
         Refresh();
         PlayerBar.OnNavigatedTo();
     }
@@ -46,25 +174,605 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     {
         _services.Session.StateChanged -= OnSessionChanged;
         _services.Session.LibraryChanged -= OnSessionChanged;
+        _services.Playback.LoadingChanged -= OnLoadingChanged;
+        _poll?.Dispose();
+        _poll = null;
+        if (_tileSizeTimer.IsEnabled)
+        {
+            SaveTileSize();
+        }
+
         PlayerBar.OnNavigatedFrom();
+    }
+
+    /// <summary>
+    /// Puts a sound in front of another one on the open board.
+    /// </summary>
+    /// <param name="sound">The sound.</param>
+    /// <param name="before">The other one, or <see langword="null"/> for the end.</param>
+    public void Place(SoundId sound, SoundId? before)
+    {
+        if (OpenBoard is { } board && sound != before)
+        {
+            Edit(library => library.MoveInBoard(board, sound, before));
+        }
+    }
+
+    /// <summary>
+    /// Moves a sound to another position on the open board.
+    /// </summary>
+    /// <param name="tile">The sound.</param>
+    /// <param name="by">How many places, negative for forward.</param>
+    public void Move(TileViewModel tile, int by)
+    {
+        ArgumentNullException.ThrowIfNull(tile);
+        if (OpenBoard is not { } id)
+        {
+            _services.Notices.Show("Sounds can only be put in order on a board.");
+            return;
+        }
+
+        // The board as it is now, not as it was drawn.
+        if (!_services.Session.Snapshot.TryGetBoard(id, out var board))
+        {
+            return;
+        }
+
+        var items = board.Items;
+        var from = Array.FindIndex([.. items], item => item.Sound == tile.Id);
+        var to = Math.Clamp(from + by, 0, items.Length - 1);
+        if (from >= 0 && to != from)
+        {
+            var before = to < from ? to : to + 1;
+            Place(tile.Id, before < items.Length ? items[before].Sound : null);
+        }
+    }
+
+    /// <summary>
+    /// Tells whether a sound can be added to a tab.
+    /// </summary>
+    public bool CanAdd(SoundId sound, BoardTab tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        var snapshot = _services.Session.Snapshot;
+        return tab.IsFavorites ? _tiles.TryGetValue(sound, out var tile) && !tile.IsFavorite
+            : tab.Board is { } id && snapshot.TryGetBoard(id, out var board) && !board.Items.Any(item => item.Sound == sound);
+    }
+
+    /// <summary>
+    /// Adds a sound to a board, or to the favorites. It also stays where it is.
+    /// </summary>
+    public void Add(SoundId sound, BoardTab tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        var isAdded = tab.IsFavorites ? Edit(library => library.SetSoundFavorite(sound, true))
+            : tab.Board is { } board && Edit(library => library.AddToBoard(board, sound));
+        if (isAdded && _tiles.TryGetValue(sound, out var tile))
+        {
+            _services.Notices.Show($"{tile.Sound.Name} is on {tab.Name} now.");
+        }
+    }
+
+    /// <summary>
+    /// Takes a sound off the open tab: off a board or the favorites. In All sounds and in search results it
+    /// deletes the sound, after asking.
+    /// </summary>
+    public async Task RemoveAsync(TileViewModel tile)
+    {
+        ArgumentNullException.ThrowIfNull(tile);
+        var (id, name) = (tile.Id, tile.Sound.Name);
+        if (OpenBoard is { } board)
+        {
+            var index = Tiles.IndexOf(id);
+            SoundId? next = index >= 0 && index + 1 < Tiles.Count ? Tiles[index + 1].Id : null;
+            if (Edit(library => library.RemoveFromBoard(board, id)))
+            {
+                _services.Notices.Show($"{name} is off {_openTab.Name}.", "Put back", () => Edit(library =>
+                {
+                    library.AddToBoard(board, id);
+                    library.MoveInBoard(board, id, next);
+                }));
+            }
+        }
+        else if (SelectedTab is { IsFavorites: true })
+        {
+            if (Edit(library => library.SetSoundFavorite(id, false)))
+            {
+                _services.Notices.Show($"{name} is no favorite any more.", "Put back", () => Edit(library => library.SetSoundFavorite(id, true)));
+            }
+        }
+        else
+        {
+            await DeleteAsync(tile);
+        }
+    }
+
+    /// <summary>
+    /// Deletes a sound from the library, after asking.
+    /// </summary>
+    public async Task DeleteAsync(TileViewModel tile)
+    {
+        ArgumentNullException.ThrowIfNull(tile);
+        if (!CheckCanEdit())
+        {
+            return;
+        }
+
+        var isConfirmed = await _services.Dialogs.ConfirmAsync(
+            $"Delete {tile.Sound.Name}?",
+            "It goes away from all your boards too, and this cannot be undone. The file you added it from stays where it is.",
+            "Delete");
+        if (isConfirmed)
+        {
+            _services.Playback.Stop(tile.Id);
+            Edit(library => library.RemoveSounds([tile.Id]));
+        }
+    }
+
+    /// <summary>
+    /// Makes a sound a favorite, or takes it from them.
+    /// </summary>
+    public void ToggleFavorite(TileViewModel tile)
+    {
+        ArgumentNullException.ThrowIfNull(tile);
+        var isFavorite = !tile.IsFavorite;
+        Edit(library => library.SetSoundFavorite(tile.Id, isFavorite));
+    }
+
+    /// <summary>
+    /// Opens the dialog that changes a sound.
+    /// </summary>
+    public Task EditAsync(TileViewModel tile)
+    {
+        ArgumentNullException.ThrowIfNull(tile);
+        return SoundEditor.ShowAsync(_services, tile.Id);
+    }
+
+    /// <summary>
+    /// Asks for a name and adds a board.
+    /// </summary>
+    /// <param name="sound">A sound to put on it. The open tab then stays open; without one, the new board opens.</param>
+    public async Task AddBoardAsync(SoundId? sound = null)
+    {
+        if (!CheckCanEdit() || await AskNameAsync("New board", "", "Add") is not { } name)
+        {
+            return;
+        }
+
+        Board? board = null;
+        Edit(library =>
+        {
+            board = library.AddBoard(name);
+            if (sound is { } id)
+            {
+                library.AddToBoard(board.Id, id);
+            }
+        });
+        if (board is not null && sound is null)
+        {
+            SelectedTab = Tabs.FirstOrDefault(tab => tab.Board == board.Id);
+        }
+    }
+
+    /// <summary>
+    /// Asks for a new name for a board.
+    /// </summary>
+    public async Task RenameBoardAsync(BoardTab tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        if (tab.Board is { } board && CheckCanEdit() && await AskNameAsync("Rename board", tab.Name, "Rename") is { } name)
+        {
+            Edit(library => library.RenameBoard(board, name));
+        }
+    }
+
+    /// <summary>
+    /// Gets how many places a board can move to the left and to the right.
+    /// </summary>
+    public (int Left, int Right) GetBoardRoom(BoardTab tab)
+    {
+        var boards = _services.Session.Snapshot.Boards;
+        var index = Array.FindIndex([.. boards], board => board.Id == tab.Board);
+        return index < 0 ? (0, 0) : (index, boards.Length - 1 - index);
+    }
+
+    /// <summary>
+    /// Moves a board's tab.
+    /// </summary>
+    /// <param name="tab">The tab.</param>
+    /// <param name="by">How many places to the right, negative for left.</param>
+    public void MoveBoard(BoardTab tab, int by)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        var (left, right) = GetBoardRoom(tab);
+        if (tab.Board is { } board && by >= -left && by <= right)
+        {
+            Edit(library => library.MoveBoard(board, left + by));
+        }
+    }
+
+    /// <summary>
+    /// Deletes a board, after asking. Its sounds stay.
+    /// </summary>
+    public async Task DeleteBoardAsync(BoardTab tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        if (tab.Board is { } board
+            && CheckCanEdit()
+            && await _services.Dialogs.ConfirmAsync($"Delete the board {tab.Name}?", "Its sounds stay in All sounds.", "Delete"))
+        {
+            Edit(library => library.RemoveBoard(board));
+        }
+    }
+
+    /// <summary>
+    /// Adds files and folders to the open tab.
+    /// </summary>
+    /// <param name="paths">Their paths. None if what was dropped was no file.</param>
+    public Task DropAsync(IReadOnlyList<string> paths) => Import.AddAsync(paths, ImportTab, isDrop: true);
+
+    /// <summary>
+    /// Lets the user pick the file of a sound that has lost it.
+    /// </summary>
+    public async Task FindFileAsync(TileViewModel tile)
+    {
+        ArgumentNullException.ThrowIfNull(tile);
+        if (!CheckCanEdit() || await Pick(SoundPick.OneFile) is not [var path, ..] || _services.Session.Library is not { } library)
+        {
+            return;
+        }
+
+        var name = tile.Sound.Name;
+        try
+        {
+            var outcome = await library.RelinkFromFileAsync(tile.Id, path);
+            if (outcome == RelinkOutcome.DifferentContent)
+            {
+                var isAccepted = await _services.Dialogs.ConfirmAsync(
+                    $"Use another file for {name}?",
+                    $"{Path.GetFileName(path)} is not the file {name} was made from. It keeps its name, look and boards, but may sound different.",
+                    "Use this file");
+                if (!isAccepted)
+                {
+                    return;
+                }
+
+                outcome = await library.RelinkFromFileAsync(tile.Id, path, acceptDifferentContent: true);
+            }
+
+            if (outcome != RelinkOutcome.Relinked)
+            {
+                return;
+            }
+
+            // Only reading it shows whether it can be played.
+            await _services.Session.Cache!.PreloadAsync([tile.Id]);
+            _services.Notices.Show(library.GetMediaState(tile.Id) == MediaState.Available
+                ? $"{name} can be played again."
+                : $"{name} still cannot be played. Try another file.");
+        }
+        catch (NotSupportedException)
+        {
+            _services.Notices.Show("SoundNation does not import this kind of file.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _services.Notices.Show("This file could not be read or copied.");
+        }
+        catch (Exception exception) when (exception is LibraryReadOnlyException or ObjectDisposedException)
+        {
+            // The app is closing.
+        }
+    }
+
+    partial void OnSearchTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsSearching));
+        OnPropertyChanged(nameof(SelectedTab));
+        OnViewChanged();
+    }
+
+    partial void OnTileSizeChanged(double value)
+    {
+        // Not while the constructor sets it.
+        if (_tileSizeTimer is not null)
+        {
+            _tileSizeTimer.Stop();
+            _tileSizeTimer.Start();
+        }
+    }
+
+    private void SaveTileSize()
+    {
+        _tileSizeTimer.Stop();
+        _services.Settings.Save(settings => settings with { Window = settings.Window with { TileSize = Math.Round(TileSize) } });
     }
 
     private void OnSessionChanged(object? sender, EventArgs e) => Refresh();
 
+    private void OnLoadingChanged(object? sender, SoundId id)
+    {
+        if (_tiles.TryGetValue(id, out var tile))
+        {
+            tile.SetLoading(_services.Playback.IsLoading(id));
+        }
+    }
+
+    private void OnFrame(LiveFrame frame)
+    {
+        _frame++;
+        foreach (var voice in frame.Voices)
+        {
+            if (voice.State != VoicePlayState.Ending
+                && _services.Playback.TryGetSound(voice.Tag, out var id)
+                && _tiles.TryGetValue(id, out var tile)
+                && tile.Follow(voice, _frame))
+            {
+                _playing.Add(tile);
+            }
+        }
+
+        for (var i = _playing.Count - 1; i >= 0; i--)
+        {
+            if (!_playing[i].EndFrame(_frame))
+            {
+                _playing.RemoveAt(i);
+            }
+        }
+    }
+
+    private void OnViewChanged()
+    {
+        ShowTiles();
+        ViewChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private void Refresh()
     {
         var session = _services.Session;
-        Sounds = session.Snapshot.Sounds;
-        Message = session.State switch
-        {
-            SessionState.Opening => "Opening your sounds...",
-            SessionState.Failed => session.Failure,
-            _ when Sounds.Count == 0 => "There are no sounds yet.",
-            _ => null,
-        };
+        EditObstacle = session.EditObstacle;
+        _snapshot = session.Snapshot;
+        RefreshTabs();
+        RefreshTiles();
+        ShowTiles();
     }
 
-    // Plays it, or stops it if it plays.
+    // The tabs that stay are the same objects, so that they keep the keyboard focus.
+    private void RefreshTabs()
+    {
+        var first = Tabs.Count(tab => tab.Board is null);
+        var openIndex = Tabs.IndexOf(_openTab);
+        for (var i = Tabs.Count - 1; i >= first; i--)
+        {
+            if (!_snapshot.TryGetBoard(Tabs[i].Board!.Value, out _))
+            {
+                Tabs.RemoveAt(i);
+            }
+        }
+
+        for (var i = 0; i < _snapshot.Boards.Length; i++)
+        {
+            var board = _snapshot.Boards[i];
+            var tab = Tabs.FirstOrDefault(tab => tab.Board == board.Id);
+            if (tab is null)
+            {
+                Tabs.Insert(first + i, BoardTab.For(board));
+            }
+            else
+            {
+                tab.Update(board);
+                if (Tabs.IndexOf(tab) is var index && index != first + i)
+                {
+                    Tabs.Move(index, first + i);
+                }
+            }
+        }
+
+        if (!_hasOpenedLastTab && _services.Session.State == SessionState.Ready)
+        {
+            _hasOpenedLastTab = true;
+            var last = _services.Settings.Current.Window.LastBoard;
+            _openTab = Tabs.FirstOrDefault(tab => tab.Key == last) ?? _openTab;
+        }
+        else if (!Tabs.Contains(_openTab))
+        {
+            // It was deleted, so the one in its place opens.
+            _openTab = Tabs[Math.Min(openIndex, Tabs.Count - 1)];
+        }
+
+        // The strip forgets its selection when the selected tab moves, and only takes a value that is another one.
+        _isTabShownAnew = true;
+        OnPropertyChanged(nameof(SelectedTab));
+        _isTabShownAnew = false;
+        OnPropertyChanged(nameof(SelectedTab));
+    }
+
+    private void RefreshTiles()
+    {
+        var library = _services.Session.Library;
+        foreach (var sound in _snapshot.Sounds)
+        {
+            if (!_tiles.TryGetValue(sound.Id, out var tile))
+            {
+                tile = new(sound);
+                _tiles.Add(sound.Id, tile);
+            }
+
+            tile.Update(sound, library!.GetMediaState(sound.Id), _services.Playback.IsLoading(sound.Id));
+        }
+
+        if (_tiles.Count > _snapshot.Sounds.Length)
+        {
+            foreach (var id in _tiles.Keys.Where(id => !_snapshot.TryGetSound(id, out _)).ToList())
+            {
+                _playing.Remove(_tiles[id]);
+                _tiles.Remove(id);
+            }
+        }
+    }
+
+    private void ShowTiles()
+    {
+        List<TileViewModel> tiles;
+        if (IsSearching)
+        {
+            var words = SoundSearch.WordsOf(SearchText);
+            tiles = [.. _snapshot.Sounds.Where(sound => SoundSearch.Matches(sound.Name, words)).Select(sound => _tiles[sound.Id])];
+            SearchResult = tiles.Count == 1 ? "1 sound" : $"{tiles.Count} sounds";
+        }
+        else
+        {
+            var isOnTab = _openTab.Board is { } id && _snapshot.TryGetBoard(id, out var board)
+                ? board.Items.Select(item => _tiles[item.Sound])
+                : _snapshot.Sounds.Select(sound => _tiles[sound.Id]).Where(tile => !_openTab.IsFavorites || tile.IsFavorite);
+            tiles = [.. isOnTab];
+            SearchResult = null;
+        }
+
+        Tiles.Show(tiles);
+        ShowMessage();
+        OnPropertyChanged(nameof(DropText));
+    }
+
+    private void ShowMessage()
+    {
+        var session = _services.Session;
+        (Message, Hint, ActionText, _act) = session.State switch
+        {
+            SessionState.Opening => ("Opening your sounds...", null, null, null),
+            SessionState.Failed => (session.Failure, null, "Try again", session.Open),
+            _ when Tiles.Count > 0 => (null, null, null, null),
+            _ when IsSearching => ($"No sound is called “{SearchText.Trim()}”.", null, "Clear search", () => SearchText = ""),
+            _ when _snapshot.Sounds.IsEmpty => WithAdding("There are no sounds yet.", "Drop sound files or a folder here, or pick them on your PC."),
+            _ when _openTab.IsFavorites => (
+                "There are no favorites yet.",
+                "Select the star on a sound, or press the menu key on it, to find it here.",
+                "Show all sounds",
+                () => SelectedTab = Tabs[0]),
+            _ => WithAdding("This board is empty.", "Drop sound files here, or drag sounds onto the board's tab."),
+        };
+
+        (string?, string?, string?, Action?) WithAdding(string message, string hint) =>
+            EditObstacle is { } obstacle ? (message, obstacle, null, null) : (message, hint, AddSoundsText, () => _ = AddFilesAsync());
+    }
+
+    // The commands of the page's buttons and tiles.
     [RelayCommand]
-    private void Play(Sound sound) => _services.Playback.Toggle(sound.Id);
+    private void Act() => _act?.Invoke();
+
+    [RelayCommand]
+    private Task AddFilesAsync() => PickAndAddAsync(SoundPick.Files);
+
+    [RelayCommand]
+    private Task AddFolderAsync() => PickAndAddAsync(SoundPick.Folder);
+
+    [RelayCommand]
+    private Task AddBoard() => AddBoardAsync();
+
+    [RelayCommand]
+    private void ToggleTileFavorite(TileViewModel tile) => ToggleFavorite(tile);
+
+    // Plays it, or stops it if it plays. A sound whose file is gone may still play from memory; then a click stops it.
+    [RelayCommand]
+    private async Task ClickAsync(TileViewModel tile)
+    {
+        if (tile.State == TileState.Missing && _services.Session.Library is { } library)
+        {
+            // It may be back, for example on a drive that was plugged in again.
+            await Task.Run(() => library.CheckMedia(tile.Id));
+            tile.Update(tile.Sound, library.GetMediaState(tile.Id), _services.Playback.IsLoading(tile.Id));
+        }
+
+        if (tile.State is TileState.Missing or TileState.Damaged or TileState.Unsupported)
+        {
+            await ExplainAsync(tile);
+        }
+        else
+        {
+            _services.Playback.Toggle(tile.Id);
+        }
+    }
+
+    private async Task ExplainAsync(TileViewModel tile)
+    {
+        var file = tile.Sound.Media?.OriginalFileName;
+        var (reason, help) = tile.State switch
+        {
+            TileState.Missing => ("SoundNation's copy of its file is gone.", "If you still have the file, pick it and the sound is back as it was."),
+            TileState.Damaged => ("SoundNation's copy of its file is damaged.", "If you still have the file, pick it and the sound is back as it was."),
+            _ => ("This PC cannot play the kind of file it is.", "Pick the sound in another format, such as MP3, WAV or FLAC."),
+        };
+        var text = $"{reason} {EditObstacle ?? help}";
+        if (file is not null)
+        {
+            text += $"\n\nIt was added from a file called {file}.";
+        }
+
+        var result = await _services.Dialogs.ShowAsync(new()
+        {
+            Title = $"{tile.Sound.Name} cannot be played",
+            Content = new TextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+            PrimaryButtonText = "Find file...",
+            IsPrimaryButtonEnabled = CanEdit,
+            CloseButtonText = "Close",
+            DefaultButton = CanEdit ? FAContentDialogButton.Primary : FAContentDialogButton.Close,
+        });
+        if (result == FAContentDialogResult.Primary)
+        {
+            await FindFileAsync(tile);
+        }
+    }
+
+    private async Task PickAndAddAsync(SoundPick pick)
+    {
+        // The tab may be another one by the time the files are picked.
+        var tab = ImportTab;
+        if (CheckCanEdit() && await Pick(pick) is { Count: > 0 } paths)
+        {
+            await Import.AddAsync(paths, tab);
+        }
+    }
+
+    private async Task<string?> AskNameAsync(string title, string name, string confirmText)
+    {
+        var box = new TextBox { Text = name, MaxLength = 200, PlaceholderText = "Name" };
+        AutomationProperties.SetName(box, "Name");
+        var dialog = new FAContentDialog
+        {
+            Title = title,
+            Content = box,
+            PrimaryButtonText = confirmText,
+            CloseButtonText = "Cancel",
+            DefaultButton = FAContentDialogButton.Primary,
+        };
+        dialog.Opened += (_, _) =>
+        {
+            box.Focus();
+            box.SelectAll();
+        };
+        return await _services.Dialogs.ShowAsync(dialog) == FAContentDialogResult.Primary ? box.Text ?? "" : null;
+    }
+
+    private bool CheckCanEdit()
+    {
+        if (_services.Session.EditObstacle is not { } obstacle)
+        {
+            return true;
+        }
+
+        _services.Notices.Show(obstacle);
+        return false;
+    }
+
+    // The library tells everybody a moment later. The page looks at once, so that the next key finds it up to date.
+    private bool Edit(Action<SoundLibrary> edit)
+    {
+        if (!CheckCanEdit() || !_services.Session.TryEdit(edit))
+        {
+            return false;
+        }
+
+        Refresh();
+        return true;
+    }
 }
