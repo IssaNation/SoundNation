@@ -13,6 +13,7 @@ using SkiaSharp;
 using SoundNation.App.Editor;
 using SoundNation.App.Services;
 using SoundNation.App.Views;
+using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Library;
 
 namespace SoundNation.App.Tests;
@@ -273,6 +274,8 @@ public sealed class SoundEditorTests
         Dispatcher.UIThread.RunJobs();
         Assert.False(editing.IsCompleted);
 
+        EditorIn(window).PageIndex = SoundEditorViewModel.PlayingPage;
+        Settle();
         var list = Find<ComboBox>(window, "NormalizeBox");
         list.Focus();
         list.IsDropDownOpen = true;
@@ -282,6 +285,8 @@ public sealed class SoundEditorTests
         Assert.False(editing.IsCompleted);
 
         // On a button Enter presses that button.
+        EditorIn(window).PageIndex = 0;
+        Settle();
         var pasted = Find<Button>(window, "PastePictureButton");
         pasted.Focus();
         Press(window, Key.Enter);
@@ -302,22 +307,15 @@ public sealed class SoundEditorTests
         var window = app.ShowWindow();
         var editing = Show(app, window, id);
 
-        var names = new List<string>();
-        for (var i = 0; i < 13; i++)
-        {
-            names.Add(ControlAutomationPeer.CreatePeerForElement((Control)window.FocusManager!.GetFocusedElement()!).GetName());
-            Press(window, Key.Tab);
-        }
-
         Assert.Equal(
             [
-                "Name", "Automatic", "Emoji", "Choose a picture", "Paste a picture", "Volume in decibels", "Even out loudness",
-                "Games", "Delete sound...", "Save", "Cancel", "Name", "Automatic",
+                "Name", "Automatic", "Emoji", "Choose a picture", "Paste a picture", "Games", "Delete sound...", "Save", "Cancel",
+                "Sound", "Name", "Automatic",
             ],
-            names);
+            Tour(window, 12));
 
-        // The way back is the same: the colours, the name, and the two buttons of the dialog.
-        for (var i = 0; i < 5; i++)
+        // The way back is the same: the name, the tabs, and the two buttons of the dialog.
+        for (var i = 0; i < 6; i++)
         {
             Press(window, Key.Tab, RawInputModifiers.Shift);
         }
@@ -330,12 +328,175 @@ public sealed class SoundEditorTests
         Press(window, Key.Right);
         Assert.Equal(1, Find<ListBox>(window, "ColorList").SelectedIndex);
 
-        var dialog = window.GetVisualDescendants().OfType<FAContentDialog>().Single();
-        var unnamed = dialog.GetVisualDescendants().OfType<Control>()
-            .Where(control => control.Focusable && control.IsEffectivelyVisible)
-            .Where(control => string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(control).GetName()))
-            .Select(control => $"{control.GetType().Name} {control.Name}");
-        Assert.Empty(unnamed);
+        AssertEverythingHasAName(window);
+
+        // The arrows change the tab, and the Tab key goes on in the other one.
+        Press(window, Key.Tab, RawInputModifiers.Shift);
+        Press(window, Key.Tab, RawInputModifiers.Shift);
+        Press(window, Key.Right);
+        Assert.Equal(
+            [
+                "Playing", "Set hotkey", "When pressed again", "Who hears it", "Repeat until stopped", "Stop all other sounds when it starts",
+                "Mute my microphone while others hear it", "Volume in decibels", "Even out loudness", "Listen", "Save", "Cancel", "Playing",
+            ],
+            Tour(window, 13));
+        AssertEverythingHasAName(window);
+        await CloseAsync(window, editing);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task HowASoundPlaysIsSavedWithItAndWhatOthersChangedStays()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var id = (await app.AddSoundsAsync("Airhorn"))[0];
+        app.Services.Session.TryEdit(library => library.SetSoundPlay(id, new() { Loop = true, Audience = SoundAudience.Me }));
+        using var editor = NewEditor(app, id);
+        Assert.Equal((0, 1, true, false, false), (editor.ModeIndex, editor.AudienceIndex, editor.Loop, editor.StopOthers, editor.MuteMicrophone));
+        Assert.Null(editor.LoopHint);
+
+        app.Services.Session.TryEdit(library =>
+            library.SetSoundPlay(id, SoundOf(app, id).EffectivePlay with { Audience = SoundAudience.Others, StopOthers = true }));
+        editor.ModeIndex = (int)PlayMode.Overlap;
+        editor.MuteMicrophone = true;
+        Assert.Contains("Stop all", editor.LoopHint, StringComparison.Ordinal);
+        Assert.True(editor.TrySave());
+
+        Assert.Equal(
+            new() { Mode = PlayMode.Overlap, Loop = true, Audience = SoundAudience.Others, StopOthers = true, MuteMicrophone = true },
+            SoundOf(app, id).Play);
+    }
+
+    [AvaloniaFact]
+    public async Task EachModeIsExplainedInItsOwnWords()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        using var editor = NewEditor(app, (await app.AddSoundsAsync("Airhorn"))[0]);
+        var texts = Enum.GetValues<PlayMode>().Select(mode =>
+        {
+            editor.ModeIndex = (int)mode;
+            return editor.ModeText;
+        });
+
+        Assert.Equal(Enum.GetValues<PlayMode>().Length, texts.Distinct().Count());
+    }
+
+    [AvaloniaFact]
+    public async Task TheHotkeyIsSavedWithTheSoundAndTakenFromTheOther()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var ids = await app.AddSoundsAsync("Airhorn", "Crickets");
+        app.Services.Hotkeys.Set(ids[1], HotkeySetting.For(Chord.Parse("Ctrl+F6")));
+        var window = app.ShowWindow();
+
+        // The dialog opens at the hotkey. The key that is chosen neither saves nor closes it.
+        var editing = Show(app, window, ids[0], onPlaying: true);
+        Press(window, Key.Enter);
+        Assert.True(app.Hotkeys.IsCapturing);
+        Press(window, Key.Enter);
+        Assert.False(editing.IsCompleted);
+        app.Hotkeys.Press("Ctrl+F6");
+        Settle();
+        Assert.False(app.Hotkeys.IsCapturing);
+        Assert.Equal("Now used by Crickets. It will be moved here.", EditorIn(window).Hotkey.Note);
+        Assert.Null(app.Services.Hotkeys.Get(ids[0]));
+
+        // Escape in the middle of choosing one ends only that.
+        await Task.Delay(400, TestContext.Current.CancellationToken);
+        Settle();
+        Press(window, Key.Space);
+        Assert.True(app.Hotkeys.IsCapturing);
+        Press(window, Key.Escape);
+        Assert.False(app.Hotkeys.IsCapturing);
+        Assert.False(editing.IsCompleted);
+
+        await Task.Delay(400, TestContext.Current.CancellationToken);
+        Settle();
+        Find<Slider>(window, "VolumeSlider").Focus();
+        Press(window, Key.Enter);
+        await FinishAsync(editing);
+        Assert.Equal("Ctrl+F6", app.Services.Hotkeys.Get(ids[0])!.Keys);
+        Assert.Null(app.Services.Hotkeys.Get(ids[1]));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task CancelKeepsTheHotkeyAndEndsWaitingForOne()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var id = (await app.AddSoundsAsync("Airhorn"))[0];
+        app.Services.Hotkeys.Set(id, HotkeySetting.For(Chord.Parse("F6")));
+        var window = app.ShowWindow();
+        var editing = Show(app, window, id, onPlaying: true);
+        Click(Find<Button>(window, "ClearButton"));
+        Click(Find<Button>(window, "SetButton"));
+        Assert.True(app.Hotkeys.IsCapturing);
+
+        await CloseAsync(window, editing);
+
+        Assert.False(app.Hotkeys.IsCapturing);
+        Assert.Equal("F6", app.Services.Hotkeys.Get(id)!.Keys);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ListeningTriesTheVolumeForTheUserAloneAndEndsWithTheEditor()
+    {
+        using var app = new TestApp { SoundLength = TimeSpan.FromSeconds(30) };
+        await app.StartAsync();
+        var id = (await app.AddSoundsAsync("Airhorn"))[0];
+        var window = app.ShowWindow();
+        var editing = Show(app, window, id, onPlaying: true);
+        var listen = Find<Button>(window, "ListenButton");
+        EditorIn(window).VolumeDb = -20;
+
+        Click(listen);
+        await TestApp.WaitUntilAsync(() => app.Engine.ActiveVoiceCount == 1);
+        Settle();
+        var played = Assert.Single(app.Engine.Played);
+        Assert.Equal((1, 0), (Math.Sign(played.MeSend), played.OthersSend));
+        Assert.Equal("Stop", listen.Content);
+
+        Click(listen);
+        Assert.Equal((0, "Listen"), (app.Engine.ActiveVoiceCount, listen.Content));
+
+        // Louder now, and it does not go on when the editor is closed.
+        EditorIn(window).VolumeDb = 0;
+        Click(listen);
+        await TestApp.WaitUntilAsync(() => app.Engine.ActiveVoiceCount == 1);
+        Assert.True(app.Engine.Played[1].Gain > app.Engine.Played[0].Gain * 5);
+        await CloseAsync(window, editing);
+        Assert.Equal(0, app.Engine.ActiveVoiceCount);
+        Assert.Equal(0, SoundOf(app, id).VolumeDb);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task TheDialogKeepsItsSizeWhenTheTabChanges()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var id = (await app.AddSoundsAsync("Airhorn"))[0];
+        var window = app.ShowWindow();
+        var editing = Show(app, window, id);
+        var size = window.GetVisualDescendants().OfType<SoundEditorView>().Single().Bounds.Size;
+
+        EditorIn(window).PageIndex = SoundEditorViewModel.PlayingPage;
+        Settle();
+        Assert.False(Find<TextBox>(window, "NameBox").IsEffectivelyVisible);
+        Assert.Equal(size, window.GetVisualDescendants().OfType<SoundEditorView>().Single().Bounds.Size);
+
+        // What stops saving is on the other tab, so that one comes back.
+        EditorIn(window).Emoji = "ab";
+        Find<Slider>(window, "VolumeSlider").Focus();
+        Press(window, Key.Enter);
+        Assert.False(editing.IsCompleted);
+        Assert.True(Find<TextBox>(window, "EmojiBox").IsFocused);
+        EditorIn(window).Emoji = "";
         await CloseAsync(window, editing);
         window.Close();
     }
@@ -546,7 +707,7 @@ public sealed class SoundEditorTests
     }
 
     public static TheoryData<string, string> Pictures => new MatrixTheoryData<string, string>(
-        ["emoji", "picture", "error", "small"], ["dark", "light", "contrast"]);
+        ["emoji", "picture", "error", "small", "playing", "capture", "playing-hints", "playing-small"], ["dark", "light", "contrast"]);
 
     [AvaloniaTheory]
     [MemberData(nameof(Pictures))]
@@ -566,13 +727,32 @@ public sealed class SoundEditorTests
             library.SetSoundVolume(id, 3);
         });
         var window = app.ShowWindow(PlayerBarTests.Themes.Named(theme));
-        (window.Width, window.Height) = state == "small" ? (640, 480) : (1280, 800);
-        var editing = Show(app, window, id);
-        var editor = (SoundEditorViewModel)window.GetVisualDescendants().OfType<SoundEditorView>().Single().DataContext!;
+        (window.Width, window.Height) = state.EndsWith("small", StringComparison.Ordinal) ? (640, 480) : (1280, 800);
+        if (state.StartsWith("playing", StringComparison.Ordinal))
+        {
+            app.Services.Hotkeys.Set(id, HotkeySetting.For(Chord.Parse("Ctrl+Alt+Numpad1")));
+        }
+
+        var editing = Show(app, window, id, onPlaying: state.StartsWith("playing", StringComparison.Ordinal) || state == "capture");
+        var editor = EditorIn(window);
         editor.Boards[1].IsOn = false;
         if (state == "picture")
         {
             await editor.UsePictureAsync(PictureMakerTests.Open(PictureMakerTests.Encode(640, 480, SKEncodedImageFormat.Png)));
+        }
+        else if (state == "capture")
+        {
+            Click(Find<Button>(window, "SetButton"));
+        }
+        else if (state == "playing-hints")
+        {
+            var other = (await app.AddSoundsAsync("A sound with quite a long name that has the key already"))[0];
+            app.Services.Hotkeys.Set(other, HotkeySetting.For(Chord.Parse("K")));
+            Click(Find<Button>(window, "SetButton"));
+            app.Hotkeys.Press("K");
+            (editor.ModeIndex, editor.Loop, editor.MuteMicrophone) = ((int)PlayMode.Overlap, true, true);
+            await app.Engine.StopAsync();
+            Click(Find<Button>(window, "ListenButton"));
         }
         else if (state == "error")
         {
@@ -596,10 +776,11 @@ public sealed class SoundEditorTests
     private static Board BoardOf(TestApp app, BoardId id) => app.Services.Session.Snapshot.Boards.Single(board => board.Id == id);
 
     // With the dialogs of the real app, over the test's window.
-    private static Task Show(TestApp app, MainWindow window, SoundId id)
+    private static Task Show(TestApp app, MainWindow window, SoundId id, bool onPlaying = false)
     {
-        var editing = SoundEditor.ShowAsync(app.Services, id, new WindowDialogs(() => window));
-        for (var i = 0; i < 20 && !window.GetVisualDescendants().OfType<TextBox>().Any(box => box is { Name: "NameBox", IsFocused: true }); i++)
+        var editing = SoundEditor.ShowAsync(app.Services, id, onPlaying, new WindowDialogs(() => window));
+        var first = onPlaying ? "SetButton" : "NameBox";
+        for (var i = 0; i < 20 && (window.FocusManager!.GetFocusedElement() as Control)?.Name != first; i++)
         {
             Settle();
         }
@@ -619,10 +800,31 @@ public sealed class SoundEditorTests
 
     private static async Task CloseAsync(MainWindow window, Task editing)
     {
-        Find<TextBox>(window, "NameBox").Focus();
-        Press(window, Key.Escape);
+        Click(window.GetVisualDescendants().OfType<FAContentDialog>().Single().GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CloseButton"));
         await FinishAsync(editing);
     }
+
+    private static SoundEditorViewModel EditorIn(MainWindow window) =>
+        (SoundEditorViewModel)window.GetVisualDescendants().OfType<SoundEditorView>().Single().DataContext!;
+
+    // The names of what the Tab key comes to, one after the other.
+    private static string[] Tour(MainWindow window, int count)
+    {
+        var names = new List<string>();
+        for (var i = 0; i < count; i++)
+        {
+            names.Add(ControlAutomationPeer.CreatePeerForElement((Control)window.FocusManager!.GetFocusedElement()!).GetName());
+            Press(window, Key.Tab);
+        }
+
+        return [.. names];
+    }
+
+    private static void AssertEverythingHasAName(MainWindow window) =>
+        Assert.Empty(window.GetVisualDescendants().OfType<FAContentDialog>().Single().GetVisualDescendants().OfType<Control>()
+            .Where(control => control.Focusable && control.IsEffectivelyVisible)
+            .Where(control => string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(control).GetName()))
+            .Select(control => $"{control.GetType().Name} {control.Name}"));
 
     private static void Settle()
     {
