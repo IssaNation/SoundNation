@@ -1,0 +1,42 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace SoundNation.Core.Library;
+
+/// <summary>
+/// A sound in the library. Instances are immutable snapshots; <see cref="SoundLibrary"/> changes them.
+/// </summary>
+public sealed record Sound
+{
+    /// <summary>Gets the ID.</summary>
+    public SoundId Id { get; init; }
+
+    /// <summary>Gets the name shown to the user.</summary>
+    public string Name { get; init; } = "";
+
+    /// <summary>
+    /// Gets the sound's file, or <see langword="null"/> when the library file named none that can exist.
+    /// The sound then counts as missing until it is given a file again.
+    /// </summary>
+    public SoundMedia? Media { get; init; }
+
+    /// <summary>Gets what was measured when the sound was decoded, or <see langword="null"/> if it has to be measured.</summary>
+    public SoundAnalysis? Analysis { get; init; }
+
+    /// <summary>
+    /// Gets the sound's own volume in dB, from <see cref="PlaybackGain.MinVolumeDb"/> (silent) to
+    /// <see cref="PlaybackGain.MaxVolumeDb"/>. 0, the default, plays it as it is.
+    /// </summary>
+    public double VolumeDb { get; init; }
+
+    /// <summary>Gets whether to even out this sound's loudness, or <see langword="null"/> to follow the settings.</summary>
+    public bool? Normalize { get; init; }
+
+    /// <summary>Gets when the sound was added.</summary>
+    public DateTimeOffset? AddedUtc { get; init; }
+
+    /// <summary>Gets the keys this build does not know, kept so that saving does not delete them.</summary>
+    [JsonExtensionData]
+    [JsonInclude]
+    public IDictionary<string, JsonElement>? UnknownKeys { get; internal set; }
+}

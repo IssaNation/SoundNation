@@ -47,6 +47,24 @@ public sealed record AppSettings
     public UpdateSettings Updates { get; init; } = new();
 
     /// <summary>
+    /// Gets how sounds are played and kept in memory. A missing section reads as nothing set.
+    /// </summary>
+    public SoundSettings Sounds
+    {
+        get;
+        init => field = value ?? new();
+    } = new();
+
+    /// <summary>
+    /// Gets the audio devices and levels. A missing section reads as nothing set.
+    /// </summary>
+    public AudioSettings Audio
+    {
+        get;
+        init => field = value ?? new();
+    } = new();
+
+    /// <summary>
     /// Gets the keys this build does not know, kept so that saving does not delete settings
     /// written by a newer build. A <see langword="with"/> copy keeps them.
     /// </summary>
