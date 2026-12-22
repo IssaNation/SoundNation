@@ -3,6 +3,7 @@ using SoundNation.App.Services;
 using SoundNation.App.Settings;
 using SoundNation.Audio;
 using SoundNation.Core.Hotkeys;
+using SoundNation.Core.Library;
 using SoundNation.Core.Settings;
 using SoundNation.Platform.Windows.Input;
 
@@ -31,6 +32,9 @@ internal sealed class HotkeyService : IDisposable
     private readonly Action<MuteTone> _playTone;
     private readonly Action<string> _log;
     private readonly Dictionary<HotkeyTarget, HotkeyProblem> _problems = [];
+
+    // The chord that holds each sound whose hotkey is down. After a change, the old key may still be let go.
+    private readonly Dictionary<SoundId, Chord> _held = [];
     private HotkeyBinding[] _bindings = [];
     private IReadOnlyList<HotkeyConflict> _conflicts = [];
     private object? _capture;
@@ -147,9 +151,21 @@ internal sealed class HotkeyService : IDisposable
     /// </summary>
     /// <param name="target">What it belongs to.</param>
     /// <param name="hotkey">The hotkey, or <see langword="null"/> for none.</param>
-    /// <returns>Whether it was set. If not, a sound would have to be changed and cannot be; see <see cref="SoundSession.EditObstacle"/>.</returns>
+    /// <returns>Whether it was set. If not, the sound is gone, or a sound would have to be changed and cannot be; see
+    /// <see cref="SoundSession.EditObstacle"/>.</returns>
     public bool Set(HotkeyTarget target, HotkeySetting? hotkey)
     {
+        if (target.Action is null && !_session.Snapshot.TryGetSound(target.Sound, out _))
+        {
+            return false;
+        }
+
+        // What a newer version stored with it stays.
+        if (hotkey is not null && Get(target) is { } before)
+        {
+            hotkey = before with { Keys = hotkey.Keys, Reserved = hotkey.Reserved };
+        }
+
         var chord = hotkey?.Chord ?? default;
         var others = chord.IsEmpty ? [] : All().Where(other => other.Target != target && other.Setting.Chord == chord).Select(other => other.Target).ToList();
         var sounds = others.Append(target).Where(changed => changed.Action is null).Select(changed => changed.Sound).ToList();
@@ -209,7 +225,7 @@ internal sealed class HotkeyService : IDisposable
     public void Start() => Update();
 
     /// <summary>
-    /// Gives back every key and stops listening.
+    /// Lets no hotkey do anything any more. Whoever made the hotkeys disposes them, which may take a moment.
     /// </summary>
     public void Dispose()
     {
@@ -224,7 +240,6 @@ internal sealed class HotkeyService : IDisposable
         _settings.Changed -= OnChanged;
         _session.LibraryChanged -= OnChanged;
         _session.StateChanged -= OnChanged;
-        _hotkeys.Dispose();
     }
 
     // The program's own first, so that a sound never takes the hotkey that stops it.
@@ -336,31 +351,60 @@ internal sealed class HotkeyService : IDisposable
     // On the hotkey thread.
     private void OnActionTriggered(in HotkeyActionEvent action)
     {
-        var (id, isPressed) = (action.ActionId, action.IsPressed);
-        Dispatcher.UIThread.Post(() => Do(HotkeyTarget.Parse(id), isPressed), DispatcherPriority.Send);
+        var (binding, isPressed) = (action.Binding, action.IsPressed);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                if (isPressed)
+                {
+                    Press(binding);
+                }
+                else
+                {
+                    Release(binding);
+                }
+            },
+            DispatcherPriority.Send);
     }
 
-    private void Do(HotkeyTarget target, bool isPressed)
+    private void Press(HotkeyBinding binding)
     {
-        if (_disposed)
+        // It may have been on its way while hotkeys were turned off, changed, or began to be chosen.
+        if (_capture is not null || !_bindings.Contains(binding))
         {
             return;
         }
 
-        if (target.Action is null)
+        var target = HotkeyTarget.Parse(binding.ActionId);
+        if (target.Action is { } action)
         {
-            if (isPressed)
-            {
-                _playback.Press(target.Sound, isHeld: true);
-            }
-            else
-            {
-                _playback.Release(target.Sound);
-            }
+            Do(action);
+            return;
         }
-        else if (isPressed)
+
+        // Where the release may not arrive, a sound that plays while its key is held is stopped by the next press.
+        var isHeld = !(binding.Reserved && _hotkeys.IsBlocked);
+        _held.Remove(target.Sound);
+        if (isHeld)
         {
-            Do(target.Action.Value);
+            _held.Add(target.Sound, binding.Chord);
+        }
+
+        _playback.Press(target.Sound, isHeld);
+    }
+
+    private void Release(HotkeyBinding binding)
+    {
+        if (HotkeyTarget.Parse(binding.ActionId) is { Action: null, Sound: var sound }
+            && _held.TryGetValue(sound, out var chord) && chord == binding.Chord)
+        {
+            _held.Remove(sound);
+            _playback.Release(sound);
         }
     }
 

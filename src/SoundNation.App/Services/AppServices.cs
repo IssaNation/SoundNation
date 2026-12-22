@@ -18,6 +18,7 @@ internal sealed class AppServices
     private static readonly Uri MicrophonePrivacy = new("ms-settings:privacy-microphone");
 
     private readonly MicrophoneGuard _guard;
+    private readonly IGlobalHotkeys _hotkeys;
     private readonly Action<string> _log;
 
     /// <param name="info">The name and version of the app.</param>
@@ -46,6 +47,7 @@ internal sealed class AppServices
         Settings = settings;
         Engine = engine;
         Dialogs = dialogs;
+        _hotkeys = hotkeys;
         _log = log;
 
         // Before anything can open a device. It may mute the microphone in the settings.
@@ -168,6 +170,11 @@ internal sealed class AppServices
             limit,
             _log,
             [
+                ("the hotkeys", () =>
+                {
+                    _hotkeys.Dispose();
+                    return Task.CompletedTask;
+                }),
                 ("the sound library", Session.CloseAsync),
                 ("the audio engine", async () => await Engine.DisposeAsync().ConfigureAwait(false)),
                 ("the settings", async () =>

@@ -167,6 +167,82 @@ public sealed class HotkeyServiceTests
         Assert.True(app.Hotkeys.IsDisposed);
     }
 
+    [AvaloniaFact]
+    public async Task APressOnItsWayWhileHotkeysAreTurnedOffOrChosenDoesNothing()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        Set(app, HotkeyAction.MuteMicrophone, "F5");
+        Set(app, HotkeyAction.Pause, "F6");
+        app.Services.Audio.SetMuted(EngineChannel.Microphone, true);
+
+        app.Hotkeys.Press("F6");
+        app.Hotkeys.Press("F5");
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(app.Engine.Channels[EngineChannel.Microphone].Muted);
+
+        app.Services.Hotkeys.IsPaused = false;
+        app.Hotkeys.Press("F5");
+        using (app.Services.Hotkeys.BeginCapture(_ => { }))
+        {
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.True(app.Engine.Channels[EngineChannel.Microphone].Muted);
+    }
+
+    [AvaloniaFact]
+    public async Task TheOldKeyDoesNotStopWhatTheNewOneHolds()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var sound = (await app.AddSoundsAsync("Siren"))[0];
+        app.Services.Session.Library!.SetSoundPlay(sound, new() { Mode = PlayMode.Hold, Loop = true });
+        Set(app, sound, "F5");
+
+        app.Hotkeys.Press("F5");
+        Dispatcher.UIThread.RunJobs();
+        Set(app, sound, "F6");
+        app.Hotkeys.Press("F6");
+        app.Hotkeys.Release("F5");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, app.Engine.ActiveVoiceCount);
+
+        app.Hotkeys.Release("F6");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(0, app.Engine.ActiveVoiceCount);
+    }
+
+    [AvaloniaFact]
+    public async Task WhereNoReleaseArrivesTheNextPressStopsAHeldSound()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var sound = (await app.AddSoundsAsync("Siren"))[0];
+        app.Services.Session.Library!.SetSoundPlay(sound, new() { Mode = PlayMode.Hold, Loop = true });
+        app.Services.Hotkeys.Set(sound, HotkeySetting.For(Chord.Parse("F5"), reserved: true));
+        Dispatcher.UIThread.RunJobs();
+        app.Hotkeys.IsBlocked = true;
+
+        Press(app, "F5");
+        Assert.Equal(1, app.Engine.ActiveVoiceCount);
+        Press(app, "F5");
+        Assert.Equal(0, app.Engine.ActiveVoiceCount);
+    }
+
+    [AvaloniaFact]
+    public async Task AHotkeyIsNotTakenAwayForASoundThatIsGone()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var sound = (await app.AddSoundsAsync("Siren"))[0];
+        Set(app, HotkeyAction.StopAll, "F5");
+        app.Services.Session.Library!.RemoveSounds([sound]);
+
+        Assert.False(app.Services.Hotkeys.Set(sound, HotkeySetting.For(Chord.Parse("F5"))));
+        Assert.NotNull(app.Services.Hotkeys.Get(HotkeyAction.StopAll));
+    }
+
     private static void Set(TestApp app, HotkeyTarget target, string chord)
     {
         Assert.True(app.Services.Hotkeys.Set(target, HotkeySetting.For(Chord.Parse(chord))));

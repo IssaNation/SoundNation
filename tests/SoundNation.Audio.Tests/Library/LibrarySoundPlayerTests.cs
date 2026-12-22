@@ -231,6 +231,35 @@ public sealed class LibrarySoundPlayerTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task ASoundThatIsRefusedLeavesTheOthersToLoad()
+    {
+        await using var bench = await StartBenchAsync();
+        using var player = CreatePlayer(bench);
+        var slow = await AddHeldAsync("slow");
+        var horn = await LoadAsync("horn");
+
+        var loading = player.Play(slow.Id);
+        Assert.Equal(PlayRefusal.NoOutput, player.Play(horn.Id, AudioOutputs.None, stops: SoundStops.All).Refusal);
+        Decoder.Release("slow");
+
+        Assert.Equal(SoundPlayOutcome.Started, (await loading.Later!).Outcome);
+    }
+
+    [Fact]
+    public async Task ARequestThatIsTakenBackSaysSoBeforeItsFileIsRead()
+    {
+        await using var bench = await StartBenchAsync();
+        using var player = CreatePlayer(bench);
+        var slow = await AddHeldAsync("slow");
+        var loading = player.Play(slow.Id);
+
+        player.StopAll();
+
+        Assert.Equal(SoundPlayOutcome.Cancelled, (await loading.Later!.WaitAsync(TimeSpan.FromSeconds(20), Cancellation)).Outcome);
+        Decoder.Release("slow");
+    }
+
+    [Fact]
     public async Task NothingStopsForASoundThatDoesNotStart()
     {
         await using var bench = await StartBenchAsync();
@@ -251,9 +280,10 @@ public sealed class LibrarySoundPlayerTests : LibraryTestBase
         using var player = CreatePlayer(bench);
         var sound = await LoadAsync("horn");
 
-        player.Play(sound.Id, AudioOutputs.Others, likeThis: sound with { VolumeDb = -6, Normalize = false });
+        player.Preview(sound.Id, sound with { VolumeDb = -6, Normalize = false });
 
-        Assert.Equal(0.5 * Math.Pow(10, -6 / 20.0), bench.Run(5)[^1], 4);
+        Assert.Equal(0f, bench.Run(5)[^1]);
+        Assert.Equal(0.5 * Math.Pow(10, -6 / 20.0), bench.System.Render(Headphones).Pump()[^1], 4);
     }
 
     private static async Task<EngineBench> StartBenchAsync()

@@ -52,7 +52,7 @@ public sealed class LibraryPlayTests : IDisposable
               "schemaVersion": 1,
               "sounds": [{
                 "id": "3f2b8c1e-9a4d-4e57-b0c2-6d1f7a9e2b44", "name": "Horn",
-                "play": { "mode": "Backwards", "loop": true, "fade": 3 },
+                "play": { "mode": "Backwards", "audience": "Family", "loop": true, "fade": 3 },
                 "hotkey": { "keys": "Ctrl+Hyper", "tap": 2 }
               }],
               "boards": []
@@ -64,6 +64,9 @@ public sealed class LibraryPlayTests : IDisposable
         {
             var sound = Assert.Single(library.Snapshot.Sounds);
             Assert.Equal((PlayMode.Stop, true), (sound.EffectivePlay.Mode, sound.EffectivePlay.Loop));
+
+            // Others must not hear it by mistake.
+            Assert.Equal(SoundAudience.Me, sound.EffectivePlay.Audience);
             Assert.True(sound.Hotkey!.Chord.IsEmpty);
             library.RenameSound(sound.Id, "Air horn");
         }

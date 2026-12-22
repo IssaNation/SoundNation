@@ -20,10 +20,7 @@ internal sealed class Playback : IDisposable
     private readonly Action _chooseDevices;
 
     // The request that counts for each sound that is being loaded to play.
-    private readonly Dictionary<SoundId, Request> _loading = [];
-
-    // The voices that only try a sound out. What a press does goes by the others.
-    private readonly HashSet<VoiceId> _previews = [];
+    private readonly Dictionary<(SoundId Id, bool IsPreview), Task<SoundPlayResult>> _loading = [];
 
     // The sounds whose hotkey is held and that stop when it is let go.
     private readonly HashSet<SoundId> _held = [];
@@ -63,11 +60,12 @@ internal sealed class Playback : IDisposable
         _refresh = new(FollowVoices);
         engine.EventRaised += OnEventRaised;
         engine.EndpointStatusChanged += OnEndpointStatusChanged;
+        audio.Changed += OnAudioChanged;
         session.LibraryChanged += OnLibraryChanged;
     }
 
     /// <summary>
-    /// Raised after <see cref="IsLoading"/> changed for a sound.
+    /// Raised after <see cref="IsLoading"/> or, because a preview is loading, <see cref="IsPreviewing"/> changed for a sound.
     /// </summary>
     public event EventHandler<SoundId>? LoadingChanged;
 
@@ -79,13 +77,13 @@ internal sealed class Playback : IDisposable
     /// <summary>
     /// Gets whether a sound was asked for and is still being loaded. It starts by itself if that is quick.
     /// </summary>
-    public bool IsLoading(SoundId id) => _loading.ContainsKey(id);
+    public bool IsLoading(SoundId id) => _loading.ContainsKey((id, false));
 
     /// <summary>
-    /// Gets whether a sound plays for the user alone, to try it out.
+    /// Gets whether a sound plays for the user alone, to try it out, or is about to.
     /// </summary>
     public bool IsPreviewing(SoundId id) =>
-        _loading.TryGetValue(id, out var request) ? request.IsPreview : Voices(id).Any(voice => _previews.Contains(voice.Voice));
+        _loading.ContainsKey((id, true)) || Voices(id).Any(voice => LibrarySoundPlayer.IsPreview(voice.Tag));
 
     /// <summary>
     /// Does what a click on a sound's tile or a press of its hotkey does. What that is while the sound plays,
@@ -101,6 +99,7 @@ internal sealed class Playback : IDisposable
             return;
         }
 
+        _held.Remove(id);
         var mode = sound.EffectivePlay.Mode;
         if (mode == PlayMode.Hold && isHeld)
         {
@@ -109,9 +108,8 @@ internal sealed class Playback : IDisposable
             return;
         }
 
-        var isLoading = _loading.TryGetValue(id, out var request) && !request.IsPreview;
-        var voices = Voices(id).Where(voice => !_previews.Contains(voice.Voice)).ToList();
-        if (mode is PlayMode.Restart or PlayMode.Overlap || (voices.Count == 0 && !isLoading))
+        var voices = Voices(id).Where(voice => !LibrarySoundPlayer.IsPreview(voice.Tag)).ToList();
+        if (mode is PlayMode.Restart or PlayMode.Overlap || (voices.Count == 0 && !IsLoading(id)))
         {
             // Trying the sound out ends when it is played.
             Start(sound, mode == PlayMode.Restart || voices.Count == 0 ? SoundStops.Itself : SoundStops.None);
@@ -132,6 +130,7 @@ internal sealed class Playback : IDisposable
                 _session.Player.StopOthers(id);
             }
 
+            SilenceBefore(sound);
             voices.ForEach(voice => _engine.ResumeSound(voice.Voice));
             FollowVoices();
         }
@@ -175,19 +174,12 @@ internal sealed class Playback : IDisposable
 
         if (!IsPreviewing(id))
         {
-            Follow(id, player.Play(id, AudioOutputs.Me, likeThis: likeThis), isPreview: true);
-        }
-        else if (IsLoading(id))
-        {
-            Stop(id);
+            Follow((id, true), player.Preview(id, likeThis));
         }
         else
         {
-            foreach (var voice in Voices(id).Where(voice => _previews.Contains(voice.Voice)))
-            {
-                _engine.StopSound(voice.Voice);
-            }
-
+            player.StopPreview(id);
+            EndLoading((id, true));
             FollowVoices();
         }
     }
@@ -198,8 +190,10 @@ internal sealed class Playback : IDisposable
     /// <param name="id">The sound.</param>
     public void Stop(SoundId id)
     {
+        _held.Remove(id);
         _session.Player?.Stop(id);
-        EndLoading(id);
+        EndLoading((id, false));
+        EndLoading((id, true));
         FollowVoices();
     }
 
@@ -217,9 +211,9 @@ internal sealed class Playback : IDisposable
             _engine.StopAllSounds();
         }
 
-        foreach (var id in _loading.Keys.ToList())
+        foreach (var key in _loading.Keys.ToList())
         {
-            EndLoading(id);
+            EndLoading(key);
         }
 
         _held.Clear();
@@ -238,6 +232,14 @@ internal sealed class Playback : IDisposable
     /// <param name="voice">The voice.</param>
     public void Resume(VoiceId voice)
     {
+        if (Array.Find(Voices(), playing => playing.Voice == voice) is var paused
+            && paused.PlayingOn.HasFlag(AudioOutputs.Others)
+            && TryGetSound(paused.Tag, out var id)
+            && _session.Snapshot.TryGetSound(id, out var sound))
+        {
+            SilenceBefore(sound);
+        }
+
         _engine.ResumeSound(voice);
         FollowVoices();
     }
@@ -261,6 +263,7 @@ internal sealed class Playback : IDisposable
     {
         _engine.EventRaised -= OnEventRaised;
         _engine.EndpointStatusChanged -= OnEndpointStatusChanged;
+        _audio.Changed -= OnAudioChanged;
         _session.LibraryChanged -= OnLibraryChanged;
         _refresh.Dispose();
     }
@@ -268,6 +271,9 @@ internal sealed class Playback : IDisposable
     private void OnEventRaised(object? sender, EngineEvent engineEvent) => _refresh.Request();
 
     private void OnEndpointStatusChanged(object? sender, EndpointStatus status) => _refresh.Request();
+
+    // Not at once: SilenceBefore comes here too, before the sound it is for has started.
+    private void OnAudioChanged(object? sender, EventArgs e) => _refresh.Request();
 
     private void OnLibraryChanged(object? sender, EventArgs e) => FollowVoices();
 
@@ -292,103 +298,85 @@ internal sealed class Playback : IDisposable
             SoundAudience.Others => AudioOutputs.Others,
             _ => AudioOutputs.Both,
         };
-        var result = player.Play(sound.Id, outputs, play.Loop, stops: stops);
-        if (stops.HasFlag(SoundStops.Others))
-        {
-            // The player does not start these any more.
-            foreach (var other in _loading.Keys.Where(other => other != sound.Id).ToList())
-            {
-                EndLoading(other);
-            }
-        }
-
-        Follow(sound.Id, result, isPreview: false);
+        SilenceBefore(sound);
+        Follow((sound.Id, false), player.Play(sound.Id, outputs, play.Loop, stops: stops));
     }
 
-    private void Follow(SoundId id, SoundPlayResult result, bool isPreview)
+    private void Follow((SoundId Id, bool IsPreview) key, SoundPlayResult result)
     {
         if (result.Later is { } later)
         {
-            var request = new Request(isPreview);
-            _loading[id] = request;
-            LoadingChanged?.Invoke(this, id);
-            _ = FinishAsync(id, later, request);
+            _loading[key] = later;
+            LoadingChanged?.Invoke(this, key.Id);
+            _ = FinishAsync(key, later);
         }
         else
         {
             // Asking again took a request back that was still loading.
-            EndLoading(id);
-            Report(id, result, isPreview);
+            EndLoading(key);
+            Report(key, result);
         }
+
+        FollowVoices();
     }
 
-    // What follows from which sounds play now.
+    private VoiceInfo[] Voices()
+    {
+        var voices = new VoiceInfo[LivePoll.MaxVoices];
+        return voices[.._engine.GetVoices(voices)];
+    }
+
+    // Before the sound starts or goes on, so that not a moment of the microphone is heard with it. FollowVoices
+    // takes it back if the sound did not start.
+    private void SilenceBefore(Sound sound) => _audio.SilencedBySound |= CanSilence(sound);
+
+    private bool CanSilence(Sound sound) =>
+        sound.EffectivePlay is { MuteMicrophone: true, Audience: not SoundAudience.Me }
+        && _audio.Sounds is { Muted: false, Level: > 0, Others: > 0 };
+
+    // What follows from which sounds play now. One that is being loaded counts too, because the player starts it
+    // by itself on another thread.
     private void FollowVoices()
     {
-        Span<VoiceInfo> voices = stackalloc VoiceInfo[LivePoll.MaxVoices];
-        voices = voices[.._engine.GetVoices(voices)];
-        var isSilencing = false;
-        var previews = _previews.Count == 0 ? null : new HashSet<VoiceId>();
-        foreach (var voice in voices)
-        {
-            if (_previews.Contains(voice.Voice))
-            {
-                previews!.Add(voice.Voice);
-            }
-
-            isSilencing |= voice.State == VoicePlayState.Playing
-                && voice.PlayingOn.HasFlag(AudioOutputs.Others)
-                && TryGetSound(voice.Tag, out var id)
-                && _session.Snapshot.TryGetSound(id, out var sound)
-                && sound.EffectivePlay.MuteMicrophone;
-        }
-
-        if (previews is not null)
-        {
-            _previews.IntersectWith(previews);
-        }
-
-        _audio.SilencedBySound = isSilencing;
+        var silencing = Voices()
+            .Where(voice => voice.State == VoicePlayState.Playing && voice.PlayingOn.HasFlag(AudioOutputs.Others))
+            .Select(voice => TryGetSound(voice.Tag, out var id) ? id : default)
+            .Concat(_loading.Keys.Where(key => !key.IsPreview).Select(key => key.Id));
+        _audio.SilencedBySound = silencing.Any(id => _session.Snapshot.TryGetSound(id, out var sound) && CanSilence(sound));
         _poll.Wake();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private async Task FinishAsync(SoundId id, Task<SoundPlayResult> later, Request request)
+    private async Task FinishAsync((SoundId Id, bool IsPreview) key, Task<SoundPlayResult> later)
     {
         var result = await later;
 
         // Only if it was not stopped or asked for again since.
-        if (_loading.GetValueOrDefault(id) == request)
+        if (_loading.GetValueOrDefault(key) == later)
         {
-            EndLoading(id);
+            EndLoading(key);
         }
 
-        Report(id, result, request.IsPreview);
+        Report(key, result);
+        FollowVoices();
     }
 
-    private void EndLoading(SoundId id)
+    private void EndLoading((SoundId Id, bool IsPreview) key)
     {
-        if (_loading.Remove(id))
+        if (_loading.Remove(key))
         {
-            LoadingChanged?.Invoke(this, id);
+            LoadingChanged?.Invoke(this, key.Id);
         }
     }
 
-    private void Report(SoundId id, SoundPlayResult result, bool isPreview)
+    private void Report((SoundId Id, bool IsPreview) key, SoundPlayResult result)
     {
+        var id = key.Id;
         var name = _session.Snapshot.TryGetSound(id, out var sound) ? sound.Name : "The sound";
         switch (result.Outcome)
         {
-            case SoundPlayOutcome.Started:
-                if (isPreview)
-                {
-                    _previews.Add(result.Voice);
-                }
-
-                FollowVoices();
-                break;
             case SoundPlayOutcome.LoadedTooLate:
-                _notices.Show($"{name} is ready now.", "Play", isPreview ? () => Preview(id) : () => Play(id));
+                _notices.Show($"{name} is ready now.", "Play", key.IsPreview ? () => Preview(id) : () => Play(id));
                 break;
             case SoundPlayOutcome.NotLoaded when WhyNotLoaded(result) is { } reason:
                 _notices.Show($"{name}: {reason}");
@@ -417,10 +405,4 @@ internal sealed class Playback : IDisposable
         // It was removed, or the app is closing.
         _ => null,
     };
-
-    // Compared by reference: each request is one of its own.
-    private sealed class Request(bool isPreview)
-    {
-        public bool IsPreview => isPreview;
-    }
 }

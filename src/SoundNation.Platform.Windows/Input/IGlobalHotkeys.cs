@@ -19,6 +19,12 @@ public interface IGlobalHotkeys : IDisposable
     event EventHandler<ForegroundProcessInfo>? Blocked;
 
     /// <summary>
+    /// Gets a value indicating whether the program in front now is such a one. Only the press of a reserved hotkey
+    /// is sure to arrive there, not its release.
+    /// </summary>
+    bool IsBlocked { get; }
+
+    /// <summary>
     /// Starts listening.
     /// </summary>
     void Start();

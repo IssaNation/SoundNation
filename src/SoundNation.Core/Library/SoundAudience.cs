@@ -6,7 +6,7 @@ namespace SoundNation.Core.Library;
 /// <summary>
 /// Who hears a sound.
 /// </summary>
-[JsonConverter(typeof(LenientEnumConverter<SoundAudience>))]
+[JsonConverter(typeof(SoundAudienceConverter))]
 public enum SoundAudience
 {
     /// <summary>The user and others.</summary>
@@ -18,3 +18,8 @@ public enum SoundAudience
     /// <summary>Only others.</summary>
     Others,
 }
+
+/// <summary>
+/// Reads a name this build does not know as only the user: others must not hear a sound by mistake.
+/// </summary>
+internal sealed class SoundAudienceConverter() : LenientEnumConverter<SoundAudience>(SoundAudience.Me);

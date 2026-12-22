@@ -292,6 +292,68 @@ public sealed class PlaybackTests
         Assert.False(microphone.Muted);
     }
 
+    [AvaloniaFact]
+    public async Task TheMicrophoneIsSilentBeforeASoundThatIsLoadedStarts()
+    {
+        using var app = new TestApp { SoundLength = TimeSpan.FromSeconds(60) };
+        await app.StartAsync();
+        var sound = (await app.AddSoundsAsync("Airhorn"))[0];
+        app.Services.Session.Library!.SetSoundPlay(sound, new() { MuteMicrophone = true });
+        EmptyMemory(app);
+        var microphone = app.Engine.Channels[EngineChannel.Microphone];
+
+        app.Services.Playback.Press(sound);
+        Assert.True(app.Services.Playback.IsLoading(sound));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(microphone.Muted);
+
+        app.Services.Playback.Press(sound);
+        Assert.False(microphone.Muted);
+    }
+
+    [AvaloniaFact]
+    public async Task ASoundThatOthersDoNotHearDoesNotSilenceTheMicrophone()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var sound = (await app.AddSoundsAsync("Airhorn"))[0];
+        app.Services.Session.Library!.SetSoundPlay(sound, new() { Loop = true, MuteMicrophone = true });
+        var microphone = app.Engine.Channels[EngineChannel.Microphone];
+
+        app.Services.Playback.Press(sound);
+        Assert.True(microphone.Muted);
+        app.Services.Audio.SetMuted(EngineChannel.Sounds, true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(microphone.Muted);
+        app.Services.Audio.SetMuted(EngineChannel.Sounds, false);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(microphone.Muted);
+        app.Services.Audio.SetSend(EngineChannel.Sounds, AudioOutputs.Others, 0);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(microphone.Muted);
+    }
+
+    [AvaloniaFact]
+    public async Task APreviewAndASoundThatIsLoadedForEveryoneDoNotTakeEachOthersPlace()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var sound = (await app.AddSoundsAsync("Airhorn"))[0];
+        EmptyMemory(app);
+        var playback = app.Services.Playback;
+
+        playback.Press(sound);
+        playback.Preview(sound);
+        Assert.True(playback.IsLoading(sound) && playback.IsPreviewing(sound));
+        playback.Preview(sound);
+        Assert.True(playback.IsLoading(sound) && !playback.IsPreviewing(sound));
+        await TestApp.WaitUntilAsync(() => !playback.IsLoading(sound));
+
+        Assert.True(
+            Voices(app) is [{ PlayingOn: AudioOutputs.Both }] || app.Services.Notices.ActionText == "Play",
+            "It neither started nor was too late.");
+    }
+
     private static void EmptyMemory(TestApp app)
     {
         var cache = app.Services.Session.Cache!;

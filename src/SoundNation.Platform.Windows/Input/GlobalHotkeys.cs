@@ -62,6 +62,9 @@ public sealed class GlobalHotkeys : IGlobalHotkeys
     /// </summary>
     public RawInputListener Listener => _listener;
 
+    /// <inheritdoc/>
+    public bool IsBlocked => ForegroundProcess.Query() is { BlocksHotkeys: true };
+
     /// <summary>
     /// Gets the current hotkeys.
     /// </summary>
@@ -144,6 +147,7 @@ public sealed class GlobalHotkeys : IGlobalHotkeys
         {
             _capture = new();
             _captured = captured;
+            _matcher.TracksUnbound = true;
             Apply(Map);
         });
     }
@@ -160,6 +164,7 @@ public sealed class GlobalHotkeys : IGlobalHotkeys
 
             _capture = null;
             _captured = null;
+            _matcher.TracksUnbound = false;
             return Apply(Map);
         });
 
@@ -197,6 +202,12 @@ public sealed class GlobalHotkeys : IGlobalHotkeys
 
     private void OnInputMayBeStale(object? sender, EventArgs e)
     {
+        if (_capture is not null)
+        {
+            // It may have missed that a modifier was let go.
+            _capture = new();
+        }
+
         _matcher.Resync(_keyState);
         UpdateMouseListening();
     }

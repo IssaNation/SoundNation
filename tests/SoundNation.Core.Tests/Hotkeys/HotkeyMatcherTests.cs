@@ -27,6 +27,23 @@ public sealed class HotkeyMatcherTests
     }
 
     [Fact]
+    public void AKeyThatIsHeldWhileItIsChosenDoesNotPressUntilItWasLetGo()
+    {
+        var script = new MatcherScript();
+        script.Matcher.TracksUnbound = true;
+        script.Play("A+");
+        script.Matcher.TracksUnbound = false;
+
+        // Whether a letter is down cannot be asked, so the matcher has to know.
+        script.Matcher.SetMap(MatcherScript.MapOf(("a", "A")), new ScriptedKeyState().HoldShared("A"));
+        script.Play("A+ A+");
+        Assert.Empty(script.Fired);
+
+        script.Play("A- A+");
+        Assert.Equal(["+a"], script.Fired);
+    }
+
+    [Fact]
     public void ModifiersMayGoDownInAnyOrder()
     {
         var script = new MatcherScript(("a", "Ctrl+Alt+F9"));
