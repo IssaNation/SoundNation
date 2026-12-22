@@ -73,6 +73,7 @@ internal static class AudioCheckCommand
 
             var meAnalyzer = meTones.Count <= 2 ? new ToneAnalyzer(meTones) : null;
             var othersAnalyzer = rig.OthersMonitor is null ? null : new ToneAnalyzer(othersTones);
+            var othersSentAnalyzer = rig.OthersSentMonitor is null ? null : new ToneAnalyzer(othersTones);
             var microphoneSourceAnalyzer = rig.MicrophoneMonitor is null ? null : new ToneAnalyzer([AudioRig.MicrophoneToneHz]);
             var meVoice = rig.PlayTone(MeToneHz, EndpointRole.Me);
             rig.PlayTone(OthersToneHz, EndpointRole.Others);
@@ -83,6 +84,7 @@ internal static class AudioCheckCommand
             await Task.Delay(AudioRig.SettleTime, stop);
             rig.MeMonitor!.Analyze(meAnalyzer);
             rig.OthersMonitor?.Analyze(othersAnalyzer);
+            rig.OthersSentMonitor?.Analyze(othersSentAnalyzer);
             rig.MicrophoneMonitor?.Analyze(microphoneSourceAnalyzer);
             await Task.Delay(TimeSpan.FromSeconds(seconds), stop);
 
@@ -102,6 +104,7 @@ internal static class AudioCheckCommand
             }
 
             rig.OthersMonitor?.Analyze(null);
+            rig.OthersSentMonitor?.Analyze(null);
             rig.MicrophoneMonitor?.Analyze(null);
 
             engine.StopAllSounds();
@@ -133,6 +136,11 @@ internal static class AudioCheckCommand
             if (othersAnalyzer is not null)
             {
                 AudioReport.WriteSignal(output, "at others", rig.OthersMonitor!, othersAnalyzer);
+            }
+
+            if (othersSentAnalyzer is not null)
+            {
+                AudioReport.WriteSignal(output, "sent there", rig.OthersSentMonitor!, othersSentAnalyzer);
             }
 
             if (microphoneSourceAnalyzer is not null)
@@ -173,7 +181,16 @@ internal static class AudioCheckCommand
 
             if (othersAnalyzer is not null)
             {
-                checks.Add(($"others carries its tone whole at {AudioRig.TestToneDbfs} dBFS", SignalPassed(othersAnalyzer, expectedBlocks, 1, microphoneSourceAnalyzer?.Glitches ?? 0)));
+                // A gap in what the engine sent is in both recordings of others. One that is in a single
+                // recording comes from the cable, which now and then drops a little on either way out.
+                var sourceGlitches = microphoneSourceAnalyzer?.Glitches ?? 0;
+                var heardWhole = SignalPassed(othersAnalyzer, expectedBlocks, 1, sourceGlitches);
+                var sentWhole = othersSentAnalyzer is not null && SignalPassed(othersSentAnalyzer, expectedBlocks, 1, sourceGlitches);
+                checks.Add(($"others carries its tone whole at {AudioRig.TestToneDbfs} dBFS", heardWhole || sentWhole));
+                if (othersSentAnalyzer is not null)
+                {
+                    checks.Add(("it arrives whole at the far end (a check of the cable too, not only of the engine)", heardWhole));
+                }
             }
 
             var microphoneAnalyzer = othersAnalyzer ?? meAnalyzer;

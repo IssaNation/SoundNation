@@ -17,6 +17,9 @@ internal static class AudioSoakCommand
     private static readonly string[] FlagOptions = [.. AudioRig.FlagOptions, "--verify", "--expect-reconnect", "--expect-mixed-rates", "--stress-cpu", "--stress-gc", "--pass-mic"];
     private static readonly TimeSpan LastWaitSlack = TimeSpan.FromMilliseconds(20);
 
+    // Longer than the microphone takes to reach the recording of others.
+    private static readonly TimeSpan MicrophoneLead = TimeSpan.FromMilliseconds(500);
+
     public static async Task<int> RunAsync(IEnumerable<string> args, TextWriter output, TextWriter error)
     {
         var arguments = LabArguments.Parse(args, ValueOptions, FlagOptions, AudioRig.RepeatableOptions);
@@ -71,6 +74,7 @@ internal static class AudioSoakCommand
         var summary = new SoakSummary();
         ToneAnalyzer? meAnalyzer = null;
         ToneAnalyzer? othersAnalyzer = null;
+        ToneAnalyzer? othersSentAnalyzer = null;
         ToneAnalyzer? microphoneSourceAnalyzer = null;
         try
         {
@@ -87,13 +91,21 @@ internal static class AudioSoakCommand
             endpoints.TrackOutages();
             if (verify)
             {
-                // Checked from the steady state on, as in audio-check.
-                await Task.Delay(AudioRig.SettleTime, stop);
-                (meAnalyzer, othersAnalyzer) = StartVerifying(rig, expectReconnect);
+                // Checked from the steady state on, as in audio-check. The microphone's source is checked
+                // a little longer, so that whatever is on its way to others was seen there too.
+                await Task.Delay(AudioRig.SettleTime - MicrophoneLead, stop);
                 if (rig.MicrophoneMonitor is not null)
                 {
                     microphoneSourceAnalyzer = new ToneAnalyzer([AudioRig.MicrophoneToneHz]);
                     rig.MicrophoneMonitor.Analyze(microphoneSourceAnalyzer);
+                }
+
+                await Task.Delay(MicrophoneLead, stop);
+                (meAnalyzer, othersAnalyzer) = StartVerifying(rig, expectReconnect);
+                if (rig.OthersSentMonitor is not null)
+                {
+                    othersSentAnalyzer = new ToneAnalyzer(othersAnalyzer!.Frequencies);
+                    rig.OthersSentMonitor.Analyze(othersSentAnalyzer);
                 }
             }
 
@@ -128,7 +140,7 @@ internal static class AudioSoakCommand
                 lastGc = counts;
                 var windowMaxPause = gc.TakeWindowMaxPause();
                 summary.Add(statistics);
-                WriteRow(output, started.Elapsed, statistics, gcWindow, windowMaxPause, meAnalyzer, othersAnalyzer, microphoneSourceAnalyzer);
+                WriteRow(output, started.Elapsed, statistics, gcWindow, windowMaxPause, meAnalyzer, othersAnalyzer, othersSentAnalyzer, microphoneSourceAnalyzer);
             }
 
             var final = engine.GetStatistics();
@@ -136,6 +148,7 @@ internal static class AudioSoakCommand
             load = null;
             rig.MeMonitor?.Analyze(null);
             rig.OthersMonitor?.Analyze(null);
+            rig.OthersSentMonitor?.Analyze(null);
             rig.MicrophoneMonitor?.Analyze(null);
             endpoints.StopTracking();
             await engine.StopAsync();
@@ -153,6 +166,11 @@ internal static class AudioSoakCommand
                 AudioReport.WriteSignal(output, "at others", rig.OthersMonitor, othersAnalyzer);
             }
 
+            if (othersSentAnalyzer is not null && rig.OthersSentMonitor is not null)
+            {
+                AudioReport.WriteSignal(output, "sent there", rig.OthersSentMonitor, othersSentAnalyzer);
+            }
+
             if (microphoneSourceAnalyzer is not null && rig.MicrophoneMonitor is not null)
             {
                 // Glitches in the source are the feed's, not the engine's; they show up at others too.
@@ -168,7 +186,7 @@ internal static class AudioSoakCommand
             var glitches = final.GlitchCount + (meAnalyzer?.Glitches ?? 0) + othersGlitches;
             output.WriteLine(
                 $"audio-soak: {(glitches == 0 ? "no glitches" : $"{glitches} glitches")} (engine {final.GlitchCount}, heard at me {Count(meAnalyzer)}, " +
-                $"at others {Count(othersAnalyzer)}{(microphoneSourceAnalyzer is null ? string.Empty : $", already in the microphone source {sourceGlitches}")}); " +
+                $"at others {Count(othersAnalyzer)}{(othersSentAnalyzer is null ? string.Empty : $" with {othersSentAnalyzer.Glitches} already in what was sent to the cable")}{(microphoneSourceAnalyzer is null ? string.Empty : $", already in the microphone source {sourceGlitches}")}); " +
                 $"{outages} outage{(outages == 1 ? string.Empty : "s")}{(outages == 0 ? string.Empty : $", {badOutages} counted as failed")}.");
             return glitches == 0 && sourceGlitches == 0 && badOutages == 0 ? LabCommandLine.Success : AudioCommands.Failed;
         }
@@ -226,6 +244,7 @@ internal static class AudioSoakCommand
         TimeSpan maxPause,
         ToneAnalyzer? meAnalyzer,
         ToneAnalyzer? othersAnalyzer,
+        ToneAnalyzer? othersSentAnalyzer,
         ToneAnalyzer? microphoneSourceAnalyzer)
     {
         var row = $"[{AudioReport.Time(elapsed)}] glitches {statistics.GlitchCount}"
@@ -240,6 +259,11 @@ internal static class AudioSoakCommand
         if (meAnalyzer is not null || othersAnalyzer is not null)
         {
             row += $" | heard glitches me {Count(meAnalyzer)} others {Count(othersAnalyzer)}";
+            if (othersSentAnalyzer is not null)
+            {
+                row += $" (sent to it {Count(othersSentAnalyzer)})";
+            }
+
             if (microphoneSourceAnalyzer is not null)
             {
                 row += $" (mic source {Count(microphoneSourceAnalyzer)})";

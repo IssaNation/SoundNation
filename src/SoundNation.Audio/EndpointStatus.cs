@@ -32,7 +32,7 @@ public readonly record struct EndpointStatus
     /// <summary>Gets the device's own channel count; 0 when unknown.</summary>
     public int DeviceChannelCount { get; init; }
 
-    /// <summary>Gets a number that goes up each time the device is opened.</summary>
+    /// <summary>Gets a number that goes up with each attempt to open the device.</summary>
     public long Generation { get; init; }
 
     /// <summary>Gets when the state was entered.</summary>

@@ -24,6 +24,8 @@ internal static class LabCommandLine
                     recorded back and checked. See tools/SoundNation.Lab/README.md.
           audio-soak --minutes N --me <device> --others <device> --mic <device|none> [options]
                     Run the engine for a long time and report glitches every 10 s.
+                    --expect-reconnect allows unplugging and replugging a device;
+                    --expect-mixed-rates fails if every device is at 48 kHz.
           audio-sessions <recording device>
                     List the programs recording from a device. Read-only.
           hotkeys   Print every key and mouse button event the global hotkey listener

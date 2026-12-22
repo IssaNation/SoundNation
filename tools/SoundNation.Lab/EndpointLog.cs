@@ -112,7 +112,7 @@ internal sealed class EndpointLog
         var text = status.State.ToString();
         if (status.State == EndpointState.Running)
         {
-            text += $" at {status.DeviceSampleRate} Hz, {status.DeviceChannelCount} ch (opened {status.Generation}x)";
+            text += $" at {status.DeviceSampleRate} Hz, {status.DeviceChannelCount} ch";
         }
 
         if (status.Problem != EndpointProblem.None)

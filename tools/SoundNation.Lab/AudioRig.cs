@@ -104,6 +104,12 @@ internal sealed class AudioRig : IAsyncDisposable
     public SignalMonitor? OthersMonitor { get; private set; }
 
     /// <summary>
+    /// Gets a second recording of the others output, by loopback of the device the engine plays to, or
+    /// <see langword="null"/>. A glitch that is in only one of the two recordings is the cable's, not the engine's.
+    /// </summary>
+    public SignalMonitor? OthersSentMonitor { get; private set; }
+
+    /// <summary>
     /// Gets the gain of the microphone endpoint itself (its volume in Windows, read only), in dB.
     /// A fed tone arrives at the feed level plus this.
     /// </summary>
@@ -358,6 +364,7 @@ internal sealed class AudioRig : IAsyncDisposable
             OthersMonitor = OthersCaptureDevice is not null
                 ? Start(SignalMonitor.StartCapture(OthersCaptureDevice))
                 : OutputsShareDevice ? null : Start(SignalMonitor.StartLoopback(OthersDevice));
+            OthersSentMonitor = OthersCaptureDevice is not null ? Start(SignalMonitor.StartLoopback(OthersDevice)) : null;
         }
 
         return null;
