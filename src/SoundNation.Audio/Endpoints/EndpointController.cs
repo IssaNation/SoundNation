@@ -104,7 +104,7 @@ internal sealed class EndpointController
     }
 
     /// <summary>Gets a value indicating whether the controller has nothing to do right now, for tests.</summary>
-    public bool IsIdle => _signal.IsWaiting;
+    public bool IsIdle => _signal.IsWaiting();
 
     /// <summary>Sets what the device should be.</summary>
     /// <param name="target">What is wanted.</param>

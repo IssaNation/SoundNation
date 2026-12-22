@@ -31,7 +31,7 @@ internal sealed class EventPump
     }
 
     /// <summary>Gets a value indicating whether everything posted has been raised.</summary>
-    public bool IsIdle => _signal.IsWaiting;
+    public bool IsIdle => _signal.IsWaiting();
 
     public void Post(in EndpointStatus status) => Post((status, default));
 

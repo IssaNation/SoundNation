@@ -113,6 +113,8 @@ internal sealed class EngineBench : IAsyncDisposable
     /// <summary>Lets time pass in small steps, with everything due dealt with at each.</summary>
     public async Task AdvanceAsync(TimeSpan duration)
     {
+        // What is still under way would otherwise begin its waits only after the first step.
+        await SettleAsync();
         for (var step = TimeSpan.FromMilliseconds(50); duration > TimeSpan.Zero; duration -= step)
         {
             Time.Advance(duration < step ? duration : step);

@@ -298,6 +298,9 @@ public sealed class FeedbackRuleTests
         {
             var start = bench.Engine.StartAsync(Configuration, TestContext.Current.CancellationToken);
             await WaitUntilAsync(() => bench.MicrophoneDevice.OpenGate.IsBlocking, "The microphone was not opened.");
+            await WaitUntilAsync(
+                () => bench.StateOf(EndpointRole.Me) == EndpointState.Running && bench.StateOf(EndpointRole.Others) == EndpointState.Running,
+                "The outputs were not opened.");
             bench.Time.Advance(Endpoints.EndpointController.CallLimit);
             await start;
             await bench.SettleAsync();

@@ -241,12 +241,14 @@ public sealed class OutputMixerTests
         var packet = TestAudio.Constant(Block, 0.1f);
         var output = new float[2 * Block];
 
-        // Only the audio threads' part counts: a change of the settings is one small object.
-        var least = long.MaxValue;
+        // Only the audio threads' part counts: a change of the settings is one small object. After such a
+        // change, a garbage collection that another test causes can charge this thread for up to 8 KB that
+        // it did not use. Code that does allocate does so at the same step of every run.
+        var least = new long[200];
+        Array.Fill(least, long.MaxValue);
         for (var run = 0; run < 4; run++)
         {
-            var allocated = 0L;
-            for (var i = 0; i < 200; i++)
+            for (var i = 0; i < least.Length; i++)
             {
                 var voice = mixer.Voices[i % 4];
                 if (!voice.IsActive)
@@ -269,13 +271,11 @@ public sealed class OutputMixerTests
 
                 ring.Write(packet, AudioClock.Now(_time));
                 mixer.Render(output);
-                allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+                least[i] = Math.Min(least[i], GC.GetAllocatedBytesForCurrentThread() - before);
             }
-
-            least = Math.Min(least, allocated);
         }
 
-        Assert.Equal(0, least);
+        Assert.All(least, allocated => Assert.Equal(0, allocated));
     }
 
     private MixerParameters NewParameters() => new(new VoiceSession(), _time);

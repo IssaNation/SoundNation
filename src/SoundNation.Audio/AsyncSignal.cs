@@ -11,15 +11,28 @@ internal sealed class AsyncSignal(TimeProvider time)
     private TaskCompletionSource? _waiter;
     private long _dueAt;
 
-    /// <summary>Gets a value indicating whether the loop waits with nothing to do now: no signal, and no wait that is over.</summary>
-    public bool IsWaiting
+    /// <summary>
+    /// Checks whether the loop waits with nothing to do now: no signal, and no wait that is over. For tests,
+    /// whose clock stands still in between.
+    /// </summary>
+    public bool IsWaiting()
     {
-        get
+        lock (_gate)
         {
-            lock (_gate)
+            if (_waiter is null || _isSet)
             {
-                return _waiter is not null && !_isSet && time.GetTimestamp() < _dueAt;
+                return false;
             }
+
+            if (time.GetTimestamp() < _dueAt)
+            {
+                return true;
+            }
+
+            // The clock may have been moved while the wait began, between reading it and starting the timer.
+            // The timer is then late by that much, and with a clock that stands still it would never come.
+            _waiter.TrySetResult();
+            return false;
         }
     }
 
@@ -42,14 +55,14 @@ internal sealed class AsyncSignal(TimeProvider time)
         var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var cancelDelay = new CancellationTokenSource();
 
-        // Before the wait begins, so that IsWaiting never takes a wait that is over for one that goes on.
+        // Read before the timer starts, so that IsWaiting never takes a wait that is over for one that goes on.
         var dueAt = timeout is { } wait ? time.GetTimestamp() + (long)(wait.TotalSeconds * time.TimestampFrequency) : long.MaxValue;
         var delay = timeout is { } limit ? Task.Delay(limit > TimeSpan.Zero ? limit : TimeSpan.Zero, time, cancelDelay.Token) : null;
         lock (_gate)
         {
             if (_isSet)
             {
-                waiter.SetResult();
+                waiter.TrySetResult();
             }
 
             _waiter = waiter;
