@@ -86,18 +86,31 @@ public sealed class LibrarySoundPlayer : IDisposable
     /// <param name="outputs">Who hears it.</param>
     /// <param name="loop">Whether it repeats until it is stopped.</param>
     /// <param name="level">A linear level from 0 to 1 on top of the sound's own gain, to play it quieter this once.</param>
+    /// <param name="stops">What stops when it starts. If it does not start, nothing does, but a sound that is still being loaded is not started any more.</param>
+    /// <param name="likeThis">The sound with another volume or loudness choice, to try them before they are saved.</param>
     /// <returns>What happened.</returns>
-    public SoundPlayResult Play(SoundId id, AudioOutputs outputs = AudioOutputs.Both, bool loop = false, float level = 1f)
+    public SoundPlayResult Play(
+        SoundId id,
+        AudioOutputs outputs = AudioOutputs.Both,
+        bool loop = false,
+        float level = 1f,
+        SoundStops stops = SoundStops.None,
+        Sound? likeThis = null)
     {
         if (!(level is >= 0f and <= 1f))
         {
             throw new ArgumentOutOfRangeException(nameof(level), level, "Must be between 0 and 1.");
         }
 
-        var request = new Request(outputs, loop, level, _clock.GetTimestamp());
+        var request = new Request(outputs, loop, level, stops, likeThis, _clock.GetTimestamp());
         lock (_gate)
         {
             _loading.Remove(id);
+            if (stops.HasFlag(SoundStops.Others))
+            {
+                _loading.Clear();
+            }
+
             if (_cache.TryGet(id, out var clip))
             {
                 return Start(id, clip, request);
@@ -128,6 +141,23 @@ public sealed class LibrarySoundPlayer : IDisposable
             {
                 _engine.StopSound(voice.Voice, fadeOut);
             }
+        }
+    }
+
+    /// <summary>
+    /// Fades out everything but one sound, and starts none of the others that are still being loaded.
+    /// </summary>
+    /// <param name="id">The sound that goes on.</param>
+    public void StopOthers(SoundId id)
+    {
+        lock (_gate)
+        {
+            foreach (var other in _loading.Keys.Where(other => other != id).ToList())
+            {
+                _loading.Remove(other);
+            }
+
+            StopVoices(_tags.GetValueOrDefault(id), SoundStops.Others, except: default);
         }
     }
 
@@ -230,8 +260,9 @@ public sealed class LibrarySoundPlayer : IDisposable
         }
 
         var settings = _settings;
+        var volume = request.LikeThis ?? sound;
         var gain = PlaybackGain.Linear(
-            sound.Analysis, sound.VolumeDb, sound.Normalize ?? settings.EffectiveNormalize, settings.EffectiveTargetLufs);
+            sound.Analysis, volume.VolumeDb, volume.Normalize ?? settings.EffectiveNormalize, settings.EffectiveTargetLufs);
         var result = _engine.PlaySound(clip, new PlayOptions
         {
             Gain = gain * request.Level,
@@ -240,12 +271,30 @@ public sealed class LibrarySoundPlayer : IDisposable
             Loop = request.Loop,
             Tag = tag,
         });
+        if (result.Refusal == PlayRefusal.None && request.Stops != SoundStops.None)
+        {
+            StopVoices(tag, request.Stops, except: result.Voice);
+        }
+
         return new(result.Refusal == PlayRefusal.None ? SoundPlayOutcome.Started : SoundPlayOutcome.Refused)
         {
             Voice = result.Voice,
             PlayingOn = result.PlayingOn,
             Refusal = result.Refusal,
         };
+    }
+
+    private void StopVoices(long tag, SoundStops stops, VoiceId except)
+    {
+        var voices = new VoiceInfo[VoicePool.Capacity];
+        foreach (var voice in voices.AsSpan(0, _engine.GetVoices(voices)))
+        {
+            if (voice.Voice != except && voice.State != VoicePlayState.Ending
+                && stops.HasFlag(voice.Tag == tag ? SoundStops.Itself : SoundStops.Others))
+            {
+                _engine.StopSound(voice.Voice);
+            }
+        }
     }
 
     private void OnLibraryChanged(object? sender, LibraryChange change)
@@ -260,13 +309,17 @@ public sealed class LibrarySoundPlayer : IDisposable
     }
 
     // Compared by reference: each call of Play is a request of its own.
-    private sealed class Request(AudioOutputs outputs, bool loop, float level, long time)
+    private sealed class Request(AudioOutputs outputs, bool loop, float level, SoundStops stops, Sound? likeThis, long time)
     {
         public AudioOutputs Outputs => outputs;
 
         public bool Loop => loop;
 
         public float Level => level;
+
+        public SoundStops Stops => stops;
+
+        public Sound? LikeThis => likeThis;
 
         public long Time => time;
     }
