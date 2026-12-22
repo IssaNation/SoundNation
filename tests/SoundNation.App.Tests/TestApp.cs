@@ -84,6 +84,9 @@ internal sealed class TestApp : IDisposable
     /// <summary>Gets the length of the sounds that <see cref="AddSoundsAsync"/> makes. A long one takes a while to load.</summary>
     public TimeSpan SoundLength { get; init; } = TimeSpan.FromSeconds(0.25);
 
+    /// <summary>Gets how loud those sounds are, from 0 to 1, at each place from 0 to 1 in them.</summary>
+    public Func<double, double> SoundShape { get; init; } = _ => 0.06;
+
     /// <summary>Gets the lines of the log.</summary>
     public IReadOnlyList<string> LogLines
     {
@@ -134,7 +137,7 @@ internal sealed class TestApp : IDisposable
         var files = names.Select((name, index) =>
         {
             var file = Path.Combine(folder, name + ".wav");
-            File.WriteAllBytes(file, CreateWave(SoundLength, seed: name.GetHashCode(StringComparison.Ordinal) + index));
+            File.WriteAllBytes(file, CreateWave(SoundLength, SoundShape, seed: name.GetHashCode(StringComparison.Ordinal) + index));
             return file;
         }).ToList();
         var report = await Services.Session.ImportAsync(files);
@@ -219,15 +222,15 @@ internal sealed class TestApp : IDisposable
         }
     }
 
-    // Quiet noise, different for each seed: the library keeps equal files once.
-    private static byte[] CreateWave(TimeSpan length, int seed)
+    // Noise, different for each seed: the library keeps equal files once.
+    private static byte[] CreateWave(TimeSpan length, Func<double, double> shape, int seed)
     {
         const int SampleRate = 48000;
         var random = new Random(seed);
         var samples = new byte[(int)(length.TotalSeconds * SampleRate) * 2];
         for (var i = 0; i < samples.Length; i += 2)
         {
-            BitConverter.TryWriteBytes(samples.AsSpan(i), (short)random.Next(-2000, 2000));
+            BitConverter.TryWriteBytes(samples.AsSpan(i), (short)(((random.NextDouble() * 2) - 1) * shape((double)i / samples.Length) * short.MaxValue));
         }
 
         using var stream = new MemoryStream();

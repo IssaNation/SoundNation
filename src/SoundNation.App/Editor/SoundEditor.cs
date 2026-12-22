@@ -8,7 +8,7 @@ using SoundNation.Core.Library;
 namespace SoundNation.App.Editor;
 
 /// <summary>
-/// The dialog that changes one sound: name, look, boards, how it plays and its hotkey. It can also delete it.
+/// The dialog that changes one sound: name, look, boards, how it plays, its hotkey and its trim. It can also delete it.
 /// </summary>
 internal static class SoundEditor
 {

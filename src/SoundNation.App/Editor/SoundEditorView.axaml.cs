@@ -71,6 +71,12 @@ internal sealed partial class SoundEditorView : UserControl
             EmojiBox.Focus();
             EmojiProblemText.BringIntoView();
         }
+        else if (_viewModel.Trim.Problem is not null)
+        {
+            _viewModel.PageIndex = SoundEditorViewModel.TrimPage;
+            TimeFields.Children.OfType<TextBox>().FirstOrDefault(box => box.DataContext is TimeField { IsWrong: true })?.Focus();
+            TrimProblemText.BringIntoView();
+        }
     }
 
     /// <inheritdoc/>
@@ -79,7 +85,7 @@ internal sealed partial class SoundEditorView : UserControl
         base.OnKeyDown(e);
 
         // A text field that has the focus has taken it already.
-        if (!e.Handled && _viewModel.PageIndex != SoundEditorViewModel.PlayingPage && e is { Key: Key.V, KeyModifiers: KeyModifiers.Control })
+        if (!e.Handled && _viewModel.PageIndex == 0 && e is { Key: Key.V, KeyModifiers: KeyModifiers.Control })
         {
             e.Handled = true;
             _ = PasteAsync();
@@ -116,6 +122,14 @@ internal sealed partial class SoundEditorView : UserControl
         {
             e.Handled = true;
             _close(FAContentDialogResult.Primary);
+        }
+    }
+
+    private void OnTimeLeft(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: TimeField field })
+        {
+            _viewModel.Trim.Leave(field);
         }
     }
 

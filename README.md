@@ -8,7 +8,7 @@ SoundNation is a free, open-source audio app for Windows that is being built as 
 
 What works today is named as such. The rest is planned.
 
-- **Soundboard (partly built).** Play sound clips into your microphone feed, so people in Discord or a game hear them, and into your own headphones at the same time. This works, with boards, favorites, search, pictures, global hotkeys, several play modes and a guided setup. A trim editor and an open sound-pack format are planned.
+- **Soundboard (partly built).** Play sound clips into your microphone feed, so people in Discord or a game hear them, and into your own headphones at the same time. This works, with boards, favorites, search, pictures, global hotkeys, several play modes, trimming with fades and a guided setup. An open sound-pack format is planned.
 - **Mixer (planned).** Balance game, chat and media audio, set the volume of each app, switch output devices, and clean up your microphone with a noise gate, compressor, EQ and noise suppression.
 - **Voice changer (planned, later).** A voice changer that runs on your own PC, with no online service. It comes after the soundboard and the mixer.
 

@@ -214,3 +214,18 @@ Give a few sounds hotkeys: right-click a tile and choose **Hotkey and playing...
 | Off and on | Turn **Hotkeys** off in the tray menu, press a few, and turn them on again from the line at the top of the window. | While they are off, only the hotkey that turns them on again works, if you gave it one. All do afterwards. |
 | Another keyboard layout | If you use one, switch Windows to another layout and press the hotkeys again. | The same physical keys still work. |
 | Narrator | With Narrator on, choose a hotkey, and clear it. | Narrator says what to do, then the new hotkey and any warning. A tile's hotkey is read with the tile. |
+
+## 6. Trim and fades
+
+**Why:** the tests measure the samples and move the handles with a simulated mouse. How a fade sounds, and how the handles feel and are read aloud, needs a person.
+
+Right-click a sound of a few seconds, choose to edit it, and open the **Trim** tab.
+
+| Check | What to do | Pass |
+|---|---|---|
+| Handles | Drag both handles and both round knobs, also quickly and past the ends of the picture. | They follow the mouse, never cross, and the times below follow. The dialog keeps its size. |
+| Fades | Give the sound a fade in and a fade out of about a second each and press **Listen**. Stop it in the middle of a fade, then let it play to its end. | Both fades sound even, without a click, also when you stop. The line in the picture is where you hear the sound to be. |
+| A trimmed sound that repeats | Cut a part out of the middle, turn on **Repeat until stopped** on the **Playing** tab, save, and play it. Then do it with short fades. | It goes back to the start of the part without a pause. With fades, each round fades. The progress on the tile and in the player is that of the part. |
+| Remove silence | Press **Remove silence** for a recording with silence at both ends, and **Listen**. | The silence is gone, and neither the beginning nor the last of the sound is cut off. |
+| A long sound | Open the tab for a sound of ten minutes or more, and drag a handle. | The picture is there within a few seconds, and the handle does not lag. |
+| Narrator | With Narrator on, go to both handles with the Tab key and move them with the arrows, with Shift and with Ctrl. | Each is read as a slider with its name and its time, and the new time is read after each step. |

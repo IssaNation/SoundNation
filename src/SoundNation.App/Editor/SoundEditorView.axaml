@@ -83,9 +83,10 @@
     <TextBlock x:Name="ProblemText" Classes="Problem" FontSize="14" Text="{Binding Problem}"
                IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-    <TabStrip x:Name="Tabs" Margin="-12,-8,0,-2" SelectedIndex="{Binding PageIndex}" AutomationProperties.Name="Sound and playing">
+    <TabStrip x:Name="Tabs" Margin="-12,-8,0,-2" SelectedIndex="{Binding PageIndex}" AutomationProperties.Name="Sound, playing and trim">
       <TabStripItem Content="Sound" />
       <TabStripItem Content="Playing" />
+      <TabStripItem Content="Trim" />
     </TabStrip>
 
     <editor:SteadyPages SelectedIndex="{Binding PageIndex}">
@@ -250,6 +251,60 @@
               <TextBlock Classes="Hint" Text="Tries the volume. Only you hear it." VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock x:Name="ListenProblemText" Classes="Problem" Text="{Binding ListenProblem}"
+                       IsVisible="{Binding ListenProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+
+        </StackPanel>
+      </Decorator>
+
+      <Decorator>
+        <StackPanel Spacing="14">
+
+          <StackPanel Spacing="8" DataContext="{Binding Trim}">
+            <Panel Height="132">
+              <editor:WaveformEditor x:Name="Waveform" Trim="{Binding}" IsEnabled="{Binding IsReady}" />
+              <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsLoading}">
+                <ui:FAProgressRing Width="24" Height="24" IsIndeterminate="{Binding IsLoading}" AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock Text="Loading the sound..." VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+              </StackPanel>
+              <TextBlock x:Name="LoadProblemText" Classes="Problem" FontSize="14" Text="{Binding LoadProblem}" Margin="24" TextAlignment="Center" VerticalAlignment="Center"
+                         IsVisible="{Binding LoadProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </Panel>
+            <TextBlock Classes="Hint" Text="Drag the two handles to choose the part that plays, and the round knobs to fade it in and out. Your file is not changed." />
+          </StackPanel>
+
+          <Grid x:Name="TimeFields" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="10" RowDefinitions="Auto,Auto" DataContext="{Binding Trim}" IsEnabled="{Binding IsReady}">
+            <TextBlock Grid.Column="0" Classes="Label" Text="Start" />
+            <TextBox x:Name="StartBox" Grid.Column="0" Grid.Row="1" DataContext="{Binding StartField}" Text="{Binding Text}" LostFocus="OnTimeLeft"
+                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="Start time" />
+            <TextBlock Grid.Column="1" Classes="Label" Text="End" />
+            <TextBox x:Name="EndBox" Grid.Column="1" Grid.Row="1" DataContext="{Binding EndField}" Text="{Binding Text}" LostFocus="OnTimeLeft"
+                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="End time" />
+            <TextBlock Grid.Column="2" Classes="Label" Text="Length" />
+            <TextBox x:Name="LengthBox" Grid.Column="2" Grid.Row="1" DataContext="{Binding LengthField}" Text="{Binding Text}" LostFocus="OnTimeLeft"
+                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="Length" />
+            <TextBlock Grid.Column="3" Classes="Label" Text="Fade in" />
+            <TextBox x:Name="FadeInBox" Grid.Column="3" Grid.Row="1" DataContext="{Binding FadeInField}" Text="{Binding Text}" LostFocus="OnTimeLeft"
+                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="Fade in" />
+            <TextBlock Grid.Column="4" Classes="Label" Text="Fade out" />
+            <TextBox x:Name="FadeOutBox" Grid.Column="4" Grid.Row="1" DataContext="{Binding FadeOutField}" Text="{Binding Text}" LostFocus="OnTimeLeft"
+                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="Fade out" />
+          </Grid>
+
+          <TextBlock x:Name="TrimProblemText" Classes="Problem" Margin="0,-6,0,0" Text="{Binding Trim.Problem}"
+                     IsVisible="{Binding Trim.Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+          <StackPanel Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="TrimListenButton" Content="{Binding ListenText}" Command="{Binding ListenCommand}" MinWidth="76" AutomationProperties.HelpText="Only you hear it." />
+              <Button x:Name="RemoveSilenceButton" Content="Remove silence" Command="{Binding Trim.RemoveSilenceCommand}" IsEnabled="{Binding Trim.IsReady}"
+                      AutomationProperties.HelpText="Cuts off what cannot be heard at the start and the end." />
+              <Button x:Name="ResetTrimButton" Content="Reset" Command="{Binding Trim.ResetCommand}" IsEnabled="{Binding Trim.IsReady}"
+                      AutomationProperties.HelpText="Plays the whole sound again, without fades." />
+              <TextBlock x:Name="TrimNoteText" Classes="Hint" Text="{Binding Trim.Note}" VerticalAlignment="Center" Margin="4,0,0,0" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+            <TextBlock Classes="Hint" Text="Listen plays the part as it is now. Only you hear it." />
+            <TextBlock x:Name="TrimListenProblemText" Classes="Problem" Text="{Binding ListenProblem}"
                        IsVisible="{Binding ListenProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
 
