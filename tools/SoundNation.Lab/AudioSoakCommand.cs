@@ -9,11 +9,12 @@ namespace SoundNation.Lab;
 /// <c>audio-soak</c>: runs the engine for minutes or hours with a quiet repeating test tone on both
 /// outputs and optional microphone passthrough, and prints the glitch counters, buffer levels and
 /// garbage collections every interval, then a summary. Optional synthetic load (CPU and GC churn)
-/// shows whether the audio threads keep up under pressure.
+/// shows whether the audio threads keep up under pressure. With a library it also plays files; see
+/// <see cref="LibrarySoak"/>.
 /// </summary>
 internal static class AudioSoakCommand
 {
-    private static readonly string[] ValueOptions = [.. AudioRig.ValueOptions, "--minutes", "--interval-seconds"];
+    private static readonly string[] ValueOptions = [.. AudioRig.ValueOptions, "--minutes", "--interval-seconds", "--library"];
     private static readonly string[] FlagOptions = [.. AudioRig.FlagOptions, "--verify", "--expect-reconnect", "--expect-mixed-rates", "--stress-cpu", "--stress-gc", "--pass-mic"];
     private static readonly TimeSpan LastWaitSlack = TimeSpan.FromMilliseconds(20);
 
@@ -48,7 +49,12 @@ internal static class AudioSoakCommand
         var expectReconnect = arguments.HasFlag("--expect-reconnect");
 
         await using var rig = AudioRig.Create(arguments);
+        await using var library = arguments.GetValue("--library") is { } folder
+            ? await LabLibrary.OpenAsync(folder, rig.Engine, output, forImport: false)
+            : null;
         rig.Describe(output);
+        var sounds = library is null ? [] : await LibrarySoak.LoadAsync(library, output);
+
         // The me side records only the Lab's own sound, so that a game or a call playing to the same
         // headset is not counted as a glitch. With a fed microphone that sound holds three tones,
         // more than the analyzer follows, so me is then recorded at its device (a virtual rig).
@@ -121,6 +127,8 @@ internal static class AudioSoakCommand
             // Start-up is behind us: the min/max windows start now.
             engine.ResetMinMaxStatistics();
             gc.TakeWindowMaxPause();
+            var startUsage = ProcessUsage.Read();
+            await using var librarySoak = library is null ? null : LibrarySoak.Start(library, engine, sounds);
             var started = Stopwatch.StartNew();
             var startGc = GcMonitor.ReadCounts();
             var lastGc = startGc;
@@ -143,6 +151,9 @@ internal static class AudioSoakCommand
                 WriteRow(output, started.Elapsed, statistics, gcWindow, windowMaxPause, meAnalyzer, othersAnalyzer, othersSentAnalyzer, microphoneSourceAnalyzer);
             }
 
+            var endUsage = ProcessUsage.Read();
+            var libraryReport = new StringWriter();
+            var libraryPassed = librarySoak is null || await librarySoak.FinishAsync(libraryReport);
             var final = engine.GetStatistics();
             load?.Dispose();
             load = null;
@@ -156,6 +167,8 @@ internal static class AudioSoakCommand
             output.WriteLine();
             output.WriteLine($"Summary after {AudioReport.Time(started.Elapsed)}{(cancelKey.Requested ? " (stopped early)" : string.Empty)}:");
             summary.Write(output, final, GcMonitor.ReadCounts() - startGc, gc);
+            output.WriteLine($"{"process",-11} at the start {startUsage}; at the end {endUsage}");
+            output.Write(libraryReport);
             if (meAnalyzer is not null && rig.MeMonitor is not null)
             {
                 AudioReport.WriteSignal(output, "at me", rig.MeMonitor, meAnalyzer);
@@ -187,8 +200,8 @@ internal static class AudioSoakCommand
             output.WriteLine(
                 $"audio-soak: {(glitches == 0 ? "no glitches" : $"{glitches} glitches")} (engine {final.GlitchCount}, heard at me {Count(meAnalyzer)}, " +
                 $"at others {Count(othersAnalyzer)}{(othersSentAnalyzer is null ? string.Empty : $" with {othersSentAnalyzer.Glitches} already in what was sent to the cable")}{(microphoneSourceAnalyzer is null ? string.Empty : $", already in the microphone source {sourceGlitches}")}); " +
-                $"{outages} outage{(outages == 1 ? string.Empty : "s")}{(outages == 0 ? string.Empty : $", {badOutages} counted as failed")}.");
-            return glitches == 0 && sourceGlitches == 0 && badOutages == 0 ? LabCommandLine.Success : AudioCommands.Failed;
+                $"{outages} outage{(outages == 1 ? string.Empty : "s")}{(outages == 0 ? string.Empty : $", {badOutages} counted as failed")}.{(libraryPassed ? string.Empty : " The library's sounds FAILED.")}");
+            return glitches == 0 && sourceGlitches == 0 && badOutages == 0 && libraryPassed ? LabCommandLine.Success : AudioCommands.Failed;
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {

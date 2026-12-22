@@ -170,8 +170,8 @@ internal static class ImportCommand
 
     private static string Number(double? value) => value?.ToString("0.0", CultureInfo.InvariantCulture) ?? "-";
 
-    // 48 kHz stereo 32-bit float, exactly what the engine would play.
-    private static void WriteWav(string path, SoundClip clip)
+    /// <summary>Writes 48 kHz stereo 32-bit float, exactly what the engine would play.</summary>
+    internal static void WriteWav(string path, SoundClip clip)
     {
         const int FrameLength = AudioEngineFormat.ChannelCount * sizeof(float);
         using var writer = new BinaryWriter(File.Create(path), Encoding.ASCII);

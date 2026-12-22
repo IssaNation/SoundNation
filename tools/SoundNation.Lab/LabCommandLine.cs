@@ -21,11 +21,13 @@ internal static class LabCommandLine
                     build is compiled to native code.
           audio-check --me <device> --others <device> [options]
                     A short self-test of the audio engine on real devices: quiet tones,
-                    recorded back and checked. See tools/SoundNation.Lab/README.md.
+                    recorded back and checked. --library <folder> also plays
+                    a tone in each file format from a library. See tools/SoundNation.Lab/README.md.
           audio-soak --minutes N --me <device> --others <device> --mic <device|none> [options]
                     Run the engine for a long time and report glitches every 10 s.
                     --expect-reconnect allows unplugging and replugging a device;
-                    --expect-mixed-rates fails if every device is at 48 kHz.
+                    --expect-mixed-rates fails if every device is at 48 kHz;
+                    --library <folder> also plays the sounds of a library.
           audio-sessions <recording device>
                     List the programs recording from a device. Read-only.
           import <files|folders> [--write-wav <folder>] [--json]

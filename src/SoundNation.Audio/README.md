@@ -1,6 +1,6 @@
 # SoundNation.Audio
 
-The audio engine, the device catalog, the decoding of sound files, and the import and memory cache of the sound library. Windows only: WASAPI shared mode through NAudio.
+The audio engine, the device catalog, the decoding of sound files, and the import, memory cache and playing of the sound library. Windows only: WASAPI shared mode through NAudio.
 
 ## Engine at a glance
 
@@ -184,7 +184,7 @@ Tests marked `Category=MediaFoundation` skip themselves when Windows lacks the d
 ## The library in memory (`Library`)
 
 `SoundImporter` adds files to the `SoundLibrary` of Core, and `SoundCache` keeps the library's sounds
-decoded in memory. Neither is connected to the engine yet.
+decoded in memory. `LibrarySoundPlayer` plays them on the engine.
 
 - The importer copies a file into the library, decodes the copy, and only then makes it a sound. So a
   file that cannot be played never gets in, and one that is given up or cancelled leaves nothing
@@ -208,6 +208,19 @@ decoded in memory. Neither is connected to the engine yet.
   four times. After that the remaining threads go on, and once those hang too, loading fails at once
   until one of them ends or the program restarts. All are background threads, and closing the cache
   waits for none of them.
+- The player takes a sound's ID, works out the gain from the sound's volume, its loudness and the sound
+  settings (`PlaybackGain`), and answers at once: started, loading, or why not.
+- A sound that is not in memory is loaded first and **starts by itself only within half a second** of being
+  asked for (`StartLimit`). If it takes longer it stays silent, and plays at once the next time. Stopping it, or asking
+  for it again, takes the first request back.
+- Each sound has a number that goes to the engine as the `Tag` of its voices. So voices and events name
+  their sound (`TryGetSound`), whichever comes first, the event or the answer of `Play`. Anything else that
+  plays on the same engine leaves the tag at 0.
+- Removing a sound from the library stops its voices. A changed volume applies from the next time it is played.
+
+`AudioSettingsMapping` turns the `audio` settings into an `AudioEngineConfiguration`, and sets the channels'
+levels, mutes and sends. Set the channels before the engine starts: a new engine's microphone is not muted, but the
+settings mute it by default.
 
 ## Not done yet
 

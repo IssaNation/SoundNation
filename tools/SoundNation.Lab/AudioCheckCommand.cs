@@ -10,7 +10,8 @@ namespace SoundNation.Lab;
 /// records what reached each device, and checks levels, continuity, glitch counters, audio-thread
 /// allocations and priority. While the others tone goes on, it pauses the me tone and closes and
 /// reopens the me device. Then it offers the cable's far end as the microphone, which must be refused,
-/// and times short pulses from <c>PlaySound</c> to the device.
+/// and times short pulses from <c>PlaySound</c> to the device. With a library it then plays files; see
+/// <see cref="LibraryCheck"/>.
 /// </summary>
 internal static class AudioCheckCommand
 {
@@ -28,7 +29,7 @@ internal static class AudioCheckCommand
     // Longer than a fade plus the delay to the recording.
     private static readonly TimeSpan ChangeTime = TimeSpan.FromMilliseconds(500);
 
-    private static readonly string[] ValueOptions = [.. AudioRig.ValueOptions, "--seconds"];
+    private static readonly string[] ValueOptions = [.. AudioRig.ValueOptions, "--seconds", "--library"];
 
     public static async Task<int> RunAsync(IEnumerable<string> args, TextWriter output, TextWriter error)
     {
@@ -36,6 +37,13 @@ internal static class AudioCheckCommand
         var seconds = arguments.GetInt("--seconds", 5, 2, 120);
 
         await using var rig = AudioRig.Create(arguments);
+        var folder = arguments.GetValue("--library");
+        if (folder is not null && rig.OutputsShareDevice)
+        {
+            throw new LabUsageException("--library needs --me and --others to be different devices.");
+        }
+
+        await using var library = folder is null ? null : await LabLibrary.OpenAsync(folder, rig.Engine, output, forImport: true);
         rig.Describe(output);
         output.WriteLine();
 
@@ -115,6 +123,12 @@ internal static class AudioCheckCommand
             // Latency: everything is silent; time short pulses from PlaySound to the device.
             await Task.Delay(TimeSpan.FromMilliseconds(300), stop);
             var (meDelays, othersDelays) = await MeasurePlayLatencyAsync(rig, stop);
+
+            var libraryChecks = new List<(string Name, bool Passed)>();
+            if (library is not null)
+            {
+                await LibraryCheck.RunAsync(rig, library, libraryChecks, output, stop);
+            }
 
             output.WriteLine();
             AudioReport.WriteOutput(output, "me", statistics.Me);
@@ -204,6 +218,7 @@ internal static class AudioCheckCommand
             checks.AddRange(changes);
             checks.Add(("none of these changes counted as a glitch", glitchesAfterChanges == statistics.GlitchCount));
             checks.Add(("every latency pulse arrived", meDelays.Count == LatencyPulses && (rig.OutputsRecordedTogether || othersDelays.Count == LatencyPulses)));
+            checks.AddRange(libraryChecks);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
