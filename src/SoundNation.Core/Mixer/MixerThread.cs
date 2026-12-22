@@ -79,9 +79,10 @@ public sealed class MixerThread : ISessionSink, IDisposable
         return true;
     });
 
-    /// <summary>Lets a program keep its device; see <see cref="IMixer.KeepDevice"/>.</summary>
+    /// <summary>Lets a program keep its device; see <see cref="IMixer.KeepDeviceAsync"/>.</summary>
     /// <param name="program">The program's file.</param>
-    public void KeepDevice(string program) => TryPost(() => _devices!.Forget(program));
+    /// <returns>Whether it was done.</returns>
+    public Task<bool> KeepDeviceAsync(string program) => AskAsync(() => _devices!.Forget(program));
 
     /// <summary>
     /// Puts everything back at once.
@@ -89,12 +90,23 @@ public sealed class MixerThread : ISessionSink, IDisposable
     /// <param name="wish">What the user wants from now on. It should change nothing.</param>
     /// <param name="isLater">Whether to do later what cannot be done now about the device of a program.</param>
     /// <returns>Whether nothing of SoundNation is left.</returns>
-    public Task<bool> RestoreAsync(MixerWish wish, bool isLater = true) => AskAsync(() =>
+    public async Task<bool> RestoreAsync(MixerWish wish, bool isLater = true)
     {
         // First the devices: what moves is another session, which has a volume of its own.
-        var areDevicesDone = _devices!.Restore(isLater);
-        return _mixer!.Restore(wish) && areDevicesDone;
-    });
+        var devices = RestoreDevicesAsync(isLater);
+        var areVolumesDone = await RestoreVolumesAsync(wish).ConfigureAwait(false);
+        return await devices.ConfigureAwait(false) && areVolumesDone;
+    }
+
+    /// <summary>The first half of <see cref="RestoreAsync"/>.</summary>
+    /// <param name="isLater">Whether to do later what cannot be done now.</param>
+    /// <returns>Whether no device of SoundNation is left.</returns>
+    public Task<bool> RestoreDevicesAsync(bool isLater = true) => AskAsync(() => _devices!.Restore(isLater));
+
+    /// <summary>The second half of <see cref="RestoreAsync"/>.</summary>
+    /// <param name="wish">What the user wants from now on.</param>
+    /// <returns>Whether no volume of SoundNation is left.</returns>
+    public Task<bool> RestoreVolumesAsync(MixerWish wish) => AskAsync(() => _mixer!.Restore(wish));
 
     /// <summary>
     /// Asks for the meters, or ends that.

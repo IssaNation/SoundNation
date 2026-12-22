@@ -36,6 +36,9 @@ internal sealed class FakeMixer : IMixer
     /// <summary>Gets or sets what goes wrong with a device that is chosen, so that the app keeps the old one.</summary>
     public MixerDeviceProblem DeviceProblem { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether it can be noted that a program keeps its device.</summary>
+    public bool CanKeep { get; set; } = true;
+
     /// <summary>Gets the apps whose device was looked at.</summary>
     public List<string?> Looks { get; } = [];
 
@@ -66,19 +69,27 @@ internal sealed class FakeMixer : IMixer
         StillOn = null,
     }));
 
-    public Task LookAtDeviceAsync(string? key)
+    // After what was asked for before. It ends what is told about the last choice.
+    public async Task LookAtDeviceAsync(string? key)
     {
         Looks.Add(key);
-        return Task.CompletedTask;
+        await Dispatcher.UIThread.InvokeAsync(
+            () => State = State with { Apps = [.. State.Apps.Select(app => key is null || app.Key == key ? app with { DeviceProblem = MixerDeviceProblem.None } : app)] },
+            DispatcherPriority.Default);
     }
 
-    public void KeepDevice(string program) => State = State with { DeviceChanges = State.DeviceChanges.RemoveAll(change => change.Program == program) };
+    public Task<bool> KeepDeviceAsync(string program)
+    {
+        State = State with { DeviceChanges = State.DeviceChanges.RemoveAll(change => CanKeep && change.Program == program) };
+        return Task.FromResult(CanKeep);
+    }
 
     public Task<bool> RestoreAsync()
     {
         State = MixerState.Empty with
         {
             CanChooseDevice = State.CanChooseDevice,
+            AreDeviceNotesSaved = State.AreDeviceNotesSaved,
             Apps = [.. State.Apps.Select(app => app with { Mix = MixLevel.Neutral })],
             Changes = CanRestore ? [] : State.Changes,
             DeviceChanges = CanRestore ? [] : [.. State.DeviceChanges.Select(change => change with { IsToPutBack = true })],

@@ -62,7 +62,8 @@ public interface IMixer
 
     /// <summary>Lets a program keep the device that was chosen here, and forgets what it had before.</summary>
     /// <param name="program">See <see cref="MixerDeviceChange.Program"/>.</param>
-    void KeepDevice(string program);
+    /// <returns>Whether that is on the disk. If not, everything stays as it was, also a device that was to be put back.</returns>
+    Task<bool> KeepDeviceAsync(string program);
 
     /// <summary>
     /// Puts back everything in Windows that SoundNation changed, and all faders, mutes and the balance to where they

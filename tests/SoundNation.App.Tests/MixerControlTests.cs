@@ -160,6 +160,30 @@ public sealed class MixerControlTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task WhatIsChosenAfterRestoringIsNotUndoneByIt()
+    {
+        var session = _windows.Open(Game);
+        var program = session.ProgramFile!;
+        var mixer = Start();
+        await TestApp.WaitUntilAsync(() => mixer.State.Apps.Length == 1);
+        mixer.SetApp(Game, new(50, IsMuted: true));
+        mixer.SetDevice(Game, "Headset");
+        await TestApp.WaitUntilAsync(() => mixer.State.DeviceChanges.Length == 1 && session.Volume == 0.5f);
+
+        _app.Store.HoldSaves = new();
+        var restoring = mixer.RestoreAsync();
+        mixer.SetDevice(Game, "Speakers");
+        mixer.SetChannel(MixerChannel.Other, new(40, IsMuted: false));
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(restoring.IsCompleted);
+        _app.Store.HoldSaves.SetResult();
+        await TestApp.WaitUntilAsync(() => restoring.IsCompleted);
+        await TestApp.WaitUntilAsync(() => session.Volume == 0.4f);
+        Assert.Equal(["Speakers", "Speakers", "Speakers"], _windows.Devices![program]);
+        Assert.False(Assert.Single(mixer.State.DeviceChanges).IsToPutBack);
+    }
+
+    [AvaloniaFact]
     public async Task RestoringWorksAlsoIfTheSettingsCannotBeSaved()
     {
         var session = _windows.Open(Game);

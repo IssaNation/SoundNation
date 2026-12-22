@@ -334,7 +334,7 @@ internal sealed partial class MixerPageViewModel : PageViewModel
         var answer = await _services.Dialogs.ShowAsync(new()
         {
             Title = Texts.Mixer_ChangesTitle,
-            Content = new MixerChanges(rows, devices, _mixer.KeepDevice),
+            Content = new MixerChanges(rows, devices, _mixer.KeepDeviceAsync),
             PrimaryButtonText = Texts.Mixer_Restore,
             IsPrimaryButtonEnabled = rows.Count + devices.Count > 0,
             CloseButtonText = Texts.Common_Close,
@@ -351,9 +351,12 @@ internal sealed partial class MixerPageViewModel : PageViewModel
     {
         if (await _services.Dialogs.ConfirmAsync(Texts.Mixer_RestoreTitle, RestoreText, Texts.Mixer_RestoreConfirm))
         {
-            _services.Notices.Show(await _mixer.RestoreAsync() ? Texts.Mixer_Restored
-                : _mixer.State is { Changes.IsEmpty: true, Problem: MixerProblem.None, DeviceChanges.IsEmpty: false } state && state.DeviceChanges.All(change => change.IsToPutBack) ? Texts.MixerDevice_RestoredLater
-                : Texts.Mixer_RestoreFailed);
+            var isDone = await _mixer.RestoreAsync();
+            var state = _mixer.State;
+            var text = isDone ? Texts.Mixer_Restored
+                : state is { Changes.IsEmpty: true, Problem: MixerProblem.None, DeviceChanges.IsEmpty: false } && state.DeviceChanges.All(change => change.IsToPutBack) ? Texts.MixerDevice_RestoredLater
+                : Texts.Mixer_RestoreFailed;
+            _services.Notices.Show(!state.AreDeviceNotesSaved && state.DeviceChanges.Any(change => change.IsToPutBack) ? $"{Texts.MixerDevice_NotSaved} {text}" : text);
         }
     }
 }

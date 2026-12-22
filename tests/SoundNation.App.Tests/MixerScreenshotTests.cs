@@ -25,7 +25,7 @@ public sealed class MixerScreenshotTests
         ["explorer.exe", "notepad.exe", "regedit.exe", @"System32\dxdiag.exe", @"System32\cmd.exe", @"System32\charmap.exe", @"System32\taskmgr.exe", @"System32\msinfo32.exe", @"System32\mmc.exe"];
 
     public static TheoryData<string, string> StatesAndThemes => new MatrixTheoryData<string, string>(
-        ["none", "few", "many", "muted", "marks", "problem", "card", "device", "devices", "no device", "browser", "changes", "no changes", "restore", "menu", "drag"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
+        ["none", "few", "many", "muted", "marks", "problem", "card", "device", "devices", "no device", "browser", "changes", "not kept", "no changes", "restore", "menu", "drag"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(StatesAndThemes))]
@@ -193,10 +193,17 @@ public sealed class MixerScreenshotTests
             case "drag":
                 driver.Drag("Elden Ring", MixerChannel.Chat);
                 break;
-            case "changes" or "no changes" or "restore":
+            case "changes" or "not kept" or "no changes" or "restore":
                 app.Dialogs.Window = window;
                 (state == "restore" ? Page(window).RestoreCommand : Page(window).ShowChangesCommand).Execute(null);
                 await TestApp.WaitUntilAsync(() => MixerDriver.Dialog(window) is { IsLoaded: true });
+                if (state == "not kept")
+                {
+                    app.Mixer.CanKeep = false;
+                    window.GetVisualDescendants().OfType<Button>().First(button => button.DataContext is MixerDeviceRow).Focus();
+                    driver.Press(Avalonia.Input.Key.Space);
+                }
+
                 break;
         }
 
@@ -215,7 +222,7 @@ public sealed class MixerScreenshotTests
         {
             driver.Drop(new Point(5, window.Height - 5));
         }
-        else if (state is "card" or "device" or "devices" or "no device" or "browser" or "menu" or "changes" or "no changes" or "restore")
+        else if (state is "card" or "device" or "devices" or "no device" or "browser" or "menu" or "changes" or "not kept" or "no changes" or "restore")
         {
             driver.Press(Avalonia.Input.Key.Escape);
             if (state == "devices")

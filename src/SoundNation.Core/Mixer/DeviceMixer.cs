@@ -8,8 +8,8 @@ namespace SoundNation.Core.Mixer;
 /// <remarks>
 /// <para>Windows keeps the device of a program itself, also when SoundNation has ended. So nothing is held in place here: a device is only written
 /// when the user chooses one or wants the old one back, and whatever somebody else chose since then stays.</para>
-/// <para>Before Windows is told, the disk has a note with what the program had before SoundNation's first change. If Windows does not say what a
-/// program has, nothing is written and no note is touched.</para>
+/// <para>Before Windows is told, the disk has a note with what the program had before SoundNation's first change. If Windows does not say all of
+/// what a program has, nothing is written for that program and its note is not touched.</para>
 /// <para>Like <see cref="SessionMixer"/>, from which it knows the programs, it has no thread and no timer.</para>
 /// </remarks>
 internal sealed class DeviceMixer : IDisposable
@@ -101,7 +101,7 @@ internal sealed class DeviceMixer : IDisposable
         if (Devices is not null && programs.Count > 0 && !_mixer.Wish.Settings.App(key).IsLeftAlone)
         {
             IsChanged = true;
-            var choice = _choices[key] = new(deviceId ?? "") { CheckAt = Now + MoveTime };
+            var choice = _choices[key] = new(deviceId ?? "", programs) { CheckAt = Now + MoveTime };
             choice.Problem = Choose(programs, choice.Device);
         }
     }
@@ -134,10 +134,19 @@ internal sealed class DeviceMixer : IDisposable
 
     /// <summary>Lets a program keep the device it has, as if the user had chosen it in Windows.</summary>
     /// <param name="program">Its file.</param>
-    public void Forget(string program)
+    /// <returns>Whether the note about it is gone from the disk. If not, everything stays as it was.</returns>
+    public bool Forget(string program)
     {
+        var entry = _journal.Find(program);
         _journal.Put(program, null);
         IsChanged = true;
+        if (SaveJournal())
+        {
+            return true;
+        }
+
+        _journal.Put(program, entry);
+        return false;
     }
 
     /// <summary>
@@ -156,10 +165,11 @@ internal sealed class DeviceMixer : IDisposable
             SaveJournal();
         }
 
+        ForgetEnded();
         foreach (var (key, choice) in _choices.Where(choice => choice.Value.CheckAt <= Now))
         {
             choice.CheckAt = null;
-            if (choice.Problem == MixerDeviceProblem.None && (choice.Device.Length == 0 || Devices!.CanPlayOn(choice.Device)))
+            if (choice.Problem == MixerDeviceProblem.None && FindProblem(choice.Device) == MixerDeviceProblem.None)
             {
                 choice.StillOn = _mixer.Sessions
                     .FirstOrDefault(session => session.Key == key && session.IsActive && !_mixer.IsVoice(session)
@@ -175,11 +185,12 @@ internal sealed class DeviceMixer : IDisposable
 
     /// <summary>Adds what is known about devices to what the mixer sees.</summary>
     /// <param name="snapshot">What it sees.</param>
-    public MixerSnapshot Complete(MixerSnapshot snapshot) => Devices is null ? snapshot with { DeviceChanges = FindChanges() } : snapshot with
+    public MixerSnapshot Complete(MixerSnapshot snapshot) => snapshot with
     {
-        CanChooseDevice = true,
+        CanChooseDevice = Devices is not null,
         DeviceChanges = FindChanges(),
-        Apps = [.. snapshot.Apps.Select(app =>
+        AreDeviceNotesSaved = _journal is { IsLoaded: true, IsDirty: false },
+        Apps = Devices is null ? snapshot.Apps : [.. snapshot.Apps.Select(app =>
         {
             var device = FindDevice(app.Key);
             var choice = _choices.GetValueOrDefault(app.Key);
@@ -218,20 +229,17 @@ internal sealed class DeviceMixer : IDisposable
         return [.. Roles.Select(role => processes.Select(process => Devices?.ReadDevice(process, program, role)).FirstOrDefault(device => device is not null))];
     }
 
-    private void Write(string program, AppDeviceRole role, string device) => _ = Processes(program).Exists(process => Devices!.SetDevice(process, program, role, device));
+    private bool Write(string program, AppDeviceRole role, string device) => Processes(program).Exists(process => Devices!.SetDevice(process, program, role, device));
 
     // Reads what a program has, and drops the notes that are not true any more.
     private string?[] Observe(string program)
     {
         var read = Read(program);
-        if (_journal.Find(program) is { } entry)
+        if (!read.Contains(null) && _journal.Find(program) is { } entry)
         {
             foreach (var role in Roles)
             {
-                if (read[(int)role] is { } device && entry.Note(role) is { } note)
-                {
-                    entry = entry.With(role, note.Seen(device));
-                }
+                entry = entry.With(role, entry.Note(role)?.Seen(read[(int)role]!));
             }
 
             _journal.Put(program, entry);
@@ -256,8 +264,12 @@ internal sealed class DeviceMixer : IDisposable
     // The way back needs no new note: the one there is explains both devices.
     private void PutBack(string program)
     {
-        var read = Observe(program);
-        foreach (var role in Roles.Where(role => read[(int)role] is not null))
+        if (Observe(program).Contains(null))
+        {
+            return;
+        }
+
+        foreach (var role in Roles)
         {
             if (_journal.Find(program)?.Note(role) is { } note)
             {
@@ -268,12 +280,18 @@ internal sealed class DeviceMixer : IDisposable
         Observe(program);
     }
 
+    // Whether an app may be sent to a device now. The list that the user chose from can be old.
+    private MixerDeviceProblem FindProblem(string device) =>
+        device.Length == 0 ? MixerDeviceProblem.None
+        : IsSame(device, _mixer.Wish.OthersDeviceId) ? MixerDeviceProblem.ForOthers
+        : Devices!.CanPlayOn(device) ? MixerDeviceProblem.None
+        : MixerDeviceProblem.NotConnected;
+
     private MixerDeviceProblem Choose(List<string> programs, string device)
     {
-        // The list that the user chose from can be old.
-        if (device.Length > 0 && !Devices!.CanPlayOn(device))
+        if (FindProblem(device) is not MixerDeviceProblem.None and var problem)
         {
-            return MixerDeviceProblem.NotConnected;
+            return problem;
         }
 
         if (!_journal.IsLoaded && !LoadJournal())
@@ -312,18 +330,41 @@ internal sealed class DeviceMixer : IDisposable
         foreach (var (program, read) in known.Where(program => !program.Value.Contains(null) && !Has(program.Value, device)))
         {
             // The disk took its time, in which somebody else may have been here. Then the note is not the right one.
+            var isTaken = false;
             if (read.Zip(Read(program)).All(pair => IsSame(pair.First, pair.Second)))
             {
                 foreach (var role in Roles.Where(role => !IsSame(read[(int)role], device)))
                 {
-                    Write(program, role, device);
+                    isTaken |= Write(program, role, device);
                 }
+            }
+
+            // Without this choice, what the user wanted before it still counts.
+            if (!isTaken && entries[program] is { IsToPutBack: true } && _journal.Find(program) is { } entry)
+            {
+                _journal.Put(program, entry with { IsToPutBack = true });
             }
         }
 
         var isDone = programs.ConvertAll(program => Has(Observe(program), device)).TrueForAll(isTaken => isTaken);
         SaveJournal();
         return isDone ? MixerDeviceProblem.None : MixerDeviceProblem.Refused;
+    }
+
+    // What is known about programs that have no sound and no note any more.
+    private void ForgetEnded()
+    {
+        foreach (var program in _known.Keys.Where(IsEnded).ToList())
+        {
+            _known.Remove(program);
+        }
+
+        foreach (var (key, _) in _choices.Where(choice => choice.Value.CheckAt is null && choice.Value.Programs.TrueForAll(IsEnded)).ToList())
+        {
+            _choices.Remove(key);
+        }
+
+        bool IsEnded(string program) => _journal.Find(program) is null && Processes(program).Count == 0;
     }
 
     private bool LoadJournal()
@@ -340,8 +381,10 @@ internal sealed class DeviceMixer : IDisposable
             return false;
         }
 
+        var hadToSave = _journal.IsDirty;
         var isSaved = _journal.TrySave();
         _nextJournalTry = isSaved ? Now : Now + SessionMixer.RetryTime;
+        IsChanged |= hadToSave && isSaved;
         return isSaved;
     }
 
@@ -381,9 +424,12 @@ internal sealed class DeviceMixer : IDisposable
             .OrderBy(change => change.AppName, StringComparer.CurrentCultureIgnoreCase).ThenBy(change => change.Program, StringComparer.OrdinalIgnoreCase),
     ];
 
-    private sealed class Choice(string device)
+    private sealed class Choice(string device, List<string> programs)
     {
         public string Device => device;
+
+        /// <summary>Gets the files of the programs it was made for.</summary>
+        public List<string> Programs => programs;
 
         public MixerDeviceProblem Problem { get; set; }
 

@@ -17,8 +17,8 @@ internal sealed class FakeDevices : IAppDevices
     /// <summary>Gets or sets what tells whether a process has sound and is of that program.</summary>
     public Func<uint, string, bool> HasSound { get; set; } = (_, _) => true;
 
-    /// <summary>Gets or sets what tells whether Windows refuses to say what a program has.</summary>
-    public Func<bool> IsSilent { get; set; } = () => false;
+    /// <summary>Gets or sets what tells whether Windows refuses to say what a program has for a kind of sound.</summary>
+    public Func<string, AppDeviceRole, bool> IsSilent { get; set; } = (_, _) => false;
 
     /// <summary>Gets or sets what tells whether Windows refuses to set something.</summary>
     public Func<AppDeviceRole, bool> Refuses { get; set; } = _ => false;
@@ -48,7 +48,7 @@ internal sealed class FakeDevices : IAppDevices
     }
 
     public string? ReadDevice(uint processId, string program, AppDeviceRole role) =>
-        !HasSound(processId, program) || IsSilent() ? null : IsShouting ? Stored(program, role).ToUpperInvariant() : Stored(program, role);
+        !HasSound(processId, program) || IsSilent(program, role) ? null : IsShouting ? Stored(program, role).ToUpperInvariant() : Stored(program, role);
 
     public bool SetDevice(uint processId, string program, AppDeviceRole role, string deviceId)
     {

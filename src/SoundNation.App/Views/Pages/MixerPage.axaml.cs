@@ -71,14 +71,19 @@ internal sealed partial class MixerPage : UserControl
         e.Handled = true;
     }
 
-    private void Open(Button button)
+    private void Open(Button button, bool hasJustChosen = false)
     {
         if (button.DataContext is not MixerAppViewModel app)
         {
             return;
         }
 
-        app.Look();
+        // To look again ends what the card says about the last choice.
+        if (!hasJustChosen)
+        {
+            app.Look();
+        }
+
         var card = new MixerAppCard { DataContext = app };
         var flyout = new Flyout { Content = card, Placement = PlacementMode.BottomEdgeAlignedLeft };
         card.ChannelChosen += (channel, method) =>
@@ -110,7 +115,7 @@ internal sealed partial class MixerPage : UserControl
             (DataContext as MixerPageViewModel)?.Send(app, device);
             if (FindButton(app) is { } button)
             {
-                Open(button);
+                Open(button, hasJustChosen: true);
             }
         }
     }

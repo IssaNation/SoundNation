@@ -977,6 +977,9 @@ public sealed record MixerSnapshot(ImmutableArray<MixerApp> Apps, ImmutableArray
     /// <summary>Gets the programs whose device is different because of SoundNation.</summary>
     public ImmutableArray<MixerDeviceChange> DeviceChanges { get; init; } = [];
 
+    /// <summary>Gets a value indicating whether these are on the disk.</summary>
+    public bool AreDeviceNotesSaved { get; init; } = true;
+
     /// <summary>
     /// Gets a value indicating whether, with faders that change nothing, something will still be put back: there is a problem, or Windows refused
     /// something. Programs that do not run are not waited for.

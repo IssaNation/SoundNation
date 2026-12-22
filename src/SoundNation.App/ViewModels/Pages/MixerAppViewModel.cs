@@ -222,6 +222,7 @@ internal sealed partial class MixerAppViewModel : ViewModelBase
         DeviceNote = App.DeviceProblem switch
         {
             MixerDeviceProblem.NotConnected => Texts.MixerDevice_NotConnected,
+            MixerDeviceProblem.ForOthers => Texts.MixerDevice_ForOthers,
             MixerDeviceProblem.Refused => Texts.MixerDevice_Refused,
             MixerDeviceProblem.NoJournal => Texts.MixerDevice_NoJournal.With(Name),
             // While the chosen device is not connected, a restart would not help.
