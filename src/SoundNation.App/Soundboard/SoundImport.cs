@@ -166,14 +166,25 @@ internal sealed partial class SoundImport : ViewModelBase
 
     internal static FAContentDialog CreateSummary(SoundImportReport report, List<SoundImportResult> failures)
     {
-        var added = report.Results.Count(result => result.Outcome is SoundImportOutcome.Added or SoundImportOutcome.AlreadyInLibrary);
-        var text = added == 0 ? Texts.Import_AddedNone : TextFormat.Count(added, Texts.Import_AddedOne, Texts.Import_AddedOther);
-        if (report.HasMoreFiles)
+        var added = report.Results.Count(result => result.Outcome == SoundImportOutcome.Added);
+        var known = report.Results.Count(result => result.Outcome == SoundImportOutcome.AlreadyInLibrary);
+        var sentences = new List<string>();
+        if (added > 0 || known == 0)
         {
-            text += $" {Texts.Import_MoreFiles.With(report.Results.Count)}";
+            sentences.Add(added == 0 ? Texts.Import_AddedNone : TextFormat.Count(added, Texts.Import_AddedOne, Texts.Import_AddedOther));
         }
 
-        var content = new StackPanel { Spacing = 12, Children = { new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap } } };
+        if (known > 0)
+        {
+            sentences.Add(TextFormat.Count(known, Texts.Import_SomeKnownOne, Texts.Import_SomeKnownOther));
+        }
+
+        if (report.HasMoreFiles)
+        {
+            sentences.Add(Texts.Import_MoreFiles.With(report.Results.Count));
+        }
+
+        var content = new StackPanel { Spacing = 12, Children = { new TextBlock { Text = string.Join(' ', sentences), TextWrapping = TextWrapping.Wrap } } };
         if (failures.Count > 0)
         {
             // A list of its own, because a folder can hold thousands of files, and so that the arrow keys scroll it.

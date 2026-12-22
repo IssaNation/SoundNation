@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
 using SoundNation.App.Controls;
+using SoundNation.App.Editor;
 using SoundNation.App.Soundboard;
 using SoundNation.App.ViewModels;
 using SoundNation.App.Views;
@@ -200,6 +201,33 @@ public sealed class KeyboardTests
         Press(driver.Window, Key.Escape);
         Assert.Null(app.Services.Notices.Text);
         Assert.Equal("Crickets", driver.Focused);
+    }
+
+    [AvaloniaFact]
+    public async Task NoKeyLeavesADialogWhileAListOfItIsOpen()
+    {
+        using var bench = await OpenAsync("edit sound");
+        var window = bench.Window;
+        bench.App.Dialogs.Window = window;
+        bench.OpenDialog();
+        await TestApp.WaitUntilAsync(() => Dialog(window) is not null);
+        SoundboardDriver.Settle();
+        var editor = (SoundEditorViewModel)Dialog(window)!.GetVisualDescendants().OfType<SoundEditorView>().Single().DataContext!;
+        editor.PageIndex = 1;
+        SoundboardDriver.Settle();
+        var box = Dialog(window)!.GetVisualDescendants().OfType<ComboBox>().First(box => box.IsEffectivelyVisible);
+        box.Focus(NavigationMethod.Tab);
+        Press(window, Key.F4);
+        Assert.True(box.IsDropDownOpen);
+
+        // The keys go to the list, wherever it is drawn.
+        var item = box.ContainerFromIndex(0)!;
+        item.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Source = item, Key = Key.F6 });
+        item.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Source = item, Key = Key.F, KeyModifiers = KeyModifiers.Control });
+        SoundboardDriver.Settle();
+
+        Assert.True(box.IsDropDownOpen);
+        Assert.True(Focused(window) is null || Focused(window)!.FindAncestorOfType<FAContentDialog>() is not null || Focused(window)!.FindAncestorOfType<OverlayPopupHost>() is not null);
     }
 
     /// <summary>

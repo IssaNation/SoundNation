@@ -22,6 +22,9 @@ internal sealed partial class MainWindow : Window
     private Size _normalSize;
     private bool _isMaximized;
 
+    // What a screen reader was told a moment ago.
+    private readonly List<string> _justSaid = [];
+
     public MainWindow()
     {
         InitializeComponent();
@@ -40,7 +43,7 @@ internal sealed partial class MainWindow : Window
         base.OnKeyDown(e);
 
         if (e is { Handled: false, Key: Key.F6, KeyModifiers: KeyModifiers.None or KeyModifiers.Shift }
-            && (FocusManager?.GetFocusedElement() as Visual)?.FindAncestorOfType<FAContentDialog>(includeSelf: true) is null)
+            && !FocusKeeper.IsCovered(this, e.Source))
         {
             GoToNextPart(e.KeyModifiers == KeyModifiers.Shift ? -1 : 1);
             e.Handled = true;
@@ -150,10 +153,25 @@ internal sealed partial class MainWindow : Window
         }
     }
 
-    private void OnNoticeSaid(object? sender, string text) => LiveText.Say(this, text);
+    private void OnNoticeSaid(object? sender, string text)
+    {
+        if (IsVisible)
+        {
+            LiveText.Say(this, text);
+        }
+    }
 
     private void OnSaid(object? sender, LiveText.SaidEventArgs e)
     {
+        // A page and the status strip can show the same problem, and both say it at once.
+        if (_justSaid.Contains(e.Text))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        _justSaid.Add(e.Text);
+        DispatcherTimer.RunOnce(() => _justSaid.Remove(e.Text), TimeSpan.FromMilliseconds(500));
         if (TryGetPlatformHandle() is { HandleDescriptor: "HWND", Handle: var handle })
         {
             ScreenReader.Say(handle, e.Text);

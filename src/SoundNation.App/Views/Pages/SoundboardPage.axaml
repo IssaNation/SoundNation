@@ -112,7 +112,7 @@
           </soundboard:TabRow>
 
           <TextBlock x:Name="SearchResultText" Grid.Column="1" Text="{Binding SearchResult}" Classes="Secondary" VerticalAlignment="Center"
-                     controls:LiveText.IsOn="True" IsVisible="{Binding IsSearching}" />
+                     controls:LiveText.IsOn="True" controls:LiveText.FollowsTyping="True" IsVisible="{Binding IsSearching}" />
 
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12">
             <PathIcon Data="{StaticResource SoundboardIcon}" Width="13" Height="13" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -172,7 +172,8 @@
                     IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
           <PathIcon Data="{StaticResource SoundboardIcon}" Width="40" Height="40" Margin="0,0,0,8" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                     AutomationProperties.AccessibilityView="Raw" />
-          <TextBlock x:Name="MessageText" Text="{Binding Message}" Classes="SectionTitle" TextAlignment="Center" controls:LiveText.IsOn="True" />
+          <TextBlock x:Name="MessageText" Text="{Binding Message}" Classes="SectionTitle" TextAlignment="Center"
+                     controls:LiveText.IsOn="True" controls:LiveText.FollowsTyping="{Binding IsSearching}" />
           <TextBlock x:Name="HintText" Text="{Binding Hint}" Classes="Secondary" TextAlignment="Center"
                      IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <Button x:Name="MessageAction" Content="{Binding ActionText}" Command="{Binding ActCommand}" Click="OnMessageActionClick" HorizontalAlignment="Center" Margin="0,8,0,0"

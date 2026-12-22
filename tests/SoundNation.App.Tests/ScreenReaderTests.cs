@@ -5,6 +5,7 @@ using Avalonia.VisualTree;
 using SoundNation.App.Controls;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
+using SoundNation.Core.Library;
 
 namespace SoundNation.App.Tests;
 
@@ -32,8 +33,15 @@ public sealed class ScreenReaderTests
         await driver.Page.DropAsync(driver.CreateFiles("Crickets", "Quack"));
         Assert.Equal(["2 sounds were added."], Take(said));
 
-        driver.Page.SearchText = "Zebra";
-        Assert.Contains(Take(said), text => text.Contains("Zebra", StringComparison.Ordinal));
+        // A search, once and not for each letter.
+        foreach (var text in new[] { "Z", "Ze", "Zeb", "Zebr", "Zebra" })
+        {
+            driver.Page.SearchText = text;
+            SoundboardDriver.Settle();
+        }
+
+        await TestApp.WaitUntilAsync(() => said.Count > 0);
+        Assert.Contains("Zebra", Assert.Single(Take(said)), StringComparison.Ordinal);
         driver.Page.SearchText = "";
         Take(said);
 
@@ -43,6 +51,64 @@ public sealed class ScreenReaderTests
         var strip = ((MainWindowViewModel)driver.Window.DataContext!).StatusStrip.Text;
         Assert.NotNull(strip);
         Assert.Equal([strip], Take(said));
+    }
+
+    [AvaloniaFact]
+    public async Task AMissingDeviceIsSaidOnceAlthoughThePageAndTheStripShowIt()
+    {
+        using var app = new TestApp();
+        using var driver = await SoundboardDriver.OpenAsync(app);
+        app.Services.NavigateTo(AppPage.Devices);
+        SoundboardDriver.Settle();
+        var said = Listen(driver);
+
+        app.Engine.SetStatus(app.Services.Audio.GetStatus(EndpointRole.Me) with { State = EndpointState.Waiting, Problem = EndpointProblem.NotPresent });
+
+        var all = Take(said);
+        Assert.NotEmpty(all);
+        Assert.Equal(all.Distinct(), all);
+        Assert.True(driver.Window.GetVisualDescendants().OfType<TextBlock>().Count(block => block.IsEffectivelyVisible && block.Text == all[0]) > 1);
+    }
+
+    [AvaloniaFact]
+    public async Task ANoticeThatComesAgainAfterTheWindowWasHiddenIsSaidAgain()
+    {
+        using var app = new TestApp();
+        using var driver = await SoundboardDriver.OpenAsync(app);
+        var said = Listen(driver);
+        app.Services.Notices.Show("Airhorn is ready now.");
+        Assert.Single(Take(said));
+
+        driver.Window.Hide();
+        app.Services.Notices.Dismiss();
+        app.Services.Notices.Say("Nobody is there.");
+        SoundboardDriver.Settle();
+        driver.Window.Show();
+        Assert.Empty(Take(said));
+
+        // Not in the moment in which the same text would only be an echo.
+        await Task.Delay(600, TestContext.Current.CancellationToken);
+        app.Services.Notices.Show("Airhorn is ready now.");
+        Assert.Equal(["Airhorn is ready now."], Take(said));
+    }
+
+    [AvaloniaFact]
+    public async Task ASoundThatIsOnlyForTheUserSaysNothing()
+    {
+        using var app = new TestApp();
+        using var driver = await SoundboardDriver.OpenAsync(app, "Airhorn");
+        var others = app.Services.Audio.GetStatus(EndpointRole.Others);
+        app.Engine.SetStatus(others with { State = EndpointState.Running, Problem = EndpointProblem.None });
+        var id = driver.Id("Airhorn");
+        driver.App.Services.Session.TryEdit(library => library.SetSoundPlay(id, SoundPlaySettings.Default with { Audience = SoundAudience.Me }));
+        SoundboardDriver.Settle();
+        var said = Listen(driver);
+
+        driver.Click(driver.Tile("Airhorn"));
+        driver.Poll();
+
+        Assert.NotNull(driver.Page.PlayerBar.Note);
+        Assert.Empty(Take(said));
     }
 
     [AvaloniaFact]

@@ -95,12 +95,7 @@ internal sealed partial class SoundboardPage : UserControl
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (IsInDialog(e.Source))
-        {
-            return;
-        }
-
-        if (e is { Key: Key.F, KeyModifiers: KeyModifiers.Control })
+        if (e is { Key: Key.F, KeyModifiers: KeyModifiers.Control } && _window is not null && !FocusKeeper.IsCovered(_window, e.Source))
         {
             SearchBox.Focus(NavigationMethod.Directional);
             SearchBox.SelectAll();

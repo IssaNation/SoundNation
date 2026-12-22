@@ -678,7 +678,9 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         {
             var words = SoundSearch.WordsOf(SearchText);
             tiles = [.. _snapshot.Sounds.Where(sound => SoundSearch.Matches(sound.Name, words)).Select(sound => _tiles[sound.Id])];
-            SearchResult = TextFormat.Count(tiles.Count, Texts.Common_SoundsOne, Texts.Common_SoundsOther);
+
+            // The message in place of the sounds says that there are none.
+            SearchResult = tiles.Count == 0 ? null : TextFormat.Count(tiles.Count, Texts.Common_SoundsOne, Texts.Common_SoundsOther);
         }
         else
         {

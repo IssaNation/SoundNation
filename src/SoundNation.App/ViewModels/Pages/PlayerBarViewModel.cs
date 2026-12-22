@@ -82,6 +82,13 @@ internal sealed partial class PlayerBarViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? Note { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether the <see cref="Note"/> is about a device that does not work, not about a sound
+    /// that is only for the user or only for others. Only then a screen reader says it.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsOutputMissing { get; private set; }
+
     /// <summary>Gets <see cref="Note"/> without the reason, for a narrow window. The status strip names the device too.</summary>
     [ObservableProperty]
     public partial string? ShortNote { get; private set; }
@@ -189,7 +196,11 @@ internal sealed partial class PlayerBarViewModel : ViewModelBase
         if (_isNoteStale || newest.Voice != before.Voice || newest.PlayingOn != before.PlayingOn)
         {
             _isNoteStale = false;
-            (Note, ShortNote) = newest.Voice.Value == 0 ? default : DescribeOutputs(newest.PlayingOn, isSameVoice: newest.Voice == before.Voice);
+            var (note, shortNote, isMissing) = newest.Voice.Value == 0 ? default : DescribeOutputs(newest.PlayingOn, isSameVoice: newest.Voice == before.Voice);
+
+            // First, because the texts are said when they change.
+            IsOutputMissing = isMissing;
+            (Note, ShortNote) = (note, shortNote);
         }
     }
 
@@ -229,7 +240,7 @@ internal sealed partial class PlayerBarViewModel : ViewModelBase
         : string.Create(CultureInfo.InvariantCulture, $"{seconds / 60}:{seconds % 60:00}");
 
     // Only a device the user has chosen can be missing: without one, playing on the other is as it should be.
-    private (string? Note, string? ShortNote) DescribeOutputs(AudioOutputs playingOn, bool isSameVoice)
+    private (string? Note, string? ShortNote, bool IsMissing) DescribeOutputs(AudioOutputs playingOn, bool isSameVoice)
     {
         var isForMe = playingOn.HasFlag(AudioOutputs.Me);
         if (isForMe == playingOn.HasFlag(AudioOutputs.Others))
@@ -249,14 +260,14 @@ internal sealed partial class PlayerBarViewModel : ViewModelBase
             // At its end a sound leaves one output a moment before the other, which is nothing to tell.
             { State: EndpointState.Running } when isSameVoice && Note is null => default,
             { State: EndpointState.Running } => isForMe
-                ? (Texts.Player_OnlyYouThisOne, Texts.Player_OnlyYouThisOneShort)
-                : (Texts.Player_OnlyOthersThisOne, Texts.Player_OnlyOthersThisOneShort),
+                ? (Texts.Player_OnlyYouThisOne, Texts.Player_OnlyYouThisOneShort, false)
+                : (Texts.Player_OnlyOthersThisOne, Texts.Player_OnlyOthersThisOneShort, false),
             { Problem: EndpointProblem.NotFound or EndpointProblem.NotPresent or EndpointProblem.Lost } => isForMe
-                ? (Texts.Player_OnlyYouNotConnected.With(name), Texts.Player_OnlyYouShort)
-                : (Texts.Player_OnlyOthersNotConnected.With(name), Texts.Player_OnlyOthersShort),
+                ? (Texts.Player_OnlyYouNotConnected.With(name), Texts.Player_OnlyYouShort, true)
+                : (Texts.Player_OnlyOthersNotConnected.With(name), Texts.Player_OnlyOthersShort, true),
             _ => isForMe
-                ? (Texts.Player_OnlyYouUnusable.With(name), Texts.Player_OnlyYouShort)
-                : (Texts.Player_OnlyOthersUnusable.With(name), Texts.Player_OnlyOthersShort),
+                ? (Texts.Player_OnlyYouUnusable.With(name), Texts.Player_OnlyYouShort, true)
+                : (Texts.Player_OnlyOthersUnusable.With(name), Texts.Player_OnlyOthersShort, true),
         };
     }
 

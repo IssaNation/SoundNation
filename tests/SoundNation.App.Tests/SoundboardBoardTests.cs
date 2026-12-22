@@ -261,6 +261,10 @@ public sealed class SoundboardBoardTests
         var line = Assert.IsType<string>(Assert.Single((IEnumerable<object>)((ListBox)content.Children[1]).ItemsSource!));
         Assert.StartsWith("Broken.wav: ", line, StringComparison.Ordinal);
 
+        // What was there already was not added.
+        await driver.Page.DropAsync(files);
+        Assert.Equal("You had 1 of these sounds already.", ((TextBlock)((StackPanel)summary.Content!).Children[0]).Text);
+
         summary = null;
         await driver.Page.DropAsync([files[0]]);
         Assert.Null(summary);

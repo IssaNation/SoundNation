@@ -19,7 +19,7 @@ internal static class TimeText
     }
 
     /// <summary>
-    /// Reads a time that the user typed: seconds, or minutes and seconds, with a point or a comma.
+    /// Reads a time that the user typed: seconds, or minutes and seconds, with a point, a comma or what the region uses.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="seconds">The time in seconds, in whole thousandths.</param>
@@ -27,7 +27,7 @@ internal static class TimeText
     public static bool TryParse(string? text, out double seconds)
     {
         seconds = 0;
-        var parts = (text ?? "").Split(':');
+        var parts = (text ?? "").Replace(CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator, ".", StringComparison.Ordinal).Split(':');
         var minutes = 0;
         if (parts.Length > 2
             || (parts.Length == 2 && !int.TryParse(parts[0].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out minutes))

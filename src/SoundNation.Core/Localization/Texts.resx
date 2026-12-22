@@ -1181,7 +1181,7 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <comment>{1}: a board's name.</comment>
   </data>
   <data name="Editor_BoardGoneOther" xml:space="preserve">
-    <value>Saved, but not on {1}, which was deleted meanwhile.</value>
+    <value>Saved, but not on {1}, which were deleted meanwhile.</value>
     <comment>{0}: how many boards. {1}: their names, separated by commas.</comment>
   </data>
   <data name="Editor_Tabs" xml:space="preserve">
@@ -1597,7 +1597,7 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
 
   <!-- One hotkey, on the Hotkeys page and in the dialog "Edit sound". -->
   <data name="Hotkey_WarnCommonKey" xml:space="preserve">
-    <value>This key also types. The hotkey goes off whenever you type it, in any program.</value>
+    <value>This key also types. The hotkey goes off whenever you type it in another program.</value>
   </data>
   <data name="Hotkey_WarnModifier" xml:space="preserve">
     <value>This key is part of many shortcuts. The hotkey goes off with each of them.</value>
@@ -1611,7 +1611,7 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>This button also clicks. The hotkey goes off with each click.</value>
   </data>
   <data name="Hotkey_WarnAltGr" xml:space="preserve">
-    <value>On keyboards with an AltGr key, this can type a character. The hotkey goes off then too.</value>
+    <value>On keyboards with an AltGr key, this can type a character. The hotkey goes off then too, except where you write in SoundNation.</value>
   </data>
   <data name="Hotkey_WarnSystem" xml:space="preserve">
     <value>Windows and many programs use this shortcut. It does both.</value>

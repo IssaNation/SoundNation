@@ -26,6 +26,12 @@ internal static class LiveText
     public static readonly RoutedEvent<SaidEventArgs> SaidEvent =
         RoutedEvent.Register<SaidEventArgs>("Said", RoutingStrategies.Bubble, typeof(LiveText));
 
+    /// <summary>
+    /// Defines whether a text changes with each key that is typed. It is said once the user pauses then.
+    /// </summary>
+    public static readonly AttachedProperty<bool> FollowsTypingProperty =
+        AvaloniaProperty.RegisterAttached<TextBlock, bool>("FollowsTyping", typeof(LiveText));
+
     private static readonly AttachedProperty<Watcher?> WatcherProperty =
         AvaloniaProperty.RegisterAttached<TextBlock, Watcher?>("Watcher", typeof(LiveText));
 
@@ -49,6 +55,18 @@ internal static class LiveText
         block.SetValue(IsOnProperty, value);
     }
 
+    public static bool GetFollowsTyping(TextBlock block)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        return block.GetValue(FollowsTypingProperty);
+    }
+
+    public static void SetFollowsTyping(TextBlock block, bool value)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        block.SetValue(FollowsTypingProperty, value);
+    }
+
     /// <summary>
     /// Says something that no text shows, or that is new as a whole.
     /// </summary>
@@ -70,7 +88,10 @@ internal static class LiveText
     // What one text said last, or showed when it came.
     private sealed class Watcher
     {
+        private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(700);
+
         private readonly TextBlock _block;
+        private DispatcherTimer? _typing;
         private object? _context;
         private string? _known;
         private bool _isWaiting;
@@ -94,7 +115,13 @@ internal static class LiveText
         // Once everything that changes together has changed.
         private void LookSoon()
         {
-            if (!_isWaiting && _block.IsAttachedToVisualTree())
+            if (GetFollowsTyping(_block))
+            {
+                _typing ??= new(TypingPause, DispatcherPriority.Background, (_, _) => Look());
+                _typing.Stop();
+                _typing.Start();
+            }
+            else if (!_isWaiting && _block.IsAttachedToVisualTree())
             {
                 _isWaiting = true;
                 Dispatcher.UIThread.Post(Look, DispatcherPriority.Background);
@@ -104,15 +131,11 @@ internal static class LiveText
         private void Look()
         {
             _isWaiting = false;
+            _typing?.Stop();
 
-            // The window comes back from the notification area with all that it showed before.
-            if (TopLevel.GetTopLevel(_block) is not { IsVisible: true })
-            {
-                return;
-            }
-
-            // A row of a list that shows something else now.
-            if (_context != _block.DataContext || !_block.IsEffectivelyVisible)
+            // The window comes back from the notification area with all that it showed before. Or it is a row of a list
+            // that shows something else now.
+            if (TopLevel.GetTopLevel(_block) is not { IsVisible: true } || _context != _block.DataContext || !_block.IsEffectivelyVisible)
             {
                 Learn();
                 return;

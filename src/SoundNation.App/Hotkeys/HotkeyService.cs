@@ -396,7 +396,7 @@ internal sealed class HotkeyService : IDisposable
         }
 
         // Whoever writes a name with a K in it does not mean the hotkey K.
-        if (binding.Chord.Risk is ChordRisk.CommonKey or ChordRisk.AltGrCharacter && IsTyping())
+        if (IsTyping() && (binding.Chord.Risk == ChordRisk.CommonKey || (binding.Chord.Risk == ChordRisk.AltGrCharacter && TypedCharacters.IsTypedBy(binding.Chord))))
         {
             return;
         }

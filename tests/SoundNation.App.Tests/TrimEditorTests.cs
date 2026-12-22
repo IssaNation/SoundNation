@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -52,6 +53,29 @@ public sealed class TrimEditorTests
     [InlineData(754.0125, "12:34.012")]
     public void ATimeIsShownInMinutesAndSeconds(double seconds, string expected) =>
         Assert.Equal(expected, TimeText.Format(seconds).Replace(',', '.'));
+
+    /// <summary>
+    /// Types a time as the editor shows it.
+    /// </summary>
+    /// <param name="culture">The region, one for each of the signs before the thousandths.</param>
+    [AvaloniaTheory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("fa-IR")]
+    public void ATimeThatIsShownCanBeTyped(string culture)
+    {
+        var before = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+            Assert.True(TimeText.TryParse(TimeText.Format(62.5), out var seconds));
+            Assert.Equal(62.5, seconds);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
+    }
 
     [AvaloniaFact]
     public async Task ThePartAndItsFadesStayInsideTheSound()

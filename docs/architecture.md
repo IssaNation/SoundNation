@@ -194,8 +194,8 @@ Built. Everything has a way without a mouse, and `KeyboardTests` goes through it
 
 - **Focus:** when the control with the focus is hidden, disabled or taken away, Avalonia leaves nothing with the focus. `FocusKeeper` then gives it to what is nearest, and after a dialog to what opened it. A page that knows better sets the focus itself.
 - **F6** goes from the page to a message, the status strip and the navigation. A message stays while the focus is in it, and Escape takes it away.
-- **Hotkeys that write a character** do nothing while the user writes in a text box of the app. In other programs they always work.
-- **What changes by itself** is marked with `LiveText.IsOn` and goes to `ScreenReader.Say`, which raises a UI Automation notification for the window. Avalonia's own live regions reach a screen reader only from a control that it has looked at before, so a message that was hidden until now would stay silent. `Notices.Say` is for what everybody else sees, such as sounds that were added. Progress, meters and sounds that start are not said.
+- **Hotkeys that write a character** do nothing while the user writes in a text box of the app. With Ctrl and Alt, `TypedCharacters` asks the keyboard layout whether they do. In other programs they always work.
+- **What changes by itself** is marked with `LiveText.IsOn` and goes to `ScreenReader.Say`, which raises a UI Automation notification for the window. A text that changes with each key, such as the number of sounds found, also has `LiveText.FollowsTyping` and is said once the user pauses. The same words from two places at once are said once. Avalonia's own live regions reach a screen reader only from a control that it has looked at before, so a message that was hidden until now would stay silent. `Notices.Say` is for what everybody else sees, such as sounds that were added. Progress, meters and sounds that start are not said.
 - **Names:** `ScreenCheck` also fails for anything that a screen reader goes to and that has no name. Hide what says nothing with `AutomationProperties.AccessibilityView="Raw"`.
 
 ## Log and diagnostics

@@ -79,10 +79,10 @@
         <Panel x:Name="Notes" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Bottom">
           <TextBlock x:Name="NoteText" Classes="Small" Text="{Binding Note}" ToolTip.Tip="{Binding Note}"
                      TextWrapping="Wrap" MaxLines="2" TextAlignment="Center"
-                     Foreground="{DynamicResource SystemFillColorCautionBrush}" controls:LiveText.IsOn="True" />
+                     Foreground="{DynamicResource SystemFillColorCautionBrush}" controls:LiveText.IsOn="{Binding IsOutputMissing}" />
           <TextBlock x:Name="ShortNoteText" Classes="Small" Text="{Binding ShortNote}" ToolTip.Tip="{Binding Note}" IsVisible="False"
                      TextTrimming="CharacterEllipsis"
-                     Foreground="{DynamicResource SystemFillColorCautionBrush}" controls:LiveText.IsOn="True" />
+                     Foreground="{DynamicResource SystemFillColorCautionBrush}" controls:LiveText.IsOn="{Binding IsOutputMissing}" />
         </Panel>
         <TextBlock x:Name="TimeText" Classes="Small" Text="{Binding TimeText}" IsVisible="{Binding TimeText, Converter={x:Static ObjectConverters.IsNotNull}}"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />

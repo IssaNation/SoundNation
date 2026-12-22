@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -25,13 +26,15 @@ internal sealed class FocusKeeper
 
     private readonly Window _window;
 
-    // The controls that had the focus, the newest last.
-    private readonly List<Control> _history = [];
+    // The controls that had the focus, the newest last. Weak, because a closed editor can hold a whole sound.
+    private readonly List<WeakReference<Control>> _history = [];
 
     // What the newest one is in, from the inside, up to the part of the window it belongs to.
     private readonly List<Control> _parents = [];
 
     private NavigationMethod _method;
+
+    private Control? Newest => _history.Count > 0 ? TargetOf(_history[^1]) : null;
 
     /// <param name="window">The window to look after.</param>
     public FocusKeeper(Window window)
@@ -49,9 +52,23 @@ internal sealed class FocusKeeper
     public static bool FocusFirstIn(Visual part, NavigationMethod method = NavigationMethod.Tab) =>
         part.GetVisualDescendants().OfType<Control>().FirstOrDefault(CanStop)?.Focus(method) == true;
 
+    /// <summary>
+    /// Tells whether a dialog is open, or a key was pressed in a menu or a list that opened over the window. The keys
+    /// that go to another part of the window do nothing then.
+    /// </summary>
+    /// <param name="window">The window.</param>
+    /// <param name="source">Where the key was pressed.</param>
+    public static bool IsCovered(TopLevel window, object? source) =>
+        source is not Visual visual
+        || TopLevel.GetTopLevel(visual) != window
+        || visual.FindAncestorOfType<OverlayPopupHost>() is not null
+        || window.GetVisualDescendants().OfType<FAContentDialog>().Any();
+
     // The parts of the window that come and go, or that a user would think of as one thing.
     private static bool IsPart(Control control) =>
         IsPage(control) || control is FAContentDialog || control.Classes.Contains("Strip") || control.Classes.Contains("Notice");
+
+    private static Control? TargetOf(WeakReference<Control> entry) => entry.TryGetTarget(out var control) ? control : null;
 
     private static bool CanStop(Control control) =>
         control is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && control.IsAttachedToVisualTree() && KeyboardNavigation.GetIsTabStop(control);
@@ -66,13 +83,13 @@ internal sealed class FocusKeeper
             return;
         }
 
-        if (_history.Count > 0)
+        if (Newest is { } before)
         {
-            _history[^1].LostFocus -= OnLostFocus;
+            before.LostFocus -= OnLostFocus;
         }
 
-        _history.Remove(control);
-        _history.Add(control);
+        _history.RemoveAll(entry => !entry.TryGetTarget(out var other) || other == control);
+        _history.Add(new(control));
         if (_history.Count > MaxHistory)
         {
             _history.RemoveAt(0);
@@ -104,7 +121,7 @@ internal sealed class FocusKeeper
     private void Restore(Control lost, Point? place)
     {
         // Not when the window lost it to another one, or the user clicked beside everything.
-        if (!_window.IsActive || _window.FocusManager?.GetFocusedElement() is not null || _history.Count == 0 || _history[^1] != lost || CanStop(lost))
+        if (!_window.IsActive || _window.FocusManager?.GetFocusedElement() is not null || Newest != lost || CanStop(lost))
         {
             return;
         }
@@ -138,7 +155,7 @@ internal sealed class FocusKeeper
         // The page may be another one now, where the user goes on. Otherwise, back to where they came from.
         var page = _window.GetVisualDescendants().OfType<UserControl>().FirstOrDefault(IsPage);
         var isPageLeft = _parents is [.., var part] && IsPage(part) && !part.IsAttachedToVisualTree();
-        return (isPageLeft ? null : _history.LastOrDefault(CanStop))
+        return (isPageLeft ? null : _history.Select(TargetOf).OfType<Control>().LastOrDefault(CanStop))
             ?? (page ?? (Visual)_window).GetVisualDescendants().OfType<Control>().FirstOrDefault(CanStop);
     }
 

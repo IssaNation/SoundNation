@@ -216,6 +216,7 @@ internal sealed partial class TrimViewModel : ViewModelBase, IDisposable
     {
         Show(false);
         _loading?.Cancel();
+        _clip = null;
     }
 
     private static string WhyNot(SoundLoadResult result) => result.Outcome == SoundLoadOutcome.Missing
