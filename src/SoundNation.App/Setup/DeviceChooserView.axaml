@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             x:Class="SoundNation.App.Setup.DeviceChooserView"
+             x:ClassModifier="internal"
+             x:DataType="vm:DeviceChooserViewModel">
+
+  <!-- The Devices page and the Microphone page both show it. -->
+  <StackPanel Spacing="8">
+    <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Chosen}" HorizontalAlignment="Stretch"
+              DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{Binding Title}" />
+    <Grid ColumnDefinitions="Auto,*">
+      <ui:FASymbolIcon Symbol="Important" FontSize="18" Margin="0,1,8,0" VerticalAlignment="Top" IsVisible="{Binding IsWarning}"
+                       Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.AccessibilityView="Raw" />
+      <TextBlock x:Name="StatusText" Grid.Column="1" Classes="Secondary" Text="{Binding Status.Text}" AutomationProperties.LiveSetting="Polite" />
+    </Grid>
+    <Button Content="{Binding Status.ActionText}" Command="{Binding ActCommand}" IsVisible="{Binding HasAction}" />
+    <Button x:Name="UseAnywayButton" Content="Use it anyway" Command="{Binding UseAnywayCommand}" IsVisible="{Binding IsFeedback}" />
+  </StackPanel>
+
+</UserControl>

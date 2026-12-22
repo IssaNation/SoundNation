@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:setup="using:SoundNation.App.Setup"
+             x:Class="SoundNation.App.Setup.CableCheckView"
+             x:ClassModifier="internal"
+             x:DataType="setup:CableCheckViewModel">
+
+  <StackPanel Spacing="12">
+    <!-- Only for a device that is no known cable: it may be a headset, whose other end is a real microphone. -->
+    <StackPanel Spacing="8" IsVisible="{Binding NeedsEnd}">
+      <TextBlock TextWrapping="Wrap" Text="SoundNation does not know this as a virtual cable. If it is one, which device is its other end?" />
+      <ComboBox x:Name="EndBox" ItemsSource="{Binding End.Choices}" SelectedItem="{Binding End.Chosen}" IsEnabled="{Binding CanPick}"
+                HorizontalAlignment="Stretch" PlaceholderText="Choose the other end"
+                DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="Other end of the cable" />
+      <TextBlock Classes="Secondary"
+                 Text="During the test, SoundNation listens to the device you choose for about three seconds. It saves nothing." />
+    </StackPanel>
+
+    <TextBlock Classes="Secondary"
+               Text="SoundNation plays a short, quiet tone into the cable and listens for it at the other end. If you are in a call, people hear the tone. You do not." />
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <Button x:Name="StartCheckButton" Content="Play the test tone" Command="{Binding StartCommand}" />
+      <Button x:Name="CancelCheckButton" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsRunning}" />
+    </StackPanel>
+    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsRunning}" AutomationProperties.Name="The test is running" />
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Panel VerticalAlignment="Top" Margin="0,1,0,0" AutomationProperties.AccessibilityView="Raw">
+        <ui:FASymbolIcon Symbol="Checkmark" FontSize="18" IsVisible="{Binding IsHeard}" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+        <ui:FASymbolIcon Symbol="Important" FontSize="18" IsVisible="{Binding IsFailed}" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+      </Panel>
+      <TextBlock x:Name="CheckText" Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    </Grid>
+    <Button Content="Open privacy settings" Command="{Binding OpenPrivacySettingsCommand}" IsVisible="{Binding IsAccessDenied}" />
+  </StackPanel>
+
+</UserControl>

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
+using SoundNation.App.Setup;
 using SoundNation.Audio;
 
 namespace SoundNation.App.ViewModels.Pages;
@@ -8,7 +9,7 @@ namespace SoundNation.App.ViewModels.Pages;
 /// <summary>
 /// Which device the user hears sounds on, which one others hear, and the microphone.
 /// </summary>
-internal sealed class DevicesPageViewModel : PageViewModel
+internal sealed partial class DevicesPageViewModel : PageViewModel
 {
     private readonly AppServices _services;
 
@@ -20,6 +21,7 @@ internal sealed class DevicesPageViewModel : PageViewModel
         Me = new(services, EndpointRole.Me, "You hear");
         Others = new(services, EndpointRole.Others, "Others hear");
         Microphone = new(services, EndpointRole.Microphone, "Your microphone");
+        Check = new(services);
     }
 
     /// <summary>Gets the device only the user hears.</summary>
@@ -31,8 +33,23 @@ internal sealed class DevicesPageViewModel : PageViewModel
     /// <summary>Gets the microphone.</summary>
     public DeviceChooserViewModel Microphone { get; }
 
+    /// <summary>Gets the test of the cable.</summary>
+    public CableCheckViewModel Check { get; }
+
+    /// <summary>Gets a value indicating whether to say where to get a virtual cable: there is none, and nothing else is chosen.</summary>
+    [ObservableProperty]
+    public partial bool IsCableMissing { get; private set; }
+
+    /// <summary>Gets what became of the test sound.</summary>
+    [ObservableProperty]
+    public partial string? ChimeText { get; private set; }
+
+    /// <summary>Gets the words for the button to the Microphone page.</summary>
+    public string MicrophoneLinkText => _services.Audio.IsMicrophoneOn ? "Turn it off or mute it" : "Turn it on";
+
     public override void OnNavigatedTo()
     {
+        ChimeText = null;
         _services.Devices.Changed += OnChanged;
         _services.Audio.StatusChanged += OnChanged;
         _services.Settings.Changed += OnChanged;
@@ -45,68 +62,46 @@ internal sealed class DevicesPageViewModel : PageViewModel
         _services.Devices.Changed -= OnChanged;
         _services.Audio.StatusChanged -= OnChanged;
         _services.Settings.Changed -= OnChanged;
+        Check.Cancel();
     }
+
+    /// <summary>
+    /// Ends the test of the cable. The view calls it when nobody can see the page any more.
+    /// </summary>
+    public void StopTest() => Check.Cancel();
 
     private void OnChanged(object? sender, EventArgs e)
     {
         Me.Refresh();
         Others.Refresh();
         Microphone.Refresh();
-    }
-}
-
-/// <summary>
-/// One of the choosers on the Devices page.
-/// </summary>
-internal sealed partial class DeviceChooserViewModel(AppServices services, EndpointRole role, string title) : ViewModelBase
-{
-    private bool _isRefreshing;
-
-    /// <summary>Gets what the device is for.</summary>
-    public string Title => title;
-
-    /// <summary>Gets the devices to choose from.</summary>
-    [ObservableProperty]
-    public partial IReadOnlyList<DeviceChoice> Choices { get; private set; } = [];
-
-    /// <summary>Gets or sets the chosen one. The list sets <see langword="null"/> while its lines change.</summary>
-    [ObservableProperty]
-    public partial DeviceChoice? Chosen { get; set; }
-
-    /// <summary>Gets the state of the device in words.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAction))]
-    public partial EndpointAdvice? Status { get; private set; }
-
-    /// <summary>Gets a value indicating whether to offer the status's action. Choosing is what the list is for.</summary>
-    public bool HasAction => Status is { Action: not (EndpointAction.None or EndpointAction.ChooseDevice) };
-
-    /// <summary>
-    /// Shows what is so now.
-    /// </summary>
-    public void Refresh()
-    {
-        _isRefreshing = true;
-        var choices = services.Devices.GetChoices(role);
-        if (!choices.SequenceEqual(Choices))
+        Check.Refresh(Others.Chosen?.Device);
+        IsCableMissing = _services.Devices.IsLoaded
+            && Others.Chosen?.Id is null
+            && KnownCables.FindPlaybackEnd(_services.Devices.Playback) is null;
+        if (!CanPlayChime())
         {
-            Choices = choices;
+            ChimeText = null;
         }
 
-        Chosen = services.Devices.GetChosen(role);
-        Status = services.Audio.GetAdvice(role);
-        _isRefreshing = false;
+        PlayChimeCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(MicrophoneLinkText));
     }
 
-    partial void OnChosenChanged(DeviceChoice? value)
-    {
-        // One that is not connected can only be the one that is chosen already.
-        if (!_isRefreshing && value is { IsMissing: false })
-        {
-            services.Audio.SelectDevice(role, value.Device);
-        }
-    }
+    private bool CanPlayChime() => _services.Audio.GetStatus(EndpointRole.Me).State == EndpointState.Running;
+
+    [RelayCommand(CanExecute = nameof(CanPlayChime))]
+    private void PlayChime() => ChimeText =
+        !TestChime.IsLoudEnough(_services.Audio, AudioOutputs.Me) ? "Your sounds are turned down for you. Turn up \"Me\" on the Soundboard page first."
+        : TestChime.Play(_services) ? "Two notes are playing. Did you not hear them? Then turn up the volume, or choose another device."
+        : "The test sound could not be played. Try again.";
 
     [RelayCommand]
-    private void Act() => services.Do(role, Status?.Action ?? EndpointAction.None);
+    private Task OpenMakerPageAsync() => VirtualCable.OpenMakerPageAsync(_services);
+
+    [RelayCommand]
+    private void OpenMicrophonePage() => _services.NavigateTo(AppPage.Microphone);
+
+    [RelayCommand]
+    private void RunSetup() => _services.NavigateTo(AppPage.Setup);
 }
