@@ -100,7 +100,7 @@ internal sealed class AudioRig : IAsyncDisposable
     /// </summary>
     public SignalMonitor? MicrophoneMonitor { get; private set; }
 
-    /// <summary>Gets the recording of the others output, or <see langword="null"/> when it is the same device as me.</summary>
+    /// <summary>Gets the recording of the others output, while the outputs are recorded.</summary>
     public SignalMonitor? OthersMonitor { get; private set; }
 
     /// <summary>
@@ -118,16 +118,11 @@ internal sealed class AudioRig : IAsyncDisposable
     /// <summary>Gets the level the fed microphone tone should arrive at, in dBFS.</summary>
     public double ExpectedMicrophoneDbfs => MicrophoneFeedDbfs + MicrophoneGainDb;
 
-    /// <summary>Gets a value indicating whether both outputs are recorded together, as one signal.</summary>
-    public bool OutputsRecordedTogether => OthersMonitor is null;
-
     /// <summary>
     /// Gets a value indicating whether the me recording holds only, and all of, the Lab's own sound:
     /// both outputs and the tone feed (process loopback).
     /// </summary>
     public bool MeRecordsOwnSound { get; private set; }
-
-    public bool OutputsShareDevice => string.Equals(MeDevice.ID, OthersDevice.ID, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Gets a token that is cancelled when the guard sees another program start recording.</summary>
     public CancellationToken GuardTripped => _tripped.Token;
@@ -159,9 +154,9 @@ internal sealed class AudioRig : IAsyncDisposable
                 throw new LabUsageException("--mic-feed plays a tone for the microphone, so it needs --mic.");
             }
 
-            if (othersCapture is not null && me.ID == others.ID)
+            if (string.Equals(me.ID, others.ID, StringComparison.OrdinalIgnoreCase))
             {
-                throw new LabUsageException("--others-capture needs --me and --others to be different devices.");
+                throw new LabUsageException("--me and --others must be different devices: the engine keeps me closed on the device that others hear.");
             }
 
             var passMicrophone = arguments.HasFlag("--pass-mic");
@@ -345,10 +340,11 @@ internal sealed class AudioRig : IAsyncDisposable
         foreach (var role in Enum.GetValues<EndpointRole>())
         {
             var status = Engine.GetEndpointStatus(role);
-            if (status.State != EndpointState.Running && status.Problem != EndpointProblem.NotSelected)
+            if ((status.State != EndpointState.Running && status.Problem != EndpointProblem.NotSelected)
+                || status.Problem == EndpointProblem.FeedbackUnchecked)
             {
                 throw new InvalidOperationException(
-                    $"The {EndpointLog.Name(role)} device '{status.DeviceName}' did not open: {EndpointLog.Describe(status)}.");
+                    $"The {EndpointLog.Name(role)} device '{status.DeviceName}' is not ready: {EndpointLog.Describe(status)}.");
             }
         }
 
@@ -363,7 +359,7 @@ internal sealed class AudioRig : IAsyncDisposable
                 : null;
             OthersMonitor = OthersCaptureDevice is not null
                 ? Start(SignalMonitor.StartCapture(OthersCaptureDevice))
-                : OutputsShareDevice ? null : Start(SignalMonitor.StartLoopback(OthersDevice));
+                : Start(SignalMonitor.StartLoopback(OthersDevice));
             OthersSentMonitor = OthersCaptureDevice is not null ? Start(SignalMonitor.StartLoopback(OthersDevice)) : null;
         }
 
