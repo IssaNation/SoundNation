@@ -95,6 +95,7 @@ internal sealed partial class App : Application
             // microphone must not open for that moment.
             host.Quitting += (_, _) => services.Audio.Dispose();
             WindowHost = host;
+            _ = new Indicator(services);
             TrayIcon.SetIcons(this, [AppTrayIcon.Create(start.Info.ProductName, icon, host, services)]);
 
             // Also without a window: sounds and the microphone work from the notification area.

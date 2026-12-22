@@ -28,19 +28,24 @@ internal static class ScreenCheck
     /// <summary>
     /// Fails if something is wrong with what the window shows now.
     /// </summary>
-    public static void Check(MainWindow window)
+    public static void Check(Window window)
     {
         var problems = new List<string>();
         CheckNames(window, problems);
         if (PseudoLanguage.IsOn)
         {
-            // Both the usual size and the smallest one. A menu that is open stays where it is, so it needs a picture of its own.
+            // Both the usual size and the smallest one. A menu that is open stays where it is, so it needs a picture of its own,
+            // and the small windows have one size.
             var size = window.ClientSize;
-            var sizes = window.GetVisualDescendants().OfType<OverlayPopupHost>().Any() ? [size] : (IEnumerable<Size>)[size, size.Width > 640 ? new(640, 480) : new(1280, 800), size];
+            var sizes = window is not MainWindow || window.GetVisualDescendants().OfType<OverlayPopupHost>().Any() ? [size] : (IEnumerable<Size>)[size, size.Width > 640 ? new(640, 480) : new(1280, 800), size];
             foreach (var next in sizes)
             {
-                (window.Width, window.Height) = (next.Width, next.Height);
-                Rest(window);
+                if (window is MainWindow)
+                {
+                    (window.Width, window.Height) = (next.Width, next.Height);
+                    Rest(window);
+                }
+
                 CheckTexts(window, problems);
                 CheckLayout(window, problems);
                 Keep(window);
@@ -50,7 +55,7 @@ internal static class ScreenCheck
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems.Distinct()));
     }
 
-    private static IEnumerable<Control> VisibleIn(MainWindow window) =>
+    private static IEnumerable<Control> VisibleIn(Window window) =>
         window.GetVisualDescendants().OfType<Control>().Where(control =>
             control.IsEffectivelyVisible
 
@@ -59,14 +64,14 @@ internal static class ScreenCheck
             && PlaceOf(control, window) is { Right: > -1000 });
 
     // Also of what only a screen reader goes to. A picture or a part of a control that says nothing has to be hidden from it.
-    private static void CheckNames(MainWindow window, List<string> problems) => problems.AddRange(
+    private static void CheckNames(Window window, List<string> problems) => problems.AddRange(
         from control in VisibleIn(window)
         let peer = PeerOf(control)
         where (control is { Focusable: true, IsEffectivelyEnabled: true } || (peer.IsControlElement() && control is not (ScrollViewer or ScrollBar or Separator or MenuFlyoutPresenter or TextBlock)))
             && string.IsNullOrWhiteSpace(peer.GetName())
         select $"No name: {Describe(control)}");
 
-    private static void CheckTexts(MainWindow window, List<string> problems)
+    private static void CheckTexts(Window window, List<string> problems)
     {
         var names = TestApp.Current!.AllNames.Concat(Brands).OrderByDescending(name => name.Length).ToList();
         foreach (var control in VisibleIn(window))
@@ -90,7 +95,7 @@ internal static class ScreenCheck
         }
     }
 
-    private static void CheckLayout(MainWindow window, List<string> problems)
+    private static void CheckLayout(Window window, List<string> problems)
     {
         var size = window.ClientSize;
         var texts = new List<(TextBlock Block, Rect Place, Visual Layer)>();
@@ -135,7 +140,7 @@ internal static class ScreenCheck
     }
 
     // The navigation glides open and closed.
-    private static void Rest(MainWindow window)
+    private static void Rest(Window window)
     {
         SoundboardDriver.Settle();
         var navigation = window.GetVisualDescendants().OfType<FANavigationView>().Single();
@@ -155,7 +160,7 @@ internal static class ScreenCheck
         visual.TransformToVisual(window) is { } transform ? new Rect(visual.Bounds.Size).TransformToAABB(transform) : null;
 
     // The window, or what a control can be scrolled into.
-    private static Rect RoomFor(Control control, MainWindow window)
+    private static Rect RoomFor(Control control, Window window)
     {
         var room = new Rect(window.ClientSize);
         foreach (var viewer in control.GetVisualAncestors().OfType<ScrollViewer>())
@@ -187,7 +192,7 @@ internal static class ScreenCheck
         return text.ToString();
     }
 
-    private static void Keep(MainWindow window)
+    private static void Keep(Window window)
     {
         if (Environment.GetEnvironmentVariable("SOUNDNATION_SCREENSHOTS") is { Length: > 0 } folder)
         {
