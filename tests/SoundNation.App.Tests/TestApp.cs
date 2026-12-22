@@ -165,12 +165,13 @@ internal sealed class TestApp : IDisposable
     /// <returns>The picture. Its <c>Save</c> writes a PNG.</returns>
     public static Bitmap Capture(MainWindow window)
     {
-        // Long enough for what glides into place, such as the mark beside the selected page.
-        for (var i = 0; i < 50; i++)
+        // For a picture that is kept, long enough for what glides into place, such as the mark beside the selected page.
+        var isKept = Environment.GetEnvironmentVariable("SOUNDNATION_SCREENSHOTS") is { Length: > 0 };
+        for (var i = 0; i < (isKept ? 50 : 2); i++)
         {
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(10);
+            Thread.Sleep(isKept ? 10 : 0);
         }
 
         var frame = window.CaptureRenderedFrame();
