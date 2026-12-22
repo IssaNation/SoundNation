@@ -181,7 +181,9 @@ it through live instead; it cannot be combined with `--verify`, whose checks nee
   too. With `--mic-feed` it would hold three tones, more than the check can follow, so me is then
   recorded by loopback of the me device, as in `audio-check`, which hears every program on it.
 
-The summary also has the private bytes, threads and handles of the Lab at the start and at the end.
+The summary also has the private bytes, threads and handles of the Lab at the start and at the end. After the cache
+was reloaded (see below) the private bytes can be far higher: the memory of the dropped sounds is freed only
+when .NET next collects its large objects, which can be minutes later.
 
 With `--library`, the soak also plays the sounds of that library, made with `library import`. They come in random
 order from a fixed seed, up to 12 at once, on one or both outputs; some repeat, some are stopped, some are paused
