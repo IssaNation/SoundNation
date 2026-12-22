@@ -1,25 +1,26 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
-using Avalonia.Styling;
 using Avalonia.Threading;
-using FluentAvalonia.Styling;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Tests;
 
 /// <summary>
 /// Draws every page in every theme. To keep the pictures, set <c>SOUNDNATION_SCREENSHOTS</c> to a folder.
 /// </summary>
+[Collection(PseudoLanguage.Collection)]
 public sealed class ScreenshotTests
 {
     public static TheoryData<string, string> PagesAndThemes => new MatrixTheoryData<string, string>(
-        Enum.GetNames<AppPage>(), ["dark", "light", "contrast"]);
+        Enum.GetNames<AppPage>(), ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(PagesAndThemes))]
     public async Task EveryPageCanBeDrawn(string page, string theme)
     {
+        using var language = PseudoLanguage.For(theme);
         using var app = new TestApp();
         await app.StartAsync();
         var sounds = await app.AddSoundsAsync("Applause", "Laugh track", "Drum roll", "Air horn", "Crickets", "Quack");
@@ -29,12 +30,7 @@ public sealed class ScreenshotTests
             library.SetSoundLook(sounds[1], "yellow", "\U0001F602", null);
             library.SetSoundLook(sounds[2], "green", "\U0001F941", null);
         });
-        var window = app.ShowWindow(theme switch
-        {
-            "dark" => ThemeVariant.Dark,
-            "light" => ThemeVariant.Light,
-            _ => FluentAvaloniaTheme.HighContrastTheme,
-        });
+        var window = app.ShowWindow(PlayerBarTests.Themes.Named(theme));
         window.Width = 1280;
         window.Height = 800;
         app.Services.NavigateTo(Enum.Parse<AppPage>(page));
@@ -56,7 +52,7 @@ public sealed class ScreenshotTests
         }
         else if (page == nameof(AppPage.Devices))
         {
-            app.Services.Notices.Show("Air horn is ready now.", "Play", () => { });
+            app.Services.Notices.Show(Texts.Play_ReadyNow.With("Air horn"), Texts.Play_Play, () => { });
         }
 
         app.Services.Poll.Tick();

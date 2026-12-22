@@ -9,8 +9,20 @@ using SoundNation.Audio;
 
 namespace SoundNation.App.Tests;
 
+[Collection(PseudoLanguage.Collection)]
 public sealed class AppTrayIconTests
 {
+    [AvaloniaFact]
+    public void TheMenuCanBeTranslated()
+    {
+        using var language = PseudoLanguage.For(PseudoLanguage.Theme);
+        using var app = new TestApp();
+        var (tray, _) = CreateTray(app);
+
+        Assert.All(
+            tray.Menu!.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator),
+            item => Assert.Equal("", PseudoLanguage.RemoveTexts(item.Header!)));
+    }
     [AvaloniaFact]
     public void TheMenuHasWhatIsNeededWithoutTheWindow()
     {

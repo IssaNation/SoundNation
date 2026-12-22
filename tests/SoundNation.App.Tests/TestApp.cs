@@ -69,6 +69,7 @@ internal sealed class TestApp : IDisposable
             _updating = Updates.RunAsync(_stopUpdating.Token);
         }
 
+        Current = this;
         _log = new(paths.LogsDirectory, TimeProvider.System);
         Services = new(TestViewModels.Info, paths, Settings, Engine, Catalog, Dialogs, Hotkeys, _log)
         {
@@ -94,6 +95,21 @@ internal sealed class TestApp : IDisposable
             Channels = new() { Microphone = new() { Muted = false } },
         },
     };
+
+    /// <summary>Gets the app of the test that runs, or of the last one.</summary>
+    public static TestApp? Current { get; private set; }
+
+    /// <summary>Gets names that the app shows and neither a sound, a board nor a device has now.</summary>
+    public List<string> Names { get; } = [];
+
+    /// <summary>Gets all that the app shows without having made it up: what the user and Windows call things.</summary>
+    public IEnumerable<string> AllNames =>
+    [
+        .. Services.Session.Snapshot.Sounds.SelectMany(sound => (IEnumerable<string?>)[sound.Name, sound.Media?.OriginalFileName]).OfType<string>(),
+        .. Services.Session.Snapshot.Boards.Select(board => board.Name),
+        .. Names,
+        .. Catalog.Devices.Select(device => device.Name),
+    ];
 
     public string Directory { get; }
 
@@ -158,6 +174,7 @@ internal sealed class TestApp : IDisposable
     /// <returns>Their IDs, in the same order.</returns>
     public async Task<SoundId[]> AddSoundsAsync(params string[] names)
     {
+        Names.AddRange(names.SelectMany(name => new[] { name, name + ".wav" }));
         var folder = Path.Combine(_directory.Path, "files " + Guid.NewGuid().ToString("N"));
         System.IO.Directory.CreateDirectory(folder);
         var files = names.Select((name, index) =>
@@ -191,10 +208,19 @@ internal sealed class TestApp : IDisposable
     }
 
     /// <summary>
-    /// Draws a window.
+    /// Checks what a window shows, with <see cref="ScreenCheck"/>, and draws it.
     /// </summary>
     /// <returns>The picture. Its <c>Save</c> writes a PNG.</returns>
     public static Bitmap Capture(MainWindow window)
+    {
+        ScreenCheck.Check(window);
+        return Draw(window);
+    }
+
+    /// <summary>
+    /// Draws a window.
+    /// </summary>
+    public static Bitmap Draw(MainWindow window)
     {
         // For a picture that is kept, long enough for what glides into place, such as the mark beside the selected page.
         var isKept = Environment.GetEnvironmentVariable("SOUNDNATION_SCREENSHOTS") is { Length: > 0 };

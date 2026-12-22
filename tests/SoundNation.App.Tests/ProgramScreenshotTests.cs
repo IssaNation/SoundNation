@@ -1,9 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
-using Avalonia.Styling;
 using Avalonia.Threading;
-using FluentAvalonia.Styling;
 using SoundNation.App.ViewModels;
 using SoundNation.Core.Tests.Updates;
 using SoundNation.Core.Updates;
@@ -14,6 +12,7 @@ namespace SoundNation.App.Tests;
 /// Draws what the user sees of updates, starting with Windows and the diagnostics, in each of their states. To keep
 /// the pictures, set <c>SOUNDNATION_SCREENSHOTS</c> to a folder.
 /// </summary>
+[Collection(PseudoLanguage.Collection)]
 public sealed class ProgramScreenshotTests
 {
     private static readonly string[] States =
@@ -25,12 +24,13 @@ public sealed class ProgramScreenshotTests
         "updates-available-small", "help", "help-small",
     ];
 
-    public static TheoryData<string, string> StatesAndThemes => new MatrixTheoryData<string, string>(States, ["dark", "light", "contrast"]);
+    public static TheoryData<string, string> StatesAndThemes => new MatrixTheoryData<string, string>(States, ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(StatesAndThemes))]
     public async Task EveryStateCanBeDrawn(string state, string theme)
     {
+        using var language = PseudoLanguage.For(theme);
         var service = new FakeUpdateService("0.3.0");
         var settings = state.StartsWith("setup", StringComparison.Ordinal) ? new()
             : state.StartsWith("strip-question", StringComparison.Ordinal) || state == "updates-new" ? SetupBench.Done
@@ -47,12 +47,7 @@ public sealed class ProgramScreenshotTests
 
         await bench.ShowAsync(
             state.StartsWith("setup", StringComparison.Ordinal) ? AppPage.Setup : state.StartsWith("strip", StringComparison.Ordinal) ? AppPage.Soundboard : AppPage.Settings,
-            theme switch
-            {
-                "dark" => ThemeVariant.Dark,
-                "light" => ThemeVariant.Light,
-                _ => FluentAvaloniaTheme.HighContrastTheme,
-            });
+            PlayerBarTests.Themes.Named(theme));
         if (state.EndsWith("-small", StringComparison.Ordinal))
         {
             (bench.Window.Width, bench.Window.Height) = (640, 480);
