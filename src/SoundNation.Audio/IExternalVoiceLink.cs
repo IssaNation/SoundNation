@@ -12,9 +12,10 @@ namespace SoundNation.Audio;
 /// </para>
 /// <para>
 /// The engine starts a new session at every mute, unmute, source change, microphone reopen, stall and
-/// reset. It drops output of older sessions, output that comes too late, and everything before the
-/// session's marked block, so that nothing said before the change can be heard after it. While the
-/// microphone is muted no blocks are sent.
+/// reset, when others are connected again, and when the output is older than
+/// <see cref="IExternalVoiceTransport.MaxLatency"/> allows. It drops output of older sessions, output that
+/// comes too late, and everything before the session's marked block, so that nothing said before the change
+/// can be heard after it. While the microphone is muted no blocks are sent.
 /// </para>
 /// <para>
 /// Reading and writing never block. Each may be used by one thread at a time; it can be the same thread

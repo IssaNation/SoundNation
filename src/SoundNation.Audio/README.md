@@ -45,7 +45,8 @@ device's `EndpointStatus` and in `EndpointStatusChanged`:
 - Changes are acted on once they have been quiet for 300 ms: plugging in a headset causes a burst.
 - A driver call may take 5 seconds. Then it is abandoned (`Unresponsive`), and whatever it still
   returns or delivers is thrown away. Such a device is tried again only when Windows reports a
-  change to it, or on `RetryEndpoint`: each attempt may cost a stuck thread.
+  change to it, on `RetryEndpoint`, or when it is selected again: each attempt may cost a stuck thread.
+  A change to another device leaves it alone.
 - Every opening uses new stream, mixer and queue objects. A sound that played only on a lost
   device ends (`OutputLost`); one that also plays on the other output goes on there.
 
@@ -58,6 +59,10 @@ moment while devices are being switched. **It is a heuristic:** it compares devi
 (PKEY_DeviceInterface_FriendlyName), the only thing the two ends of a virtual cable have in common.
 It can miss a loop made with two differently named devices, and it can hit a headset used both as
 microphone and as others. `AllowMicrophoneFromOthersDevice` allows one such pair by its two IDs.
+
+Others hear the voice only while both devices are the ones selected now and have been checked with
+their current names. A change that Windows reports to either one closes that path at once, until the
+check has been made again. A microphone that cannot be checked is closed (`Unresponsive`).
 
 ## Sounds
 
@@ -75,8 +80,16 @@ voice changer, or nothing. An external source implements `IExternalVoiceTranspor
 - The microphone is the clock: one block is played for every 10 ms recorded. A source that delivers
   300 ms at a time therefore plays without gaps, as long as each batch is on time.
 - Every mute, unmute, source change, reopened microphone, stall and `ResetVoiceBus` begins a new
-  **session**. Everything from before it is dropped, wherever it is on its way, so that nothing said
+  **session**, and so does connecting others, or turning the microphone's level or its send to others
+  up from zero. Everything from before it is dropped, wherever it is on its way, so that nothing said
   while muted, or before it, is heard after an unmute.
+- What the microphone recorded before a session is told by the time Windows gives each packet. A packet
+  without a usable time is dropped until one with a time has shown that the old ones are through. With a
+  driver that never gives a time, as much audio is dropped as the driver and the device buffer can
+  hold: with the default buffers, the first 350 ms after an unmute.
+- A source answers within the latency it declared. When its answer is clearly older, because it was
+  stuck or slow to start, a new session begins, so that it never plays what was said long ago. After
+  the declared latency plus two seconds without an answer in time, `VoiceBusNotResponding` is raised.
 - When the source delivers nothing for 100 ms, the voice goes silent and `VoiceBusStalled` is
   raised. The unchanged microphone never takes its place.
 
@@ -121,7 +134,8 @@ tests check the same for every audio-thread type without hardware.
 `AudioEngineStatistics.GlitchCount` adds up the counters that mean an audible gap:
 
 - output underruns: the device buffer had run empty when the device asked for more;
-- gaps in an external voice source, after which it went on;
+- gaps in an external voice source, after which it went on, and its resyncs (blocks had piled up, or
+  were too old, and were dropped);
 - microphone queue underruns (the queue ran dry) and resyncs (it had grown far past its target
   and was cut back);
 - capture overruns (a queue was full, so microphone audio was dropped) and capture

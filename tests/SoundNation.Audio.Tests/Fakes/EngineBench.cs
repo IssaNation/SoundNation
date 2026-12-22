@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Time.Testing;
+using NAudio.CoreAudioApi;
 using SoundNation.Audio.Realtime;
 
 namespace SoundNation.Audio.Tests.Fakes;
@@ -71,6 +72,9 @@ internal sealed class EngineBench : IAsyncDisposable
     /// <summary>Gets what else runs in each <see cref="Tick"/>, once the microphone has delivered.</summary>
     public Action? AfterMicrophone { get; init; }
 
+    /// <summary>Gets or sets what Windows says about each packet that <see cref="Tick"/> delivers.</summary>
+    public AudioClientBufferFlags PacketFlags { get; set; }
+
     public IReadOnlyList<EndpointStatus> Statuses
     {
         get
@@ -137,7 +141,7 @@ internal sealed class EngineBench : IAsyncDisposable
         Time.Advance(BlockDuration);
         if (System.StreamsOf(Microphone) is [.., FakeCaptureDevice { IsRunning: true } microphone])
         {
-            microphone.Push(TestAudio.Constant(Block, voice), recordedFrom);
+            microphone.Push(TestAudio.Constant(Block, voice), recordedFrom, PacketFlags);
         }
 
         AfterMicrophone?.Invoke();

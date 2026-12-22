@@ -52,9 +52,10 @@ public sealed class VoiceSessionTests
     }
 
     [Theory]
-    [InlineData(AudioClientBufferFlags.None)]
-    [InlineData(AudioClientBufferFlags.TimestampError)]
-    public async Task PacketsThatWereHeldUpAcrossTheUnmuteAreDropped(AudioClientBufferFlags flags)
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(4)]
+    public async Task PacketsThatWereHeldUpAcrossTheUnmuteAreDroppedAlsoWhenSomeHaveNoTime(int packetsWithoutTime)
     {
         await using var bench = new EngineBench();
         await bench.StartAsync();
@@ -62,18 +63,120 @@ public sealed class VoiceSessionTests
         bench.Engine.SetChannelMuted(EngineChannel.Microphone, true);
         bench.Run(5, Before);
 
-        // The capture thread was held up. What it hands over now was recorded before the unmute; without
-        // a valid time only one packet can be known to be old.
+        // The capture thread was held up. What it hands over now was recorded before the unmute.
+        const int Packets = 4;
         var recordedFrom = AudioClock.Now(bench.Time);
-        var packets = flags == AudioClientBufferFlags.None ? 4 : 1;
-        bench.Time.Advance(TimeSpan.FromMilliseconds(10 * packets));
+        bench.Time.Advance(TimeSpan.FromMilliseconds(10 * Packets));
         bench.Engine.SetChannelMuted(EngineChannel.Microphone, false);
-        for (var i = 0; i < packets; i++)
+        for (var i = 0; i < Packets; i++)
         {
+            var flags = i < packetsWithoutTime ? AudioClientBufferFlags.TimestampError : AudioClientBufferFlags.None;
             bench.System.Capture(Microphone).Push(TestAudio.Constant(Block, Before), recordedFrom + AudioClock.FromFrames(i * Block), flags);
         }
 
         AssertOnlyAfterIsHeard(bench);
+    }
+
+    [Fact]
+    public async Task AMicrophoneThatNeverTellsTheTimeIsHeardOnceEverythingOldMustHaveCome()
+    {
+        await using var bench = new EngineBench { PacketFlags = AudioClientBufferFlags.TimestampError };
+        await bench.StartAsync();
+        Assert.Equal(Before, bench.Run(100, Before)[^1], 3);
+        bench.Engine.SetChannelMuted(EngineChannel.Microphone, true);
+        bench.Run(5, Before);
+
+        // The capture thread is held up for a second. The device buffer, 100 ms, has kept what was said
+        // before the unmute, and as much again is still in the driver.
+        bench.Engine.SetChannelMuted(EngineChannel.Microphone, false);
+        bench.Time.Advance(TimeSpan.FromSeconds(1));
+        for (var i = 0; i < 20; i++)
+        {
+            bench.System.Capture(Microphone).Push(TestAudio.Constant(Block, Before), 0, AudioClientBufferFlags.TimestampError);
+        }
+
+        AssertOnlyAfterIsHeard(bench);
+    }
+
+    [Fact]
+    public void TheStartOfASessionNeverGoesBack()
+    {
+        var session = new VoiceSession();
+        session.Begin(200);
+        var first = session.Id;
+
+        // A thread that read the clock earlier, but was held up before it began its session.
+        session.Begin(100);
+
+        Assert.Equal(200, session.StartedAt);
+        Assert.NotEqual(first, session.Id);
+        session.Begin(300);
+        Assert.Equal(300, session.StartedAt);
+    }
+
+    [Fact]
+    public void WhoeverSeesANewSessionSeesATimeAtLeastAsNew()
+    {
+        // Each thread begins sessions at its own, growing times. After n sessions of one thread, the time
+        // must be at least that thread's n-th.
+        var session = new VoiceSession();
+        Parallel.For(0, 4, thread =>
+        {
+            for (var i = 1; i <= 50_000; i++)
+            {
+                var now = (i * 10L) + thread;
+                session.Begin(now);
+                if (session.StartedAt < now)
+                {
+                    Assert.Fail("The start went back.");
+                }
+            }
+        });
+
+        Assert.Equal(200_000, session.Id);
+        Assert.Equal(500_003, session.StartedAt);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NothingSaidWhileTheMicrophoneWasTurnedDownToZeroIsHeardAfterIt(bool external)
+    {
+        var transport = new FakeVoiceTransport(chunkBlocks: 20);
+        await using var bench = new EngineBench { AfterMicrophone = transport.Tick };
+        bench.Engine.SetExternalVoiceTransport(transport);
+        await bench.StartAsync(Configuration with { VoiceSource = external ? VoiceSource.External : VoiceSource.Microphone });
+        var after = After * (external ? FakeVoiceTransport.Gain : 1f);
+        Action<float>[] controls =
+        [
+            level => bench.Engine.SetChannelLevel(EngineChannel.Microphone, level),
+            level => bench.Engine.SetSendLevel(EngineChannel.Microphone, AudioOutputs.Others, level),
+        ];
+
+        foreach (var set in controls)
+        {
+            set(0f);
+            Assert.Equal(0f, TestAudio.Peak(bench.Run(65, Before).AsSpan(4 * Block)));
+            set(1f);
+            var heard = bench.Run(100, After);
+            Assert.InRange(TestAudio.Peak(heard), after - 0.001f, after + 0.001f);
+        }
+    }
+
+    [Fact]
+    public async Task OthersHearNothingThatWasSaidBeforeTheyWereConnected()
+    {
+        var transport = new FakeVoiceTransport(chunkBlocks: 30);
+        await using var bench = new EngineBench { AfterMicrophone = transport.Tick };
+        bench.Engine.SetExternalVoiceTransport(transport);
+        await bench.StartAsync(Configuration with { VoiceSource = VoiceSource.External, Others = EndpointSelection.None });
+        bench.Run(100, Before);
+
+        await bench.Engine.SelectEndpointAsync(EndpointRole.Others, Configuration.Others, TestContext.Current.CancellationToken);
+        await bench.SettleAsync();
+
+        var after = After * FakeVoiceTransport.Gain;
+        Assert.InRange(TestAudio.Peak(bench.Run(100, After)), after - 0.001f, after + 0.001f);
     }
 
     [Fact]

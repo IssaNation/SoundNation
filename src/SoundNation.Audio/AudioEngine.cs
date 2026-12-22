@@ -34,6 +34,10 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
     // delivers every device period, so a long one adds no delay.
     private static readonly TimeSpan MinCaptureBuffer = TimeSpan.FromMilliseconds(100);
 
+    // The most sound assumed to be on its way through a microphone and its driver before it reaches that
+    // buffer. Wireless headsets are the slowest.
+    private static readonly TimeSpan CaptureDelay = TimeSpan.FromMilliseconds(250);
+
     private readonly IEndpointSystem _system;
     private readonly TimeProvider _time;
     private readonly MixerParameters _parameters = new();
@@ -237,6 +241,11 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
             {
                 throw new ArgumentException("The latency must be above zero and at most one second.", nameof(transport));
             }
+
+            if (transport.MaxLatency < AudioEngineFormat.ToDuration(chunk))
+            {
+                throw new ArgumentException("The latency includes collecting a chunk, so it cannot be shorter than one.", nameof(transport));
+            }
         }
 
         lock (_gate)
@@ -357,6 +366,12 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         ValidateGain(level);
         lock (_gate)
         {
+            if (channel == EngineChannel.Microphone && _parameters.GetLevel(channel) == 0f && level > 0f)
+            {
+                // Coming up from zero is an unmute: see SetChannelMuted.
+                ResetVoiceBus();
+            }
+
             _parameters.SetLevel(channel, level);
         }
     }
@@ -396,6 +411,15 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         ValidateGain(level);
         lock (_gate)
         {
+            if (channel == EngineChannel.Microphone
+                && outputs.HasFlag(AudioOutputs.Others)
+                && _parameters.GetSend(channel, AudioOutputs.Others) == 0f
+                && level > 0f)
+            {
+                // For others this is an unmute: see SetChannelMuted.
+                ResetVoiceBus();
+            }
+
             _parameters.SetSend(channel, outputs, level);
         }
     }
@@ -471,7 +495,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         var deviceId = description.Device.Id;
         if (role == EndpointRole.Microphone)
         {
-            var bus = new VoiceBus(_routing, _parameters, Meters.Voice, _time);
+            var bus = new VoiceBus(_routing, _parameters, Meters.Voice, _time, target.Buffer + CaptureDelay);
             var microphone = new MicrophoneStream(
                 description, _system.OpenCapture(deviceId, target.Buffer), bus, Meters.Microphone, onStopped, _time);
             return Start(microphone, microphone.Start);
@@ -758,6 +782,12 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         var targetFrames = AudioEngineFormat.ToFrames(_configuration.MicrophoneQueueDuration);
         var ring = new AudioRingBuffer(targetFrames + AudioEngineFormat.ToFrames(QueueHeadroom) + OutputMixer.MaxBlockFrames);
         output.SetVoiceQueue(new DriftCorrector(ring, targetFrames, OutputMixer.MaxBlockFrames, session: _routing.Session));
+        if (role == EndpointRole.Others)
+        {
+            // Others hear nothing said before they were connected, though a voice changer may still be at it.
+            ResetVoiceBus();
+        }
+
         wanted.VoiceBus.SetTarget((int)role, ring);
     }
 

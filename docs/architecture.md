@@ -58,8 +58,8 @@ UI (Avalonia) ─────────────┼─ commands ─► audi
 - The engine opens only the devices it is given. It never falls back to a default device and never changes a device's volume or mute, or Windows' default devices.
 - Each device opens, closes and recovers on its own. Devices are remembered by ID and reopened when they come back, for example when a wireless headset is turned off and on again; the other devices play on meanwhile. An outage is shown as the device's state and is not counted as a glitch.
 - The cable's far end is refused as the microphone, because others would hear themselves in a loop. The check compares the names of the two Windows devices, so it is a heuristic, and one pair can be allowed.
-- The voice bus source can be an external one, which Stage 2's voice changer will use. Its audio comes in numbered sessions: a mute, unmute or switch begins a new one, and everything from an older one is dropped.
-- The engine counts audio glitches (underruns, microphone queue problems, capture overruns and gaps, and gaps in an external voice). Showing the count in Settings is planned.
+- The voice bus source can be an external one, which Stage 2's voice changer will use. Its audio comes in numbered sessions: a mute, unmute or switch begins a new one, and everything from an older one is dropped. Audio that is older than the source's declared delay allows is not played either.
+- The engine counts audio glitches (underruns, microphone queue problems, capture overruns and gaps, and gaps and dropped excess in an external voice). Showing the count in Settings is planned.
 
 ## Channels with sends
 

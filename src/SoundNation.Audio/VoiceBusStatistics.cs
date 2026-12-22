@@ -45,7 +45,10 @@ public readonly record struct VoiceBusStatistics
     /// <summary>Gets the number of times the transport delivered nothing for 100 ms. A stall is reported as an event, not as a glitch.</summary>
     public long Stalls { get; init; }
 
-    /// <summary>Gets the number of times blocks had piled up and the excess was dropped.</summary>
+    /// <summary>
+    /// Gets the number of times audio was dropped to get back to the normal delay: blocks had piled up, or
+    /// what was next to play had become too old. Each is a glitch.
+    /// </summary>
     public long Resyncs { get; init; }
 
     /// <summary>Gets the time from recording a block to queueing its changed version for the outputs, in milliseconds, or NaN.</summary>

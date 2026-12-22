@@ -15,7 +15,14 @@ public interface IExternalVoiceTransport
     /// </summary>
     int ChunkFrames { get; }
 
-    /// <summary>Gets the longest time from an input block to its output block in normal running, up to one second.</summary>
+    /// <summary>
+    /// Gets the longest time from an input block to its output block in normal running, up to one second.
+    /// It includes the wait for the rest of the chunk, so it cannot be shorter than <see cref="ChunkFrames"/>.
+    /// </summary>
+    /// <remarks>
+    /// Output that is clearly older is not played, because a transport that was stuck would otherwise go on
+    /// with what was said long ago. The engine starts a new session instead, so declare enough.
+    /// </remarks>
     TimeSpan MaxLatency { get; }
 
     /// <summary>
