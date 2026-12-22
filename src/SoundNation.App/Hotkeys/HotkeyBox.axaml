@@ -23,7 +23,9 @@
       <Setter Property="MinHeight" Value="32" />
     </Style>
     <Style Selector="Border#Field.Capturing">
-      <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="Padding" Value="9,4" />
     </Style>
     <Style Selector="Border#Field.Empty > TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -31,15 +33,15 @@
   </UserControl.Styles>
 
   <StackPanel Spacing="4">
-    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+    <Grid ColumnDefinitions="*,Auto,Auto">
       <Border x:Name="Field" Classes.Capturing="{Binding IsCapturing}" Classes.Empty="{Binding !HasHotkey}">
         <TextBlock x:Name="ChordText" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
       </Border>
       <Button x:Name="SetButton" Grid.Column="1" Content="{Binding SetText}" Click="OnSetClick" IsEnabled="{Binding CanEdit}" VerticalAlignment="Top"
-              MinWidth="76" AutomationProperties.Name="{Binding SetName}" AutomationProperties.HelpText="{Binding Obstacle}"
+              Margin="8,0,0,0" MinWidth="76" AutomationProperties.Name="{Binding SetName}" AutomationProperties.HelpText="{Binding Obstacle}"
               ToolTip.Tip="{Binding Obstacle}" ToolTip.ShowOnDisabled="True" />
       <Button x:Name="ClearButton" Grid.Column="2" Content="Clear" Click="OnClearClick" IsEnabled="{Binding CanEdit}" IsVisible="{Binding CanClear}"
-              VerticalAlignment="Top" AutomationProperties.Name="{Binding ClearName}" />
+              Margin="8,0,0,0" VerticalAlignment="Top" AutomationProperties.Name="{Binding ClearName}" />
     </Grid>
 
     <StackPanel IsVisible="{Binding HasHotkey}">

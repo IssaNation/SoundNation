@@ -203,6 +203,67 @@ public sealed class HotkeysPageTests
         }
     }
 
+    public static TheoryData<string, string> Pictures => new MatrixTheoryData<string, string>(
+        ["hotkeys-set", "hotkeys-capture", "hotkeys-notes", "hotkeys-small"], ["dark", "light", "contrast"]);
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Pictures))]
+    public async Task ItCanBeDrawn(string state, string theme)
+    {
+        using var bench = new SetupBench(SetupBench.Done);
+        await bench.App.StartAsync();
+        var ids = await bench.App.AddSoundsAsync("Applause", "Air horn", "Waves on the beach with seagulls and a very distant ship", "Drum roll");
+        bench.App.Services.Session.TryEdit(library =>
+        {
+            library.SetSoundLook(ids[0], "blue", "\U0001F44F", null);
+            library.SetSoundLook(ids[2], "teal", "\U0001F30A", null);
+        });
+        foreach (var (target, chord) in (IEnumerable<(HotkeyTarget, string)>)
+        [
+            (HotkeyAction.StopAll, "Pause"), (HotkeyAction.MuteMicrophone, "Mouse4"),
+            (ids[0], "F6"), (ids[1], "Ctrl+Shift+Alt+PageDown"), (ids[2], "Ctrl+Numpad1"), (ids[3], "K"),
+        ])
+        {
+            Set(bench, target, chord);
+        }
+
+        await bench.ShowAsync(AppPage.Hotkeys, PlayerBarTests.Themes.Named(theme));
+        if (state == "hotkeys-small")
+        {
+            (bench.Window.Width, bench.Window.Height) = (640, 480);
+        }
+        else if (state == "hotkeys-capture")
+        {
+            bench.Find<HotkeyBox>("StopAllBox").GetVisualDescendants().OfType<Button>().First(button => button.Name == "SetButton").Focus();
+            bench.Window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            bench.Window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            Assert.True(bench.App.Hotkeys.IsCapturing);
+            bench.App.Services.Hotkeys.IsPaused = true;
+        }
+        else if (state == "hotkeys-notes")
+        {
+            // One is taken from a sound, one is held by another program, and a game runs as administrator.
+            Page(bench).HearYourself.BeginCapture();
+            bench.App.Hotkeys.HeldElsewhere.Add(Chord.Parse("F6"));
+            bench.App.Hotkeys.Press("K");
+            Page(bench).Sounds.Single(row => row.Sound.Id == ids[0]).Hotkey.IsReserved = true;
+            bench.App.Hotkeys.Block("game.exe");
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        using (var picture = TestApp.Capture(bench.Window))
+        {
+            PlayerBarTests.Themes.Keep(picture, $"{state}-{theme}");
+        }
+
+        var scroller = bench.Find<FAItemsRepeater>("SoundList").FindAncestorOfType<ScrollViewer>()!;
+        Assert.Equal(scroller.Viewport.Width, scroller.Extent.Width);
+        scroller.Offset = new(0, scroller.Extent.Height);
+        Dispatcher.UIThread.RunJobs();
+        using var below = TestApp.Capture(bench.Window);
+        PlayerBarTests.Themes.Keep(below, $"{state}-{theme}-below");
+    }
+
     private static HotkeysPageViewModel Page(SetupBench bench) => (HotkeysPageViewModel)bench.Page;
 
     private static string[] Names(SetupBench bench) => [.. Page(bench).Sounds.Select(row => row.Sound.Name)];

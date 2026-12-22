@@ -108,7 +108,7 @@
                        IsVisible="{Binding SoundObstacle, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
             <!-- Only the rows in view, and some around them for the Tab key, have controls. -->
-            <ui:FAItemsRepeater x:Name="SoundList" ItemsSource="{Binding Sounds}" IsVisible="{Binding !IsEmpty}" VerticalCacheLength="1" KeyboardNavigation.TabNavigation="Local"
+            <ui:FAItemsRepeater x:Name="SoundList" Margin="0,-8" ItemsSource="{Binding Sounds}" IsVisible="{Binding !IsEmpty}" VerticalCacheLength="1" KeyboardNavigation.TabNavigation="Local"
                                 AutomationProperties.Name="Sounds with hotkeys">
               <ui:FAItemsRepeater.ItemTemplate>
                 <DataTemplate x:DataType="hotkeys:HotkeyRow">
