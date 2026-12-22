@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             xmlns:controls="using:SoundNation.App.Controls"
+             x:Class="SoundNation.App.Views.Pages.PlayerBar"
+             x:ClassModifier="internal"
+             x:DataType="vm:PlayerBarViewModel"
+             AutomationProperties.Name="Player"
+             AutomationProperties.LandmarkType="Region">
+
+  <Border Classes="Card" MinHeight="120">
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="24">
+      <StackPanel VerticalAlignment="Center" Spacing="4">
+        <TextBlock Text="Now playing" Classes="Secondary" />
+        <TextBlock x:Name="NowPlayingText" Text="{Binding NowPlaying, TargetNullValue='Nothing'}" FontSize="16" FontWeight="Medium"
+                   TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+      <Button x:Name="StopAllButton" Grid.Column="1" Content="Stop all" Classes="Stop" VerticalAlignment="Center" Command="{Binding StopAllCommand}" />
+      <StackPanel Grid.Column="2" Width="264" VerticalAlignment="Center"
+                  ToolTip.Tip="How loud you and others hear your sounds. The meters show everything on the way there, your microphone too.">
+        <controls:LevelSlider x:Name="MeSlider" Header="Me" Level="{Binding MeLevel}" Peak="{Binding MePeak}" />
+        <controls:LevelSlider x:Name="OthersSlider" Header="Others" Level="{Binding OthersLevel}" Peak="{Binding OthersPeak}" />
+      </StackPanel>
+    </Grid>
+  </Border>
+
+</UserControl>

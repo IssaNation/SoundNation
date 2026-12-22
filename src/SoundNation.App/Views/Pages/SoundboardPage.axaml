@@ -1,16 +1,46 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             xmlns:pages="using:SoundNation.App.Views.Pages"
+             xmlns:controls="using:SoundNation.App.Controls"
+             xmlns:library="using:SoundNation.Core.Library"
              x:Class="SoundNation.App.Views.Pages.SoundboardPage"
              x:ClassModifier="internal"
              x:DataType="vm:SoundboardPageViewModel"
+             x:Name="Page"
              AutomationProperties.Name="Soundboard"
              AutomationProperties.LandmarkType="Main">
 
-  <StackPanel Margin="32" Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
-    <TextBlock Text="Soundboard" Theme="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="1" />
-    <TextBlock TextWrapping="Wrap"
-               Text="Coming in milestones 2 and 3: boards as tabs with a grid of sound tiles; drag-and-drop import, search and favorites; a hotkey per sound; and play modes such as overlap, loop and hold-to-play. Sounds play into your microphone feed, so others hear them, and into your own headphones." />
-  </StackPanel>
+  <Grid RowDefinitions="Auto,*,Auto" Margin="28,24,28,28" RowSpacing="16">
+    <TextBlock Text="Soundboard" Classes="PageTitle" />
+
+    <TextBlock x:Name="MessageText" Grid.Row="1" Text="{Binding Message}" Classes="Secondary" AutomationProperties.LiveSetting="Polite"
+               IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <ScrollViewer Grid.Row="1">
+      <ItemsControl x:Name="SoundList" ItemsSource="{Binding Sounds}" AutomationProperties.Name="Sounds">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="library:Sound">
+            <Button Margin="0,0,0,8" Padding="8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Command="{Binding #Page.((vm:SoundboardPageViewModel)DataContext).PlayCommand}" CommandParameter="{Binding}"
+                    AutomationProperties.Name="{Binding Name}">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <controls:SoundArt Width="40" Height="40" Sound="{Binding}"
+                                   Pictures="{Binding #Page.((vm:SoundboardPageViewModel)DataContext).Pictures}" />
+                <TextBlock Text="{Binding Name}" FontSize="15" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <!-- The slot of the player bar, which is a control of its own. -->
+    <pages:PlayerBar x:Name="PlayerBar" Grid.Row="2" DataContext="{Binding PlayerBar}" />
+  </Grid>
 
 </UserControl>

@@ -1,76 +1,54 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
-             xmlns:audio="using:SoundNation.Audio"
              x:Class="SoundNation.App.Views.Pages.SettingsPage"
              x:ClassModifier="internal"
              x:DataType="vm:SettingsPageViewModel"
              AutomationProperties.Name="Settings"
              AutomationProperties.LandmarkType="Main">
 
-  <UserControl.Resources>
-    <DataTemplate x:Key="DeviceTemplate" x:DataType="audio:AudioDeviceInfo">
-      <StackPanel Margin="0,4">
-        <TextBlock Text="{Binding Name}" />
-        <TextBlock Theme="{StaticResource CaptionTextBlockStyle}" Opacity="0.7">
-          <Run Text="{Binding SampleRate, StringFormat='{}{0} Hz'}" /><Run Text=", " /><Run Text="{Binding ChannelCount, StringFormat='{}{0} channels'}" />
+  <ScrollViewer>
+    <Grid Margin="28,24,28,28">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="720" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Spacing="16">
+        <TextBlock Text="Settings" Classes="PageTitle" />
+
+        <TextBlock Text="Window" Classes="SectionTitle" />
+        <Border Classes="Card">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Keep running in the notification area when the window is closed" TextWrapping="Wrap" />
+              <TextBlock Classes="Secondary"
+                         Text="Open SoundNation again, or quit it, from its icon in the notification area. When this is off, closing the window quits SoundNation." />
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" x:Name="CloseToTraySwitch" VerticalAlignment="Center" OnContent="On" OffContent="Off"
+                          IsChecked="{Binding CloseToTray}"
+                          AutomationProperties.Name="Keep running in the notification area when the window is closed" />
+          </Grid>
+        </Border>
+        <Border Classes="Card">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Low-impact mode" TextWrapping="Wrap" />
+              <TextBlock Classes="Secondary"
+                         Text="Draws the window on the processor instead of the graphics card, so SoundNation uses no graphics memory while you play. Takes effect the next time SoundNation starts." />
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" x:Name="LowImpactModeSwitch" VerticalAlignment="Center" OnContent="On" OffContent="Off"
+                          IsChecked="{Binding LowImpactMode}"
+                          AutomationProperties.Name="Low-impact mode"
+                          AutomationProperties.HelpText="Takes effect the next time SoundNation starts." />
+          </Grid>
+        </Border>
+
+        <TextBlock Text="About" Classes="SectionTitle" />
+        <TextBlock x:Name="VersionText">
+          <Run Text="{Binding ProductName, Mode=OneWay}" />
+          <Run Text="{Binding Version, Mode=OneWay}" />
         </TextBlock>
       </StackPanel>
-    </DataTemplate>
-  </UserControl.Resources>
-
-  <ScrollViewer>
-    <StackPanel Margin="32" Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
-      <TextBlock Text="Settings" Theme="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="1" />
-      <TextBlock TextWrapping="Wrap"
-                 Text="More settings arrive with the features they control: updates, start with Windows, hotkeys and backups." />
-
-      <TextBlock Text="Window" Theme="{StaticResource SubtitleTextBlockStyle}" Margin="0,12,0,0" AutomationProperties.HeadingLevel="2" />
-      <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Spacing="2" VerticalAlignment="Center" Margin="0,0,24,0">
-          <TextBlock Text="Keep running in the notification area when the window is closed" TextWrapping="Wrap" />
-          <TextBlock Theme="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" TextWrapping="Wrap"
-                     Text="Open SoundNation again, or quit it, from its icon in the notification area. When this is off, closing the window quits SoundNation." />
-        </StackPanel>
-        <ToggleSwitch Grid.Column="1" x:Name="CloseToTraySwitch" VerticalAlignment="Center"
-                      IsChecked="{Binding CloseToTray}"
-                      AutomationProperties.Name="Keep running in the notification area when the window is closed" />
-      </Grid>
-      <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Spacing="2" VerticalAlignment="Center" Margin="0,0,24,0">
-          <TextBlock Text="Low-impact mode" TextWrapping="Wrap" />
-          <TextBlock Theme="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" TextWrapping="Wrap"
-                     Text="Draws the window on the processor instead of the graphics card, so SoundNation uses no graphics memory while you play. Takes effect the next time SoundNation starts." />
-        </StackPanel>
-        <ToggleSwitch Grid.Column="1" x:Name="LowImpactModeSwitch" VerticalAlignment="Center"
-                      IsChecked="{Binding LowImpactMode}"
-                      AutomationProperties.Name="Low-impact mode"
-                      AutomationProperties.HelpText="Takes effect the next time SoundNation starts." />
-      </Grid>
-      <TextBlock Text="{Binding SettingsStatus}"
-                 IsVisible="{Binding SettingsStatus, Converter={x:Static ObjectConverters.IsNotNull}}"
-                 TextWrapping="Wrap" />
-
-      <TextBlock Text="About" Theme="{StaticResource SubtitleTextBlockStyle}" Margin="0,12,0,0" AutomationProperties.HeadingLevel="2" />
-      <TextBlock x:Name="VersionText">
-        <Run Text="{Binding ProductName}" />
-        <Run Text="{Binding Version}" />
-      </TextBlock>
-
-      <Grid ColumnDefinitions="*,Auto" Margin="0,12,0,0">
-        <TextBlock Text="Audio devices" Theme="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="2" />
-        <Button Grid.Column="1" Content="Refresh" Command="{Binding RefreshDevicesCommand}" />
-      </Grid>
-      <TextBlock Text="{Binding DeviceStatus}"
-                 IsVisible="{Binding DeviceStatus, Converter={x:Static ObjectConverters.IsNotNull}}"
-                 TextWrapping="Wrap" />
-
-      <TextBlock Text="Playback" Theme="{StaticResource BodyStrongTextBlockStyle}" />
-      <ItemsControl x:Name="PlaybackList" ItemsSource="{Binding PlaybackDevices}" ItemTemplate="{StaticResource DeviceTemplate}" />
-
-      <TextBlock Text="Recording" Theme="{StaticResource BodyStrongTextBlockStyle}" />
-      <ItemsControl x:Name="RecordingList" ItemsSource="{Binding RecordingDevices}" ItemTemplate="{StaticResource DeviceTemplate}" />
-    </StackPanel>
+    </Grid>
   </ScrollViewer>
 
 </UserControl>

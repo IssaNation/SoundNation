@@ -2,13 +2,15 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:ui="using:FluentAvalonia.UI.Controls"
+        xmlns:primitives="using:FluentAvalonia.UI.Controls.Primitives"
+        xmlns:services="using:SoundNation.App.Services"
         xmlns:vm="using:SoundNation.App.ViewModels"
         xmlns:views="using:SoundNation.App.Views"
         x:Class="SoundNation.App.Views.MainWindow"
         x:ClassModifier="internal"
         x:DataType="vm:MainWindowViewModel"
         Title="{Binding Title}"
-        Width="1100" Height="720"
+        Width="1280" Height="800"
         MinWidth="640" MinHeight="480"
         WindowStartupLocation="CenterScreen"
         ExtendClientAreaToDecorationsHint="True"
@@ -27,57 +29,101 @@
     <Style Selector="chrome|WindowDrawnDecorations /template/ TextBlock#TitleTextBlock">
       <Setter Property="IsVisible" Value="False" />
     </Style>
-    <!-- FluentAvalonia gives the navigation pane's toggle button only a tooltip, so a screen reader
-         would say just "button" for the first Tab stop. Its accessible name is the tooltip's text,
-         which FluentAvalonia keeps up to date: "Close Navigation" or "Open Navigation". -->
-    <Style Selector="ui|FANavigationView /template/ Button#TogglePaneButton">
-      <Setter Property="AutomationProperties.Name" Value="{Binding $self.(ToolTip.Tip)}" />
+    <!-- The navigation leaves its mark at the last page when nothing is selected, as during the setup. -->
+    <Style Selector="ui|FANavigationView.NothingSelected primitives|FANavigationViewItemPresenter /template/ Border#SelectionIndicator">
+      <Setter Property="IsVisible" Value="False" />
     </Style>
   </Window.Styles>
 
-  <Grid RowDefinitions="48,*">
+  <Grid RowDefinitions="48,Auto,*">
 
     <!-- The title bar: dragging it moves the window, double-clicking it maximizes. -->
     <Grid x:Name="TitleBar" ColumnDefinitions="Auto,Auto,*" Background="Transparent"
           chrome:WindowDecorationProperties.ElementRole="TitleBar">
-      <Image Source="/Assets/SoundNation.ico" Width="16" Height="16" Margin="16,0,0,0"
+      <Image Source="/Assets/SoundNation.ico" Width="24" Height="24" Margin="16,0,0,0"
              VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-      <TextBlock Grid.Column="1" Text="{Binding Title}" Margin="12,0,0,0" VerticalAlignment="Center"
-                 Theme="{StaticResource CaptionTextBlockStyle}" />
+      <TextBlock Grid.Column="1" Text="{Binding Title}" Margin="10,0,0,0" VerticalAlignment="Center"
+                 FontWeight="Medium" />
       <!-- Room for the profile picker (milestone 9), clear of the caption buttons on the right.
            Interactive content here needs chrome:WindowDecorationProperties.ElementRole="User",
            or a click on it drags the window instead. -->
-      <ContentControl x:Name="TitleBarContent" Grid.Column="2" Margin="12,0,150,0"
+      <ContentControl x:Name="TitleBarContent" Grid.Column="2" Margin="12,0,150,0" Focusable="False"
                       HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Grid>
 
+    <!-- The status strip: only there when something needs the user. -->
+    <Border x:Name="StatusStrip" Grid.Row="1" DataContext="{Binding StatusStrip}" x:DataType="vm:StatusStripViewModel"
+            Classes="Strip" Classes.Warning="{Binding IsWarning}" IsVisible="{Binding IsVisible}"
+            Margin="8,0,8,8" Padding="12,4,4,4">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+        <Panel VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+          <ui:FASymbolIcon Symbol="Important" IsVisible="{Binding IsWarning}" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+          <ui:FASymbolIcon Symbol="Alert" IsVisible="{Binding !IsWarning}" />
+        </Panel>
+        <TextBlock x:Name="StatusText" Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center"
+                   AutomationProperties.LiveSetting="Polite" />
+        <Button x:Name="StatusAction" Grid.Column="2" Content="{Binding ActionText}" Command="{Binding ActCommand}"
+                IsVisible="{Binding ActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button x:Name="StatusDismiss" Grid.Column="3" Command="{Binding DismissCommand}" Classes="Subtle"
+                AutomationProperties.Name="Hide this message" ToolTip.Tip="Hide this message">
+          <ui:FASymbolIcon Symbol="Dismiss" FontSize="16" />
+        </Button>
+      </Grid>
+    </Border>
+
     <!-- Pages switch through the bound Content and the reflection-free ViewLocator, not FAFrame:
          FAFrame's navigation state resolves page types by name, which Native AOT cannot do.
-         The items are NavigationItem, not FANavigationViewItem, so UI Automation can select them. -->
-    <ui:FANavigationView x:Name="Navigation" Grid.Row="1"
+         The items are NavigationItem, not FANavigationViewItem, so UI Automation can select them.
+         MainWindow.axaml.cs keeps the selection and the page together, and leaves only the icons
+         when the window is narrow. -->
+    <ui:FANavigationView x:Name="Navigation" Grid.Row="2"
                          PaneDisplayMode="Left"
+                         IsPaneToggleButtonVisible="False"
                          IsSettingsVisible="False"
                          IsBackButtonVisible="False"
-                         OpenPaneLength="220"
+                         OpenPaneLength="184"
                          Content="{Binding CurrentPage}"
                          SelectionChanged="OnNavigationSelectionChanged"
                          AutomationProperties.Name="Pages">
       <ui:FANavigationView.MenuItems>
-        <views:NavigationItem x:Name="MixerItem" Content="Mixer" IconSource="Speaker2" Tag="{x:Static vm:AppPage.Mixer}"
-                              AutomationProperties.Name="Mixer" AutomationProperties.AutomationId="MixerNavigationItem" />
-        <views:NavigationItem Content="Soundboard" IconSource="AllApps" Tag="{x:Static vm:AppPage.Soundboard}"
-                              AutomationProperties.Name="Soundboard" AutomationProperties.AutomationId="SoundboardNavigationItem" />
+        <views:NavigationItem Content="Soundboard" Tag="{x:Static vm:AppPage.Soundboard}"
+                              AutomationProperties.Name="Soundboard" AutomationProperties.AutomationId="SoundboardNavigationItem">
+          <views:NavigationItem.IconSource>
+            <ui:FAPathIconSource Data="{StaticResource SoundboardIcon}" Stretch="Uniform" />
+          </views:NavigationItem.IconSource>
+        </views:NavigationItem>
         <views:NavigationItem Content="Microphone" IconSource="Microphone" Tag="{x:Static vm:AppPage.Microphone}"
                               AutomationProperties.Name="Microphone" AutomationProperties.AutomationId="MicrophoneNavigationItem" />
-        <views:NavigationItem Content="Devices" IconSource="Audio" Tag="{x:Static vm:AppPage.Devices}"
-                              AutomationProperties.Name="Devices" AutomationProperties.AutomationId="DevicesNavigationItem" />
+        <views:NavigationItem Content="Devices" Tag="{x:Static vm:AppPage.Devices}"
+                              AutomationProperties.Name="Devices" AutomationProperties.AutomationId="DevicesNavigationItem">
+          <views:NavigationItem.IconSource>
+            <ui:FAPathIconSource Data="{StaticResource HeadphonesIcon}" Stretch="Uniform" />
+          </views:NavigationItem.IconSource>
+        </views:NavigationItem>
       </ui:FANavigationView.MenuItems>
-      <!-- The built-in settings item is off so all five pages are ordinary items with the same selection logic. -->
+      <!-- The built-in settings item is off so all pages are ordinary items with the same selection logic. -->
       <ui:FANavigationView.FooterMenuItems>
         <views:NavigationItem Content="Settings" IconSource="Settings" Tag="{x:Static vm:AppPage.Settings}"
                               AutomationProperties.Name="Settings" AutomationProperties.AutomationId="SettingsNavigationItem" />
       </ui:FANavigationView.FooterMenuItems>
     </ui:FANavigationView>
+
+    <!-- Short messages that go away by themselves. Above the player bar, which stays usable. -->
+    <Border x:Name="Notice" Grid.Row="2" DataContext="{Binding Notices}" x:DataType="services:Notices"
+            Classes="Notice" IsVisible="{Binding Text, Converter={x:Static ObjectConverters.IsNotNull}}"
+            Margin="24,24,24,168" Padding="16,6,6,6" MaxWidth="640"
+            HorizontalAlignment="Center" VerticalAlignment="Bottom">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center"
+                   AutomationProperties.LiveSetting="Polite" />
+        <Button x:Name="NoticeAction" Grid.Column="1" Content="{Binding ActionText}" Command="{Binding ActCommand}"
+                IsVisible="{Binding ActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button Grid.Column="2" Command="{Binding DismissCommand}" Classes="Subtle"
+                AutomationProperties.Name="Hide this message" ToolTip.Tip="Hide this message">
+          <ui:FASymbolIcon Symbol="Dismiss" FontSize="16" />
+        </Button>
+      </Grid>
+    </Border>
 
   </Grid>
 

@@ -1,3 +1,4 @@
+using Avalonia.Headless.XUnit;
 using SoundNation.App.ViewModels;
 using SoundNation.App.ViewModels.Pages;
 
@@ -5,21 +6,21 @@ namespace SoundNation.App.Tests;
 
 public sealed class MainWindowViewModelTests
 {
-    [Fact]
-    public void StartsOnTheMixer()
+    [AvaloniaFact]
+    public void StartsOnTheSoundboard()
     {
         using var viewModel = TestViewModels.MainWindow();
 
-        Assert.IsType<MixerPageViewModel>(viewModel.CurrentPage);
+        Assert.IsType<SoundboardPageViewModel>(viewModel.CurrentPage);
         Assert.Equal("SoundNation", viewModel.Title);
     }
 
-    [Theory]
-    [InlineData(nameof(AppPage.Mixer), typeof(MixerPageViewModel))]
+    [AvaloniaTheory]
     [InlineData(nameof(AppPage.Soundboard), typeof(SoundboardPageViewModel))]
     [InlineData(nameof(AppPage.Microphone), typeof(MicrophonePageViewModel))]
     [InlineData(nameof(AppPage.Devices), typeof(DevicesPageViewModel))]
     [InlineData(nameof(AppPage.Settings), typeof(SettingsPageViewModel))]
+    [InlineData(nameof(AppPage.Setup), typeof(SetupPageViewModel))]
     public void NavigateToShowsThePage(string page, Type expected)
     {
         using var viewModel = TestViewModels.MainWindow();
@@ -30,14 +31,14 @@ public sealed class MainWindowViewModelTests
         Assert.IsType(expected, viewModel.CurrentPage);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public void ThePageIsKeptBetweenVisits()
     {
         using var viewModel = TestViewModels.MainWindow();
         viewModel.NavigateTo(AppPage.Settings);
         var first = viewModel.CurrentPage;
 
-        viewModel.NavigateTo(AppPage.Mixer);
+        viewModel.NavigateTo(AppPage.Devices);
         viewModel.NavigateTo(AppPage.Settings);
 
         Assert.Same(first, viewModel.CurrentPage);

@@ -13,23 +13,15 @@ using SoundNation.App.ViewModels;
 using SoundNation.App.ViewModels.Pages;
 using SoundNation.App.Views;
 using SoundNation.App.Views.Pages;
-using SoundNation.Audio;
 
 namespace SoundNation.App.Tests;
 
 public sealed class MainWindowTests
 {
-    private static readonly string[] ExpectedNavigation = ["Mixer", "Soundboard", "Microphone", "Devices", "Settings"];
-
-    private static readonly AudioDeviceInfo Headphones =
-        new("{0.0.0.00000000}.{headphones}", "Headphones", AudioDeviceDirection.Render, 48000, 2);
-
-    private static readonly AudioDeviceInfo Microphone =
-        new("{0.0.1.00000000}.{microphone}", "Microphone", AudioDeviceDirection.Capture, 48000, 1);
+    private static readonly string[] ExpectedNavigation = ["Soundboard", "Microphone", "Devices", "Settings"];
 
     public static TheoryData<string, Type, Type> Pages => new()
     {
-        { "Mixer", typeof(MixerPageViewModel), typeof(MixerPage) },
         { "Soundboard", typeof(SoundboardPageViewModel), typeof(SoundboardPage) },
         { "Microphone", typeof(MicrophonePageViewModel), typeof(MicrophonePage) },
         { "Devices", typeof(DevicesPageViewModel), typeof(DevicesPage) },
@@ -37,7 +29,7 @@ public sealed class MainWindowTests
     };
 
     [AvaloniaFact]
-    public void TheWindowHasTheFiveNavigationItemsInOrder()
+    public void TheWindowHasTheNavigationItemsInOrder()
     {
         var (window, _) = ShowWindow();
 
@@ -48,7 +40,7 @@ public sealed class MainWindowTests
     }
 
     [AvaloniaFact]
-    public void TheFiveNavigationItemsAreOnScreen()
+    public void TheNavigationItemsAreOnScreen()
     {
         var (window, _) = ShowWindow();
 
@@ -63,30 +55,13 @@ public sealed class MainWindowTests
     }
 
     [AvaloniaFact]
-    public void TheMixerPageShowsAtStart()
+    public void TheSoundboardShowsAtStart()
     {
         var (window, viewModel) = ShowWindow();
 
-        Assert.IsType<MixerPageViewModel>(viewModel.CurrentPage);
-        Assert.Single(window.GetVisualDescendants().OfType<MixerPage>());
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public async Task SelectingSettingsShowsTheVersionAndTheDevices()
-    {
-        var (window, viewModel) = ShowWindow();
-        var navigation = window.FindControl<FANavigationView>("Navigation")!;
-
-        navigation.SelectedItem = navigation.FooterMenuItems.OfType<FANavigationViewItem>().Single();
-        var settings = Assert.IsType<SettingsPageViewModel>(viewModel.CurrentPage);
-        await settings.RefreshDevicesCommand.ExecutionTask!;
-        Dispatcher.UIThread.RunJobs();
-
-        var page = Assert.Single(window.GetVisualDescendants().OfType<SettingsPage>());
-        Assert.Equal("0.0.1", settings.Version);
-        Assert.Equal(1, page.FindControl<ItemsControl>("PlaybackList")!.ItemCount);
-        Assert.Equal(1, page.FindControl<ItemsControl>("RecordingList")!.ItemCount);
+        Assert.IsType<SoundboardPageViewModel>(viewModel.CurrentPage);
+        Assert.Single(window.GetVisualDescendants().OfType<SoundboardPage>());
+        Assert.Equal("Soundboard", SelectedItem(window));
         window.Close();
     }
 
@@ -97,8 +72,8 @@ public sealed class MainWindowTests
     public void UIAutomationSelectSwitchesToThePage(string name, Type viewModelType, Type viewType)
     {
         var (window, viewModel) = ShowWindow();
-        // Start somewhere else, so selecting the Mixer is a change too.
-        SelectThroughAutomation(window, name == "Devices" ? "Soundboard" : "Devices");
+        // Start somewhere else, so selecting the Soundboard is a change too.
+        SelectThroughAutomation(window, name == "Devices" ? "Settings" : "Devices");
 
         var item = SelectThroughAutomation(window, name);
 
@@ -151,49 +126,25 @@ public sealed class MainWindowTests
     }
 
     [AvaloniaFact]
-    public void ThePaneToggleButtonIsNamedAfterWhatItDoes()
-    {
-        var (window, _) = ShowWindow();
-        var toggle = PaneToggleButton(window);
-
-        // FluentAvalonia's own tooltip text, which follows the pane's state.
-        var whenOpen = Peer(toggle).GetName();
-        Assert.False(string.IsNullOrWhiteSpace(whenOpen));
-        Assert.Equal(ToolTip.GetTip(toggle), whenOpen);
-        Assert.True(toggle.IsEffectivelyVisible);
-
-        Peer(toggle).GetProvider<IInvokeProvider>()!.Invoke();
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.False(window.FindControl<FANavigationView>("Navigation")!.IsPaneOpen);
-        Assert.NotEqual(whenOpen, Peer(toggle).GetName());
-        Assert.Equal(ToolTip.GetTip(toggle), Peer(toggle).GetName());
-        window.Close();
-    }
-
-    [AvaloniaFact]
     public void TabReachesTheNavigationAndArrowsWithEnterSwitchPages()
     {
         var (window, viewModel) = ShowWindow();
 
-        var focused = TabToTheMixerItem(window);
-        Assert.Equal("Mixer", focused.Content);
+        // The first Tab stop is the page that shows.
+        Press(window, Key.Tab, PhysicalKey.Tab);
+        Assert.Equal("Soundboard", Focused(window)?.Content);
 
         Press(window, Key.Down, PhysicalKey.ArrowDown);
-        Assert.Equal("Soundboard", Focused(window)?.Content);
-        Assert.IsType<MixerPageViewModel>(viewModel.CurrentPage);
+        Assert.Equal("Microphone", Focused(window)?.Content);
+        Assert.IsType<SoundboardPageViewModel>(viewModel.CurrentPage);
 
         Press(window, Key.Enter, PhysicalKey.Enter);
-        Assert.IsType<SoundboardPageViewModel>(viewModel.CurrentPage);
-        Assert.Single(window.GetVisualDescendants().OfType<SoundboardPage>());
-
-        Press(window, Key.Down, PhysicalKey.ArrowDown);
-        Press(window, Key.Down, PhysicalKey.ArrowDown);
-        Press(window, Key.Up, PhysicalKey.ArrowUp);
-        Assert.Equal("Microphone", Focused(window)?.Content);
-
-        Press(window, Key.Space, PhysicalKey.Space);
         Assert.IsType<MicrophonePageViewModel>(viewModel.CurrentPage);
+        Assert.Single(window.GetVisualDescendants().OfType<MicrophonePage>());
+
+        Press(window, Key.Down, PhysicalKey.ArrowDown);
+        Press(window, Key.Space, PhysicalKey.Space);
+        Assert.IsType<DevicesPageViewModel>(viewModel.CurrentPage);
         window.Close();
     }
 
@@ -203,7 +154,7 @@ public sealed class MainWindowTests
         // As in WinUI's navigation view, the menu items and the footer items are one tab stop each;
         // the arrow keys move within them.
         var (window, viewModel) = ShowWindow();
-        TabToTheMixerItem(window);
+        Press(window, Key.Tab, PhysicalKey.Tab);
 
         Press(window, Key.Tab, PhysicalKey.Tab);
         Assert.Equal("Settings", Focused(window)?.Content);
@@ -211,6 +162,40 @@ public sealed class MainWindowTests
         Press(window, Key.Enter, PhysicalKey.Enter);
         Assert.IsType<SettingsPageViewModel>(viewModel.CurrentPage);
         Assert.Single(window.GetVisualDescendants().OfType<SettingsPage>());
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheNavigationFollowsAPageThatWasOpenedElsewhere()
+    {
+        var (window, viewModel) = ShowWindow();
+
+        // The setup is not in the navigation, so nothing is selected there.
+        viewModel.NavigateTo(AppPage.Setup);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(SelectedItem(window));
+        Assert.Single(window.GetVisualDescendants().OfType<SetupPage>());
+
+        viewModel.NavigateTo(AppPage.Devices);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Devices", SelectedItem(window));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ANarrowWindowShowsOnlyTheIconsOfTheNavigation()
+    {
+        var (window, _) = ShowWindow();
+        var navigation = window.FindControl<FANavigationView>("Navigation")!;
+        Assert.True(navigation.IsPaneOpen);
+        var page = window.GetVisualDescendants().OfType<SoundboardPage>().Single();
+
+        window.Width = 700;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(navigation.IsPaneOpen);
+        Assert.True(page.Bounds.Width > 600);
+        Assert.All(NavigationItems(window), item => Assert.True(item.IsEffectivelyVisible));
         window.Close();
     }
 
@@ -241,7 +226,7 @@ public sealed class MainWindowTests
 
     private static (MainWindow Window, MainWindowViewModel ViewModel) ShowWindow()
     {
-        var viewModel = TestViewModels.MainWindow(new FakeAudioDeviceCatalog(Headphones, Microphone));
+        var viewModel = TestViewModels.MainWindow();
         var window = new MainWindow { DataContext = viewModel };
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -253,6 +238,9 @@ public sealed class MainWindowTests
         var navigation = window.FindControl<FANavigationView>("Navigation")!;
         return navigation.MenuItems.Concat(navigation.FooterMenuItems).OfType<NavigationItem>();
     }
+
+    private static string? SelectedItem(MainWindow window) =>
+        (window.FindControl<FANavigationView>("Navigation")!.SelectedItem as NavigationItem)?.Content as string;
 
     private static AutomationPeer Peer(Control control) => ControlAutomationPeer.CreatePeerForElement(control);
 
@@ -266,24 +254,6 @@ public sealed class MainWindowTests
 
     private static FANavigationViewItem? Focused(MainWindow window) =>
         window.FocusManager?.GetFocusedElement() as FANavigationViewItem;
-
-    private static Button PaneToggleButton(MainWindow window) =>
-        window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "TogglePaneButton");
-
-    private static FANavigationViewItem TabToTheMixerItem(MainWindow window)
-    {
-        // The first Tab stop is the navigation pane's toggle button, with its accessible name.
-        Press(window, Key.Tab, PhysicalKey.Tab);
-        var toggle = PaneToggleButton(window);
-        Assert.Same(toggle, window.FocusManager?.GetFocusedElement());
-        Assert.False(string.IsNullOrWhiteSpace(Peer(toggle).GetName()));
-
-        // The second is the first page.
-        Press(window, Key.Tab, PhysicalKey.Tab);
-        var item = Assert.IsAssignableFrom<FANavigationViewItem>(window.FocusManager?.GetFocusedElement());
-        Assert.Equal("Mixer", item.Content);
-        return item;
-    }
 
     private static void Press(MainWindow window, Key key, PhysicalKey physicalKey)
     {

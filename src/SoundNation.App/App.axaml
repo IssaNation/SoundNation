@@ -4,14 +4,24 @@
              xmlns:app="using:SoundNation.App"
              x:Class="SoundNation.App.App"
              RequestedThemeVariant="Default">
-  <!-- RequestedThemeVariant="Default" and PreferSystemTheme follow the Windows light/dark setting,
-       including changes while the app runs; PreferUserAccentColor uses the Windows accent color. -->
+  <!-- RequestedThemeVariant="Default" and PreferSystemTheme follow Windows' light, dark and contrast
+       themes, including changes while the app runs. The accent colour is Harbor's own, not Windows'. -->
 
   <Application.DataTemplates>
     <app:ViewLocator />
   </Application.DataTemplates>
 
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="/Themes/Harbor.axaml" />
+        <ResourceInclude Source="/Controls/LevelSlider.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
   <Application.Styles>
-    <sty:FluentAvaloniaTheme PreferSystemTheme="True" PreferUserAccentColor="True" />
+    <sty:FluentAvaloniaTheme PreferSystemTheme="True" PreferUserAccentColor="False" />
+    <StyleInclude Source="/Themes/Styles.axaml" />
   </Application.Styles>
 </Application>

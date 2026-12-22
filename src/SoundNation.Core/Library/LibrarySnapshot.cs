@@ -14,6 +14,9 @@ public sealed class LibrarySnapshot
 
     internal LibrarySnapshot(LibraryDocument document) => Document = document;
 
+    /// <summary>Gets a library without sounds and boards, for the time until one is open.</summary>
+    public static LibrarySnapshot Empty { get; } = new(new());
+
     /// <summary>Gets the sounds in the order they were added.</summary>
     public ImmutableArray<Sound> Sounds => Document.Sounds;
 

@@ -15,6 +15,9 @@ internal static class Program
 {
     private static readonly TimeSpan ActivationTimeout = TimeSpan.FromSeconds(3);
 
+    // A copy that is quitting holds the slot for at most this long, and a moment to end the process.
+    private static readonly TimeSpan SlotTimeout = App.QuitTimeout + TimeSpan.FromSeconds(1);
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -31,12 +34,6 @@ internal static class Program
         var appInfo = AppInfo.FromAssembly(typeof(Program).Assembly);
         var paths = AppPaths.ForCurrentProcess(appInfo.ProductName);
 
-        // The only store on the settings file, shared by the window and the updater. The settings are
-        // read now because low-impact mode (software rendering) must be chosen before Avalonia starts.
-        using var store = new JsonSettingsStore(paths.SettingsFilePath);
-        LogSettingsResets(store, paths.LogsDirectory);
-        var settings = SettingsService.Load(store);
-
         using var instance = new SingleInstance(appInfo.ProductName);
         if (!instance.IsFirstInstance)
         {
@@ -46,14 +43,22 @@ internal static class Program
                 return 0;
             }
 
-            // It did not answer. If it was exiting, the slot is free now and this copy starts in its
-            // place. If it still holds the slot (for example it runs as administrator, so this copy
+            // It did not answer. If it is exiting, the slot is free soon and this copy starts in its
+            // place. If it goes on holding the slot (for example it runs as administrator, so this copy
             // cannot reach it), this copy exits.
-            if (!instance.TryClaimSlot())
+            if (!instance.TryClaimSlot(SlotTimeout))
             {
                 return 0;
             }
         }
+
+        // The only store on the settings file, shared by the window and the updater. The settings are
+        // read now because low-impact mode (software rendering) must be chosen before Avalonia starts,
+        // and not before the slot is won: a copy that was still quitting may have just written them, and
+        // an older state could turn on a microphone that it had muted.
+        using var store = new JsonSettingsStore(paths.SettingsFilePath);
+        LogSettingsResets(store, paths.LogsDirectory);
+        var settings = SettingsService.Load(store);
 
         using var updater = Updater.Create(launch, appInfo, paths, store);
         if (updater.ApplyPendingUpdateAtStartup(args, launch.StartedByUpdater))
@@ -68,14 +73,11 @@ internal static class Program
 
         // Requests are accepted only after setup, once Avalonia's dispatcher exists to receive them.
         instance.ActivationRequested += (_, _) => Dispatcher.UIThread.Post(MainWindowActivator.Activate);
-        var exitCode = ConfigureAvalonia(AppBuilder.Configure(() => new App(settings)))
+        var start = new App.Start(appInfo, paths, settings, instance.StopListening);
+        var exitCode = ConfigureAvalonia(AppBuilder.Configure(() => new App(start)))
             .With(RenderingOptions.ForSettings(settings.AtStartup))
             .AfterSetup(_ => instance.ListenForActivation())
             .StartWithClassicDesktopLifetime(args);
-
-        // The window has closed and cannot be shown again, so a copy started from now on must not be
-        // told it was let in. It finds no one listening and starts once this process has gone.
-        instance.StopListening();
 
         // A downloaded update is installed after this process exits.
         updater.StopAndApplyOnExit();

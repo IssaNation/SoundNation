@@ -1,0 +1,93 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    x:Class="SoundNation.App.Themes.FluentColors"
+                    x:ClassModifier="internal">
+
+  <!-- Harbor's values for FluentAvalonia's own colours; see FluentColors.axaml.cs. "Default" is light.
+       The contrast theme is not here: it is made of the user's system colours. -->
+  <ResourceDictionary.ThemeDictionaries>
+
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="TextFillColorPrimary">#F3F6FC</Color>
+      <Color x:Key="TextFillColorSecondary">#ADBACB</Color>
+      <Color x:Key="TextFillColorTertiary">#93A1B3</Color>
+      <Color x:Key="ControlFillColorDefault">#2B3440</Color>
+      <Color x:Key="ControlFillColorSecondary">#354150</Color>
+      <Color x:Key="ControlFillColorTertiary">#262F3A</Color>
+      <Color x:Key="ControlFillColorDisabled">#232A34</Color>
+      <Color x:Key="ControlFillColorInputActive">#161B22</Color>
+      <Color x:Key="ControlStrongFillColorDefault">#536170</Color>
+      <Color x:Key="ControlStrongFillColorDisabled">#3B4653</Color>
+      <Color x:Key="SubtleFillColorSecondary">#1F84C6FF</Color>
+      <Color x:Key="SubtleFillColorTertiary">#1484C6FF</Color>
+      <Color x:Key="ControlStrokeColorDefault">#3B4653</Color>
+      <Color x:Key="ControlStrokeColorSecondary">#465362</Color>
+      <Color x:Key="ControlStrongStrokeColorDefault">#93A1B3</Color>
+      <Color x:Key="CardStrokeColorDefault">#3B4653</Color>
+      <Color x:Key="CardStrokeColorDefaultSolid">#3B4653</Color>
+      <Color x:Key="DividerStrokeColorDefault">#3B4653</Color>
+      <Color x:Key="SurfaceStrokeColorDefault">#3B4653</Color>
+      <Color x:Key="SurfaceStrokeColorFlyout">#3B4653</Color>
+      <Color x:Key="CardBackgroundFillColorDefault">#212831</Color>
+      <Color x:Key="CardBackgroundFillColorSecondary">#1C222A</Color>
+      <Color x:Key="LayerFillColorDefault">#161B22</Color>
+      <Color x:Key="LayerFillColorAlt">#212831</Color>
+      <Color x:Key="SolidBackgroundFillColorBase">#19212C</Color>
+      <Color x:Key="SolidBackgroundFillColorSecondary">#161B22</Color>
+      <Color x:Key="SolidBackgroundFillColorTertiary">#212831</Color>
+      <Color x:Key="SolidBackgroundFillColorQuarternary">#2B3440</Color>
+      <Color x:Key="SolidBackgroundFillColorTransparent">#0019212C</Color>
+      <Color x:Key="SystemFillColorSuccess">#65E1B7</Color>
+      <Color x:Key="SystemFillColorCaution">#F4C071</Color>
+      <Color x:Key="SystemFillColorCritical">#FF9699</Color>
+      <Color x:Key="SystemFillColorAttentionBackground">#212831</Color>
+      <Color x:Key="SystemFillColorSuccessBackground">#1D3530</Color>
+      <Color x:Key="SystemFillColorCautionBackground">#3A3224</Color>
+      <Color x:Key="SystemFillColorCriticalBackground">#40282E</Color>
+      <SolidColorBrush x:Key="SliderOuterThumbBackground" Color="#F3F6FC" />
+      <SolidColorBrush x:Key="AcrylicBackgroundFillColorDefaultBrush" Color="#26303B" />
+      <SolidColorBrush x:Key="AcrylicInAppFillColorDefaultBrush" Color="#26303B" />
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="Default">
+      <Color x:Key="TextFillColorPrimary">#172433</Color>
+      <Color x:Key="TextFillColorSecondary">#526479</Color>
+      <Color x:Key="TextFillColorTertiary">#5E7086</Color>
+      <Color x:Key="ControlFillColorDefault">#F8FAFE</Color>
+      <Color x:Key="ControlFillColorSecondary">#EDF2F9</Color>
+      <Color x:Key="ControlFillColorTertiary">#E4EBF4</Color>
+      <Color x:Key="ControlFillColorDisabled">#F1F4F9</Color>
+      <Color x:Key="ControlFillColorInputActive">#FFFFFF</Color>
+      <Color x:Key="ControlStrongFillColorDefault">#98AABB</Color>
+      <Color x:Key="ControlStrongFillColorDisabled">#C6D1DC</Color>
+      <Color x:Key="SubtleFillColorSecondary">#170068AC</Color>
+      <Color x:Key="SubtleFillColorTertiary">#0F0068AC</Color>
+      <Color x:Key="ControlStrokeColorDefault">#D4DCE6</Color>
+      <Color x:Key="ControlStrokeColorSecondary">#BECAD7</Color>
+      <Color x:Key="ControlStrongStrokeColorDefault">#6B7D90</Color>
+      <Color x:Key="CardStrokeColorDefault">#D4DCE6</Color>
+      <Color x:Key="CardStrokeColorDefaultSolid">#D4DCE6</Color>
+      <Color x:Key="DividerStrokeColorDefault">#D4DCE6</Color>
+      <Color x:Key="SurfaceStrokeColorDefault">#D4DCE6</Color>
+      <Color x:Key="SurfaceStrokeColorFlyout">#D4DCE6</Color>
+      <Color x:Key="CardBackgroundFillColorDefault">#FFFFFF</Color>
+      <Color x:Key="CardBackgroundFillColorSecondary">#F8FAFE</Color>
+      <Color x:Key="LayerFillColorDefault">#F4F7FB</Color>
+      <Color x:Key="LayerFillColorAlt">#FFFFFF</Color>
+      <Color x:Key="SolidBackgroundFillColorBase">#E4EDF8</Color>
+      <Color x:Key="SolidBackgroundFillColorSecondary">#F4F7FB</Color>
+      <Color x:Key="SolidBackgroundFillColorTertiary">#FFFFFF</Color>
+      <Color x:Key="SolidBackgroundFillColorQuarternary">#FFFFFF</Color>
+      <Color x:Key="SolidBackgroundFillColorTransparent">#00E4EDF8</Color>
+      <Color x:Key="SystemFillColorSuccess">#008160</Color>
+      <Color x:Key="SystemFillColorCaution">#AC6B00</Color>
+      <Color x:Key="SystemFillColorCritical">#B72339</Color>
+      <Color x:Key="SystemFillColorAttentionBackground">#FFFFFF</Color>
+      <Color x:Key="SystemFillColorSuccessBackground">#DDF3EB</Color>
+      <Color x:Key="SystemFillColorCautionBackground">#FFF1D6</Color>
+      <Color x:Key="SystemFillColorCriticalBackground">#FBE4E8</Color>
+    </ResourceDictionary>
+
+  </ResourceDictionary.ThemeDictionaries>
+
+</ResourceDictionary>

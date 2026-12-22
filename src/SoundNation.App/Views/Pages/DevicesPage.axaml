@@ -7,10 +7,49 @@
              AutomationProperties.Name="Devices"
              AutomationProperties.LandmarkType="Main">
 
-  <StackPanel Margin="32" Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
-    <TextBlock Text="Devices" Theme="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="1" />
-    <TextBlock TextWrapping="Wrap"
-               Text="Coming in milestone 7: choose your headphones, speakers and virtual cable; a hotkey to switch output; a fallback order for when a headset disconnects; sending an app to a device; and your own names for devices." />
-  </StackPanel>
+  <UserControl.Resources>
+    <DataTemplate x:Key="ChooserTemplate" x:DataType="vm:DeviceChooserViewModel">
+      <StackPanel Spacing="8">
+        <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Chosen}" HorizontalAlignment="Stretch"
+                  DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{Binding Title}" />
+        <TextBlock Classes="Secondary" Text="{Binding Status.Text}" AutomationProperties.LiveSetting="Polite" />
+        <Button Content="{Binding Status.ActionText}" Command="{Binding ActCommand}"
+                IsVisible="{Binding HasAction}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <ScrollViewer>
+    <Grid Margin="28,24,28,28">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="720" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Spacing="16">
+        <TextBlock Text="Devices" Classes="PageTitle" />
+
+        <Border Classes="Card">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{Binding Me.Title}" Classes="SectionTitle" />
+            <TextBlock Classes="Secondary" Text="Your headphones or speakers. Sounds play here for you." />
+            <ContentControl Focusable="False" Content="{Binding Me}" ContentTemplate="{StaticResource ChooserTemplate}" />
+          </StackPanel>
+        </Border>
+        <Border Classes="Card">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{Binding Others.Title}" Classes="SectionTitle" />
+            <TextBlock Classes="Secondary" Text="A virtual cable, such as VB-CABLE. Choose the cable's other end as the microphone in Discord or your game." />
+            <ContentControl Focusable="False" Content="{Binding Others}" ContentTemplate="{StaticResource ChooserTemplate}" />
+          </StackPanel>
+        </Border>
+        <Border Classes="Card">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{Binding Microphone.Title}" Classes="SectionTitle" />
+            <TextBlock Classes="Secondary" Text="Turn it on and off on the Microphone page." />
+            <ContentControl Focusable="False" Content="{Binding Microphone}" ContentTemplate="{StaticResource ChooserTemplate}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
 
 </UserControl>

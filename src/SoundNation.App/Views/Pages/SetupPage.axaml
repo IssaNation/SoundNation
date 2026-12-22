@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             x:Class="SoundNation.App.Views.Pages.SetupPage"
+             x:ClassModifier="internal"
+             x:DataType="vm:SetupPageViewModel"
+             AutomationProperties.Name="Setup"
+             AutomationProperties.LandmarkType="Main">
+
+  <StackPanel MaxWidth="560" Margin="28" Spacing="16" VerticalAlignment="Center">
+    <TextBlock Text="Welcome to SoundNation" Classes="PageTitle" />
+    <TextBlock TextWrapping="Wrap"
+               Text="SoundNation plays your sounds to you and to the people in your call or game. First choose the devices it may use. Until you do, it opens none, and your microphone stays off." />
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <Button x:Name="ChooseDevicesButton" Content="Choose devices" Classes="accent" Command="{Binding ChooseDevicesCommand}" />
+      <Button x:Name="SkipButton" Content="Skip for now" Command="{Binding SkipCommand}" />
+    </StackPanel>
+  </StackPanel>
+
+</UserControl>

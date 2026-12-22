@@ -1,0 +1,250 @@
+using System.Text;
+using Avalonia.Headless;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using SoundNation.App.Services;
+using SoundNation.App.Settings;
+using SoundNation.App.ViewModels;
+using SoundNation.App.Views;
+using SoundNation.Audio;
+using SoundNation.Core.Library;
+using SoundNation.Core.Paths;
+using SoundNation.Core.Settings;
+
+namespace SoundNation.App.Tests;
+
+/// <summary>
+/// The whole app without devices: the real services and view models on a fake engine, and a real library in a
+/// temporary folder. For tests with <c>[AvaloniaFact]</c> or <c>[AvaloniaTheory]</c>, which run on the UI thread.
+/// </summary>
+internal sealed class TestApp : IDisposable
+{
+    public static readonly AudioDeviceInfo Headphones =
+        new("{0.0.0.00000000}.{headphones}", "Headphones", AudioDeviceDirection.Render, 48000, 2) { IsDefault = true };
+
+    public static readonly AudioDeviceInfo Cable =
+        new("{0.0.0.00000000}.{cable}", "CABLE Input", AudioDeviceDirection.Render, 48000, 2);
+
+    public static readonly AudioDeviceInfo Microphone =
+        new("{0.0.1.00000000}.{microphone}", "Desk Microphone", AudioDeviceDirection.Capture, 48000, 1) { IsDefault = true };
+
+    private readonly TemporaryDirectory _directory = new();
+    private readonly List<string> _log = [];
+    private bool _hasQuit;
+
+    /// <param name="settings">The settings on disk; <see cref="SetUp"/> unless given.</param>
+    /// <param name="store">The store, for one that fails or waits. It has its own settings.</param>
+    /// <param name="loadProblem">Whether the settings could not be read.</param>
+    /// <param name="directory">The data folder of an earlier run, to start again.</param>
+    public TestApp(
+        AppSettings? settings = null,
+        InMemorySettingsStore? store = null,
+        SettingsLoadProblem loadProblem = SettingsLoadProblem.None,
+        string? directory = null)
+    {
+        Store = store ?? new(settings ?? SetUp);
+        Directory = directory ?? _directory.Path;
+        Settings = new(Store, loadProblem == SettingsLoadProblem.None ? Store.Stored : new(), loadProblem);
+        Services = new(TestViewModels.Info, PathsIn(Directory), Settings, Engine, Catalog, Dialogs, Log);
+    }
+
+    /// <summary>
+    /// Gets the settings of a user who has done the setup: all devices chosen, the microphone on and not muted.
+    /// </summary>
+    public static AppSettings SetUp { get; } = new()
+    {
+        Setup = new() { Completed = true },
+        Audio = new()
+        {
+            Me = Choose(Headphones),
+            Others = Choose(Cable),
+            Microphone = Choose(Microphone),
+            VoiceSource = VoiceSourceChoice.Microphone,
+            Channels = new() { Microphone = new() { Muted = false } },
+        },
+    };
+
+    public string Directory { get; }
+
+    public InMemorySettingsStore Store { get; }
+
+    public SettingsService Settings { get; }
+
+    public FakeAudioEngine Engine { get; } = new();
+
+    public FakeAudioDeviceCatalog Catalog { get; } = new(Headphones, Cable, Microphone);
+
+    public FakeDialogs Dialogs { get; } = new();
+
+    public AppServices Services { get; }
+
+    /// <summary>Gets the length of the sounds that <see cref="AddSoundsAsync"/> makes. A long one takes a while to load.</summary>
+    public TimeSpan SoundLength { get; init; } = TimeSpan.FromSeconds(0.25);
+
+    /// <summary>Gets the lines of the log.</summary>
+    public IReadOnlyList<string> LogLines
+    {
+        get
+        {
+            lock (_log)
+            {
+                return [.. _log];
+            }
+        }
+    }
+
+    public static AudioDeviceChoice Choose(AudioDeviceInfo device) => new() { DeviceId = device.Id, Name = device.Name };
+
+    /// <summary>
+    /// Runs the UI thread's work until something is so.
+    /// </summary>
+    public static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = Environment.TickCount64 + 20_000;
+        while (!condition())
+        {
+            Assert.True(Environment.TickCount64 < deadline, "It did not happen in time.");
+            await Task.Delay(5);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    /// <summary>
+    /// Starts the services and waits until the library is open.
+    /// </summary>
+    public async Task StartAsync()
+    {
+        Services.Start();
+        await WaitUntilAsync(() => Services.Session.State != SessionState.Opening);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>
+    /// Adds short sounds, which are then in the library and, soon after, in memory.
+    /// </summary>
+    /// <param name="names">Their names.</param>
+    /// <returns>Their IDs, in the same order.</returns>
+    public async Task<SoundId[]> AddSoundsAsync(params string[] names)
+    {
+        var folder = Path.Combine(_directory.Path, "files " + Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(folder);
+        var files = names.Select((name, index) =>
+        {
+            var file = Path.Combine(folder, name + ".wav");
+            File.WriteAllBytes(file, CreateWave(SoundLength, seed: name.GetHashCode(StringComparison.Ordinal) + index));
+            return file;
+        }).ToList();
+        var report = await Services.Session.ImportAsync(files);
+        Assert.Equal(names.Length, report.Results.Count);
+        Dispatcher.UIThread.RunJobs();
+        var ids = names.Select(name => Services.Session.Snapshot.Sounds.Single(sound => sound.Name == name).Id).ToArray();
+        await Services.Session.Cache!.PreloadAsync(ids);
+        return ids;
+    }
+
+    /// <summary>
+    /// Shows the main window.
+    /// </summary>
+    public MainWindow ShowWindow(ThemeVariant? theme = null)
+    {
+        var window = new MainWindow { DataContext = new MainWindowViewModel(Services) };
+        if (theme is not null)
+        {
+            window.RequestedThemeVariant = theme;
+        }
+
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
+    /// <summary>
+    /// Draws a window.
+    /// </summary>
+    /// <returns>The picture. Its <c>Save</c> writes a PNG.</returns>
+    public static Bitmap Capture(MainWindow window)
+    {
+        // Long enough for what glides into place, such as the mark beside the selected page.
+        for (var i = 0; i < 50; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Thread.Sleep(10);
+        }
+
+        var frame = window.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+        return frame;
+    }
+
+    /// <summary>
+    /// Quits as the app does.
+    /// </summary>
+    public void Quit(TimeSpan? limit = null)
+    {
+        _hasQuit = true;
+        Services.Quit(limit ?? TimeSpan.FromSeconds(5));
+    }
+
+    public void Dispose()
+    {
+        if (!_hasQuit)
+        {
+            Engine.HoldStart?.TrySetResult();
+            Engine.HoldConfigure?.TrySetResult();
+            Engine.HoldDispose?.TrySetResult();
+            Store.HoldSaves?.TrySetResult();
+            Quit();
+        }
+
+        _directory.Dispose();
+    }
+
+    internal static AppPaths PathsIn(string directory) => new(
+        Path.Combine(directory, "program"),
+        Path.Combine(directory, "roaming"),
+        Path.Combine(directory, "local"),
+        "SoundNation",
+        _ => false);
+
+    private void Log(string message)
+    {
+        lock (_log)
+        {
+            _log.Add(message);
+        }
+    }
+
+    // Quiet noise, different for each seed: the library keeps equal files once.
+    private static byte[] CreateWave(TimeSpan length, int seed)
+    {
+        const int SampleRate = 48000;
+        var random = new Random(seed);
+        var samples = new byte[(int)(length.TotalSeconds * SampleRate) * 2];
+        for (var i = 0; i < samples.Length; i += 2)
+        {
+            BitConverter.TryWriteBytes(samples.AsSpan(i), (short)random.Next(-2000, 2000));
+        }
+
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.ASCII))
+        {
+            writer.Write("RIFF"u8);
+            writer.Write(36 + samples.Length);
+            writer.Write("WAVEfmt "u8);
+            writer.Write(16);
+            writer.Write((short)1);
+            writer.Write((short)1);
+            writer.Write(SampleRate);
+            writer.Write(SampleRate * 2);
+            writer.Write((short)2);
+            writer.Write((short)16);
+            writer.Write("data"u8);
+            writer.Write(samples.Length);
+            writer.Write(samples);
+        }
+
+        return stream.ToArray();
+    }
+}

@@ -1,0 +1,81 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sty="using:FluentAvalonia.Styling">
+
+  <!--
+    Harbor, SoundNation's look: the accent colour and the app's own brushes. FluentColors.axaml has the
+    colours of FluentAvalonia's brushes, such as TextFillColorSecondaryBrush or CardBackgroundFillColorDefaultBrush.
+
+    Pages use these brushes and FluentAvalonia's, never a colour: in a Windows contrast theme both are
+    made of the user's system colours. A brush here needs a line in all three dictionaries. "Default" is light.
+  -->
+  <ResourceDictionary.ThemeDictionaries>
+
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="SystemAccentColor">#84C6FF</Color>
+      <Color x:Key="SystemAccentColorLight1">#84C6FF</Color>
+      <Color x:Key="SystemAccentColorLight2">#84C6FF</Color>
+      <Color x:Key="SystemAccentColorLight3">#84C6FF</Color>
+      <Color x:Key="SystemAccentColorDark1">#84C6FF</Color>
+      <Color x:Key="SystemAccentColorDark2">#84C6FF</Color>
+      <Color x:Key="SystemAccentColorDark3">#84C6FF</Color>
+
+      <SolidColorBrush x:Key="MeterTrackBrush" Color="#536170" />
+      <SolidColorBrush x:Key="MeterSignalBrush" Color="#65E1B7" />
+      <SolidColorBrush x:Key="MeterHighBrush" Color="#F4C071" />
+      <SolidColorBrush x:Key="MeterClippingBrush" Color="#FF9699" />
+      <SolidColorBrush x:Key="SoundBlueBrush" Color="#6FB7F7" />
+      <SolidColorBrush x:Key="SoundYellowBrush" Color="#F4C96A" />
+      <SolidColorBrush x:Key="SoundRedBrush" Color="#FF8B7B" />
+      <SolidColorBrush x:Key="SoundGreenBrush" Color="#72DDB0" />
+      <SolidColorBrush x:Key="SoundPinkBrush" Color="#FF9CC6" />
+      <SolidColorBrush x:Key="SoundPurpleBrush" Color="#B79CF7" />
+      <SolidColorBrush x:Key="SoundOrangeBrush" Color="#FFAF70" />
+      <SolidColorBrush x:Key="SoundTealBrush" Color="#6CD4DE" />
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="Default">
+      <Color x:Key="SystemAccentColor">#0068AC</Color>
+      <Color x:Key="SystemAccentColorLight1">#0068AC</Color>
+      <Color x:Key="SystemAccentColorLight2">#0068AC</Color>
+      <Color x:Key="SystemAccentColorLight3">#0068AC</Color>
+      <Color x:Key="SystemAccentColorDark1">#0068AC</Color>
+      <Color x:Key="SystemAccentColorDark2">#0068AC</Color>
+      <Color x:Key="SystemAccentColorDark3">#0068AC</Color>
+
+      <SolidColorBrush x:Key="MeterTrackBrush" Color="#98AABB" />
+      <SolidColorBrush x:Key="MeterSignalBrush" Color="#008160" />
+      <SolidColorBrush x:Key="MeterHighBrush" Color="#AC6B00" />
+      <SolidColorBrush x:Key="MeterClippingBrush" Color="#B72339" />
+      <SolidColorBrush x:Key="SoundBlueBrush" Color="#0F78C4" />
+      <SolidColorBrush x:Key="SoundYellowBrush" Color="#A87900" />
+      <SolidColorBrush x:Key="SoundRedBrush" Color="#CF4530" />
+      <SolidColorBrush x:Key="SoundGreenBrush" Color="#16855A" />
+      <SolidColorBrush x:Key="SoundPinkBrush" Color="#C4397E" />
+      <SolidColorBrush x:Key="SoundPurpleBrush" Color="#7650C6" />
+      <SolidColorBrush x:Key="SoundOrangeBrush" Color="#C05D0C" />
+      <SolidColorBrush x:Key="SoundTealBrush" Color="#0E7F89" />
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+      <SolidColorBrush x:Key="MeterTrackBrush" Color="{DynamicResource SystemColorGrayTextColor}" />
+      <SolidColorBrush x:Key="MeterSignalBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="MeterHighBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="MeterClippingBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="SoundBlueBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="SoundYellowBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="SoundRedBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="SoundGreenBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="SoundPinkBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="SoundPurpleBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="SoundOrangeBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="SoundTealBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+    </ResourceDictionary>
+
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- Icons that FluentAvalonia's symbols do not have. Drawn on 20 x 20. -->
+  <StreamGeometry x:Key="SoundboardIcon">F0 M4,2.5 H7.5 A1.5,1.5 0 0 1 9,4 V7.5 A1.5,1.5 0 0 1 7.5,9 H4 A1.5,1.5 0 0 1 2.5,7.5 V4 A1.5,1.5 0 0 1 4,2.5 Z M3.7,3.7 V7.8 H7.8 V3.7 Z M12.5,2.5 H16 A1.5,1.5 0 0 1 17.5,4 V7.5 A1.5,1.5 0 0 1 16,9 H12.5 A1.5,1.5 0 0 1 11,7.5 V4 A1.5,1.5 0 0 1 12.5,2.5 Z M12.2,3.7 V7.8 H16.3 V3.7 Z M4,11 H7.5 A1.5,1.5 0 0 1 9,12.5 V16 A1.5,1.5 0 0 1 7.5,17.5 H4 A1.5,1.5 0 0 1 2.5,16 V12.5 A1.5,1.5 0 0 1 4,11 Z M3.7,12.2 V16.3 H7.8 V12.2 Z M12.5,11 H16 A1.5,1.5 0 0 1 17.5,12.5 V16 A1.5,1.5 0 0 1 16,17.5 H12.5 A1.5,1.5 0 0 1 11,16 V12.5 A1.5,1.5 0 0 1 12.5,11 Z M12.2,12.2 V16.3 H16.3 V12.2 Z</StreamGeometry>
+  <StreamGeometry x:Key="HeadphonesIcon">F0 M10,2.5 A7.5,7.5 0 0 0 2.5,10 V15 A2.5,2.5 0 0 0 5,17.5 H6 A1,1 0 0 0 7,16.5 V12 A1,1 0 0 0 6,11 H3.7 V10 A6.3,6.3 0 0 1 16.3,10 V11 H14 A1,1 0 0 0 13,12 V16.5 A1,1 0 0 0 14,17.5 H15 A2.5,2.5 0 0 0 17.5,15 V10 A7.5,7.5 0 0 0 10,2.5 Z M3.7,12.2 H5.8 V16.3 H5 A1.3,1.3 0 0 1 3.7,15 Z M14.2,12.2 H16.3 V15 A1.3,1.3 0 0 1 15,16.3 H14.2 Z</StreamGeometry>
+
+</ResourceDictionary>
