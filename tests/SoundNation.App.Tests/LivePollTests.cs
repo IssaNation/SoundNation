@@ -70,12 +70,13 @@ public sealed class LivePollTests
         Assert.False(poll.IsRunning);
 
         // Nothing that happens now wakes it.
-        var reads = app.Engine.GetVoicesCalls;
+        var frames = 0;
+        using var registration = poll.Register(_ => frames++);
         poll.Wake();
         app.Services.Audio.SetMicrophoneOn(false);
         Dispatcher.UIThread.RunJobs();
         Assert.False(poll.IsRunning);
-        Assert.Equal(reads, app.Engine.GetVoicesCalls);
+        Assert.Equal(0, frames);
 
         window.WindowState = WindowState.Normal;
         Dispatcher.UIThread.RunJobs();

@@ -15,6 +15,7 @@ using SoundNation.Audio;
 using SoundNation.Core;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Updates;
+using SoundNation.Platform.Windows.Input;
 
 namespace SoundNation.App;
 
@@ -76,7 +77,7 @@ internal sealed partial class App : Application
             var icon = new WindowIcon(AssetLoader.Open(IconUri));
             var host = new MainWindowHost(CreateWindow, () => settings.Current.CloseToTray, () => desktop.Shutdown());
             var services = new AppServices(
-                start.Info, start.Paths, settings, new AudioEngine(), catalog, new WindowDialogs(() => host.Window), message => log.Info(message));
+                start.Info, start.Paths, settings, new AudioEngine(), catalog, new WindowDialogs(() => host.Window), new GlobalHotkeys(), message => log.Info(message));
             viewModel = new MainWindowViewModel(services);
 
             // First of all: a page that is left gives back the devices it was trying out, and the saved

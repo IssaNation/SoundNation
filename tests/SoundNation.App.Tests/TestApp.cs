@@ -46,7 +46,7 @@ internal sealed class TestApp : IDisposable
         Store = store ?? new(settings ?? SetUp);
         Directory = directory ?? _directory.Path;
         Settings = new(Store, loadProblem == SettingsLoadProblem.None ? Store.Stored : new(), loadProblem);
-        Services = new(TestViewModels.Info, PathsIn(Directory), Settings, Engine, Catalog, Dialogs, Log);
+        Services = new(TestViewModels.Info, PathsIn(Directory), Settings, Engine, Catalog, Dialogs, Hotkeys, Log);
     }
 
     /// <summary>
@@ -76,6 +76,8 @@ internal sealed class TestApp : IDisposable
     public FakeAudioDeviceCatalog Catalog { get; } = new(Headphones, Cable, Microphone);
 
     public FakeDialogs Dialogs { get; } = new();
+
+    public FakeGlobalHotkeys Hotkeys { get; } = new();
 
     public AppServices Services { get; }
 

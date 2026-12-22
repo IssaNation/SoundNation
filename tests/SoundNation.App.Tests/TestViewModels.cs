@@ -24,6 +24,6 @@ internal static class TestViewModels
     public static MainWindowViewModel MainWindow()
     {
         var paths = TestApp.PathsIn(Path.Combine(Path.GetTempPath(), "SoundNation.Tests", Guid.NewGuid().ToString("N")));
-        return new(new(Info, paths, Settings(TestApp.SetUp), new FakeAudioEngine(), new FakeAudioDeviceCatalog(), new FakeDialogs(), _ => { }));
+        return new(new(Info, paths, Settings(TestApp.SetUp), new FakeAudioEngine(), new FakeAudioDeviceCatalog(), new FakeDialogs(), new FakeGlobalHotkeys(), _ => { }));
     }
 }

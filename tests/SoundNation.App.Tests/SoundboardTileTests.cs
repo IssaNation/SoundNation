@@ -69,12 +69,12 @@ public sealed class SoundboardTileTests
         cache.MemoryBudgetBytes = 1;
         cache.MemoryBudgetBytes = budget;
 
-        app.Services.Playback.Toggle(driver.Id("Airhorn"));
+        app.Services.Playback.Press(driver.Id("Airhorn"));
         Assert.Equal("Loading", SoundboardDriver.StatusOf(driver.Tile("Airhorn")));
         SoundboardDriver.Settle();
         Assert.Single(driver.Tile("Airhorn").GetVisualDescendants().OfType<FAProgressRing>());
 
-        app.Services.Playback.Toggle(driver.Id("Airhorn"));
+        app.Services.Playback.Press(driver.Id("Airhorn"));
         Assert.Null(SoundboardDriver.StatusOf(driver.Tile("Airhorn")));
         await cache.PreloadAsync([driver.Id("Airhorn")]);
     }

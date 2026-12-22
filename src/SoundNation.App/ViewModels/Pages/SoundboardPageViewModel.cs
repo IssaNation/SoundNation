@@ -689,7 +689,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         }
         else
         {
-            _services.Playback.Toggle(tile.Id);
+            _services.Playback.Press(tile.Id);
         }
     }
 

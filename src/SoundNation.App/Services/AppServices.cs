@@ -1,8 +1,10 @@
+using SoundNation.App.Hotkeys;
 using SoundNation.App.Settings;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
 using SoundNation.Core;
 using SoundNation.Core.Paths;
+using SoundNation.Platform.Windows.Input;
 
 namespace SoundNation.App.Services;
 
@@ -24,6 +26,7 @@ internal sealed class AppServices
     /// <param name="engine">The audio engine, not started. <see cref="Quit"/> disposes it.</param>
     /// <param name="catalog">The PC's devices.</param>
     /// <param name="dialogs">Shows dialogs.</param>
+    /// <param name="hotkeys">The keyboard and mouse hotkeys, not started.</param>
     /// <param name="log">Records an event. Called on any thread.</param>
     public AppServices(
         AppInfo info,
@@ -32,6 +35,7 @@ internal sealed class AppServices
         IAudioEngine engine,
         IAudioDeviceCatalog catalog,
         IDialogs dialogs,
+        IGlobalHotkeys hotkeys,
         Action<string> log)
     {
         ArgumentNullException.ThrowIfNull(info);
@@ -51,7 +55,8 @@ internal sealed class AppServices
         Poll = new(engine);
         Devices = new(catalog, settings);
         Session = new(paths.LibraryDirectory, engine, settings, log);
-        Playback = new(Session, engine, Poll, Notices, () => NavigateTo(AppPage.Devices));
+        Playback = new(Session, engine, settings, Audio, Poll, Notices, () => NavigateTo(AppPage.Devices));
+        Hotkeys = new(hotkeys, settings, Session, Playback, Audio, Notices, tone => tone.Play(engine), log);
         Pictures = new(Session);
     }
 
@@ -81,6 +86,9 @@ internal sealed class AppServices
 
     /// <summary>Gets the commands that play and stop sounds.</summary>
     public Playback Playback { get; }
+
+    /// <summary>Gets the hotkeys.</summary>
+    public HotkeyService Hotkeys { get; }
 
     /// <summary>Gets the timer for what moves.</summary>
     public LivePoll Poll { get; }
@@ -135,6 +143,7 @@ internal sealed class AppServices
     {
         Audio.Start();
         Session.Open();
+        Hotkeys.Start();
     }
 
     /// <summary>
@@ -146,7 +155,9 @@ internal sealed class AppServices
     public void Quit(TimeSpan limit, params (string Name, Action Step)[] others)
     {
         // This saves the sliders, so it comes before the settings are waited for.
+        Hotkeys.Dispose();
         Audio.Dispose();
+        Playback.Dispose();
         Poll.Dispose();
         Devices.Dispose();
         Session.Dispose();

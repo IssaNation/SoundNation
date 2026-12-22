@@ -36,6 +36,9 @@ internal sealed class AudioControl : IDisposable
     private readonly Dictionary<Slider, double> _moved = [];
     private AudioSettings _current;
 
+    // The same with the microphone muted while SilencedBySound: what the engine was told.
+    private AudioSettings _sent;
+
     // What the engine should run with, and what it was last told. They differ while a call waits.
     private AudioEngineConfiguration _wanted = new() { VoiceSource = VoiceSource.None };
     private AudioEngineConfiguration _told = new() { VoiceSource = VoiceSource.None };
@@ -54,7 +57,8 @@ internal sealed class AudioControl : IDisposable
         _settings = settings;
         _log = log;
         _current = Follow();
-        _engine.SetChannels(_current);
+        _sent = _current;
+        _engine.SetChannels(_sent);
         _saveTimer = new() { Interval = SaveDelay };
         _saveTimer.Tick += (_, _) => SaveSliders();
         _statusRefresh = new(ReadStatuses);
@@ -86,6 +90,24 @@ internal sealed class AudioControl : IDisposable
         {
             field = value;
             Apply();
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether a sound that is playing keeps the microphone silent. Nothing of
+    /// it is saved, and <see cref="Microphone"/> goes on to say what the user chose.
+    /// </summary>
+    public bool SilencedBySound
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                Apply();
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
         }
     }
 
@@ -304,8 +326,10 @@ internal sealed class AudioControl : IDisposable
             return;
         }
 
-        var before = _current;
+        var before = _sent;
+        var followed = _current;
         _current = Follow();
+        _sent = SilencedBySound ? With(_current, EngineChannel.Microphone, microphone => microphone with { Muted = true }) : _current;
         var configuration = _current.ToEngineConfiguration();
         if (configuration.Microphone.IsNone)
         {
@@ -313,7 +337,7 @@ internal sealed class AudioControl : IDisposable
         }
 
         // Silence first, then the devices, and what makes the microphone heard last.
-        if (_current.MicrophoneMix.Muted)
+        if (_sent.MicrophoneMix.Muted)
         {
             _engine.SetChannelMuted(EngineChannel.Microphone, true);
         }
@@ -325,9 +349,9 @@ internal sealed class AudioControl : IDisposable
 
         _wanted = configuration;
         Configure();
-        SetChannel(EngineChannel.Microphone, before.MicrophoneMix, _current.MicrophoneMix);
-        SetChannel(EngineChannel.Sounds, before.SoundsMix, _current.SoundsMix);
-        if (_current != before)
+        SetChannel(EngineChannel.Microphone, before.MicrophoneMix, _sent.MicrophoneMix);
+        SetChannel(EngineChannel.Sounds, before.SoundsMix, _sent.SoundsMix);
+        if (_current != followed)
         {
             Changed?.Invoke(this, EventArgs.Empty);
         }
@@ -417,7 +441,7 @@ internal sealed class AudioControl : IDisposable
                     // A new engine's microphone is not muted, so this comes first. The voice follows with the
                     // next configuration, which is made right after this one.
                     _started = true;
-                    _engine.SetChannels(_current);
+                    _engine.SetChannels(_sent);
                     _told = _wanted with { VoiceSource = VoiceSource.None };
                     settled = _engine.StartAsync(_told, CancellationToken.None);
                 }
