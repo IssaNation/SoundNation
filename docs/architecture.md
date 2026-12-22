@@ -148,7 +148,7 @@ Built.
 
 `Program.Main` runs in this order:
 
-1. The updater hook. When the installer starts the program to install, update or uninstall, Velopack does its work and exits here. Copies that are not installed skip it.
+1. The updater hook. When the installer starts the program to install, update or uninstall, Velopack does its work and exits here. Copies that are not installed skip it, and so does the process that decodes files.
 2. The process that decodes files for the app ends here, once its work is done. It touches no user data and shows nothing. See [Files from strangers](#files-from-strangers).
 3. Single instance. The first copy owns a mutex for the user's session; another copy's handle on it never holds the slot, and a copy that crashed frees it. A second copy asks the first to show its window, and exits. If the first copy does not answer because it is exiting, the second copy waits up to eight seconds for the slot, one more than quitting may take, and starts normally if it gets it. A copy that may not open the mutex, for example while a copy started as administrator runs, treats the slot as taken. A copy that gets neither an answer nor the slot says so in a Windows message box. The first copy stops taking these requests as soon as its window has closed for good. The slot is that of one Windows session. A user can be signed in twice, so the copy with the slot also keeps `settings.lock` open, and one that finds it taken says so and exits: two copies would save over each other, and one could bring back a microphone the other turned off.
 4. The log, `app.log`, which only the copy with the slot writes. From here on an unhandled exception is written to it before the process ends.

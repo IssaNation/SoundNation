@@ -15,13 +15,19 @@ namespace SoundNation.App.Startup;
 internal static class DecodeWorkerMode
 {
     /// <summary>
+    /// Gets a value indicating whether this is such a process.
+    /// </summary>
+    /// <param name="args">The program's arguments.</param>
+    public static bool IsIt(string[] args) => args.Length > 0 && args[0] == DecodeWorker.Switch;
+
+    /// <summary>
     /// Does the work of such a process, if this is one.
     /// </summary>
     /// <param name="args">The program's arguments.</param>
     /// <returns>Whether it was one. Then the program must end.</returns>
     public static bool TryRun(string[] args)
     {
-        if (args.Length == 0 || args[0] != DecodeWorker.Switch)
+        if (!IsIt(args))
         {
             return false;
         }
