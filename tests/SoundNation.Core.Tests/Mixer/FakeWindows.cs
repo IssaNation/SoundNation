@@ -92,7 +92,8 @@ internal sealed class FakeWindows(TimeProvider time)
             Change(session, volume, isMuted);
             if (IsReporting)
             {
-                Report(sink => sink.Touched(session));
+                var reported = (session.Volume, session.IsMuted);
+                Report(sink => sink.Touched(session, reported));
             }
         }
     }
@@ -102,7 +103,8 @@ internal sealed class FakeWindows(TimeProvider time)
     {
         lock (_lock)
         {
-            Report(sink => sink.Touched(session));
+            var reported = (session.Volume, session.IsMuted);
+            Report(sink => sink.Touched(session, reported));
         }
     }
 

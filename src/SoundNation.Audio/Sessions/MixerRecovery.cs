@@ -53,8 +53,7 @@ public static class MixerRecovery
         var mixer = new MixerThread(journalPath, sink => new WindowsSessions(sink, catalog, accepts, log), new(), log);
         mixer.Changed += snapshot =>
         {
-            // With a problem nothing was put back yet. It is tried again.
-            if (snapshot.Problem == MixerProblem.None)
+            if (!snapshot.IsWaiting)
             {
                 isThrough.Set();
             }

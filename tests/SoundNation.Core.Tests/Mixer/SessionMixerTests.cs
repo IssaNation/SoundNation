@@ -414,6 +414,111 @@ public class SessionMixerTests
     }
 
     [Fact]
+    public void AnAdjustmentElsewhereThatEndsWhereItBeganIsAChoiceToo()
+    {
+        var app = _world.Open();
+        _world.Start(Level(0));
+        _world.Settle();
+        for (var i = 1; i <= 20; i++)
+        {
+            _world.SetOutside(app, volume: (10 - Math.Abs(i - 10)) / 20f);
+            _world.Wait(0.05);
+        }
+
+        _world.Settle();
+        _world.Quit();
+        _world.Settle();
+        Assert.Equal((0, false), Windows.Remembered(app.Id));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void OneOfTwoProcessesThatCouldNotBePutBackIsNotForgotten(int refused)
+    {
+        var first = _world.Open();
+        var second = _world.Open();
+        _world.Start(Level(100, isMuted: true));
+        _world.Settle();
+        var tries = 0;
+        Windows.Refuses = isMute => isMute && ++tries == refused;
+        _world.Quit();
+        Assert.NotEqual(first.IsMuted, second.IsMuted);
+        _world.Settle();
+        _world.Start(new());
+        _world.Settle();
+        Assert.Equal((false, false), (first.IsMuted, second.IsMuted));
+        Assert.Empty(_world.Journal.OnDisk.Entries);
+    }
+
+    [Fact]
+    public void OnlyWhatWindowsRefusedIsTriedAgainAndNotForEver()
+    {
+        var app = _world.Open();
+        _world.Start(Level(50, isMuted: true));
+        _world.Settle();
+        Windows.Refuses = isMute => isMute;
+        _world.Close(app);
+        var count = Windows.SetCount;
+        _world.Wait(10);
+        Assert.Equal(count, Windows.SetCount);
+        Assert.True(app.IsReleased);
+    }
+
+    [Fact]
+    public void WhatTheLastProcessHadCountsForTheNextOne()
+    {
+        var first = _world.Open();
+        var second = _world.Open();
+        _world.SetOutside(second, isMuted: true);
+        _world.Start(Level(100, isMuted: true));
+        _world.Settle();
+        _world.Close(first);
+        _world.Wait(1);
+        _world.Close(second);
+        _world.Wait(1);
+        Assert.True(Windows.Remembered(first.Id).IsMuted);
+        var next = _world.Open();
+        _world.Settle();
+        _world.Quit();
+        Assert.True(next.IsMuted);
+    }
+
+    [Fact]
+    public void WhatAProgramSetsAtItsStartIsNotTakenForAValueThatWasOnlyPossible()
+    {
+        _world.Start(Level(70));
+        var app = _world.Open();
+        _world.Settle();
+        _world.Move(Level(30));
+        _world.Wait(1);
+        _world.Close(app);
+        _world.Wait(1);
+        app = _world.Open(isAtOnce: false);
+        _world.SetOutside(app, volume: 0.45f);
+        _world.Settle();
+        Assert.Equal(0.135f, app.Volume, 5);
+        _world.Quit();
+        Assert.Equal(0.45f, app.Volume);
+    }
+
+    [Fact]
+    public void AStartIsNotThroughBeforeEverythingInReachWentBack()
+    {
+        var app = _world.Open();
+        _world.Start(Level(100, isMuted: true));
+        _world.Settle();
+        _world.Crash();
+        Windows.Refuses = _ => true;
+        _world.Start(new());
+        Assert.True(_world.Snapshot.IsWaiting);
+        Windows.Refuses = _ => false;
+        _world.Wait(1.1);
+        Assert.False(_world.Snapshot.IsWaiting);
+        Assert.False(app.IsMuted);
+    }
+
+    [Fact]
     public void AllProcessesOfAnAppAreInTheChannelThatIsShown()
     {
         var game = Windows.Open("play.exe", path: @"C:\Steam\steamapps\common\Game\play.exe");

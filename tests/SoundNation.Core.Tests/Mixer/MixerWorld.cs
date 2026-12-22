@@ -402,7 +402,7 @@ internal sealed class MixerWorld
 
         public void Appeared(IAppSession session) => Mixer.Appeared(session);
 
-        public void Touched(IAppSession session) => Mixer.Touched(session);
+        public void Touched(IAppSession session, (float Volume, bool IsMuted) reported) => Mixer.Touched(session, reported);
 
         public void ActivityChanged(IAppSession session)
         {

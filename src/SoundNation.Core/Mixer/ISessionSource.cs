@@ -27,7 +27,8 @@ public interface ISessionSink
 
     /// <summary>Something else than SoundNation set its volume or mute.</summary>
     /// <param name="session">The session.</param>
-    void Touched(IAppSession session);
+    /// <param name="reported">What was reported. It is not always the change itself: when several come at once, it can be a later value.</param>
+    void Touched(IAppSession session, (float Volume, bool IsMuted) reported);
 
     /// <summary>It began or stopped to play.</summary>
     /// <param name="session">The session.</param>

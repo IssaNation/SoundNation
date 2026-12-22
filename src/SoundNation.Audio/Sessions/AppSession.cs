@@ -24,7 +24,7 @@ internal sealed unsafe partial class AppSession : IAppSession
     /// <param name="control">The session. This object releases it.</param>
     /// <param name="device">The device it is on.</param>
     /// <param name="onEvent">Called on a thread of Windows.</param>
-    public AppSession(IAudioSessionControl2 control, AudioDeviceInfo device, Action<AppSession, SessionEvent> onEvent)
+    public AppSession(IAudioSessionControl2 control, AudioDeviceInfo device, Action<AppSession, SessionEvent, (float Volume, bool IsMuted)> onEvent)
     {
         _control = control;
         _volume = (ISimpleAudioVolume)control;
@@ -106,7 +106,7 @@ internal sealed unsafe partial class AppSession : IAppSession
     /// What Windows calls. It only passes on that something happened, and never waits.
     /// </summary>
     [GeneratedComClass]
-    internal sealed partial class Events(AppSession session, Action<AppSession, SessionEvent> onEvent) : IAudioSessionEvents
+    internal sealed partial class Events(AppSession session, Action<AppSession, SessionEvent, (float Volume, bool IsMuted)> onEvent) : IAudioSessionEvents
     {
         public int OnDisplayNameChanged(char* name, Guid* context) => 0;
 
@@ -114,10 +114,10 @@ internal sealed unsafe partial class AppSession : IAppSession
 
         public int OnSimpleVolumeChanged(float level, int isMuted, Guid* context)
         {
-            // The value is not used: when two change it at the same moment, it can be the other one's.
+            // The value is only a hint: when two change it at the same moment, it can be the other one's.
             if (context is null || *context != Context)
             {
-                onEvent(session, SessionEvent.Touched);
+                onEvent(session, SessionEvent.Touched, (Math.Clamp(level, 0, 1), isMuted != 0));
             }
 
             return 0;
@@ -130,13 +130,13 @@ internal sealed unsafe partial class AppSession : IAppSession
         public int OnStateChanged(int state)
         {
             session._isActive = state == SessionInterop.StateActive;
-            onEvent(session, state == SessionInterop.StateExpired ? SessionEvent.Ended : SessionEvent.ActivityChanged);
+            onEvent(session, state == SessionInterop.StateExpired ? SessionEvent.Ended : SessionEvent.ActivityChanged, default);
             return 0;
         }
 
         public int OnSessionDisconnected(int reason)
         {
-            onEvent(session, reason is DeviceRemoved or ServiceStopped ? SessionEvent.DeviceLost : SessionEvent.Ended);
+            onEvent(session, reason is DeviceRemoved or ServiceStopped ? SessionEvent.DeviceLost : SessionEvent.Ended, default);
             return 0;
         }
     }

@@ -59,6 +59,9 @@ internal sealed class SessionMixer : IDisposable
     // When Windows has stored the last change of a value, so that its note can be reduced to what is still needed.
     private readonly Dictionary<JournalKey, TimeSpan> _settling = [];
 
+    // What was written into Windows since a note began, if this run made the note. The range of a note also covers values that nobody wrote.
+    private readonly Dictionary<JournalKey, HashSet<float>> _written = [];
+
     // Where the program of each app is. The first one counts for all sessions of the app, so that they are in one channel.
     private readonly Dictionary<string, string> _programs = [];
 
@@ -153,10 +156,19 @@ internal sealed class SessionMixer : IDisposable
     }
 
     /// <summary>Something else set the volume or the mute of a session.</summary>
-    public void Touched(IAppSession native)
+    /// <param name="native">The session.</param>
+    /// <param name="reported">See <see cref="ISessionSink.Touched"/>.</param>
+    public void Touched(IAppSession native, (float Volume, bool IsMuted) reported)
     {
         if (Find(native) is { } session)
         {
+            // Whoever moves a slider can end where it began. A value that cannot be SoundNation's shows that somebody did.
+            foreach (var value in session.Values)
+            {
+                var seen = value.In(reported);
+                value.IsReported |= !IsSame(seen, value.Known) && !IsSame(seen, value.Original) && _journal.Find(session.KeyOf(value))?.Covers(seen) != true;
+            }
+
             session.TouchedAt = ++_changes;
             session.IsStillAt = Now + StillTime;
             Unsettle(session);
@@ -196,7 +208,7 @@ internal sealed class SessionMixer : IDisposable
         {
             if (session.IsEnded)
             {
-                PutBack(session, isQuitting: false);
+                PutBack(session, isQuitting: false, isRetry: true);
             }
             else if (!Observe(session))
             {
@@ -271,6 +283,12 @@ internal sealed class SessionMixer : IDisposable
             foreach (var session in _sessions.OrderBy(session => !session.IsEnded))
             {
                 PutBack(session, isQuitting: true);
+            }
+
+            // Whatever succeeded for one process, another one of the program can still have a value that did not go back.
+            foreach (var session in _sessions)
+            {
+                _unclaimed.UnionWith(session.Values.Where(value => value.IsOwned).Select(session.KeyOf));
             }
 
             NoteProcesses();
@@ -454,7 +472,7 @@ internal sealed class SessionMixer : IDisposable
             if (_journal.Find(key) is { } note)
             {
                 // One that changed while the journal could not be read is somebody's choice, whatever it is.
-                if (!value.IsOutside && note.Covers(value.Known))
+                if (!value.IsOutside && CanBeOurs(key, note, value.Known))
                 {
                     value.Original = own is null ? note.Before : value.In((own.Volume, own.IsMuted));
                     value.IsPending = true;
@@ -479,6 +497,9 @@ internal sealed class SessionMixer : IDisposable
         }
     }
 
+    private bool CanBeOurs(JournalKey key, JournalNote note, float value) =>
+        note.Covers(value) && (!_written.TryGetValue(key, out var written) || written.Any(other => IsSame(other, value)));
+
     // Reads what Windows has, also in between: what waits for something else to be over goes on to do so. A value that is not as it was left was changed by somebody else, who wins. With isLater it is
     // sure that this came after the last change made here.
     private bool Observe(Session session, bool isLater = false)
@@ -493,10 +514,12 @@ internal sealed class SessionMixer : IDisposable
         foreach (var value in session.Values)
         {
             var now = value.In(read);
-            if (IsSame(now, value.Known))
+            if (IsSame(now, value.Known) && !value.IsReported)
             {
                 continue;
             }
+
+            value.IsReported = false;
 
             if (isLater)
             {
@@ -630,6 +653,10 @@ internal sealed class SessionMixer : IDisposable
             // Nothing will be written that they would be about.
             added.ForEach(key => _journal.Replace(key, null));
         }
+        else
+        {
+            added.ForEach(key => _written[key] = []);
+        }
 
         foreach (var session in sessions)
         {
@@ -679,6 +706,11 @@ internal sealed class SessionMixer : IDisposable
         }
 
         value.Known = target;
+        if (_written.TryGetValue(session.KeyOf(value), out var written))
+        {
+            written.Add(target);
+        }
+
         session.WrittenAt = Now;
         IsChanged = true;
         Unsettle(session);
@@ -697,7 +729,7 @@ internal sealed class SessionMixer : IDisposable
         }
     }
 
-    private void PutBack(Session session, bool isQuitting)
+    private void PutBack(Session session, bool isQuitting, bool isRetry = false)
     {
         var canRead = Observe(session);
         session.IsStillAt = null;
@@ -716,14 +748,24 @@ internal sealed class SessionMixer : IDisposable
         }
 
         // With a note also if nothing is SoundNation's any more, so that Windows stores this one last, after whatever is still on its way.
-        foreach (var value in session.Values.Where(value => value.IsOwned || _journal.Find(session.KeyOf(value)) is not null))
+        foreach (var value in session.Values.Where(value => value.IsOwned || (isRetry ? value.IsRefused : _journal.Find(session.KeyOf(value)) is not null)))
         {
             var key = session.KeyOf(value);
             var isOwned = value.IsOwned;
-            if (canRead && WriteOne(session, value, value.Original))
+            if (_journal.Find(key) is { } note)
             {
-                _unclaimed.Remove(key);
+                // Whichever process ends last, Windows remembers its value, and gives it to the next one.
+                _journal.Replace(key, note with { Before = value.Original });
+            }
+
+            value.IsRefused = canRead && !WriteOne(session, value, value.Original);
+            if (canRead && !value.IsRefused)
+            {
                 session.ReleaseAt = Now + RememberTime;
+                if (!_sessions.Exists(other => other.Native.Id == key.Id && other.IsEnded && other.Values.Any(left => left.IsMute == key.IsMute && left.IsOwned)))
+                {
+                    _unclaimed.Remove(key);
+                }
             }
             else
             {
@@ -771,6 +813,15 @@ internal sealed class SessionMixer : IDisposable
         if (_journal.Entries.FirstOrDefault(entry => entry.Id == key.Id) is { } entry)
         {
             NoteProcesses(entry, processes: null);
+        }
+
+        if (owned.Count == 0)
+        {
+            _written.Remove(key);
+        }
+        else
+        {
+            _written[key] = [.. owned.Select(value => value.Known)];
         }
 
         IsChanged = true;
@@ -887,6 +938,12 @@ internal sealed class SessionMixer : IDisposable
         /// <summary>Gets or sets a value indicating whether that was perhaps found before Windows reported it.</summary>
         public bool IsUnreported { get; set; }
 
+        /// <summary>Gets or sets a value indicating whether something else is known to have set it since it was last read.</summary>
+        public bool IsReported { get; set; }
+
+        /// <summary>Gets or sets a value indicating whether Windows refused to have it put back.</summary>
+        public bool IsRefused { get; set; }
+
         /// <summary>Gets a value indicating whether the value in Windows is SoundNation's.</summary>
         public bool IsOwned => !IsSame(Known, Original);
 
@@ -902,4 +959,11 @@ internal sealed class SessionMixer : IDisposable
 /// <param name="Apps">The apps, by name.</param>
 /// <param name="Changes">What is different because of SoundNation.</param>
 /// <param name="Problem">Why it does not work, if it does not.</param>
-public sealed record MixerSnapshot(ImmutableArray<MixerApp> Apps, ImmutableArray<MixerChange> Changes, MixerProblem Problem);
+public sealed record MixerSnapshot(ImmutableArray<MixerApp> Apps, ImmutableArray<MixerChange> Changes, MixerProblem Problem)
+{
+    /// <summary>
+    /// Gets a value indicating whether, with faders that change nothing, something will still be put back: there is a problem, or Windows refused
+    /// something. Programs that do not run are not waited for.
+    /// </summary>
+    public bool IsWaiting => Problem != MixerProblem.None || Changes.Any(change => change.Now is not null);
+}

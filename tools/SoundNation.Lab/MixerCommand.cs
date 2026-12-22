@@ -119,7 +119,7 @@ internal static class MixerCommand
 
         public void Appeared(IAppSession session) => Sessions.Add(session);
 
-        public void Touched(IAppSession session)
+        public void Touched(IAppSession session, (float Volume, bool IsMuted) reported)
         {
         }
 

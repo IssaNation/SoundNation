@@ -202,16 +202,16 @@ public sealed partial class WindowsSessions : ISessionSource
         }
 
         // On a thread of Windows.
-        void OnEvent(AppSession from, SessionEvent what) => _sink.TryPost(() => Handle(device, from, what));
+        void OnEvent(AppSession from, SessionEvent what, (float Volume, bool IsMuted) reported) => _sink.TryPost(() => Handle(device, from, what, reported));
     }
 
-    private void Handle(Device device, AppSession session, SessionEvent what)
+    private void Handle(Device device, AppSession session, SessionEvent what, (float Volume, bool IsMuted) reported)
     {
         var isKnown = device.Sessions.GetValueOrDefault(session.InstanceId) == session && !session.IsReleased;
         switch (what)
         {
             case SessionEvent.Touched when isKnown:
-                _sink.Touched(session);
+                _sink.Touched(session, reported);
                 break;
             case SessionEvent.ActivityChanged when isKnown:
                 _sink.ActivityChanged(session);

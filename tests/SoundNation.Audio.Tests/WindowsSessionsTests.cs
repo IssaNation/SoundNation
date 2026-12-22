@@ -90,7 +90,7 @@ public sealed class WindowsSessionsTests
 
         public void Appeared(IAppSession session) => Assert.Fail();
 
-        public void Touched(IAppSession session) => Assert.Fail();
+        public void Touched(IAppSession session, (float Volume, bool IsMuted) reported) => Assert.Fail();
 
         public void ActivityChanged(IAppSession session) => Assert.Fail();
 

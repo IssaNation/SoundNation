@@ -113,7 +113,7 @@ public sealed class MixerThread : ISessionSink, IDisposable
     void ISessionSink.Appeared(IAppSession session) => _mixer!.Appeared(session);
 
     /// <inheritdoc/>
-    void ISessionSink.Touched(IAppSession session) => _mixer!.Touched(session);
+    void ISessionSink.Touched(IAppSession session, (float Volume, bool IsMuted) reported) => _mixer!.Touched(session, reported);
 
     /// <inheritdoc/>
     void ISessionSink.ActivityChanged(IAppSession session) => _mixer!.IsChanged = true;
