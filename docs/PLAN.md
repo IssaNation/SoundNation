@@ -1,6 +1,6 @@
 # SoundNation plan
 
-Status: **approved by the owner on 2026-12-20, including the mixer (section 5). Milestone M0 in progress.** Reviewed by Astra 6.3 (high) on 2026-12-20; its findings are folded in. Last updated 2026-12-20.
+Status: **approved by the owner on 2026-12-20, including the mixer (section 5). Milestone M0 is done, M1 in progress.** Reviewed by Astra 6.3 (high) on 2026-12-20; its findings are folded in. Last updated 2026-12-20.
 
 Owner's steer (2026-12-20): where a simpler design is much easier to build and maintain, it wins over the last bit of performance. Performance targets cover the soundboard and its UI only; the voice changer's speed, memory and delay are that module's own design question in Stage 2.
 
@@ -108,6 +108,7 @@ Carried over from the M0 review, to be designed in the milestone named:
 - M3: only keys that Windows cannot confuse with another key can be reserved (function keys, the keypad digits and operators, Pause, media keys). The hotkey editor says so and greys out the option for other keys.
 - M3: warn about Ctrl or Alt with a character key on keyboard layouts that have AltGr, where typing a character such as @ would fire the hotkey.
 - M4: ask the update question again after the settings file was reset, and tell the user when a second copy cannot reach a copy that runs as administrator.
+- M5, before the first public beta: decode sound files in a separate worker process with a memory and time limit, so a crafted or damaged file cannot take down the app or a live call. M1 decodes inside the app (found in the M1 design review).
 
 **M1. Audio engine and library.** Import (WAV, MP3, OGG, Opus, FLAC, M4A/AAC), loudness measurement, sound cache, mixer with both outputs, per-sound volume, pause and resume, mic passthrough, limiter, device selection and hot-plug, drift correction between devices, glitch counters, settings storage with versioning and atomic writes, recovery when a sound file has moved or gone missing. The voice bus's external-source interface for Stage 2 is defined here (see section 6). Tested with automated loopback through VB-CABLE on this PC, including a multi-hour run across devices with different sample rates.
 
@@ -205,7 +206,7 @@ Stage 1 is built so this slots in: the voice bus with a swappable source and the
 
 ## 8. How the work is run
 
-- **Opus 5.5 xhigh agents** do the implementation, one bounded task each, with tests. Independent agents review each piece and try to break it before it merges.
+- **Opus agents** do the implementation, one bounded task each, with tests. Independent agents review each piece and try to break it before it merges.
 - **Astra 6.3 (high)** reviews this plan, reviews the design at each milestone, and produces images: the app icon, and mockups of the main window before M2 starts so you can pick a look.
 - I coordinate, make the architecture calls, check results myself and report at each milestone with what was verified and what was not.
 - Work happens on a branch per milestone with a pull request into `main`; CI must pass.
