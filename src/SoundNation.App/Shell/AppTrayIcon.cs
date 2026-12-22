@@ -1,17 +1,21 @@
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
+using SoundNation.App.ViewModels;
 using SoundNation.Audio;
 using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Shell;
 
 /// <summary>
-/// The notification area (tray) icon. A left click opens the window; the right-click menu has what is
+/// The notification area (tray) icon. A left click opens the small mixer; the right-click menu has what is
 /// needed without the window: opening it, the microphone's mute, the hotkeys, stopping all sounds, and quitting.
 /// </summary>
 internal static class AppTrayIcon
 {
+    /// <summary>The page that "Open the mixer" shows. The Soundboard stands in until there is one for the mixer.</summary>
+    internal const AppPage MixerPage = AppPage.Soundboard;
+
     /// <param name="productName">The name of the app.</param>
     /// <param name="icon">The icon.</param>
     /// <param name="host">The main window's host.</param>
@@ -23,7 +27,8 @@ internal static class AppTrayIcon
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(services);
 
-        var show = new RelayCommand(host.Show);
+        // Made at the first click.
+        FlyoutWindow? flyout = null;
         var audio = services.Audio;
         var mute = new NativeMenuItem(Texts.Common_MuteMicrophone) { ToggleType = MenuItemToggleType.CheckBox };
         mute.Click += (_, _) =>
@@ -47,7 +52,8 @@ internal static class AppTrayIcon
         UpdateHotkeys();
 
         var menu = new NativeMenu();
-        menu.Items.Add(new NativeMenuItem(Texts.Tray_Open.With(productName)) { Command = show });
+        menu.Items.Add(new NativeMenuItem(Texts.Tray_Open.With(productName)) { Command = new RelayCommand(host.Show) });
+        menu.Items.Add(new NativeMenuItem(Texts.Flyout_OpenMixer) { Command = new RelayCommand(() => OpenWindow(MixerPage)) });
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(mute);
         menu.Items.Add(hotkeys);
@@ -61,8 +67,27 @@ internal static class AppTrayIcon
             ToolTipText = productName,
             Menu = menu,
             // Runs on a left click (Avalonia's Win32 tray icon raises its click on the left button).
-            Command = show,
+            Command = new RelayCommand(ToggleFlyout),
         };
+
+        void ToggleFlyout()
+        {
+            if (!host.IsQuitting)
+            {
+                flyout ??= new(new FlyoutViewModel(services, OpenWindow), TimeProvider.System);
+                flyout.Toggle();
+            }
+        }
+
+        void OpenWindow(AppPage? page)
+        {
+            // The window first: until it is made, there are no pages to go to.
+            host.Show();
+            if (page is { } wanted)
+            {
+                services.NavigateTo(wanted);
+            }
+        }
 
         void UpdateMute()
         {
