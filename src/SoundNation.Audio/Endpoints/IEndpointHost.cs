@@ -24,7 +24,7 @@ internal interface IEndpointHost
     /// <summary>Adds a closed stream's counters to the totals.</summary>
     /// <param name="role">Which device.</param>
     /// <param name="stream">The stream.</param>
-    /// <param name="abandoned">Whether closing it took too long, so that its thread may still be running.</param>
+    /// <param name="abandoned">Whether closing it failed or took too long, so that its thread may still be running.</param>
     void Closed(EndpointRole role, IEndpointStream stream, bool abandoned);
 
     /// <summary>Takes note of a change.</summary>

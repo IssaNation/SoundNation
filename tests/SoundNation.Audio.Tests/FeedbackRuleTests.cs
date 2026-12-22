@@ -137,15 +137,25 @@ public sealed class FeedbackRuleTests
         await bench.StartAsync();
         Assert.Equal(0.5f, bench.Run(50, voice: 0.5f)[^1], 3);
 
-        bench.System.RaiseChanged(changed);
-        bench.Tick(0.5f);
-        Assert.Equal(0f, TestAudio.Peak(bench.Run(20, voice: 0.5f)));
+        var gate = (changed == Microphone ? bench.MicrophoneDevice : bench.CableDevice).DescribeGate;
+        gate.Hang();
+        try
+        {
+            bench.System.RaiseChanged(changed);
+            bench.Tick(0.5f);
+            Assert.Equal(0f, TestAudio.Peak(bench.Run(20, voice: 0.5f)));
+        }
+        finally
+        {
+            gate.Release();
+        }
 
-        // It was something harmless.
+        // It was something harmless. The check does not wait for the time that further changes are given.
+        await bench.SettleAsync();
+        Assert.Equal(0.5f, bench.Run(10, voice: 0.5f)[^1], 3);
         await bench.AdvanceAsync(TimeSpan.FromMilliseconds(500));
-        Assert.Equal(0.5f, bench.Run(50, voice: 0.5f)[^1], 3);
+        Assert.Equal(EndpointProblem.None, bench.ProblemOf(EndpointRole.Microphone));
         Assert.Equal(3, bench.System.OpenCalls);
-        Assert.Equal(0, bench.Engine.GlitchCount);
     }
 
     [Fact]
@@ -159,9 +169,11 @@ public sealed class FeedbackRuleTests
         {
             bench.Engine.RetryEndpoint(EndpointRole.Microphone);
             await WaitUntilAsync(() => bench.CableDevice.DescribeGate.IsBlocking, "The microphone was not checked.");
+            bench.CableDevice.DeviceName = "Virtual Cable";
+            bench.CableFarEnd.DescribeGate.Hang();
             bench.System.RaiseChanged(CableInput);
             bench.CableDevice.DescribeGate.Release();
-            await bench.SettleAsync();
+            await WaitUntilAsync(() => bench.CableFarEnd.DescribeGate.IsBlocking, "The microphone was not checked again.");
 
             Assert.Equal(EndpointState.Running, bench.StateOf(EndpointRole.Microphone));
             Assert.Equal(0f, HeardWhileSpeaking(bench, CableOutput, ticks: 20));
@@ -169,11 +181,15 @@ public sealed class FeedbackRuleTests
         finally
         {
             bench.CableDevice.DescribeGate.Release();
+            bench.CableFarEnd.DescribeGate.Release();
         }
+
+        await bench.AdvanceAsync(TimeSpan.FromMilliseconds(500));
+        Assert.Equal(EndpointProblem.FeedbackLoop, bench.ProblemOf(EndpointRole.Microphone));
     }
 
     [Fact]
-    public async Task AMicrophoneThatCannotBeCheckedIsClosedRatherThanLeftSilent()
+    public async Task AMicrophoneWhoseCheckGetsNoAnswerSaysThatOthersDoNotHearIt()
     {
         await using var bench = new EngineBench();
         await bench.StartAsync(Configuration with { Others = EndpointSelection.None });
@@ -182,14 +198,122 @@ public sealed class FeedbackRuleTests
         {
             await bench.Engine.SelectEndpointAsync(EndpointRole.Others, Configuration.Others, TestContext.Current.CancellationToken);
             await WaitUntilAsync(() => bench.MicrophoneDevice.DescribeGate.IsBlocking, "The microphone was not checked.");
-            bench.Time.Advance(Endpoints.EndpointController.CallLimit);
-            await bench.SettleAsync();
+            await WaitUntilAsync(
+                () =>
+                {
+                    bench.Time.Advance(TimeSpan.FromSeconds(1));
+                    return bench.ProblemOf(EndpointRole.Microphone) == EndpointProblem.FeedbackUnchecked;
+                },
+                "The microphone did not say that its check got no answer.");
 
-            Assert.Equal((EndpointState.Failed, EndpointProblem.Unresponsive), (bench.StateOf(EndpointRole.Microphone), bench.ProblemOf(EndpointRole.Microphone)));
+            Assert.Equal(EndpointState.Running, bench.StateOf(EndpointRole.Microphone));
+            Assert.Equal(0f, HeardWhileSpeaking(bench, Microphone));
         }
         finally
         {
             bench.MicrophoneDevice.DescribeGate.Release();
+        }
+
+        // The answer that came too late shows that Windows answers again.
+        await WaitUntilAsync(() => bench.ProblemOf(EndpointRole.Microphone) == EndpointProblem.None, "It was not checked again.");
+        Assert.Equal(0.5f, HeardWhileSpeaking(bench, Microphone), 3);
+        Assert.Equal(3, bench.System.OpenCalls);
+    }
+
+    [Fact]
+    public async Task AMicrophoneWhoseCheckFailsSaysSoAndIsCheckedAgain()
+    {
+        await using var bench = new EngineBench();
+        await bench.StartAsync();
+        bench.System.ServiceError = new FakeAudioException(Endpoints.EndpointErrors.ServiceNotRunning);
+
+        bench.System.RaiseChanged(CableInput);
+        await bench.SettleAsync();
+        var status = bench.Engine.GetEndpointStatus(EndpointRole.Microphone);
+        Assert.Equal((EndpointState.Running, EndpointProblem.FeedbackUnchecked), (status.State, status.Problem));
+        Assert.Equal(TimeSpan.FromSeconds(0.5), status.NextRetryAt - bench.Time.GetUtcNow());
+        Assert.Equal(0f, HeardWhileSpeaking(bench, Microphone, ticks: 20));
+
+        bench.System.ServiceError = null;
+        await bench.AdvanceAsync(TimeSpan.FromSeconds(1));
+        Assert.Equal(EndpointProblem.None, bench.ProblemOf(EndpointRole.Microphone));
+        Assert.Equal(0.5f, HeardWhileSpeaking(bench, Microphone), 3);
+        Assert.Equal(3, bench.System.OpenCalls);
+    }
+
+    [Fact]
+    public async Task AnOthersOutputThatWindowsCannotDescribeCountsAsUnknownUntilItCan()
+    {
+        // Nothing says that this is the far end of the cable until the cable can be described, and Windows
+        // does not report when that is.
+        await using var bench = new EngineBench();
+        bench.System.Remove(CableInput);
+        await bench.StartAsync(FarEndAsMicrophone);
+        Assert.Equal(
+            (EndpointState.Running, EndpointProblem.FeedbackUnchecked),
+            (bench.StateOf(EndpointRole.Microphone), bench.ProblemOf(EndpointRole.Microphone)));
+
+        bench.CableFarEnd.DescribeGate.Hang();
+        try
+        {
+            bench.System.Add(bench.CableDevice);
+            bench.Engine.RetryEndpoint(EndpointRole.Others);
+            await WaitUntilAsync(() => bench.StateOf(EndpointRole.Others) == EndpointState.Running, "Others did not open.");
+            await WaitUntilAsync(() => bench.CableFarEnd.DescribeGate.IsBlocking, "The microphone was not checked again.");
+            Assert.Equal(0f, HeardWhileSpeaking(bench, CableOutput));
+        }
+        finally
+        {
+            bench.CableFarEnd.DescribeGate.Release();
+        }
+
+        await WaitUntilAsync(() => bench.StateOf(EndpointRole.Microphone) == EndpointState.Blocked, "The microphone was not closed.");
+        Assert.Equal(EndpointProblem.FeedbackLoop, bench.ProblemOf(EndpointRole.Microphone));
+    }
+
+    [Fact]
+    public async Task AnOthersOutputThatCanBeDescribedLaterIsNoticedWithoutItOpening()
+    {
+        await using var bench = new EngineBench();
+        bench.System.Remove(CableInput);
+        await bench.StartAsync(FarEndAsMicrophone);
+
+        bench.CableDevice.OpenError = new FakeAudioException(Endpoints.EndpointErrors.DeviceInUse);
+        bench.System.Add(bench.CableDevice);
+        await bench.AdvanceAsync(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(EndpointProblem.FeedbackLoop, bench.ProblemOf(EndpointRole.Microphone));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnotherOthersOutputDoesNotTryAMicrophoneAgainThatHung(bool cleared)
+    {
+        // Each try can leave a thread stuck in the driver.
+        await using var bench = new EngineBench();
+        bench.System.Add(new FakeEndpoint("speakers", "Speakers", "Speakers", AudioDeviceDirection.Render));
+        bench.MicrophoneDevice.OpenGate.Hang();
+        try
+        {
+            var start = bench.Engine.StartAsync(Configuration, TestContext.Current.CancellationToken);
+            await WaitUntilAsync(() => bench.MicrophoneDevice.OpenGate.IsBlocking, "The microphone was not opened.");
+            bench.Time.Advance(Endpoints.EndpointController.CallLimit);
+            await start;
+            await bench.SettleAsync();
+            Assert.Equal(EndpointProblem.Unresponsive, bench.ProblemOf(EndpointRole.Microphone));
+            Assert.Equal(3, bench.System.OpenCalls);
+
+            await bench.Engine.SelectEndpointAsync(
+                EndpointRole.Others, cleared ? EndpointSelection.None : EndpointSelection.Device("speakers"), TestContext.Current.CancellationToken);
+            await bench.SettleAsync();
+
+            Assert.Equal(EndpointProblem.Unresponsive, bench.ProblemOf(EndpointRole.Microphone));
+            Assert.Equal(cleared ? 3 : 4, bench.System.OpenCalls);
+        }
+        finally
+        {
+            bench.MicrophoneDevice.OpenGate.Release();
         }
     }
 

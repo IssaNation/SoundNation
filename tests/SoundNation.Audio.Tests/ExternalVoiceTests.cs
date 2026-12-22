@@ -400,12 +400,15 @@ public sealed class ExternalVoiceTests
     [InlineData(480, 0)]
     [InlineData(480, 1001)]
     [InlineData(9600, 199)]
-    public async Task ATimingThatCannotWorkIsRejected(int chunkFrames, int latencyMilliseconds)
+    public async Task ATimingThatCannotWorkLeavesTheVoiceSilentAndSaysWhy(int chunkFrames, int latencyMilliseconds)
     {
-        await using var bench = new EngineBench();
         var transport = new FakeVoiceTransport { ChunkFrames = chunkFrames, MaxLatency = TimeSpan.FromMilliseconds(latencyMilliseconds) };
+        await using var bench = await StartAsync(transport);
 
-        Assert.Throws<ArgumentException>(() => bench.Engine.SetExternalVoiceTransport(transport));
+        var bus = bench.Engine.GetStatistics().VoiceBus;
+        Assert.Equal((VoiceBusState.ExternalMissing, ExternalSourceHealth.Failed), (bus.State, bus.Health));
+        Assert.NotNull(bus.HealthDetail);
+        Assert.Equal(0, transport.Connects);
     }
 
     private static async Task<EngineBench> StartAsync(FakeVoiceTransport transport)

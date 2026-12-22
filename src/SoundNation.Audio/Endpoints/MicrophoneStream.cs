@@ -56,8 +56,8 @@ internal sealed class MicrophoneStream : IEndpointStream, ICaptureCallback
     public void Start() => _device.Start(this);
 
     /// <summary>
-    /// Puts the packets to use. Until then they are ignored: a stream that took too long to open must not
-    /// reach the voice changer beside the one that is used instead.
+    /// Puts the packets to use. Until then they are ignored: only the microphone that is wanted now may
+    /// reach the voice changer.
     /// </summary>
     public void Attach() => Volatile.Write(ref _attached, true);
 

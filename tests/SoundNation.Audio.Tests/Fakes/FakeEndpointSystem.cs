@@ -8,7 +8,7 @@ namespace SoundNation.Audio.Tests.Fakes;
 internal sealed class FakeEndpointSystem : IEndpointSystem
 {
     private readonly Lock _gate = new();
-    private readonly Dictionary<string, FakeEndpoint> _endpoints = [];
+    private readonly Dictionary<string, FakeEndpoint> _endpoints = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<FakeStream> _streams = [];
     private int _openCalls;
 
@@ -75,8 +75,10 @@ internal sealed class FakeEndpointSystem : IEndpointSystem
             endpoint = _endpoints.GetValueOrDefault(deviceId);
         }
 
+        // A call that is held up still answers with what was true when it was made.
+        var description = endpoint?.Describe();
         endpoint?.DescribeGate.Pass();
-        return endpoint?.Describe();
+        return description;
     }
 
     /// <inheritdoc/>

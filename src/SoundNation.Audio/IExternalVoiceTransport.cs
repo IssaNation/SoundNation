@@ -5,7 +5,9 @@ namespace SoundNation.Audio;
 /// helper process.
 /// </summary>
 /// <remarks>
-/// The rules for the audio itself are on <see cref="IExternalVoiceLink"/>.
+/// The rules for the audio itself are on <see cref="IExternalVoiceLink"/>. The engine calls everything here on a
+/// pool thread, one call after the other, and gives up on a call after two seconds. It reads the two
+/// properties once, before <see cref="Connect"/>, and keeps the values for as long as it uses the transport.
 /// </remarks>
 public interface IExternalVoiceTransport
 {

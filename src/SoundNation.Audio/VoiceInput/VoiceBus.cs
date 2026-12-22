@@ -19,6 +19,11 @@ namespace SoundNation.Audio.VoiceInput;
 /// there on: a block that misses its time is dropped, not played late. A source that was stuck, and
 /// answers with audio older than its declared latency allows, gets a new session to begin again with.
 /// </para>
+/// <para>
+/// Everything written to an output carries the time the microphone recorded it, and the output decides by
+/// that time whether it may still be heard (<see cref="DriftCorrector"/>). When Windows does not vouch for
+/// the time, the bus assumes the oldest it can be.
+/// </para>
 /// </remarks>
 internal sealed class VoiceBus
 {
@@ -43,15 +48,27 @@ internal sealed class VoiceBus
     private const int StartSlackBlocks = ResyncSlackBlocks;
     private const int PlaySlackBlocks = MarginBlocks + (2 * ResyncSlackBlocks);
 
-    // How far a packet's capture time may lie from now and still be believed.
-    private const long MaxPacketAge = 2 * AudioClock.TicksPerSecond;
+    // How far a packet's capture time may lie from now and still be believed. A packet at the limit still has
+    // 100 ms to spare before the outputs find it too old: a driver whose clock is off by more is not believed,
+    // rather than never heard.
+    private const long MaxPacketAge = DriftCorrector.AgeAllowance - (AudioClock.TicksPerSecond / 10);
     private const long MaxPacketLead = AudioClock.TicksPerSecond / 20;
+
+    // Without times, how far the packets may fall behind before this thread counts as having been held up. It
+    // is more than ordinary jitter, and still leaves the packets new enough to be heard.
+    private const long MaxUntimedLag = AudioClock.TicksPerSecond * 12 / 100;
+
+    // Without times, how fast a delay is forgotten, as a part of the time that is received: a packet that
+    // was lost must not make all the later ones look old for good.
+    private const int UntimedCatchUp = 10;
 
     private readonly VoiceRouting _routing;
     private readonly MixerParameters _parameters;
     private readonly PeakMeter _meter;
     private readonly TimeProvider _time;
+    private readonly int _epoch;
     private readonly long _undeliveredFrames;
+    private readonly long _captureDelay;
     private readonly AudioRingBuffer?[] _targets = new AudioRingBuffer?[2];
 
     private readonly float[] _input = new float[BlockFrames];
@@ -59,6 +76,12 @@ internal sealed class VoiceBus
     private readonly float[] _stereo = new float[BlockFrames * Channels];
     private int _inputFill;
     private long _inputTime;
+
+    // Up to when the microphone's audio has been received, on the clock of its packets.
+    private long _receivedUntil = long.MaxValue;
+
+    // When what is in _output was recorded.
+    private long _outputTime;
 
     // The voice session.
     private int _session;
@@ -100,14 +123,25 @@ internal sealed class VoiceBus
     /// <param name="parameters">The mutes.</param>
     /// <param name="meter">The voice's meter.</param>
     /// <param name="time">The clock.</param>
-    /// <param name="undelivered">The most audio that can be recorded but not yet delivered here, in the driver and the device buffer.</param>
-    public VoiceBus(VoiceRouting routing, MixerParameters parameters, PeakMeter meter, TimeProvider time, TimeSpan undelivered)
+    /// <param name="epoch">Which links this microphone may use: see <see cref="ExternalVoiceLink.Epoch"/>.</param>
+    /// <param name="buffer">The device buffer: the most audio that can wait there for this thread.</param>
+    /// <param name="captureDelay">The most audio that can be on its way through the driver before it gets there.</param>
+    public VoiceBus(
+        VoiceRouting routing,
+        MixerParameters parameters,
+        PeakMeter meter,
+        TimeProvider time,
+        int epoch,
+        TimeSpan buffer,
+        TimeSpan captureDelay)
     {
         _routing = routing;
         _parameters = parameters;
         _meter = meter;
         _time = time;
-        _undeliveredFrames = AudioEngineFormat.ToFrames(undelivered);
+        _epoch = epoch;
+        _undeliveredFrames = AudioEngineFormat.ToFrames(buffer + captureDelay);
+        _captureDelay = captureDelay.Ticks;
     }
 
     /// <summary>Gets what happened to the external source, for the control side to pass on.</summary>
@@ -132,8 +166,7 @@ internal sealed class VoiceBus
         if (session != _session)
         {
             _session = session;
-            _discarding = true;
-            _discardUntimed = _undeliveredFrames;
+            StartDiscarding();
             StartSession();
         }
 
@@ -141,9 +174,10 @@ internal sealed class VoiceBus
         var timed = captureTimeValid && now - captureTime is >= -MaxPacketLead and <= MaxPacketAge;
         if (!timed)
         {
-            // The best guess: it has just been recorded.
-            captureTime = now - AudioClock.FromFrames(packet.Length / Channels);
+            captureTime = GuessCaptureTime(now, packet.Length / Channels);
         }
+
+        _receivedUntil = captureTime + AudioClock.FromFrames(packet.Length / Channels);
 
         if (_discarding)
         {
@@ -157,7 +191,7 @@ internal sealed class VoiceBus
 
         return _routing.Source switch
         {
-            VoiceSource.Microphone => Write(packet),
+            VoiceSource.Microphone => Write(packet, captureTime, latency: 0),
             VoiceSource.External => ProcessExternal(packet, captureTime),
             _ => 0,
         };
@@ -196,6 +230,35 @@ internal sealed class VoiceBus
         _lastSample = 0f;
     }
 
+    private void StartDiscarding()
+    {
+        _discarding = true;
+        _discardUntimed = _undeliveredFrames;
+    }
+
+    // Nothing says when the packet was recorded. The slowest driver would have needed its full delay to get it
+    // here just now. It also follows on from the packet before it: after this thread was held up, the first
+    // packets are the ones that waited in the device buffer, and not from just now. If they have waited too
+    // long, everything that can have waited is dropped. Real packets can also have been lost meanwhile, so a
+    // small delay is forgotten again.
+    private long GuessCaptureTime(long now, int frames)
+    {
+        var newest = now - AudioClock.FromFrames(frames) - _captureDelay;
+        if (_receivedUntil == long.MaxValue)
+        {
+            return newest;
+        }
+
+        if (newest - _receivedUntil > MaxUntimedLag)
+        {
+            StartDiscarding();
+            _inputFill = 0;
+            return newest;
+        }
+
+        return Math.Min(newest, _receivedUntil + (AudioClock.FromFrames(frames) / UntimedCatchUp));
+    }
+
     // What the microphone recorded before the session began can still be on its way: in the rest of a
     // packet, or in several packets when this thread was held up. Packets come in the order they were
     // recorded, so the first one that is known to be newer ends the search.
@@ -218,7 +281,7 @@ internal sealed class VoiceBus
         return packet[(older * Channels)..];
     }
 
-    private int Write(ReadOnlySpan<float> samples)
+    private int Write(ReadOnlySpan<float> samples, long captureTime, long latency)
     {
         var frames = samples.Length / Channels;
         var dropped = 0;
@@ -233,10 +296,10 @@ internal sealed class VoiceBus
 
             if (ring.Session != _session)
             {
-                ring.MarkSession(_session);
+                ring.MarkSession(_session, latency);
             }
 
-            dropped += frames - ring.Write(samples);
+            dropped += frames - ring.Write(samples, captureTime);
         }
 
         _meter.Update(PeakMeter.PeakOf(samples), frames);
@@ -245,7 +308,9 @@ internal sealed class VoiceBus
 
     private int ProcessExternal(ReadOnlySpan<float> packet, long captureTime)
     {
-        var link = _routing.Link;
+        // A link is for one microphone's thread only. One that was given up can wake up at any time, and must
+        // not take what was sent through the link made for the next one.
+        var link = _routing.Link is { } current && current.Epoch == _epoch ? current : null;
         if (link != _link)
         {
             // A new link comes with a new session, so only what outlives a session is left to clear.
@@ -282,7 +347,7 @@ internal sealed class VoiceBus
                 _stereo[(i * Channels) + 1] = _output[i];
             }
 
-            dropped += Write(_stereo);
+            dropped += Write(_stereo, _outputTime, link?.MaxLatency.Ticks ?? 0);
             if (_routing.Session.Id != _session)
             {
                 // A new session began, here at a stall or on the control side. The rest is older than it.
@@ -315,6 +380,7 @@ internal sealed class VoiceBus
     // Fills _output with the next 10 ms: a block, or silence.
     private void RenderNextBlock(ExternalVoiceLink? link)
     {
+        _outputTime = _inputTime;
         if (link is null || (!_anchored && !TryAnchor(link)))
         {
             Decay();
@@ -481,6 +547,7 @@ internal sealed class VoiceBus
             }
         }
 
+        _outputTime = header.CaptureTime;
         _lastPlayed = header.Sequence;
         _lastSample = _output[BlockFrames - 1];
         _nextSequence++;

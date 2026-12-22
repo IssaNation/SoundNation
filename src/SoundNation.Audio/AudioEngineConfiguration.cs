@@ -1,3 +1,5 @@
+using SoundNation.Audio.Endpoints;
+
 namespace SoundNation.Audio;
 
 /// <summary>
@@ -38,7 +40,11 @@ public sealed record AudioEngineConfiguration
     /// <summary>The longest accepted <see cref="MicrophoneQueueDuration"/>.</summary>
     public static readonly TimeSpan MaxMicrophoneQueueDuration = TimeSpan.FromMilliseconds(200);
 
-    /// <summary>Gets the playback device for what you hear, normally your headphones.</summary>
+    /// <summary>
+    /// Gets the playback device for what you hear, normally your headphones. If it is the same device as
+    /// <see cref="Others"/>, it stays closed (<see cref="EndpointProblem.SameAsOthers"/>): others would hear
+    /// everything that is meant for you alone, and every sound twice.
+    /// </summary>
     public EndpointSelection Me { get; init; } = EndpointSelection.None;
 
     /// <summary>Gets the playback device for what others hear, normally the input side of a virtual cable.</summary>
@@ -102,6 +108,12 @@ public sealed record AudioEngineConfiguration
                 $"The microphone queue duration must be between {MinMicrophoneQueueDuration.TotalMilliseconds} and {MaxMicrophoneQueueDuration.TotalMilliseconds} ms.");
         }
     }
+
+    /// <summary>
+    /// Gets a value indicating whether me and others are the same endpoint. Two endpoints of one device, such
+    /// as its speakers and its headphone socket, are not.
+    /// </summary>
+    internal bool IsMeSameAsOthers => !Me.IsNone && EndpointTarget.IsSameDevice(Me.DeviceId, Others.DeviceId);
 
     internal EndpointSelection For(EndpointRole role) => role switch
     {
