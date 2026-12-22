@@ -38,6 +38,18 @@ With three sounds playing, the tiles, the progress and the meters move all the t
 | Private memory | 192 MB | 87 MB |
 | Graphics memory | 83 MB | 0 |
 
+## The mixer
+
+Measured on the same PC and day with a native build of the mixer's commit `ab1edfb`, with one output, no sounds loaded and five small programs as the apps, playing on a virtual device. That is a lighter setup than above, so compare only within this table.
+
+| | Hidden, no apps | Hidden, five apps playing | Mixer page open, meters moving | Mixer page open, meters still |
+|---|---|---|---|---|
+| Processor, share of one core | 0.16% | 0.13% | 3.3% | 0.7% |
+| Private memory | 66 MB | 70 MB | 180 MB | 168 MB |
+| Graphics memory | 11 MB | 11 MB | 78 MB | 78 MB |
+
+While the window is hidden, the mixer takes no processor time that could be measured.
+
 ## On the disk
 
 The program files take 59 MB; the target is under 150 MB.
