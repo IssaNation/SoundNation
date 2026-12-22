@@ -36,11 +36,13 @@ internal sealed class FakeUpdateService : IUpdateService
     /// <summary>
     /// Gets or sets what a download does after it is recorded; by default it makes the update pending.
     /// </summary>
-    public Func<AvailableUpdate, CancellationToken, Task>? OnDownload { get; set; }
+    public Func<AvailableUpdate, IProgress<int>?, CancellationToken, Task>? OnDownload { get; set; }
 
     public bool ApplyResult { get; set; } = true;
 
     public Exception? ApplyFailure { get; set; }
+
+    public Exception? DiscardFailure { get; set; }
 
     public int CheckCalls => _checkedChannels.Count;
 
@@ -67,7 +69,17 @@ internal sealed class FakeUpdateService : IUpdateService
     public Task DownloadAsync(AvailableUpdate update, IProgress<int>? progress, CancellationToken cancellationToken)
     {
         _downloads.Enqueue(update);
-        return (OnDownload ?? MakePending)(update, cancellationToken);
+        return (OnDownload ?? MakePending)(update, progress, cancellationToken);
+    }
+
+    public void DiscardPending()
+    {
+        if (DiscardFailure is { } failure)
+        {
+            throw failure;
+        }
+
+        PendingUpdate = null;
     }
 
     public bool ApplyOnExit()
@@ -82,7 +94,7 @@ internal sealed class FakeUpdateService : IUpdateService
         return ApplyFailure is { } failure ? throw failure : ApplyResult;
     }
 
-    private Task MakePending(AvailableUpdate update, CancellationToken cancellationToken)
+    private Task MakePending(AvailableUpdate update, IProgress<int>? progress, CancellationToken cancellationToken)
     {
         PendingUpdate = update;
         return Task.CompletedTask;

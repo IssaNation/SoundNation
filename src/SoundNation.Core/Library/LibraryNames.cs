@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.Core.Library;
 
@@ -14,7 +15,7 @@ internal static class LibraryNames
     /// Removes control characters and the invisible characters that reorder text, trims the name and
     /// limits its length without cutting a character such as an emoji in half.
     /// </summary>
-    public static string Clean(string? name)
+    public static string Clean(string? name, int maxLength = MaxLength)
     {
         var kept = new StringBuilder();
 
@@ -28,7 +29,7 @@ internal static class LibraryNames
         }
 
         var cleaned = kept.ToString().Trim();
-        if (cleaned.Length <= MaxLength)
+        if (cleaned.Length <= maxLength)
         {
             return cleaned;
         }
@@ -37,7 +38,7 @@ internal static class LibraryNames
         while (true)
         {
             var next = StringInfo.GetNextTextElementLength(cleaned, length);
-            if (length + next > MaxLength)
+            if (length + next > maxLength)
             {
                 return cleaned[..length].TrimEnd();
             }
@@ -56,14 +57,14 @@ internal static class LibraryNames
             return cleaned;
         }
 
-        return Clean(Path.GetFileNameWithoutExtension(ForFile(media?.OriginalFileName))) is { Length: > 0 } fromFile ? fromFile : "Sound";
+        return Clean(Path.GetFileNameWithoutExtension(ForFile(media?.OriginalFileName))) is { Length: > 0 } fromFile ? fromFile : Texts.Library_SoundName;
     }
 
     /// <summary>
     /// Gets the name for a board: the given one, else "Board" and its position.
     /// </summary>
     public static string ForBoard(string? name, int index) =>
-        Clean(name) is { Length: > 0 } cleaned ? cleaned : string.Create(CultureInfo.InvariantCulture, $"Board {index + 1}");
+        Clean(name) is { Length: > 0 } cleaned ? cleaned : Texts.Library_BoardName.With(index + 1);
 
     /// <summary>
     /// Gets the first character, as people count them, or <see langword="null"/> if there is none. An emoji

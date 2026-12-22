@@ -10,9 +10,11 @@ namespace SoundNation.Core.Updates;
 public sealed record UpdateSettings
 {
     /// <summary>
-    /// Gets what SoundNation does about updates. Notify until the first-run question sets it.
+    /// Gets what SoundNation does about updates, or <see langword="null"/> while the user has not been
+    /// asked. Until then nothing is checked, as with <see cref="UpdateMode.Off"/>. A stored value that
+    /// this build does not know reads as Off, not as "not asked".
     /// </summary>
-    public UpdateMode Mode { get; init; } = UpdateMode.Notify;
+    public UpdateMode? Mode { get; init; }
 
     /// <summary>
     /// Gets the chosen channel, or <see langword="null"/> to follow the running build: a pre-release
@@ -25,6 +27,12 @@ public sealed record UpdateSettings
     /// Gets when the last update check was attempted, successful or not, or <see langword="null"/> if never.
     /// </summary>
     public DateTimeOffset? LastCheckUtc { get; init; }
+
+    /// <summary>
+    /// Gets the version whose line in the main window the user closed, so that it is not shown again, or
+    /// <see langword="null"/>.
+    /// </summary>
+    public string? HiddenVersion { get; init; }
 
     /// <summary>
     /// Gets the keys under <c>updates</c> this build does not know, kept so that saving does not

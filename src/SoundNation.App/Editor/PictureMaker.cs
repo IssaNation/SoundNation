@@ -1,4 +1,5 @@
 using SkiaSharp;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Editor;
 
@@ -21,8 +22,6 @@ internal static class PictureMaker
 
     /// <summary>The largest width and height of the result.</summary>
     public const int MaxPixels = 256;
-
-    private const string Damaged = "This picture is damaged and cannot be read.";
 
     private static readonly SemaphoreSlim OneAtATime = new(1, 1);
 
@@ -70,7 +69,7 @@ internal static class PictureMaker
                 {
                     if (content.Length + read > MaxFileBytes)
                     {
-                        throw new PictureException("This picture is larger than 20 MB. Choose a smaller one.");
+                        throw new PictureException(Texts.Picture_FileTooLarge);
                     }
 
                     content.Write(buffer, 0, read);
@@ -81,7 +80,7 @@ internal static class PictureMaker
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            throw new PictureException("This file could not be read.", exception);
+            throw new PictureException(Texts.Picture_Unreadable, exception);
         }
     }
 
@@ -92,19 +91,19 @@ internal static class PictureMaker
         if (codec is null)
         {
             throw new PictureException(outcome == SKCodecResult.Unimplemented || file.Length == 0
-                ? "This file is not a picture that SoundNation can read. Choose a PNG, JPEG, GIF, WebP or BMP file."
-                : Damaged);
+                ? Texts.Picture_NotAPicture
+                : Texts.Picture_Damaged);
         }
 
         var (width, height) = (codec.Info.Width, codec.Info.Height);
         if (width <= 0 || height <= 0)
         {
-            throw new PictureException(Damaged);
+            throw new PictureException(Texts.Picture_Damaged);
         }
 
         if (width > MaxSourcePixels || height > MaxSourcePixels)
         {
-            throw new PictureException("This picture is more than 8192 pixels wide or high. Choose a smaller one.");
+            throw new PictureException(Texts.Picture_TooManyPixels);
         }
 
         // Some formats can be decoded smaller right away. Twice the size that is needed keeps it sharp.
@@ -114,12 +113,12 @@ internal static class PictureMaker
         using var bitmap = new SKBitmap();
         if (!bitmap.TryAllocPixels(info))
         {
-            throw new PictureException("There is not enough memory to read this picture.");
+            throw new PictureException(Texts.Picture_NoMemory);
         }
 
         if (codec.GetPixels(info, bitmap.GetPixels()) != SKCodecResult.Success)
         {
-            throw new PictureException(Damaged);
+            throw new PictureException(Texts.Picture_Damaged);
         }
 
         return Encode(bitmap, codec.EncodedOrigin);
@@ -135,7 +134,7 @@ internal static class PictureMaker
         var target = isOnItsSide ? new SKSizeI(height, width) : new SKSizeI(width, height);
 
         using var surface = SKSurface.Create(new SKImageInfo(target.Width, target.Height, SKColorType.Bgra8888, SKAlphaType.Premul, bitmap.ColorSpace))
-            ?? throw new PictureException("There is not enough memory to read this picture.");
+            ?? throw new PictureException(Texts.Picture_NoMemory);
         surface.Canvas.SetMatrix(Turn(origin, target.Width, target.Height));
 
         // Shares the pixels, which stay until this method ends.

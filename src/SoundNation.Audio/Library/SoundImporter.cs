@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO.Enumeration;
 using SoundNation.Audio.Import;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.Audio.Library;
 
@@ -153,7 +154,7 @@ public sealed class SoundImporter
 
             if (!MediaFormats.IsSupported(Path.GetExtension(path)))
             {
-                return new(path, new(SoundLoadOutcome.Unsupported) { Message = DecodeMessages.UnknownExtension });
+                return new(path, new(SoundLoadOutcome.Unsupported) { Message = Texts.File_UnknownExtension });
             }
 
             stored = await _library.Media.StoreAsync(path, cancellationToken).ConfigureAwait(false);
@@ -172,7 +173,7 @@ public sealed class SoundImporter
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            return GiveUp(new(SoundLoadOutcome.Missing) { Message = DecodeMessages.FileMissing });
+            return GiveUp(new(SoundLoadOutcome.Missing) { Message = Texts.File_Missing });
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -212,7 +213,7 @@ public sealed class SoundImporter
         var (path, load) = candidate;
         if (candidate.IsTooLarge)
         {
-            return new(path, SoundImportOutcome.TooLarge) { Message = DecodeMessages.FileTooLarge };
+            return new(path, SoundImportOutcome.TooLarge) { Message = Texts.File_TooLarge };
         }
 
         if (candidate.Stored is not { } stored)

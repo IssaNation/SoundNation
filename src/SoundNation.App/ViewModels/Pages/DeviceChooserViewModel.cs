@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.ViewModels.Pages;
 
@@ -78,10 +79,9 @@ internal sealed partial class DeviceChooserViewModel(AppServices services, Endpo
     {
         var before = services.Settings.Current.Audio;
         var isConfirmed = await services.Dialogs.ConfirmAsync(
-            "Use this microphone anyway?",
-            $"{before.Microphone?.Name} and {before.Others?.Name} belong to the same device. If one is the other end of the other, people hear your sounds " +
-            "again and again, louder each time. Only go on if you know that this is a real microphone.",
-            "Use it anyway");
+            Texts.Device_UseAnywayTitle,
+            Texts.Device_UseAnywayText.With(before.Microphone?.Name, before.Others?.Name),
+            Texts.Device_UseAnyway);
 
         // The question was about these two devices.
         var now = services.Settings.Current.Audio;

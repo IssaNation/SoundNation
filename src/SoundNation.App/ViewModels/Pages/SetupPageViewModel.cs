@@ -3,7 +3,9 @@ using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
 using SoundNation.App.Setup;
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Settings;
+using SoundNation.Core.Updates;
 
 namespace SoundNation.App.ViewModels.Pages;
 
@@ -68,15 +70,15 @@ internal sealed partial class SetupPageViewModel : PageViewModel
     public bool IsFinishStep => Step == SetupStep.Finish;
 
     /// <summary>Gets where the user is.</summary>
-    public string StepText => $"Step {(int)Step + 1} of 4";
+    public string StepText => Texts.Setup_Step.With((int)Step + 1);
 
     /// <summary>Gets the question of this step.</summary>
     public string Title => Step switch
     {
-        SetupStep.Me => "Where do you hear sound?",
-        SetupStep.Microphone => "Should people hear your voice?",
-        SetupStep.Others => "Who hears your sounds?",
-        _ => IsForOthers ? "Now tell Discord or your game" : "That is all",
+        SetupStep.Me => Texts.Setup_TitleMe,
+        SetupStep.Microphone => Texts.Setup_TitleMicrophone,
+        SetupStep.Others => Texts.Setup_TitleOthers,
+        _ => IsForOthers ? Texts.Setup_TitleTellDiscord : Texts.Setup_TitleDone,
     };
 
     /// <summary>Gets a value indicating whether the setup was done before.</summary>
@@ -85,7 +87,7 @@ internal sealed partial class SetupPageViewModel : PageViewModel
     public partial bool IsRunAgain { get; private set; }
 
     /// <summary>Gets the words for leaving without an answer.</summary>
-    public string SkipText => IsRunAgain ? "Leave without changes" : "Skip for now";
+    public string SkipText => IsRunAgain ? Texts.Setup_Leave : Texts.Setup_Skip;
 
     /// <summary>Gets what to know about the device the user hears, or <see langword="null"/>.</summary>
     [ObservableProperty]
@@ -128,7 +130,7 @@ internal sealed partial class SetupPageViewModel : PageViewModel
     public partial bool IsTestingMicrophone { get; private set; }
 
     /// <summary>Gets the words on the button that opens and closes the microphone.</summary>
-    public string MicrophoneTestText => IsTestingMicrophone ? "Turn off" : "Turn on and test";
+    public string MicrophoneTestText => IsTestingMicrophone ? Texts.Setup_TestStop : Texts.Setup_TestStart;
 
     /// <summary>Gets the peak of the microphone during its test.</summary>
     [ObservableProperty]
@@ -174,20 +176,50 @@ internal sealed partial class SetupPageViewModel : PageViewModel
     [ObservableProperty]
     public partial string? OthersNote { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether the last step asks about updates: when this copy can update itself and the
+    /// user has not answered yet.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool AsksAboutUpdates { get; private set; }
+
+    /// <summary>Gets or sets the answer about updates. It counts only once the user finishes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsToldOfUpdates), nameof(IsUpdatedOnQuit), nameof(IsNeverUpdated))]
+    public partial UpdateMode UpdateAnswer { get; set; } = UpdateMode.Notify;
+
+    public bool IsToldOfUpdates
+    {
+        get => UpdateAnswer == UpdateMode.Notify;
+        set => UpdateAnswer = value ? UpdateMode.Notify : UpdateAnswer;
+    }
+
+    public bool IsUpdatedOnQuit
+    {
+        get => UpdateAnswer == UpdateMode.Automatic;
+        set => UpdateAnswer = value ? UpdateMode.Automatic : UpdateAnswer;
+    }
+
+    public bool IsNeverUpdated
+    {
+        get => UpdateAnswer == UpdateMode.Off;
+        set => UpdateAnswer = value ? UpdateMode.Off : UpdateAnswer;
+    }
+
     /// <summary>Gets a value indicating whether finishing makes people hear the user.</summary>
     public bool TurnsMicrophoneOn => WantsVoice == true && IsForOthers && Others.HasDevice && Microphone.HasDevice;
 
     /// <summary>Gets the words on the last button.</summary>
-    public string FinishText => TurnsMicrophoneOn ? "Finish and turn on my microphone" : "Finish";
+    public string FinishText => TurnsMicrophoneOn ? Texts.Setup_FinishWithMicrophone : Texts.Setup_Finish;
 
     /// <summary>Gets the lines that sum up the choices.</summary>
-    public string MeSummary => Me.Name ?? "Nothing";
+    public string MeSummary => Me.Name ?? Texts.Setup_NoDevice;
 
-    public string OthersSummary => IsForOthers && Others.HasDevice ? Others.Name! : "Nothing: your sounds are only for you";
+    public string OthersSummary => IsForOthers && Others.HasDevice ? Others.Name! : Texts.Setup_OnlyForYou;
 
     public string MicrophoneSummary => TurnsMicrophoneOn
-        ? $"{Microphone.Name}. People hear you once you finish."
-        : WantsVoice == true ? "Off, because nobody else hears SoundNation" : "Off";
+        ? Texts.Setup_MicrophoneOn.With(Microphone.Name)
+        : WantsVoice == true ? Texts.Setup_MicrophoneOffAlone : Texts.Setup_MicrophoneOff;
 
     public override void OnNavigatedTo()
     {
@@ -201,6 +233,8 @@ internal sealed partial class SetupPageViewModel : PageViewModel
         // Asked again each time, also when the microphone is on already: the last step unmutes it.
         WantsVoice = null;
         IsForOthers = true;
+        AsksAboutUpdates = _services.Updates is not null && _services.Settings.Current.Updates.Mode is null;
+        UpdateAnswer = UpdateMode.Notify;
         CableText = null;
         ChimeText = null;
         MicrophoneText = null;
@@ -311,6 +345,7 @@ internal sealed partial class SetupPageViewModel : PageViewModel
                 },
             },
             Setup = settings.Setup with { Completed = true },
+            Updates = AsksAboutUpdates ? settings.Updates with { Mode = UpdateAnswer } : settings.Updates,
         });
         _services.Audio.Trial = null;
         _services.NavigateTo(AppPage.Soundboard);
@@ -323,13 +358,13 @@ internal sealed partial class SetupPageViewModel : PageViewModel
     {
         if (!TestChime.IsLoudEnough(_services.Audio, AudioOutputs.Me))
         {
-            ChimeText = "Your sounds are turned down for you. Turn up \"Me\" on the Soundboard page first.";
+            ChimeText = Texts.Common_ChimeTooQuiet;
             return;
         }
 
         _isHearing = true;
         _isChimeDue = true;
-        ChimeText = $"Opening {Me.Name}...";
+        ChimeText = Texts.Setup_OpeningDevice.With(Me.Name);
         UpdateTrial();
         PlayDueChime();
     }
@@ -371,9 +406,9 @@ internal sealed partial class SetupPageViewModel : PageViewModel
     [RelayCommand]
     private async Task CheckAgainAsync()
     {
-        CableText = "Looking for a cable...";
+        CableText = Texts.Setup_LookingForCable;
         await _services.Devices.Load();
-        CableText = HasCable ? null : "There is still no virtual cable on this PC.";
+        CableText = HasCable ? null : Texts.Setup_StillNoCable;
     }
 
     private void OnDevicesChanged(object? sender, EventArgs e)
@@ -432,7 +467,7 @@ internal sealed partial class SetupPageViewModel : PageViewModel
     private void Update()
     {
         MeNote = Me is { HasDevice: true, Device: null } && _services.Devices.IsLoaded
-            ? $"{Me.Name} is not connected. Plug it in or turn it on, or choose another device."
+            ? Texts.Setup_MeNotConnected.With(Me.Name)
             : null;
         (OthersProblem, OthersNote) = CheckOthers();
         Check.Refresh(Step == SetupStep.Finish && IsForOthers ? Others.Device : null);
@@ -455,25 +490,24 @@ internal sealed partial class SetupPageViewModel : PageViewModel
 
         if (DevicePick.IsSame(Others.ToSetting()?.DeviceId, Me.ToSetting()?.DeviceId))
         {
-            return ($"You chose {Others.Name} for yourself in step 1, and it cannot be both. Choose a virtual cable here, or go back and choose your headphones.", null);
+            return (Texts.Setup_OthersSameAsMe.With(Others.Name), null);
         }
 
         if (Others.Device is not { } device)
         {
-            return (null, $"{Others.Name} is not connected. People hear your sounds once it is back.");
+            return (null, Texts.Setup_OthersNotConnected.With(Others.Name));
         }
 
         if (WantsVoice == true && Microphone.Device is { } microphone && KnownCables.IsSameDevice(microphone, device))
         {
             return (
-                $"{microphone.Name} belongs to the same device. It would pick up your sounds again and again, as a feedback loop. " +
-                "Choose another device here, or go back and choose your real microphone.",
+                Texts.Setup_OthersFeedback.With(microphone.Name),
                 null);
         }
 
         return (null, KnownCables.IsCable(device)
             ? null
-            : "SoundNation does not know this as a virtual cable. If it is a headset or speakers, people do not hear your sounds: they only play there.");
+            : Texts.Setup_OthersUnknown);
     }
 
     private void StopMicrophone()
@@ -483,7 +517,7 @@ internal sealed partial class SetupPageViewModel : PageViewModel
         if (IsTestingMicrophone)
         {
             IsTestingMicrophone = false;
-            MicrophoneText = "Your microphone is off again.";
+            MicrophoneText = Texts.Setup_TestEnded;
         }
 
         MicrophonePeak = 0;
@@ -495,7 +529,7 @@ internal sealed partial class SetupPageViewModel : PageViewModel
         MicrophonePeak = frame.Microphone;
         if (frame.Microphone >= VoicePeak && _services.Audio.GetStatus(EndpointRole.Microphone).State == EndpointState.Running)
         {
-            MicrophoneText = "SoundNation hears your microphone. Nobody else does: this is only a test.";
+            MicrophoneText = Texts.Setup_TestHeard;
         }
     }
 
@@ -512,7 +546,7 @@ internal sealed partial class SetupPageViewModel : PageViewModel
     {
         var advice = _services.Audio.GetAdvice(EndpointRole.Microphone);
         var isRunning = _services.Audio.GetStatus(EndpointRole.Microphone).State == EndpointState.Running;
-        MicrophoneText = isRunning ? "Say something: the bar moves when you speak. Nobody hears you, this is only a test." : advice.Text;
+        MicrophoneText = isRunning ? Texts.Setup_TestSpeak : advice.Text;
 
         // The list to choose another one is right above.
         MicrophoneActionText = advice.Action == EndpointAction.ChooseDevice ? null : advice.ActionText;
@@ -530,8 +564,8 @@ internal sealed partial class SetupPageViewModel : PageViewModel
         {
             _isChimeDue = false;
             ChimeText = TestChime.Play(_services)
-                ? "Two notes are playing. Did you not hear them? Then turn up the volume, or choose another device."
-                : "The test sound could not be played. Try again.";
+                ? Texts.Common_ChimePlays
+                : Texts.Common_ChimeFailed;
         }
         else if (status.Problem != EndpointProblem.None)
         {

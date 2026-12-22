@@ -10,10 +10,10 @@ Built: the projects and the references between them.
 
 | Project | Purpose | May depend on |
 |---|---|---|
-| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), and the update policy (`Updates`). Planned: the sound-pack format. | No other SoundNation project |
+| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), sound packs (`Packs`), backups (`Backups`), the update policy (`Updates`) and the log file (`Diagnostics`). | No other SoundNation project |
 | `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`). | Core |
-| `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`) and a check for Windows shutting down. Planned: start with Windows and the per-app volume (session) mixer. | Core |
-| `src/SoundNation.App` | The Avalonia user interface: views and view models, the services that run the engine and the library (`Services`), the tray icon, settings, and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
+| `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`), start with Windows (`Startup`) and a check for Windows shutting down. Planned: the per-app volume (session) mixer. | Core |
+| `src/SoundNation.App` | The Avalonia user interface: views and view models, the services that run the engine and the library (`Services`), the tray icon, settings, the log and the diagnostics (`Diagnostics`), and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
 | `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks, sound files and libraries, and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
 | `tests/*` | Automated tests. | Not used by any project in `src` |
 
@@ -35,7 +35,7 @@ The rules:
 
 ## Audio signal flow
 
-Mostly built. The engine in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction, device reconnect, the voice bus with a swappable source and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Importing sounds, measuring their loudness, keeping them decoded in memory and playing them by their ID are built too. The app runs the engine since M2; [The app around the engine](#the-app-around-the-engine) describes how. Planned: showing the glitch count in Settings.
+Mostly built. The engine in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction, device reconnect, the voice bus with a swappable source and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Importing sounds, measuring their loudness, keeping them decoded in memory and playing them by their ID are built too. The app runs the engine since M2; [The app around the engine](#the-app-around-the-engine) describes how.
 
 ```text
 Hotkey thread (Raw Input) ─┐
@@ -53,6 +53,7 @@ UI (Avalonia) ─────────────┼─ commands ─► audi
 - Sounds are decoded once, converted to 48 kHz stereo, measured for loudness, and kept in memory. WAV, Ogg Vorbis and Opus files are read by managed code, MP3, AAC (M4A) and FLAC by Windows (Media Foundation). Built in `SoundFileDecoder`.
 - `SoundImporter` copies files into the library and `SoundCache` keeps the decoded sounds in memory, up to a budget (1 GB by default) and outside the garbage-collected heap. Decoding runs on up to two background threads with a lower priority than the rest of the app; a sound the user plays goes first. Nothing decoded is stored on disk, so sounds are decoded again after each start. A file that hangs its decoder is given up after two minutes, so it cannot stop the other sounds from loading for good, nor the app from closing.
 - `LibrarySoundPlayer` connects the two: it takes a sound's ID, gets the decoded sound from the cache, works out its gain and plays it on the engine. A sound that still has to be loaded starts by itself only if that takes no more than half a second; one that came later would surprise.
+- A sound can play only a part of its file, with a fade in and out. The file is never changed: the part is worked out in whole frames when the sound starts, and the voice plays only that. Its loudness stays that of the whole file.
 - A limiter on each output (ceiling -1 dBFS) stops clipping when sounds overlap.
 - Each output device runs on its own clock and its own audio thread. Audio that passes from one device to another, such as microphone to cable, goes through a short bounded queue per output with drift correction. Two devices that run at slightly different speeds then never build up delay or drop out.
 - The device buffer is set explicitly: 40 ms by default, with a 50 ms microphone queue. Both are provisional. They come from M0 runs on virtual devices only, and stay provisional until the hand check with a real headset, microphone and game ([manual-checks.md](manual-checks.md), check 1a) has been run.
@@ -62,7 +63,7 @@ UI (Avalonia) ─────────────┼─ commands ─► audi
 - Me stays closed on the device that others hear, because everything meant for you alone would reach the call.
 - The others output decides whether the voice may be heard at the moment it plays it: from the mute, level and send as they are then, and from the time each piece of audio was recorded. Speech from while it was closed, or older than about half a second (plus a voice changer's declared delay), is dropped, whatever held it up on the way.
 - The voice bus source can be an external one, which Stage 2's voice changer will use. Its audio comes in numbered sessions: a mute, unmute or switch begins a new one, and everything from an older one is dropped. Audio that is older than the source's declared delay allows is not played either.
-- The engine counts audio glitches (underruns, microphone queue problems, capture overruns and gaps, and gaps and dropped excess in an external voice). Showing the count in Settings is planned.
+- The engine counts audio glitches (underruns, microphone queue problems, capture overruns and gaps, and gaps and dropped excess in an external voice). Settings shows the count.
 
 ## Channels with sends
 
@@ -107,6 +108,7 @@ Built: the folders (`Core/Paths`), the settings file (`Core/Settings`) and the l
 |---|---|
 | Settings | `%APPDATA%\SoundNation\settings.json` |
 | Sound library and boards | `%LOCALAPPDATA%\SoundNation\Library` |
+| Backups of the settings file and the library file | `%LOCALAPPDATA%\SoundNation\Backups` |
 | Logs | `%LOCALAPPDATA%\SoundNation\Logs` |
 | Everything, in the portable copy | a `data` folder beside `SoundNation.exe` |
 
@@ -120,12 +122,14 @@ The program decides which case applies from files on disk:
 - The install folder must never be one of these folders or contain them, because an uninstall removes the whole install folder.
 - Settings files carry a version number and are written atomically, so a crash during a save cannot leave a half-written file. A file without a version number is read as the oldest version, so every migration runs on it.
 - Settings degrade one value at a time. A value stored by name that this build does not know, such as an update mode added by a newer build, reads as its safe default (update mode Off, the build's own update channel), and the rest of the file is kept. So are keys this build does not know, in every section, when it saves.
-- A file that cannot be read at all is kept aside as `settings.json.unreadable-<UTC time>`, never replacing an earlier copy. The settings are then reset to the defaults with update checks off, and the reset is saved at once, so a broken file never turns network checks back on. Every reset is noted in the updater's log, whether it is found at startup or later in the run, when the updater or the Settings page reads the file again.
+- A file that cannot be read at all is kept aside as `settings.json.unreadable-<UTC time>`, never replacing an earlier copy. The settings are then reset to the defaults, and the reset is saved at once. The answer about updates is gone with them, so nothing is checked until the user has been asked again. Every reset is noted in `app.log`, whether it is found at startup or later in the run, when the updater or the Settings page reads the file again.
 - One settings store is opened on the file, in `Program`. The Settings page and the updater both save through it. Each change is applied to the stored document under the store's lock, so neither overwrites the other's change.
 - The library is one file, `library.json`, with the sounds and boards, and a `Media` folder with a copy of every imported sound file, named by its content. [library-format.md](library-format.md) describes both.
 - `SoundLibrary` keeps the library in memory and is the only one that changes it. A lock file makes any second copy open it read-only. So does a library that only a newer version may change.
 - Each save of the library keeps the one before as `library.json.bak`, which is used when `library.json` is missing or unreadable.
-- Removing a sound does not delete its media file. Unused files are deleted when the library is next opened, only if the previous copy does not use them either and nothing about the load was unusual.
+- Removing a sound does not delete its media file. Unused files are deleted when the library is next opened, only if neither the previous copy nor a backup uses them and nothing about the load was unusual.
+- `BackupStore` copies `library.json` and `settings.json`, not the sounds, into one ZIP file per backup. It makes and restores backups only at a start, when nothing else has the files. A restore the user asks for is noted down in `restore.json`, and the app quits and starts again. Interrupted at any point, the next start does it again and ends the same. The present state is backed up first. Restored settings come with the microphone off and muted, without an allowed feedback pair, and with the update choices as they were before. [library-format.md](library-format.md#backups) has the files.
+- A sound pack is a ZIP file with sounds to give to others; [pack-format.md](pack-format.md) describes it and what an import refuses. `PackImport` checks, stores and decodes everything first and then adds a board with all sounds in one change, or nothing.
 
 ## Startup, window and tray
 
@@ -134,12 +138,18 @@ Built.
 `Program.Main` runs in this order:
 
 1. The updater hook. When the installer starts the program to install, update or uninstall, Velopack does its work and exits here. Copies that are not installed skip it.
-2. Single instance. The first copy owns a mutex for the user's session; another copy's handle on it never holds the slot, and a copy that crashed frees it. A second copy asks the first to show its window, and exits. If the first copy does not answer because it is exiting, the second copy waits up to six seconds for the slot, one more than quitting may take, and starts normally if it gets it. A copy that may not open the mutex, for example while a copy started as administrator runs, treats the slot as taken. The first copy stops taking these requests as soon as its window has closed for good.
-3. The settings. They are read before the UI starts, because low-impact mode (drawing on the CPU instead of the GPU) can only be chosen then, and after the slot is won, because a copy that was still quitting may have just saved that the microphone is muted.
-4. The updater: an update downloaded earlier, but not installed because the app did not quit normally, is installed now, before any window opens. Then the background checks start.
-5. Avalonia, the services and the window. The window shows at once; the library opens and the audio devices start in the background, also with `--minimized`. After the window closes, a downloaded update is installed once the program has exited.
+2. Single instance. The first copy owns a mutex for the user's session; another copy's handle on it never holds the slot, and a copy that crashed frees it. A second copy asks the first to show its window, and exits. If the first copy does not answer because it is exiting, the second copy waits up to eight seconds for the slot, one more than quitting may take, and starts normally if it gets it. A copy that may not open the mutex, for example while a copy started as administrator runs, treats the slot as taken. A copy that gets neither an answer nor the slot says so in a Windows message box. The first copy stops taking these requests as soon as its window has closed for good. The slot is that of one Windows session. A user can be signed in twice, so the copy with the slot also keeps `settings.lock` open, and one that finds it taken says so and exits: two copies would save over each other, and one could bring back a microphone the other turned off.
+3. The log, `app.log`, which only the copy with the slot writes. From here on an unhandled exception is written to it before the process ends.
+4. Backups. A backup is made or restored, before anything has read the settings or opened the library.
+5. The settings. They are read before the UI starts, because low-impact mode (drawing on the CPU instead of the GPU) can only be chosen then, and after the slot is won, because a copy that was still quitting may have just saved that the microphone is muted.
+6. The updater: an update downloaded earlier, but not installed because the app did not quit normally, is installed now, before any window opens. Only after a restore it waits until the app quits, because this start has to say what became of the restore. Then the coordinator of the updates starts.
+7. Avalonia, the services and the window. The window shows at once; the library opens and the audio devices start in the background, also with `--minimized`. After the window closes, a downloaded update is installed once the program has exited. If a backup is to be restored, the program starts itself again instead, as the very last thing.
 
-The tray icon's menu has Open, Mute microphone, Hotkeys, Stop all sounds and Quit. With "close to tray" on, closing the window hides it; a hidden window draws nothing. `--minimized` starts with only the tray icon. The window asks Windows for the Mica backdrop and uses a solid background where Mica is not available, as in low-impact mode. It opens with the size it had last, but never larger than the screen, and always in the middle of it.
+The tray icon's menu has Open, Mute microphone, Hotkeys, Stop all sounds and Quit. With "close to tray" on, closing the window hides it; a hidden window draws nothing. `--minimized` starts with only the tray icon.
+
+"Start with Windows" (`Platform.Windows/Startup`) is an entry in the `Run` key of the current user, named after the product. An installed copy enters the launcher that Velopack keeps in the install folder, because an update replaces the program's own folder; other copies enter their own program. The page shows what the registry says and stores nothing itself, except whether to start hidden. An entry that starts another copy is named, and only changed when the user turns the switch on. Windows' own switch for startup programs is read and never written. While SoundNation runs as administrator the switch is disabled: the entry could belong to another account. The uninstall hook removes the entry only if it is exactly this install's.
+
+The window asks Windows for the Mica backdrop and uses a solid background where Mica is not available, as in low-impact mode. It opens with the size it had last, but never larger than the screen, and always in the middle of it.
 
 The look is called Harbor. `Themes/Harbor.axaml` has the accent and the app's own brushes for dark, light and Windows' contrast themes, and `Themes/FluentColors.axaml` the colours that FluentAvalonia's controls are drawn with. Pages use brushes from there and never a colour, so a contrast theme shows the user's own colours everywhere.
 
@@ -149,6 +159,7 @@ Built. `App.axaml.cs` is the only place that chooses implementations. It makes o
 
 - **`SoundSession`** opens the library in the background and keeps it with its cache, player and importer. The library's events come on any thread and can overtake each other, so they only ask for one new look at its current state.
 - **`Playback`** plays, stops and pauses sounds, and says in a short notice why one did not play. A click on a tile and a hotkey do the same: what a press does to a sound that already plays, who hears it, whether it repeats, and what it stops or mutes, are settings of the sound. Listening to a sound alone is apart from that and never reaches others.
+- **`SoundEditor`** is the dialog that changes one sound. Nothing reaches the library before Save, and then only what was changed. Its tab "Trim" loads the sound when it is first shown and draws it from peaks that are measured on the thread pool and not stored. "Listen" plays the sound as it is in the dialog, for the user alone, and ends with the dialog.
 - **`HotkeyService`** keeps the hotkey listener in step with the settings and the library, and does what a hotkey is for. See [Hotkeys](#hotkeys).
 - **`AudioControl`** is the only code that changes the engine's devices, voice source, levels and mutes. It follows the settings. While a sound plays that asks for it, it keeps the microphone silent without changing the user's own mute. Sliders reach the engine at once and are saved half a second after they rest.
 - **`LivePoll`** is the one timer behind progress and meters. It stops while the window is hidden or minimised, and when nothing can move.
@@ -160,13 +171,36 @@ The microphone has rules without exceptions, each with a test:
 - Off closes the device. A mute alone keeps it open.
 - A new engine is not muted, so levels and mutes are set before it starts, and it always starts without a voice.
 - No device is opened before the user has done the setup or chosen a device by hand. A microphone that is being tried in the setup is muted.
-- If the settings could not be read, or the last mute or "off" could not be saved, the microphone starts silent and the user is told. `MicrophoneGuard` remembers a change that could not be saved in a small file, `microphone-silenced`, beside the settings or, if that folder takes no file, in the library's folder. The file can only silence the microphone, and is deleted once the settings are saved.
+- If the settings could not be read, or the last mute or "off" could not be saved, the microphone starts silent and the user is told. `MicrophoneGuard` remembers a change that could not be saved in a small file, `microphone-silenced`, beside the settings or, if that folder takes no file, in the library's folder. The file can only silence the microphone, and is deleted once the settings are saved. Where neither folder takes the file either, the app cannot keep this promise, and the line at the top says so.
 
 **The setup** (`SetupPageViewModel`, four steps) keeps its choices to itself until its last button saves them all at once. A device is open only while it is tried, as a `Trial`: the headphones for the test sound, the microphone after "Turn on and test", the cable during its test. Another step, Skip, another page, and minimising, hiding or closing the window end that at once. Whether people should hear the user is asked each time and never answered for them; only a yes, together with a device for others, unmutes the microphone at the end. When the setup is run again, the saved devices rest until it is left, also while the window is hidden.
 
 **The test of the cable** (`CableRouteTest`, shown by `CableCheckViewModel` in the setup and on the Devices page) records by itself only from known virtual cables. A headset looks to Windows like a cable, and its other end is a real microphone. See [SoundNation.Audio](../src/SoundNation.Audio/README.md).
 
-Quitting takes at most five seconds, plus two for an update that waits, and needs no UI thread, which is blocked meanwhile. Sounds stop and imports are cancelled; then the library is saved and closed while the engine closes its devices and the settings are saved. A step that hangs is left behind and noted in the log.
+Quitting takes at most five seconds, plus two for an update that waits, and needs no UI thread, which is blocked meanwhile. Sounds stop, and imports and exports are cancelled; then the library is saved and closed while the engine closes its devices and the settings are saved. A step that hangs is left behind and noted in the log.
+
+## Texts and languages
+
+Built. Every text the app shows is in one file, `Core/Localization/Texts.resx`. It is in Core because Core and Audio have texts for the user too, and one language should be one file. [CONTRIBUTING.md](../CONTRIBUTING.md#texts-and-languages) says how to add a text or a language.
+
+- MSBuild writes the class `Texts` from the file, with one property for each text. It needs no package and no reflection of ours, and a wrong name does not build, in C# or in XAML.
+- A language is a satellite assembly that the SDK makes of `Texts.<language>.resx`, and Native AOT compiles it into the program. `SatelliteResourceLanguages` only keeps out the languages of the packages.
+- The language is that of Windows (`CurrentUICulture`), taken once at start. Numbers, dates and sizes follow the region (`CurrentCulture`).
+- `TextTests` fails for a literal text in a XAML file, and for a language file whose names or placeholders differ from the English ones. `ScreenCheck` looks at every state that the tests draw. In the `PseudoLanguage` it fails for a text that does not come from the file, is cut without a tooltip, overlaps another, or pushes a button out of the window at 1280 or 640 pixels.
+
+## Keyboard and screen readers
+
+Built. Everything has a way without a mouse, and `KeyboardTests` goes through it.
+
+- **Focus:** when the control with the focus is hidden, disabled or taken away, Avalonia leaves nothing with the focus. `FocusKeeper` then gives it to what is nearest, and after a dialog to what opened it. A page that knows better sets the focus itself.
+- **F6** goes from the page to a message, the status strip and the navigation. A message stays while the focus is in it, and Escape takes it away.
+- **Hotkeys that write a character** do nothing while the user writes in a text box of the app. With Ctrl and Alt, `TypedCharacters` asks the keyboard layout whether they do. In other programs they always work.
+- **What changes by itself** is marked with `LiveText.IsOn` and goes to `ScreenReader.Say`, which raises a UI Automation notification for the window. A text that changes with each key, such as the number of sounds found, also has `LiveText.FollowsTyping` and is said once the user pauses. The same words from two places at once are said once. Avalonia's own live regions reach a screen reader only from a control that it has looked at before, so a message that was hidden until now would stay silent. `Notices.Say` is for what everybody else sees, such as sounds that were added. Progress, meters and sounds that start are not said.
+- **Names:** `ScreenCheck` also fails for anything that a screen reader goes to and that has no name. Hide what says nothing with `AutomationProperties.AccessibilityView="Raw"`.
+
+## Log and diagnostics
+
+Built, in `App/Diagnostics`. `app.log` is written in the background, never by an audio thread, and is set aside as `app.log.old` at 512 KB. The user pastes its last lines into bug reports ("Copy diagnostics" in Settings), so no line may have the name of a sound, a file or a device, a path, an address, a device ID or a key. An exception's message can have any of these: write `AppLog.Describe`, its type and code, instead. `SessionLog` writes how the devices, the library and the glitch count change. `DiagnosticsReport` makes the text to copy, and `PersonalData` replaces the user's name, the PC's name and the profile folder in it as a last net. `updates.log`, the updater's own, keeps whole messages and is not copied.
 
 ## Hotkeys
 
@@ -186,8 +220,10 @@ Built. The listener is in Core and Platform.Windows, and can be tried out with `
 
 Built. Updates come from this repository's GitHub Releases through [Velopack](https://velopack.io). There is no update server. [releasing.md](releasing.md) has the details.
 
-- Three modes: Off, Notify (the default) and Automatic. The first-run question that sets the mode is planned.
-- The first check runs 60 seconds after start, then at most once every 24 hours. Checks run in the background and failures only go to the log.
+- Nothing is checked before the user has answered whether SoundNation may look for updates: `UpdateSettings.Mode` is `null` until then. The last step of the setup asks. If it was skipped, or the settings were reset, the status strip does.
+- `UpdateCoordinator` lives as long as the app. It follows a changed mode or channel at once, does scheduled and manual checks and downloads one at a time, drops results that no longer fit the choice, and looks at the choice again before it downloads and before it installs. The window shows its one immutable `UpdateState`.
+- The first check runs 60 seconds after start, then at most once every 24 hours. "Check now" and "Download" work in every mode.
+- A release that was withdrawn is a downgrade. The app says that the user's version is no longer offered, and says "ready" only while the downloaded package is there.
 - SoundNation never restarts itself to install an update. A downloaded update is installed after you quit, or at the next start if the app did not quit normally.
 - The policy (`Core/Updates`) has no Velopack types; the Velopack code is in `App/Updates`.
 

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.Audio.Import;
 
@@ -60,7 +61,7 @@ public static class SoundFormatDetector
         var length = stream.Length;
         if (length == 0)
         {
-            return Refuse("empty file", SoundDecodeFailure.NoAudio, DecodeMessages.Empty);
+            return Refuse("empty file", SoundDecodeFailure.NoAudio, Texts.File_Empty);
         }
 
         var buffer = new byte[(int)Math.Min(ProbeLength, length)];
@@ -89,7 +90,7 @@ public static class SoundFormatDetector
         var format = MatchSignature(head);
         return format is not null
             ? format with { AudioOffset = offset }
-            : FindFrames(head, 0, offset, length) ?? (tagged ? NothingAfterTag() : Refuse("unknown file", SoundDecodeFailure.NotAudio, DecodeMessages.NotRecognized));
+            : FindFrames(head, 0, offset, length) ?? (tagged ? NothingAfterTag() : Refuse("unknown file", SoundDecodeFailure.NotAudio, Texts.File_NotRecognized));
     }
 
     private static DetectedFormat? MatchSignature(ReadOnlySpan<byte> head)
@@ -119,7 +120,7 @@ public static class SoundFormatDetector
             // HEIC and AVIF pictures use the same container as MP4.
             var brand = head[8..12];
             return brand.StartsWith("hei"u8) || brand.StartsWith("hev"u8) || brand.StartsWith("avi"u8) || brand.SequenceEqual("mif1"u8)
-                ? NotASound("HEIC or AVIF image")
+                ? NotASound("HEIC or AVIF image", Texts.File_IsHeicImage)
                 : Mp4;
         }
 
@@ -135,12 +136,12 @@ public static class SoundFormatDetector
 
         if (HasForm(head, "FORM"u8, "AIFF"u8) || HasForm(head, "FORM"u8, "AIFC"u8))
         {
-            return Refuse("AIFF", SoundDecodeFailure.UnsupportedFormat, DecodeMessages.Aiff);
+            return Refuse("AIFF", SoundDecodeFailure.UnsupportedFormat, Texts.File_Aiff);
         }
 
         if (head.StartsWith("MThd"u8))
         {
-            return Refuse("MIDI", SoundDecodeFailure.NotAudio, DecodeMessages.Midi);
+            return Refuse("MIDI", SoundDecodeFailure.NotAudio, Texts.File_Midi);
         }
 
         return MatchOtherFile(head);
@@ -149,18 +150,17 @@ public static class SoundFormatDetector
     // The files people drop by mistake, named so that the message helps.
     private static DetectedFormat? MatchOtherFile(ReadOnlySpan<byte> head)
     {
-        var name = true switch
+        return true switch
         {
-            _ when head.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47]) => "PNG image",
-            _ when head.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]) => "JPEG image",
-            _ when head.StartsWith("GIF8"u8) => "GIF image",
-            _ when HasForm(head, "RIFF"u8, "WEBP"u8) => "WebP image",
-            _ when HasForm(head, "RIFF"u8, "AVI "u8) => "video in AVI format",
-            _ when head.StartsWith((ReadOnlySpan<byte>)[0x50, 0x4B, 0x03, 0x04]) => "ZIP archive or Office document",
-            _ when head.StartsWith("%PDF"u8) => "PDF document",
+            _ when head.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47]) => NotASound("PNG image", Texts.File_IsImage.With("PNG")),
+            _ when head.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]) => NotASound("JPEG image", Texts.File_IsImage.With("JPEG")),
+            _ when head.StartsWith("GIF8"u8) => NotASound("GIF image", Texts.File_IsImage.With("GIF")),
+            _ when HasForm(head, "RIFF"u8, "WEBP"u8) => NotASound("WebP image", Texts.File_IsImage.With("WebP")),
+            _ when HasForm(head, "RIFF"u8, "AVI "u8) => NotASound("AVI video", Texts.File_IsAviVideo),
+            _ when head.StartsWith((ReadOnlySpan<byte>)[0x50, 0x4B, 0x03, 0x04]) => NotASound("ZIP archive or Office document", Texts.File_IsArchive),
+            _ when head.StartsWith("%PDF"u8) => NotASound("PDF document", Texts.File_IsPdf),
             _ => null,
         };
-        return name is null ? null : NotASound(name);
     }
 
     private static bool HasForm(ReadOnlySpan<byte> head, ReadOnlySpan<byte> group, ReadOnlySpan<byte> type) =>
@@ -209,8 +209,8 @@ public static class SoundFormatDetector
         }
 
         return packet.StartsWith("\u007FFLAC"u8)
-            ? Refuse("FLAC in Ogg", SoundDecodeFailure.UnsupportedFormat, DecodeMessages.OggFlac)
-            : Refuse("Ogg", SoundDecodeFailure.UnsupportedFormat, DecodeMessages.OtherOgg);
+            ? Refuse("FLAC in Ogg", SoundDecodeFailure.UnsupportedFormat, Texts.File_OggFlac)
+            : Refuse("Ogg", SoundDecodeFailure.UnsupportedFormat, Texts.File_OtherOgg);
     }
 
     // The whole length of an ID3v2 tag, or null when its header is not valid.
@@ -331,9 +331,9 @@ public static class SoundFormatDetector
     private static DetectedFormat Windows(string name, string? mediaType, string? requiredCodec, params string[] extensions) =>
         new(name, SoundDecoderKind.MediaFoundation) { MediaType = mediaType, RequiredCodec = requiredCodec, Extensions = extensions };
 
-    private static DetectedFormat NothingAfterTag() => Refuse("MP3", SoundDecodeFailure.Damaged, DecodeMessages.TagWithoutSound);
+    private static DetectedFormat NothingAfterTag() => Refuse("MP3", SoundDecodeFailure.Damaged, Texts.File_TagWithoutSound);
 
-    private static DetectedFormat NotASound(string name) => Refuse(name, SoundDecodeFailure.NotAudio, DecodeMessages.NotASound(name));
+    private static DetectedFormat NotASound(string name, string message) => Refuse(name, SoundDecodeFailure.NotAudio, message);
 
     private static DetectedFormat Refuse(string name, SoundDecodeFailure failure, string message) =>
         new(name, SoundDecoderKind.None) { Refusal = failure, RefusalMessage = message };

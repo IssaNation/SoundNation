@@ -42,6 +42,18 @@ public sealed record AppSettings
     public bool CloseToTray { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether "Start with Windows" starts the app hidden, in the notification area.
+    /// <see langword="null"/> means not chosen. Whether it starts with Windows at all is only in the registry.
+    /// </summary>
+    public bool? StartHidden { get; init; }
+
+    /// <summary>
+    /// Gets <see cref="StartHidden"/>, or yes when it was not chosen.
+    /// </summary>
+    [JsonIgnore]
+    public bool EffectiveStartHidden => StartHidden ?? true;
+
+    /// <summary>
     /// Gets the update choices: the mode, the channel and when the last check ran.
     /// </summary>
     public UpdateSettings Updates { get; init; } = new();

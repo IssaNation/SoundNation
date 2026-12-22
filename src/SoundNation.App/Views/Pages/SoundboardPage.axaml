@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:controls="using:SoundNation.App.Controls"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              xmlns:pages="using:SoundNation.App.Views.Pages"
@@ -8,7 +10,7 @@
              x:ClassModifier="internal"
              x:DataType="vm:SoundboardPageViewModel"
              x:Name="Page"
-             AutomationProperties.Name="Soundboard"
+             AutomationProperties.Name="{x:Static texts:Texts.Page_Soundboard}"
              AutomationProperties.LandmarkType="Main">
 
   <UserControl.Resources>
@@ -30,20 +32,20 @@
           <ColumnDefinition Width="12" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <TextBlock Text="Soundboard" Classes="PageTitle" VerticalAlignment="Center" />
+        <TextBlock Text="{x:Static texts:Texts.Page_Soundboard}" Classes="PageTitle" VerticalAlignment="Center" />
         <TextBox x:Name="SearchBox" Grid.Column="2" Height="36" MinWidth="0" VerticalContentAlignment="Center"
-                 Text="{Binding SearchText}" PlaceholderText="Search sounds" AutomationProperties.Name="Search sounds"
+                 Text="{Binding SearchText}" PlaceholderText="{x:Static texts:Texts.Soundboard_Search}" AutomationProperties.Name="{x:Static texts:Texts.Soundboard_Search}"
                  KeyDown="OnSearchKeyDown">
           <TextBox.InnerLeftContent>
             <ui:FASymbolIcon Symbol="Find" FontSize="16" Margin="12,0,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
           </TextBox.InnerLeftContent>
           <TextBox.InnerRightContent>
             <Panel>
-              <TextBlock Text="Ctrl+F" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"
+              <TextBlock Text="{x:Static texts:Texts.Soundboard_SearchKeys}" FontSize="12" Margin="0,0,12,0" VerticalAlignment="Center"
                          Foreground="{DynamicResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw"
                          IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
               <Button x:Name="ClearSearchButton" Classes="Subtle" Padding="6" Margin="0,0,4,0" Click="OnClearSearchClick"
-                      AutomationProperties.Name="Clear search" ToolTip.Tip="Clear search"
+                      AutomationProperties.Name="{x:Static texts:Texts.Soundboard_ClearSearch}" ToolTip.Tip="{x:Static texts:Texts.Soundboard_ClearSearch}"
                       IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                 <ui:FASymbolIcon Symbol="Dismiss" FontSize="14" />
               </Button>
@@ -51,22 +53,27 @@
           </TextBox.InnerRightContent>
         </TextBox>
         <Button x:Name="AddSoundsButton" Grid.Column="4" Classes="accent" Height="36" Padding="18,0"
-                AutomationProperties.Name="Add sounds" AutomationProperties.HelpText="{Binding EditObstacle}"
+                AutomationProperties.Name="{x:Static texts:Texts.Soundboard_AddSounds}" AutomationProperties.HelpText="{Binding EditObstacle}"
                 IsEnabled="{Binding CanEdit}" ToolTip.Tip="{Binding EditObstacle}">
           <StackPanel Orientation="Horizontal" Spacing="10">
             <ui:FASymbolIcon Symbol="Add" FontSize="16" />
-            <TextBlock Text="Add sounds" />
+            <TextBlock Text="{x:Static texts:Texts.Soundboard_AddSounds}" />
           </StackPanel>
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight">
-              <MenuItem Header="Files..." Command="{Binding AddFilesCommand}">
+              <MenuItem Header="{x:Static texts:Texts.Soundboard_AddFiles}" Command="{Binding AddFilesCommand}">
                 <MenuItem.Icon>
                   <ui:FASymbolIcon Symbol="OpenFile" />
                 </MenuItem.Icon>
               </MenuItem>
-              <MenuItem Header="Folder..." Command="{Binding AddFolderCommand}">
+              <MenuItem Header="{x:Static texts:Texts.Soundboard_AddFolder}" Command="{Binding AddFolderCommand}">
                 <MenuItem.Icon>
                   <ui:FASymbolIcon Symbol="Folder" />
+                </MenuItem.Icon>
+              </MenuItem>
+              <MenuItem Header="{x:Static texts:Texts.Menu_ImportPack}" Command="{Binding PickPackCommand}">
+                <MenuItem.Icon>
+                  <ui:FASymbolIcon Symbol="Library" />
                 </MenuItem.Icon>
               </MenuItem>
             </MenuFlyout>
@@ -80,7 +87,7 @@
             <ScrollViewer x:Name="TabScroller" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                           PointerWheelChanged="OnTabsWheelChanged">
               <soundboard:BoardTabStrip x:Name="Tabs" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
-                                        ItemContainerTheme="{StaticResource BoardTabTheme}" AutomationProperties.Name="Boards"
+                                        ItemContainerTheme="{StaticResource BoardTabTheme}" AutomationProperties.Name="{x:Static texts:Texts.Common_Boards}"
                                         KeyboardNavigation.TabNavigation="Once" ContextRequested="OnTabContextRequested">
                 <soundboard:BoardTabStrip.ItemsPanel>
                   <ItemsPanelTemplate>
@@ -98,43 +105,54 @@
               </soundboard:BoardTabStrip>
             </ScrollViewer>
             <Button x:Name="AddBoardButton" Classes="Subtle" Margin="6,0,0,0" Command="{Binding AddBoardCommand}" IsEnabled="{Binding CanEdit}"
-                    AutomationProperties.Name="Add a board" AutomationProperties.HelpText="{Binding EditObstacle}"
-                    ToolTip.Tip="{Binding EditObstacle, TargetNullValue='Add a board'}">
+                    AutomationProperties.Name="{x:Static texts:Texts.Soundboard_AddBoard}" AutomationProperties.HelpText="{Binding EditObstacle}"
+                    ToolTip.Tip="{Binding EditObstacle, TargetNullValue={x:Static texts:Texts.Soundboard_AddBoard}}">
               <ui:FASymbolIcon Symbol="Add" FontSize="16" />
             </Button>
           </soundboard:TabRow>
 
           <TextBlock x:Name="SearchResultText" Grid.Column="1" Text="{Binding SearchResult}" Classes="Secondary" VerticalAlignment="Center"
-                     AutomationProperties.LiveSetting="Polite" IsVisible="{Binding IsSearching}" />
+                     controls:LiveText.IsOn="True" controls:LiveText.FollowsTyping="True" IsVisible="{Binding IsSearching}" />
 
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12">
             <PathIcon Data="{StaticResource SoundboardIcon}" Width="13" Height="13" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             <Slider x:Name="TileSizeSlider" Width="96" Minimum="120" Maximum="260" SmallChange="4" LargeChange="20" VerticalAlignment="Center" Margin="0,-6"
-                    Value="{Binding TileSize}" AutomationProperties.Name="Size of the tiles" ToolTip.Tip="Size of the tiles" />
+                    Value="{Binding TileSize}" AutomationProperties.Name="{x:Static texts:Texts.Soundboard_TileSize}" ToolTip.Tip="{x:Static texts:Texts.Soundboard_TileSize}" />
             <PathIcon Data="{StaticResource SoundboardIcon}" Width="18" Height="18" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             <Border Width="1" Height="20" Margin="6,0,0,0" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
             <Button x:Name="BoardMenuButton" Classes="Subtle" Click="OnBoardMenuClick"
-                    AutomationProperties.Name="Board options" ToolTip.Tip="Board options">
+                    AutomationProperties.Name="{x:Static texts:Texts.Soundboard_BoardOptions}" ToolTip.Tip="{x:Static texts:Texts.Soundboard_BoardOptions}">
               <ui:FASymbolIcon Symbol="More" FontSize="18" />
             </Button>
           </StackPanel>
         </Grid>
       </Border>
 
-      <Border x:Name="ImportStrip" Grid.Row="2" Classes="Strip" Margin="0,12,0,0" Padding="16,4,4,4" IsVisible="{Binding Import.IsRunning}">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
-          <TextBlock x:Name="ImportText" Text="{Binding Import.Text}" VerticalAlignment="Center" />
-          <ProgressBar Grid.Column="1" Value="{Binding Import.Completed}" Maximum="{Binding Import.Total}" VerticalAlignment="Center"
-                       MinWidth="0" AutomationProperties.Name="Adding sounds" />
-          <Button x:Name="CancelImportButton" Grid.Column="2" Content="Cancel" Command="{Binding Import.CancelCommand}" />
-        </Grid>
-      </Border>
+      <StackPanel Grid.Row="2">
+        <Border x:Name="ImportStrip" Classes="Strip" Margin="0,12,0,0" Padding="16,4,4,4" IsVisible="{Binding Import.IsRunning}">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+            <TextBlock x:Name="ImportText" Text="{Binding Import.Text}" VerticalAlignment="Center" />
+            <ProgressBar Grid.Column="1" Value="{Binding Import.Completed}" Maximum="{Binding Import.Total}" VerticalAlignment="Center"
+                         MinWidth="0" AutomationProperties.Name="{x:Static texts:Texts.Soundboard_Adding}" />
+            <Button x:Name="CancelImportButton" Grid.Column="2" Content="{x:Static texts:Texts.Common_Cancel}" Command="{Binding Import.CancelCommand}" />
+          </Grid>
+        </Border>
+        <Border x:Name="PackStrip" Classes="Strip" Margin="0,12,0,0" Padding="16,4,4,4" IsVisible="{Binding Packs.IsRunning}">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+            <TextBlock x:Name="PackText" Text="{Binding Packs.Text}" VerticalAlignment="Center" />
+            <ProgressBar Grid.Column="1" Value="{Binding Packs.Completed}" Maximum="{Binding Packs.Total}" VerticalAlignment="Center"
+                         MinWidth="0" AutomationProperties.Name="{x:Static texts:Texts.Soundboard_PackProgress}" />
+            <Button x:Name="CancelPackButton" Grid.Column="2" Content="{x:Static texts:Texts.Common_Cancel}" Command="{Binding Packs.CancelCommand}"
+                    AutomationProperties.Name="{x:Static texts:Texts.Soundboard_CancelPack}" />
+          </Grid>
+        </Border>
+      </StackPanel>
 
       <!-- The scroll bar is in the margin beside the tiles. -->
       <ScrollViewer x:Name="TileScroller" Grid.Row="3" Margin="0,20,-20,16" HorizontalScrollBarVisibility="Disabled">
         <soundboard:UnanchoredArea>
           <soundboard:TileGrid x:Name="Tiles" Margin="0,0,20,0" ItemsSource="{Binding Tiles}" TileSize="{Binding TileSize}"
-                               AutomationProperties.Name="Sounds" KeyDown="OnTilesKeyDown" ContextRequested="OnTileContextRequested">
+                               AutomationProperties.Name="{x:Static texts:Texts.Soundboard_Sounds}" KeyDown="OnTilesKeyDown" ContextRequested="OnTileContextRequested">
             <soundboard:TileGrid.ItemTemplate>
               <DataTemplate x:DataType="soundboard:TileViewModel">
                 <soundboard:SoundTile Pictures="{Binding #Page.((vm:SoundboardPageViewModel)DataContext).Pictures}"
@@ -147,18 +165,21 @@
         </soundboard:UnanchoredArea>
       </ScrollViewer>
 
-      <!-- What there is to say instead of sounds. -->
-      <StackPanel Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" Spacing="8">
-        <PathIcon Data="{StaticResource SoundboardIcon}" Width="40" Height="40" Margin="0,0,0,8" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                  IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <TextBlock x:Name="MessageText" Text="{Binding Message}" Classes="SectionTitle" TextWrapping="Wrap" TextAlignment="Center"
-                   AutomationProperties.LiveSetting="Polite"
-                   IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <TextBlock x:Name="HintText" Text="{Binding Hint}" Classes="Secondary" TextAlignment="Center"
-                   IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <Button x:Name="MessageAction" Content="{Binding ActionText}" Command="{Binding ActCommand}" HorizontalAlignment="Center" Margin="0,8,0,0"
-                IsVisible="{Binding ActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      </StackPanel>
+      <!-- What there is to say instead of sounds. In a low window it scrolls. Only the content is hidden: what a scroll
+           viewer holds is not there before it shows, and LiveText needs to know it by then. -->
+      <ScrollViewer Grid.Row="3" VerticalAlignment="Center" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel HorizontalAlignment="Center" MaxWidth="460" Spacing="8"
+                    IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <PathIcon Data="{StaticResource SoundboardIcon}" Width="40" Height="40" Margin="0,0,0,8" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                    AutomationProperties.AccessibilityView="Raw" />
+          <TextBlock x:Name="MessageText" Text="{Binding Message}" Classes="SectionTitle" TextAlignment="Center"
+                     controls:LiveText.IsOn="True" controls:LiveText.FollowsTyping="{Binding IsSearching}" />
+          <TextBlock x:Name="HintText" Text="{Binding Hint}" Classes="Secondary" TextAlignment="Center"
+                     IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Button x:Name="MessageAction" Content="{Binding ActionText}" Command="{Binding ActCommand}" Click="OnMessageActionClick" HorizontalAlignment="Center" Margin="0,8,0,0"
+                  IsVisible="{Binding ActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </ScrollViewer>
 
       <!-- The slot of the player bar, which is a control of its own. -->
       <pages:PlayerBar x:Name="PlayerBar" Grid.Row="4" DataContext="{Binding PlayerBar}" />

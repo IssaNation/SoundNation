@@ -5,8 +5,8 @@ using SoundNation.Core.Settings;
 namespace SoundNation.Audio.Library;
 
 /// <summary>
-/// Plays the library's sounds through the engine, each at the gain that its own volume, its loudness and
-/// the sound settings ask for.
+/// Plays the library's sounds through the engine: of each one the part that its trim leaves, at the gain that its own
+/// volume, its loudness and the sound settings ask for.
 /// </summary>
 /// <remarks>
 /// <para>All members can be called from any thread, and none waits for a file or for audio.</para>
@@ -110,7 +110,7 @@ public sealed class LibrarySoundPlayer : IDisposable
     /// same sound, also while either is being loaded: only stopping the sound ends both.
     /// </summary>
     /// <param name="id">The sound.</param>
-    /// <param name="likeThis">The sound with another volume or loudness choice, to try them before they are saved.</param>
+    /// <param name="likeThis">The sound with another volume, loudness choice or trim, to try them before they are saved.</param>
     /// <returns>What happened.</returns>
     public SoundPlayResult Preview(SoundId id, Sound? likeThis = null) =>
         Begin((id, true), new(AudioOutputs.Me, loop: false, level: 1, SoundStops.None, likeThis, _clock.GetTimestamp()));
@@ -309,15 +309,16 @@ public sealed class LibrarySoundPlayer : IDisposable
         }
 
         var settings = _settings;
-        var volume = request.LikeThis ?? sound;
+        var like = request.LikeThis ?? sound;
         var gain = PlaybackGain.Linear(
-            sound.Analysis, volume.VolumeDb, volume.Normalize ?? settings.EffectiveNormalize, settings.EffectiveTargetLufs);
+            sound.Analysis, like.VolumeDb, like.Normalize ?? settings.EffectiveNormalize, settings.EffectiveTargetLufs);
         var result = _engine.PlaySound(clip, new PlayOptions
         {
             Gain = gain * request.Level,
             MeSend = request.Outputs.HasFlag(AudioOutputs.Me) ? 1f : 0f,
             OthersSend = request.Outputs.HasFlag(AudioOutputs.Others) ? 1f : 0f,
             Loop = request.Loop,
+            Trim = like.Trim,
             Tag = key.IsPreview ? -tag : tag,
         });
         if (result.Refusal == PlayRefusal.None && request.Stops != SoundStops.None)

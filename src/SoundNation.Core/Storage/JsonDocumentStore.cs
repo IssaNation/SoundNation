@@ -303,6 +303,13 @@ internal sealed class JsonDocumentStore<T> : IDisposable
             await using (stream.ConfigureAwait(false))
             {
                 await JsonSerializer.SerializeAsync(stream, document, _typeInfo, cancellationToken).ConfigureAwait(false);
+
+                // The next start could not read it, so the file that is there is worth more.
+                if (stream.Length > _policy.MaxFileBytes)
+                {
+                    throw new IOException("The document is too large to be read again.");
+                }
+
                 // The renames below must not reach the disk before the data does.
                 stream.Flush(flushToDisk: true);
             }

@@ -40,7 +40,12 @@ internal sealed class Voice
 
     // Owned by the audio thread while the phase is live, by the control side otherwise.
     private SoundClip? _clip;
+    private int _start;
     private int _frameCount;
+    private int _fadeInFrames;
+    private float _fadeInStep;
+    private int _fadeOutFrames;
+    private float _fadeOutStep;
     private bool _loop;
     private int _position;
     private float _envelope;
@@ -67,14 +72,27 @@ internal sealed class Voice
     /// <summary>Gets a value indicating whether the sound ended before it saw the latest restart. Valid once it has ended.</summary>
     public bool MissedRestart => _restarts != _restartsDone;
 
-    /// <summary>Gets the position in the clip, in frames.</summary>
+    /// <summary>Gets the position in the part of the clip that plays, in frames.</summary>
     public int Position => Volatile.Read(ref _publishedPosition);
 
     /// <summary>Hands the slot to the audio thread with a sound to play. Control side only, and not while it is active.</summary>
-    public void Begin(SoundClip clip, float gain, bool loop)
+    /// <param name="clip">The clip.</param>
+    /// <param name="gain">The gain.</param>
+    /// <param name="loop">Whether it repeats.</param>
+    /// <param name="part">The part of the clip that plays; all of it if not given.</param>
+    public void Begin(SoundClip clip, float gain, bool loop, ClipPart? part = null)
     {
+        var (start, length, fadeIn, fadeOut) = part ?? ClipPart.Of(clip, trim: null);
+
+        // A clip cut off in the middle of a wave would click at its end. One that repeats goes on without a gap.
+        fadeOut = loop ? fadeOut : Math.Max(fadeOut, VoicePool.TailFadeFrames);
         _clip = clip;
-        _frameCount = clip.FrameCount;
+        _start = start;
+        _frameCount = length;
+        _fadeInFrames = fadeIn;
+        _fadeInStep = fadeIn > 0 ? 1f / fadeIn : 0f;
+        _fadeOutFrames = fadeOut;
+        _fadeOutStep = fadeOut > 0 ? 1f / fadeOut : 0f;
         _loop = loop;
         _position = 0;
         _envelope = 0f;
@@ -200,13 +218,17 @@ internal sealed class Voice
 
             var gain = _gain * _envelope;
             var left = _frameCount - _position;
-            if (!_loop && left < VoicePool.TailFadeFrames)
+            if (left < _fadeOutFrames)
             {
-                // A clip cut off in the middle of a wave would click at its end.
-                gain *= (float)left / VoicePool.TailFadeFrames;
+                gain *= left * _fadeOutStep;
             }
 
-            var at = _position * Channels;
+            if (_position < _fadeInFrames)
+            {
+                gain *= _position * _fadeInStep;
+            }
+
+            var at = (_start + _position) * Channels;
             destination[frame * Channels] += samples[at] * gain;
             destination[(frame * Channels) + 1] += samples[at + 1] * gain;
             _position++;

@@ -1,4 +1,5 @@
 using SoundNation.App.Services;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Setup;
 
@@ -18,7 +19,7 @@ internal static class VirtualCable
     {
         if (!await services.Dialogs.OpenAsync(MakerPage))
         {
-            services.Notices.Show($"Your browser did not open. The address is {MakerPage}");
+            services.Notices.Show(Texts.Cable_BrowserFailed.With(MakerPage));
         }
     }
 }

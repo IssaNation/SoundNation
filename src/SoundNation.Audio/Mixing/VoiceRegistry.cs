@@ -182,6 +182,7 @@ internal sealed class VoiceRegistry
     private sealed class Entry(int slot)
     {
         private SoundClip? _clip;
+        private ClipPart _part;
         private PlayOptions _options = PlayOptions.Default;
         private float _gain;
         private bool _paused;
@@ -211,6 +212,7 @@ internal sealed class VoiceRegistry
         {
             Id = id;
             _clip = clip;
+            _part = ClipPart.Of(clip, options.Trim);
             _options = options;
             _gain = options.Gain;
             _paused = false;
@@ -315,15 +317,14 @@ internal sealed class VoiceRegistry
 
         public VoiceInfo Describe()
         {
-            var clip = _clip!;
             var state = StopReason is not null ? VoicePlayState.Ending : _paused ? VoicePlayState.Paused : VoicePlayState.Playing;
             var position = (_me ?? _others)?.Voices[slot].Position ?? _lastPosition;
-            return new VoiceInfo(Id, Tag, state, Outputs, AudioEngineFormat.ToDuration(position), clip.Duration);
+            return new VoiceInfo(Id, Tag, state, Outputs, AudioEngineFormat.ToDuration(position), AudioEngineFormat.ToDuration(_part.Length));
         }
 
         private void Begin(OutputMixer? mixer, float send)
         {
-            mixer?.Voices[slot].Begin(_clip!, _gain * send, _options.Loop);
+            mixer?.Voices[slot].Begin(_clip!, _gain * send, _options.Loop, _part);
             if (_paused)
             {
                 mixer?.Voices[slot].Pause();

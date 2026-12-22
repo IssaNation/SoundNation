@@ -72,6 +72,11 @@ internal sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
+    /// Told by the window how to find out whether the user writes in it.
+    /// </summary>
+    public void SetTyping(Func<bool> isTyping) => _services.Hotkeys.IsTyping = isTyping;
+
+    /// <summary>
     /// Told by the window whether it can be seen, so that nothing is drawn or polled when it cannot.
     /// </summary>
     /// <param name="isVisible">Whether it is neither hidden nor minimised.</param>

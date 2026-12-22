@@ -9,6 +9,8 @@ using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
 using SoundNation.App.Soundboard;
 using SoundNation.App.ViewModels.Pages;
+using SoundNation.Core.Localization;
+using SoundNation.Core.Packs;
 
 namespace SoundNation.App.Views.Pages;
 
@@ -46,6 +48,7 @@ internal sealed partial class SoundboardPage : UserControl
         _page = DataContext as SoundboardPageViewModel;
         _page?.ViewChanged += OnViewChanged;
         _page?.Pick = PickAsync;
+        _page?.Packs.PickTarget = PickPackTargetAsync;
     }
 
     /// <inheritdoc/>
@@ -92,12 +95,7 @@ internal sealed partial class SoundboardPage : UserControl
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (IsInDialog(e.Source))
-        {
-            return;
-        }
-
-        if (e is { Key: Key.F, KeyModifiers: KeyModifiers.Control })
+        if (e is { Key: Key.F, KeyModifiers: KeyModifiers.Control } && _window is not null && !FocusKeeper.IsCovered(_window, e.Source))
         {
             SearchBox.Focus(NavigationMethod.Directional);
             SearchBox.SelectAll();
@@ -128,6 +126,15 @@ internal sealed partial class SoundboardPage : UserControl
     {
         _page?.SearchText = "";
         SearchBox.Focus();
+    }
+
+    // Before the command runs, which clears the search.
+    private void OnMessageActionClick(object? sender, RoutedEventArgs e)
+    {
+        if (_page is { IsSearching: true })
+        {
+            SearchBox.Focus();
+        }
     }
 
     private void OnTilesKeyDown(object? sender, KeyEventArgs e)
@@ -269,16 +276,41 @@ internal sealed partial class SoundboardPage : UserControl
 
         if (pick == SoundPick.Folder)
         {
-            return PathsOf(await storage.OpenFolderPickerAsync(new() { Title = "Add the sounds in a folder", AllowMultiple = true }));
+            return PathsOf(await storage.OpenFolderPickerAsync(new() { Title = Texts.Soundboard_PickFolder, AllowMultiple = true }));
         }
 
         return PathsOf(await storage.OpenFilePickerAsync(new()
         {
-            Title = pick == SoundPick.OneFile ? "Find file" : "Add sounds",
+            Title = pick switch
+            {
+                SoundPick.OneFile => Texts.Soundboard_PickOneFile,
+                SoundPick.Pack => Texts.Pack_ImportTitle,
+                _ => Texts.Soundboard_AddSounds,
+            },
             AllowMultiple = pick == SoundPick.Files,
-            FileTypeFilter = [new("Sounds") { Patterns = FilePatterns }],
+            FileTypeFilter = [pick == SoundPick.Pack ? NewPackType() : new(Texts.Soundboard_SoundFiles) { Patterns = FilePatterns }],
         }));
     }
+
+    private async Task<string?> PickPackTargetAsync(string name)
+    {
+        if (_window?.StorageProvider is not { } storage)
+        {
+            return null;
+        }
+
+        var file = await storage.SaveFilePickerAsync(new()
+        {
+            Title = Texts.Pack_ExportTitle,
+            SuggestedFileName = name,
+            DefaultExtension = SoundPack.Extension.TrimStart('.'),
+            FileTypeChoices = [NewPackType()],
+            ShowOverwritePrompt = true,
+        });
+        return file?.TryGetLocalPath();
+    }
+
+    private static FilePickerFileType NewPackType() => new(Texts.Soundboard_PackFiles) { Patterns = ["*" + SoundPack.Extension] };
 
     private void FocusWithoutTiles()
     {

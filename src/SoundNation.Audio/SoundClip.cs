@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace SoundNation.Audio;
 
 /// <summary>
@@ -35,6 +37,35 @@ public sealed class SoundClip
         return copy;
     }
 
+    /// <summary>
+    /// Finds the lowest and highest sample of each of many equal parts, to draw the sound. It reads the whole sound, which
+    /// takes tens of milliseconds for a long one, so do not call it on the UI thread or an audio thread.
+    /// </summary>
+    /// <param name="columns">The number of parts.</param>
+    /// <param name="cancellationToken">Stops it.</param>
+    /// <returns>One entry for each part, for both channels together. All are silent if the sound is empty.</returns>
+    /// <exception cref="OperationCanceledException">It was stopped.</exception>
+    public SamplePeak[] MeasurePeaks(int columns, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(columns);
+
+        var peaks = new SamplePeak[columns];
+        var samples = Samples.Span;
+        long frames = FrameCount;
+        for (var column = 0; column < columns && frames > 0; column++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // A sound with fewer frames than columns has some of them in several.
+            var start = (int)(column * frames / columns);
+            var end = Math.Max(start + 1, (int)((column + 1) * frames / columns));
+            peaks[column] = PeakOf(samples[(start * AudioEngineFormat.ChannelCount)..(end * AudioEngineFormat.ChannelCount)]);
+        }
+
+        GC.KeepAlive(this);
+        return peaks;
+    }
+
     // Interleaved left, right. Read directly by the audio threads; never written after construction. Whoever
     // reads it keeps this clip alive meanwhile, see SampleBuffer. That is why it is not public.
     internal SampleBuffer Samples { get; }
@@ -69,5 +100,31 @@ public sealed class SoundClip
         }
 
         return new SoundClip(interleavedStereo);
+    }
+
+    private static SamplePeak PeakOf(ReadOnlySpan<float> samples)
+    {
+        var (min, max) = (samples[0], samples[0]);
+        var (lowest, highest) = (new Vector<float>(min), new Vector<float>(max));
+        for (; samples.Length >= Vector<float>.Count; samples = samples[Vector<float>.Count..])
+        {
+            var next = new Vector<float>(samples);
+            lowest = Vector.Min(lowest, next);
+            highest = Vector.Max(highest, next);
+        }
+
+        for (var i = 0; i < Vector<float>.Count; i++)
+        {
+            min = Math.Min(min, lowest[i]);
+            max = Math.Max(max, highest[i]);
+        }
+
+        foreach (var sample in samples)
+        {
+            min = Math.Min(min, sample);
+            max = Math.Max(max, sample);
+        }
+
+        return new(min, max);
     }
 }

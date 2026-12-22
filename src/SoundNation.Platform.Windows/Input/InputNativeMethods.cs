@@ -133,6 +133,9 @@ internal static unsafe partial class InputNativeMethods
     [LibraryImport("user32.dll")]
     public static partial nint GetKeyboardLayout(uint threadId);
 
+    [LibraryImport("user32.dll")]
+    public static partial int ToUnicodeEx(uint virtualKey, uint scanCode, byte* keyState, char* buffer, int size, uint flags, nint keyboardLayout);
+
     [LibraryImport("user32.dll", EntryPoint = "GetKeyNameTextW")]
     public static partial int GetKeyNameText(int lParam, char* buffer, int size);
 

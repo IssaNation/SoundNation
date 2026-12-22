@@ -35,17 +35,16 @@ internal sealed class InMemorySettingsStore : ISettingsStore
     public int Saves => Volatile.Read(ref _saves);
 
     /// <summary>
-    /// Gets or sets an exception every load throws, to simulate an unreadable store.
-    /// </summary>
-    public Exception? LoadFailure { get; set; }
-
-    /// <summary>
     /// Gets or sets an exception every save throws, to simulate a settings file another program holds open.
     /// </summary>
     public Exception? SaveFailure { get; set; }
 
-    public Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default) =>
-        LoadFailure is { } failure ? Task.FromException<AppSettings>(failure) : Task.FromResult(Current);
+    /// <summary>
+    /// Gets or sets what happens during every save that works.
+    /// </summary>
+    public Action? OnSave { get; set; }
+
+    public Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default) => Task.FromResult(Current);
 
     public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default)
     {
@@ -55,6 +54,7 @@ internal sealed class InMemorySettingsStore : ISettingsStore
         }
 
         Current = settings;
+        OnSave?.Invoke();
         Interlocked.Increment(ref _saves);
         return Task.CompletedTask;
     }

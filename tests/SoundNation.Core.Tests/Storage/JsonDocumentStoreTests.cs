@@ -144,6 +144,21 @@ public sealed class JsonDocumentStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task ADocumentThatCouldNotBeReadAgainIsNotSaved()
+    {
+        await SaveAsync("one", "two");
+        using var store = Open();
+        var tooLarge = new string('x', (int)(LibraryJson.MaxFileBytes / 64));
+
+        await Assert.ThrowsAsync<IOException>(() => store.SaveAsync(
+            new() { Sounds = [.. Enumerable.Range(0, 64).Select(_ => new Sound { Name = tooLarge })] },
+            _cancellationToken));
+
+        Assert.Equal("two", NameIn((await store.LoadAsync(_cancellationToken)).Document));
+        Assert.Equal([_path, _previousPath], Directory.GetFiles(_directory.Path).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task AReadOnlyStoreRecoversInMemoryOnly()
     {
         await SaveAsync("one", "two");

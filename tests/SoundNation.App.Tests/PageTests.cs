@@ -30,7 +30,7 @@ public sealed class PageTests
         await app.StartAsync();
         Assert.Equal("There are no sounds yet.", message.Text);
         await app.AddSoundsAsync("Airhorn");
-        Assert.False(message.IsVisible);
+        Assert.False(message.IsEffectivelyVisible);
         window.Close();
     }
 

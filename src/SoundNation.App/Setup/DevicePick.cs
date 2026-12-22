@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using SoundNation.App.Services;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Setup;
@@ -42,7 +43,7 @@ internal sealed partial class DevicePick(Action changed) : ViewModelBase
         if (saved?.DeviceId is { Length: > 0 } id)
         {
             // Before the first look nobody knows whether it is there.
-            Name = saved.Name ?? "Unknown device";
+            Name = saved.Name ?? Texts.Device_Unknown;
             var choice = new DeviceChoice(id, Name, null);
             Show([choice], choice);
         }
@@ -64,7 +65,7 @@ internal sealed partial class DevicePick(Action changed) : ViewModelBase
         var picked = choices.Find(choice => IsSame(choice.Id, id));
         if (picked is null && _picked is not null)
         {
-            picked = new(id, $"{Name} (not connected)", null);
+            picked = new(id, Texts.Device_Absent.With(Name), null);
             choices.Add(picked);
         }
 

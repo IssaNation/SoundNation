@@ -88,19 +88,19 @@ gh attestation verify .\SoundNation-0.2.0-Setup.exe --repo IssaNation/SoundNatio
 
 ## How updates reach users
 
-- Updates have three modes: **Off**, **Notify** and **Automatic**. The default is Notify. With Off, SoundNation makes no network requests.
-- The first check runs 60 seconds after SoundNation starts, and checks run at most once every 24 hours by the clock, counted across restarts, with time the PC spends asleep included. A check that fails waits for the next interval; it is not retried sooner. A check is several requests, one after another; each request gives up after 10 seconds without an answer, and the whole check gives up after 2 minutes. Checks run in the background, never show a dialog, and failures are only written to the log.
+- Updates have three modes: **Off**, **Tell me** and **Download and install when I quit**. There is no default: until the user has answered, in the setup or in the status strip, nothing is checked. With Off, SoundNation makes no network requests by itself. **Check now** in Settings works in every mode.
+- The first check runs 60 seconds after SoundNation starts, and checks run at most once every 24 hours by the clock (a change of the channel checks at once), counted across restarts, with time the PC spends asleep included. A check that fails waits for the next interval; it is not retried sooner. A check is several requests, one after another; each request gives up after 10 seconds without an answer, and the whole check gives up after 2 minutes. Checks run in the background and never show a dialog. Failures are written to the log and shown on the Settings page.
 - The updater asks GitHub for this repository's 10 newest published releases and reads `releases.win.json` from each.
 - There are two channels, **stable** and **beta**. They are not separate feeds; the GitHub pre-release flag decides. Stable copies ignore pre-releases. Beta copies take the newest release of either kind. A copy follows the channel of its own version until the user chooses one.
-- In Automatic mode the update is downloaded in the background. The delta package is used when the installed version is its base; otherwise the full package is downloaded. Every package is checked against the size and SHA-256 in the feed.
+- In Tell me mode the status strip offers the download; in the third mode the update is downloaded in the background. The delta package is used when the installed version is its base; otherwise the full package is downloaded. Every package is checked against the size and SHA-256 in the feed.
 - **SoundNation never restarts itself to install an update.** A downloaded update is installed after the user quits SoundNation, and SoundNation is not started again. If SoundNation ended without quitting (it crashed, or Windows shut down), the update is installed at the next start, before any window opens, and then the new version starts. To the user that is one start.
 - Velopack's own install-at-startup is turned off. It would close the running copy when a second copy is started.
-- The log of update checks is `%LOCALAPPDATA%\SoundNation\Logs\updates.log`.
+- The log of update checks is `%LOCALAPPDATA%\SoundNation\Logs\updates.log`. It is not part of "Copy diagnostics".
 
 ## Withdraw a bad release
 
 1. On GitHub, turn the bad release back into a draft, or delete it.
-2. Installed copies of the bad version find that their version is no longer the newest published release. They are offered the newest remaining release instead, as a rollback. This happens at the next check (within 24 hours), in Notify and Automatic mode. In Automatic mode the rollback is downloaded and installed when the user quits, like any update.
+2. Installed copies of the bad version find that their version is no longer the newest published release. They are offered the newest remaining release instead, as a rollback. This happens at the next check (within 24 hours), unless updates are off. The app says that the user's version is no longer offered. A rollback is downloaded and installed when the user quits, like any update, but if SoundNation ends without quitting, Velopack forgets the downloaded rollback, and it is offered again.
 
 A user can also roll back by hand: run an older `Setup.exe`. It replaces the installed version. When run without `--silent` it first asks whether to overwrite the existing install. User data is kept.
 
@@ -150,7 +150,7 @@ A file named `portable` beside `SoundNation.exe` turns on portable mode, which h
 
 A copy counts as installed only when Velopack's `Update.exe` is one folder up and Velopack's manifest `sq.version` is beside `SoundNation.exe`, which is also how Velopack itself recognises an install. The script removes `sq.version` from the portable zip, so a portable copy unpacked next to some other program's `Update.exe` stays portable.
 
-Uninstalling removes the install folder, the Start menu shortcut, the uninstall entry in Windows, and Velopack's temporary folder. It keeps the settings, the library and the logs. To remove everything, delete `%APPDATA%\SoundNation` and `%LOCALAPPDATA%\SoundNation` after uninstalling. Velopack also keeps its own log, `%LOCALAPPDATA%\velopack\velopack_IssaNation.SoundNation.log`, which the uninstaller does not delete.
+Uninstalling removes the install folder, the Start menu shortcut, the uninstall entry in Windows, the "Start with Windows" entry if it is the one this install wrote, and Velopack's temporary folder. It keeps the settings, the library and the logs. To remove everything, delete `%APPDATA%\SoundNation` and `%LOCALAPPDATA%\SoundNation` after uninstalling. Velopack also keeps its own log, `%LOCALAPPDATA%\velopack\velopack_IssaNation.SoundNation.log`, which the uninstaller does not delete.
 
 ## Test an update without GitHub
 
@@ -173,4 +173,4 @@ Then build the next version into the same folder. Each run replaces the `assets`
 
 The second run makes a delta package from the first, because both use the same feed folder. A test build is named `SoundNation.UpdateTest`. It installs in `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest`, keeps its data in `%APPDATA%\SoundNation.UpdateTest` and `%LOCALAPPDATA%\SoundNation.UpdateTest`, and has its own Start menu entry and single-instance slot.
 
-Start `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest\current\SoundNation.exe` with `SOUNDNATION_UPDATE_FEED` set to the `feed` folder (`$env:TEMP\sn-test\feed`). To see a check without waiting 24 hours for the next one, quit the test build and remove `lastCheckUtc` from its `settings.json`. Remove the test install with `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest\Update.exe --uninstall --silent`.
+Start `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest\current\SoundNation.exe` with `SOUNDNATION_UPDATE_FEED` set to the `feed` folder (`$env:TEMP\sn-test\feed`). To see a check at once, press **Check now** in Settings. To try the scheduled one again without waiting 24 hours, choose a mode, quit the test build and remove `lastCheckUtc` from its `settings.json`. Remove the test install with `%LOCALAPPDATA%\IssaNation.SoundNation.UpdateTest\Update.exe --uninstall --silent`.

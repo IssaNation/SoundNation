@@ -1,12 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:controls="using:SoundNation.App.Controls"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              xmlns:setup="using:SoundNation.App.Setup"
              x:Class="SoundNation.App.Views.Pages.DevicesPage"
              x:ClassModifier="internal"
              x:DataType="vm:DevicesPageViewModel"
-             AutomationProperties.Name="Devices"
+             AutomationProperties.Name="{x:Static texts:Texts.Page_Devices}"
              AutomationProperties.LandmarkType="Main">
 
   <ScrollViewer>
@@ -15,17 +17,17 @@
         <ColumnDefinition Width="*" MaxWidth="720" />
       </Grid.ColumnDefinitions>
       <StackPanel Spacing="16">
-        <TextBlock Text="Devices" Classes="PageTitle" />
+        <TextBlock Text="{x:Static texts:Texts.Page_Devices}" Classes="PageTitle" />
 
         <Border Classes="Card">
           <StackPanel Spacing="12">
             <StackPanel Spacing="2">
               <TextBlock Text="{Binding Me.Title}" Classes="SectionTitle" />
-              <TextBlock Classes="Secondary" Text="Your headphones or speakers. Sounds play here for you." />
+              <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Devices_MeHint}" />
             </StackPanel>
             <setup:DeviceChooserView x:Name="MeChooser" DataContext="{Binding Me}" />
-            <Button x:Name="ChimeButton" Content="Play a test sound" Command="{Binding PlayChimeCommand}" />
-            <TextBlock Text="{Binding ChimeText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+            <Button x:Name="ChimeButton" Content="{x:Static texts:Texts.Common_PlayChime}" Command="{Binding PlayChimeCommand}" />
+            <TextBlock Text="{Binding ChimeText}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                        IsVisible="{Binding ChimeText, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
         </Border>
@@ -35,21 +37,21 @@
             <StackPanel Spacing="2">
               <TextBlock Text="{Binding Others.Title}" Classes="SectionTitle" />
               <TextBlock Classes="Secondary"
-                         Text="A virtual cable: a small extra program that Discord and games see as a microphone. SoundNation plays into one end of it, and they listen at the other." />
+                         Text="{x:Static texts:Texts.Devices_OthersHint}" />
             </StackPanel>
             <setup:DeviceChooserView x:Name="OthersChooser" DataContext="{Binding Others}" />
 
             <StackPanel x:Name="CableMissing" Spacing="8" IsVisible="{Binding IsCableMissing}">
               <TextBlock TextWrapping="Wrap"
-                         Text="There is no virtual cable on this PC yet. We suggest VB-CABLE by VB-Audio, which you can use for free. Once it is installed, it appears in this list by itself." />
-              <Button x:Name="MakerPageButton" Content="Open the maker's page" Command="{Binding OpenMakerPageCommand}"
-                      ToolTip.Tip="Opens vb-audio.com in your browser" />
+                         Text="{x:Static texts:Texts.Devices_NoCable}" />
+              <Button x:Name="MakerPageButton" Content="{x:Static texts:Texts.Common_OpenMaker}" Command="{Binding OpenMakerPageCommand}"
+                      ToolTip.Tip="{x:Static texts:Texts.Common_OpenMakerTip}" />
             </StackPanel>
 
             <StackPanel Spacing="12" IsVisible="{Binding Check.Others, Converter={x:Static ObjectConverters.IsNotNull}}">
               <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" />
               <StackPanel Spacing="2" IsVisible="{Binding Check.EndName, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Text="In Discord or your game, choose this microphone:" TextWrapping="Wrap" />
+                <TextBlock Text="{x:Static texts:Texts.Devices_ChooseInDiscord}" TextWrapping="Wrap" />
                 <TextBlock x:Name="EndName" Text="{Binding Check.EndName}" FontSize="17" TextWrapping="Wrap"
                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
               </StackPanel>
@@ -62,21 +64,21 @@
           <StackPanel Spacing="12">
             <StackPanel Spacing="2">
               <TextBlock Text="{Binding Microphone.Title}" Classes="SectionTitle" />
-              <TextBlock Classes="Secondary" Text="What you say goes to others together with your sounds, if you turn it on." />
+              <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Devices_MicrophoneHint}" />
             </StackPanel>
             <setup:DeviceChooserView x:Name="MicrophoneChooser" DataContext="{Binding Microphone}" />
             <Button Content="{Binding MicrophoneLinkText}" Command="{Binding OpenMicrophonePageCommand}"
-                    ToolTip.Tip="Opens the Microphone page" AutomationProperties.HelpText="Opens the Microphone page" />
+                    ToolTip.Tip="{x:Static texts:Texts.Devices_OpenMicrophoneTip}" AutomationProperties.HelpText="{x:Static texts:Texts.Devices_OpenMicrophoneTip}" />
           </StackPanel>
         </Border>
 
         <Border Classes="Card">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
             <StackPanel Spacing="2" VerticalAlignment="Center">
-              <TextBlock Text="Not sure what to choose?" />
-              <TextBlock Classes="Secondary" Text="The setup goes through it with you, one step at a time." />
+              <TextBlock Text="{x:Static texts:Texts.Devices_SetupQuestion}" />
+              <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Devices_SetupHint}" />
             </StackPanel>
-            <Button x:Name="RunSetupButton" Grid.Column="1" Content="Run setup again" Command="{Binding RunSetupCommand}" VerticalAlignment="Center" />
+            <Button x:Name="RunSetupButton" Grid.Column="1" Content="{x:Static texts:Texts.Devices_RunSetup}" Command="{Binding RunSetupCommand}" VerticalAlignment="Center" />
           </Grid>
         </Border>
       </StackPanel>

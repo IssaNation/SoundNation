@@ -85,7 +85,7 @@ internal sealed class FakeAudioEngine : IAudioEngine
 
     public bool IsDisposed { get; private set; }
 
-    public long GlitchCount => 0;
+    public long GlitchCount { get; set; }
 
     public AudioEngineMeters Meters { get; } = new();
 
@@ -190,7 +190,8 @@ internal sealed class FakeAudioEngine : IAudioEngine
 
         Played.Add(options);
         var voice = new VoiceId(++_lastVoice);
-        _voices.Add(new(voice, options.Tag, VoicePlayState.Playing, playingOn, TimeSpan.Zero, clip.Duration));
+        var length = options.Trim?.FitTo(clip.Duration.TotalSeconds) is { } part ? TimeSpan.FromSeconds(part.End!.Value - part.Start) : clip.Duration;
+        _voices.Add(new(voice, options.Tag, VoicePlayState.Playing, playingOn, TimeSpan.Zero, length));
         return new(voice, playingOn, PlayRefusal.None);
     }
 

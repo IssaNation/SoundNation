@@ -8,6 +8,7 @@ using FluentAvalonia.UI.Controls;
 using SoundNation.App.Services;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio.Library;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Soundboard;
 
@@ -18,8 +19,6 @@ namespace SoundNation.App.Soundboard;
 /// <remarks>Several can be started. They run one after another, but count and are cancelled as one.</remarks>
 internal sealed partial class SoundImport : ViewModelBase
 {
-    private const string SaveFirst = "Save the sound to your PC first, then add it.";
-
     private readonly AppServices _services;
     private readonly List<Run> _runs = [];
     private CancellationTokenSource? _cancellation;
@@ -66,7 +65,7 @@ internal sealed partial class SoundImport : ViewModelBase
 
         if (paths.Count == 0)
         {
-            _services.Notices.Show(SaveFirst);
+            _services.Notices.Show(Texts.Import_SaveFirst);
             return;
         }
 
@@ -91,7 +90,7 @@ internal sealed partial class SoundImport : ViewModelBase
         catch (Exception)
         {
             // One bad file never gets here. The library was closed, or something nobody thought of happened.
-            _services.Notices.Show("Something went wrong, so not all sounds were added.");
+            _services.Notices.Show(Texts.Import_Failed);
             return;
         }
         finally
@@ -124,7 +123,7 @@ internal sealed partial class SoundImport : ViewModelBase
         var completed = _runs.Sum(run => run.Completed);
         Total = Math.Max(total, 1);
         Completed = completed;
-        Text = total == 0 ? "Adding sounds..." : $"Adding sounds: {completed} of {total}";
+        Text = total == 0 ? Texts.Import_Starting : Texts.Import_Progress.With(completed, total);
     }
 
     private async Task ShowResultAsync(SoundImportReport report, bool isDrop)
@@ -133,7 +132,7 @@ internal sealed partial class SoundImport : ViewModelBase
         if (isDrop && results.Count > 0 && results.All(result => result.Outcome == SoundImportOutcome.Missing))
         {
             // Some archive programs take the file away again as soon as it was dropped.
-            _services.Notices.Show(SaveFirst);
+            _services.Notices.Show(Texts.Import_SaveFirst);
             return;
         }
 
@@ -146,35 +145,46 @@ internal sealed partial class SoundImport : ViewModelBase
             return;
         }
 
+        var added = results.Count(result => result.Outcome == SoundImportOutcome.Added);
         var known = results.Count(result => result.Outcome == SoundImportOutcome.AlreadyInLibrary);
         if (results.Count == 0)
         {
-            _services.Notices.Show("There are no sound files in there.");
+            _services.Notices.Show(Texts.Import_NothingFound);
         }
         else if (known > 0)
         {
             _services.Notices.Show(
-                known < results.Count ? $"You had {known} of these sounds already."
-                : known == 1 ? "You have this sound already."
-                : "You have these sounds already.");
+                known < results.Count
+                    ? TextFormat.Count(known, Texts.Import_SomeKnownOne, Texts.Import_SomeKnownOther)
+                    : TextFormat.Count(known, Texts.Import_AllKnownOne, Texts.Import_AllKnownOther));
+        }
+        else if (added > 0)
+        {
+            _services.Notices.Say(TextFormat.Count(added, Texts.Import_AddedOne, Texts.Import_AddedOther));
         }
     }
 
     internal static FAContentDialog CreateSummary(SoundImportReport report, List<SoundImportResult> failures)
     {
-        var added = report.Results.Count(result => result.Outcome is SoundImportOutcome.Added or SoundImportOutcome.AlreadyInLibrary);
-        var text = added switch
+        var added = report.Results.Count(result => result.Outcome == SoundImportOutcome.Added);
+        var known = report.Results.Count(result => result.Outcome == SoundImportOutcome.AlreadyInLibrary);
+        var sentences = new List<string>();
+        if (added > 0 || known == 0)
         {
-            0 => "No sound was added.",
-            1 => "1 sound was added.",
-            _ => $"{added} sounds were added.",
-        };
-        if (report.HasMoreFiles)
-        {
-            text += $" There were more files than can be added at once, which is {report.Results.Count:N0}. Add the rest in smaller groups.";
+            sentences.Add(added == 0 ? Texts.Import_AddedNone : TextFormat.Count(added, Texts.Import_AddedOne, Texts.Import_AddedOther));
         }
 
-        var content = new StackPanel { Spacing = 12, Children = { new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap } } };
+        if (known > 0)
+        {
+            sentences.Add(TextFormat.Count(known, Texts.Import_SomeKnownOne, Texts.Import_SomeKnownOther));
+        }
+
+        if (report.HasMoreFiles)
+        {
+            sentences.Add(Texts.Import_MoreFiles.With(report.Results.Count));
+        }
+
+        var content = new StackPanel { Spacing = 12, Children = { new TextBlock { Text = string.Join(' ', sentences), TextWrapping = TextWrapping.Wrap } } };
         if (failures.Count > 0)
         {
             // A list of its own, because a folder can hold thousands of files, and so that the arrow keys scroll it.
@@ -184,20 +194,15 @@ internal sealed partial class SoundImport : ViewModelBase
                 ItemTemplate = new FuncDataTemplate<string>((line, _) => new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap }),
                 MaxHeight = 280,
             };
-            AutomationProperties.SetName(list, "Files that were not added");
+            AutomationProperties.SetName(list, Texts.Import_FailuresName);
             content.Children.Add(list);
         }
 
         return new()
         {
-            Title = failures.Count switch
-            {
-                0 => "Some files are left",
-                1 => "1 file was not added",
-                _ => $"{failures.Count:N0} files were not added",
-            },
+            Title = failures.Count == 0 ? Texts.Import_FilesLeft : TextFormat.Count(failures.Count, Texts.Import_NotAddedOne, Texts.Import_NotAddedOther),
             Content = content,
-            CloseButtonText = "Close",
+            CloseButtonText = Texts.Common_Close,
             DefaultButton = FAContentDialogButton.Close,
         };
     }
@@ -206,15 +211,15 @@ internal sealed partial class SoundImport : ViewModelBase
     {
         var reason = result.Message ?? result.Outcome switch
         {
-            SoundImportOutcome.Missing => "This file does not exist any more or cannot be reached.",
-            SoundImportOutcome.Unsupported => "This PC cannot play this kind of file.",
-            SoundImportOutcome.Damaged => "This file is damaged.",
-            SoundImportOutcome.TooLong => "This sound is too long.",
-            SoundImportOutcome.TooLarge => "This file is too large.",
-            SoundImportOutcome.TimedOut => "Reading this file took too long.",
-            _ => "This file could not be read or copied.",
+            SoundImportOutcome.Missing => Texts.File_Missing,
+            SoundImportOutcome.Unsupported => Texts.Import_Unsupported,
+            SoundImportOutcome.Damaged => Texts.Import_Damaged,
+            SoundImportOutcome.TooLong => Texts.Import_TooLong,
+            SoundImportOutcome.TooLarge => Texts.Import_TooLarge,
+            SoundImportOutcome.TimedOut => Texts.Import_TimedOut,
+            _ => Texts.File_Unreadable,
         };
-        return $"{(Path.GetFileName(result.Path) is { Length: > 0 } name ? name : result.Path)}: {reason}";
+        return Texts.Import_FileAndReason.With(Path.GetFileName(result.Path) is { Length: > 0 } name ? name : result.Path, reason);
     }
 
     private sealed class Run

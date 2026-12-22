@@ -1,15 +1,15 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
-using Avalonia.Styling;
-using FluentAvalonia.Styling;
 using SoundNation.Audio;
 using SoundNation.Core.Hotkeys;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Tests;
 
 /// <summary>
 /// Draws the soundboard in the states worth looking at. To keep the pictures, set <c>SOUNDNATION_SCREENSHOTS</c> to a folder.
 /// </summary>
+[Collection(PseudoLanguage.Collection)]
 public sealed class SoundboardScreenshotTests
 {
     // Those of the mockup, with a long name, a long word and a sound without a look of its own in between.
@@ -53,8 +53,27 @@ public sealed class SoundboardScreenshotTests
     [InlineData("small-tiles", "dark")]
     [InlineData("large-tiles", "light")]
     [InlineData("focus", "dark")]
+    [InlineData("board", PseudoLanguage.Theme)]
+    [InlineData("search", PseudoLanguage.Theme)]
+    [InlineData("nothing-found", PseudoLanguage.Theme)]
+    [InlineData("empty-library", PseudoLanguage.Theme)]
+    [InlineData("empty-board", PseudoLanguage.Theme)]
+    [InlineData("drag", PseudoLanguage.Theme)]
+    [InlineData("drag-to-tab", PseudoLanguage.Theme)]
+    [InlineData("missing", PseudoLanguage.Theme)]
+    [InlineData("import", PseudoLanguage.Theme)]
+    [InlineData("menu", PseudoLanguage.Theme)]
+    [InlineData("menu-narrow", PseudoLanguage.Theme)]
+    [InlineData("many-boards", PseudoLanguage.Theme)]
+    [InlineData("small-tiles", PseudoLanguage.Theme)]
+    [InlineData("large-tiles", PseudoLanguage.Theme)]
+    [InlineData("focus", PseudoLanguage.Theme)]
+    [InlineData("menu-move", PseudoLanguage.Theme)]
+    [InlineData("menu-move-narrow", PseudoLanguage.Theme)]
+    [InlineData("menu-missing", PseudoLanguage.Theme)]
     public async Task TheSoundboardCanBeDrawn(string state, string theme)
     {
+        using var language = PseudoLanguage.For(theme);
         using var app = new TestApp();
         await app.StartAsync();
         if (state != "empty-library")
@@ -82,14 +101,9 @@ public sealed class SoundboardScreenshotTests
 
         using var driver = new SoundboardDriver(
             app,
-            theme switch
-            {
-                "dark" => ThemeVariant.Dark,
-                "light" => ThemeVariant.Light,
-                _ => FluentAvaloniaTheme.HighContrastTheme,
-            },
-            state == "narrow" ? 640 : 1280,
-            state == "narrow" ? 600 : 800);
+            PlayerBarTests.Themes.Named(theme),
+            state.EndsWith("narrow", StringComparison.Ordinal) ? 640 : 1280,
+            state.EndsWith("narrow", StringComparison.Ordinal) ? 600 : 800);
         if (state != "empty-library")
         {
             driver.Page.SelectedTab = driver.Page.Tabs[2];
@@ -141,9 +155,17 @@ public sealed class SoundboardScreenshotTests
             case "import":
                 _ = driver.Page.DropAsync(driver.CreateFiles([.. Enumerable.Range(1, 3000).Select(i => $"Sound {i}")]));
                 break;
-            case "menu":
+            case "menu" or "menu-narrow":
                 driver.Click(driver.Tile("Air horn"), Avalonia.Input.MouseButton.Right);
-                driver.MenuItemNamed("Add to board").IsSubMenuOpen = true;
+                driver.MenuItemNamed(Texts.Menu_AddToBoard).IsSubMenuOpen = true;
+                break;
+            case "menu-move" or "menu-move-narrow":
+                driver.Click(driver.Tile("Air horn"), Avalonia.Input.MouseButton.Right);
+                driver.MenuItemNamed(Texts.Menu_Move).IsSubMenuOpen = true;
+                break;
+            case "menu-missing":
+                driver.LoseFiles();
+                driver.Click(driver.Tile("Air horn"), Avalonia.Input.MouseButton.Right);
                 break;
             case "many-boards":
                 driver.App.Services.Session.TryEdit(library =>

@@ -18,4 +18,7 @@ internal static partial class NativeMethods
 
     [LibraryImport("user32.dll")]
     internal static partial int GetSystemMetrics(int index);
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial int MessageBoxW(nint owner, string text, string caption, uint type);
 }

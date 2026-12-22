@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Concentus.Structs;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.Audio.Import.Decoding;
 
@@ -35,7 +36,7 @@ internal sealed class OpusFileDecoder : ISoundDecoder
         // The high four bits of the version change only when the format does.
         if ((head[8] & 0xF0) != 0)
         {
-            throw DecodeMessages.Unsupported("This Opus file uses a newer format than SoundNation knows.", $"OpusHead version {head[8]}.");
+            throw DecodeMessages.Unsupported(Texts.File_OpusTooNew, $"OpusHead version {head[8]}.");
         }
 
         _channels = head[9];
@@ -63,7 +64,7 @@ internal sealed class OpusFileDecoder : ISoundDecoder
             case 0 or 1:
                 throw DecodeMessages.Damaged($"Opus mapping family {mappingFamily} with {_channels} channels.");
             default:
-                throw DecodeMessages.Unsupported("This Opus file has a channel layout that SoundNation cannot read.", $"Mapping family {mappingFamily}.");
+                throw DecodeMessages.Unsupported(Texts.File_OpusLayout, $"Mapping family {mappingFamily}.");
         }
 #pragma warning restore CS0618
 

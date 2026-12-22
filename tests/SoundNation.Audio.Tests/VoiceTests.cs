@@ -224,7 +224,8 @@ public sealed class VoiceTests
         var pool = new VoicePool();
         for (var i = 0; i < VoicePool.Capacity; i++)
         {
-            pool[i].Begin(TestAudio.ConstantClip(2000, 0.01f), 1f, loop: true);
+            // Every other one plays a part with fades, which are not over the frame that is looked at.
+            pool[i].Begin(TestAudio.ConstantClip(2000, 0.01f), 1f, loop: true, i % 2 == 0 ? null : new(100, 1500, 300, 300));
         }
 
         var output = new float[2 * 1000];

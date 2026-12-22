@@ -82,6 +82,25 @@ public sealed class MediaStore
     }
 
     /// <summary>
+    /// Copies a stream into the media folder if it holds exactly this file.
+    /// </summary>
+    /// <param name="source">The content.</param>
+    /// <param name="expected">The file it has to be.</param>
+    /// <param name="mismatch">Makes the exception for another content.</param>
+    /// <param name="cancellationToken">Cancels the copy; nothing is left behind.</param>
+    internal async Task<StoredMedia> StoreAsync(Stream source, SoundMedia expected, Func<Exception> mismatch, CancellationToken cancellationToken)
+    {
+        // Checked before the hash becomes a file name.
+        PathOf(expected);
+        var (media, outcome) = await _folder.StoreAsync(
+            source,
+            (hash, length) => hash == expected.Sha256 && length == expected.ByteLength ? (expected, expected.FileName) : throw mismatch(),
+            _stored,
+            cancellationToken).ConfigureAwait(false);
+        return new(this, media, outcome);
+    }
+
+    /// <summary>
     /// Looks at a file's presence and length, not its content.
     /// </summary>
     internal MediaState Check(SoundMedia media)

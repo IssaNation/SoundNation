@@ -1,6 +1,10 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using FluentAvalonia.UI.Controls;
+using SoundNation.App.Controls;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Services;
 
@@ -19,7 +23,7 @@ internal sealed class WindowDialogs(Func<Window?> window) : IDialogs
             Title = title,
             Content = new TextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
             PrimaryButtonText = confirmText,
-            CloseButtonText = "Cancel",
+            CloseButtonText = Texts.Common_Cancel,
             DefaultButton = FAContentDialogButton.Close,
         }) == FAContentDialogResult.Primary;
 
@@ -36,6 +40,25 @@ internal sealed class WindowDialogs(Func<Window?> window) : IDialogs
     /// <inheritdoc/>
     public async Task<bool> OpenAsync(Uri uri) => window() is { } owner && await owner.Launcher.LaunchUriAsync(uri);
 
+    /// <inheritdoc/>
+    public async Task<bool> CopyTextAsync(string text)
+    {
+        if (window()?.Clipboard is not { } clipboard)
+        {
+            return false;
+        }
+
+        try
+        {
+            await clipboard.SetTextAsync(text);
+            return true;
+        }
+        catch (Exception exception) when (exception is ExternalException or TimeoutException)
+        {
+            return false;
+        }
+    }
+
     private async Task<FAContentDialogResult> ShowAfterAsync(Task previous, FAContentDialog dialog)
     {
         await Task.WhenAny(previous);
@@ -45,6 +68,14 @@ internal sealed class WindowDialogs(Func<Window?> window) : IDialogs
         }
 
         await WaitUntilVisibleAsync(owner);
+
+        // The focus is on a button or a field, and a screen reader says no more than that by itself.
+        dialog.Opened += (_, _) =>
+        {
+            IEnumerable<object?> parts = dialog.Content is Panel panel ? panel.Children : [dialog.Content];
+            var texts = parts.OfType<TextBlock>().Where(block => block.IsVisible).Select(block => block.Text);
+            LiveText.Say(dialog, string.Join(' ', texts.Prepend(dialog.Title as string)));
+        };
 
         // Named, so that it never lands on whichever window happens to be active.
         return await dialog.ShowAsync(owner);

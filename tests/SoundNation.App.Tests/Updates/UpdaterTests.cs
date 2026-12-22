@@ -1,3 +1,4 @@
+using SoundNation.App.Settings;
 using SoundNation.App.Updates;
 using SoundNation.Core;
 using SoundNation.Core.Paths;
@@ -45,14 +46,16 @@ public sealed class UpdaterTests : IDisposable
         }
 
         var paths = new AppPaths(program, _directory.Combine("Roaming"), _directory.Combine("Local"), "SoundNation", File.Exists);
-        using var settings = new JsonSettingsStore(paths.SettingsFilePath);
+        using var store = new JsonSettingsStore(paths.SettingsFilePath);
         var launch = new UpdaterLaunch(paths.Layout, StartedByUpdater: false);
 
-        using (var updater = Updater.Create(launch, new AppInfo("SoundNation", "0.0.1", sourceRevision: null), paths, settings))
+        using (var updater = Updater.Create(launch, new AppInfo("SoundNation", "0.0.1", sourceRevision: null), paths, SettingsService.Load(store), store))
         {
+            Assert.Null(updater.Coordinator);
             Assert.False(updater.ApplyPendingUpdateAtStartup(["--minimized"], startedByUpdater: false));
             updater.Start();
-            updater.StopAndApplyOnExit();
+            updater.Stop();
+            updater.ApplyOnExit();
         }
 
         var log = File.ReadAllText(Path.Combine(program, "data", "Logs", Updater.LogFileName));
@@ -66,14 +69,15 @@ public sealed class UpdaterTests : IDisposable
     public void AnInstalledTestBuildWithoutATestFeedMakesNoUpdateChecks()
     {
         var paths = new AppPaths(_directory.Combine("current"), _directory.Combine("Roaming"), _directory.Combine("Local"), "SoundNation.UpdateTest", _ => false);
-        using var settings = new JsonSettingsStore(paths.SettingsFilePath);
+        using var store = new JsonSettingsStore(paths.SettingsFilePath);
         var launch = new UpdaterLaunch(AppLayout.Installed, StartedByUpdater: false);
 
-        using (var updater = Updater.Create(launch, new AppInfo("SoundNation.UpdateTest", "0.0.1", sourceRevision: null), paths, settings, readVariable: _ => null))
+        using (var updater = Updater.Create(launch, new AppInfo("SoundNation.UpdateTest", "0.0.1", sourceRevision: null), paths, SettingsService.Load(store), store, readVariable: _ => null))
         {
             Assert.False(updater.ApplyPendingUpdateAtStartup([], startedByUpdater: false));
             updater.Start();
-            updater.StopAndApplyOnExit();
+            updater.Stop();
+            updater.ApplyOnExit();
         }
 
         var log = File.ReadAllText(Path.Combine(paths.LogsDirectory, Updater.LogFileName));
@@ -87,11 +91,11 @@ public sealed class UpdaterTests : IDisposable
     public void AnInstalledSoundNationTakesUpdatesFromGitHubWithoutReadingTheTestFeedVariable()
     {
         var paths = new AppPaths(_directory.Combine("current"), _directory.Combine("Roaming"), _directory.Combine("Local"), "SoundNation", _ => false);
-        using var settings = new JsonSettingsStore(paths.SettingsFilePath);
+        using var store = new JsonSettingsStore(paths.SettingsFilePath);
         var launch = new UpdaterLaunch(AppLayout.Installed, StartedByUpdater: false);
 
         // Only created, never started: nothing here may reach the network or an installer.
-        Updater.Create(launch, new AppInfo("SoundNation", "0.2.0", sourceRevision: null), paths, settings, readVariable: name => throw new InvalidOperationException($"{name} was read.")).Dispose();
+        Updater.Create(launch, new AppInfo("SoundNation", "0.2.0", sourceRevision: null), paths, SettingsService.Load(store), store, readVariable: name => throw new InvalidOperationException($"{name} was read.")).Dispose();
 
         var log = File.ReadAllText(Path.Combine(paths.LogsDirectory, Updater.LogFileName));
         Assert.Contains("SoundNation 0.2.0 started (Installed). Updates from https://github.com/IssaNation/SoundNation.", log, StringComparison.Ordinal);

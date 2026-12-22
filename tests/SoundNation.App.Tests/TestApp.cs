@@ -3,14 +3,19 @@ using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using SoundNation.App.Diagnostics;
 using SoundNation.App.Services;
 using SoundNation.App.Settings;
+using SoundNation.App.Startup;
 using SoundNation.App.ViewModels;
 using SoundNation.App.Views;
 using SoundNation.Audio;
+using SoundNation.Core.Backups;
 using SoundNation.Core.Library;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Settings;
+using SoundNation.Core.Tests.Updates;
+using SoundNation.Core.Updates;
 
 namespace SoundNation.App.Tests;
 
@@ -30,23 +35,49 @@ internal sealed class TestApp : IDisposable
         new("{0.0.1.00000000}.{microphone}", "Desk Microphone", AudioDeviceDirection.Capture, 48000, 1) { IsDefault = true };
 
     private readonly TemporaryDirectory _directory = new();
-    private readonly List<string> _log = [];
+    private readonly AppLog _log;
+    private readonly CancellationTokenSource _stopUpdating = new();
+    private readonly Task _updating = Task.CompletedTask;
     private bool _hasQuit;
 
     /// <param name="settings">The settings on disk; <see cref="SetUp"/> unless given.</param>
     /// <param name="store">The store, for one that fails or waits. It has its own settings.</param>
     /// <param name="loadProblem">Whether the settings could not be read.</param>
     /// <param name="directory">The data folder of an earlier run, to start again.</param>
+    /// <param name="updates">Finds the updates; without it, the app is a copy that does not update itself.</param>
+    /// <param name="isElevated">Whether the app says that it runs as administrator.</param>
+    /// <param name="programFolder">Where the installed program is.</param>
+    /// <param name="backupReport">What became of a backup that this start was to restore.</param>
     public TestApp(
         AppSettings? settings = null,
         InMemorySettingsStore? store = null,
         SettingsLoadProblem loadProblem = SettingsLoadProblem.None,
-        string? directory = null)
+        string? directory = null,
+        FakeUpdateService? updates = null,
+        bool isElevated = false,
+        string programFolder = @"C:\Programs\SoundNation\current",
+        BackupStartReport? backupReport = null)
     {
         Store = store ?? new(settings ?? SetUp);
         Directory = directory ?? _directory.Path;
         Settings = new(Store, loadProblem == SettingsLoadProblem.None ? Store.Stored : new(), loadProblem);
-        Services = new(TestViewModels.Info, PathsIn(Directory), Settings, Engine, Catalog, Dialogs, Hotkeys, Log);
+        var paths = PathsIn(Directory);
+        if (updates is not null)
+        {
+            Updates = new(updates, () => Settings.Current.Updates, Store, TimeProvider.System, new RecordingUpdateLog());
+            Settings.Changed += (_, _) => Updates.Refresh();
+            _updating = Updates.RunAsync(_stopUpdating.Token);
+        }
+
+        Current = this;
+        _log = new(paths.LogsDirectory, TimeProvider.System);
+        Services = new(TestViewModels.Info, paths, Settings, Engine, Catalog, Dialogs, Hotkeys, _log)
+        {
+            Updates = Updates,
+            StartWithWindows = WindowsStartup.Create(TestViewModels.Info, AppLayout.Installed, programFolder, Registry),
+            IsElevated = isElevated,
+            BackupReport = backupReport ?? new(),
+        };
     }
 
     /// <summary>
@@ -65,6 +96,21 @@ internal sealed class TestApp : IDisposable
         },
     };
 
+    /// <summary>Gets the app of the test that runs, or of the last one.</summary>
+    public static TestApp? Current { get; private set; }
+
+    /// <summary>Gets names that the app shows and neither a sound, a board nor a device has now.</summary>
+    public List<string> Names { get; } = [];
+
+    /// <summary>Gets all that the app shows without having made it up: what the user and Windows call things.</summary>
+    public IEnumerable<string> AllNames =>
+    [
+        .. Services.Session.Snapshot.Sounds.SelectMany(sound => (IEnumerable<string?>)[sound.Name, sound.Media?.OriginalFileName]).OfType<string>(),
+        .. Services.Session.Snapshot.Boards.Select(board => board.Name),
+        .. Names,
+        .. Catalog.Devices.Select(device => device.Name),
+    ];
+
     public string Directory { get; }
 
     public InMemorySettingsStore Store { get; }
@@ -79,22 +125,21 @@ internal sealed class TestApp : IDisposable
 
     public FakeGlobalHotkeys Hotkeys { get; } = new();
 
+    /// <summary>Gets what looks for updates. It runs from the start, as in the app.</summary>
+    public UpdateCoordinator? Updates { get; }
+
+    public FakeStartupRegistry Registry { get; } = new();
+
     public AppServices Services { get; }
 
     /// <summary>Gets the length of the sounds that <see cref="AddSoundsAsync"/> makes. A long one takes a while to load.</summary>
     public TimeSpan SoundLength { get; init; } = TimeSpan.FromSeconds(0.25);
 
+    /// <summary>Gets how loud those sounds are, from 0 to 1, at each place from 0 to 1 in them.</summary>
+    public Func<double, double> SoundShape { get; init; } = _ => 0.06;
+
     /// <summary>Gets the lines of the log.</summary>
-    public IReadOnlyList<string> LogLines
-    {
-        get
-        {
-            lock (_log)
-            {
-                return [.. _log];
-            }
-        }
-    }
+    public IReadOnlyList<string> LogLines => _log.ReadLastLines(int.MaxValue);
 
     public static AudioDeviceChoice Choose(AudioDeviceInfo device) => new() { DeviceId = device.Id, Name = device.Name };
 
@@ -129,12 +174,13 @@ internal sealed class TestApp : IDisposable
     /// <returns>Their IDs, in the same order.</returns>
     public async Task<SoundId[]> AddSoundsAsync(params string[] names)
     {
+        Names.AddRange(names.SelectMany(name => new[] { name, name + ".wav" }));
         var folder = Path.Combine(_directory.Path, "files " + Guid.NewGuid().ToString("N"));
         System.IO.Directory.CreateDirectory(folder);
         var files = names.Select((name, index) =>
         {
             var file = Path.Combine(folder, name + ".wav");
-            File.WriteAllBytes(file, CreateWave(SoundLength, seed: name.GetHashCode(StringComparison.Ordinal) + index));
+            File.WriteAllBytes(file, CreateWave(SoundLength, SoundShape, seed: name.GetHashCode(StringComparison.Ordinal) + index));
             return file;
         }).ToList();
         var report = await Services.Session.ImportAsync(files);
@@ -162,10 +208,19 @@ internal sealed class TestApp : IDisposable
     }
 
     /// <summary>
-    /// Draws a window.
+    /// Checks what a window shows, with <see cref="ScreenCheck"/>, and draws it.
     /// </summary>
     /// <returns>The picture. Its <c>Save</c> writes a PNG.</returns>
     public static Bitmap Capture(MainWindow window)
+    {
+        ScreenCheck.Check(window);
+        return Draw(window);
+    }
+
+    /// <summary>
+    /// Draws a window.
+    /// </summary>
+    public static Bitmap Draw(MainWindow window)
     {
         // For a picture that is kept, long enough for what glides into place, such as the mark beside the selected page.
         var isKept = Environment.GetEnvironmentVariable("SOUNDNATION_SCREENSHOTS") is { Length: > 0 };
@@ -201,6 +256,10 @@ internal sealed class TestApp : IDisposable
             Quit();
         }
 
+        _stopUpdating.Cancel();
+        Task.WhenAny(_updating).Wait(TimeSpan.FromSeconds(5));
+        _stopUpdating.Dispose();
+        _log.Dispose();
         _directory.Dispose();
     }
 
@@ -211,23 +270,15 @@ internal sealed class TestApp : IDisposable
         "SoundNation",
         _ => false);
 
-    private void Log(string message)
-    {
-        lock (_log)
-        {
-            _log.Add(message);
-        }
-    }
-
-    // Quiet noise, different for each seed: the library keeps equal files once.
-    private static byte[] CreateWave(TimeSpan length, int seed)
+    // Noise, different for each seed: the library keeps equal files once.
+    private static byte[] CreateWave(TimeSpan length, Func<double, double> shape, int seed)
     {
         const int SampleRate = 48000;
         var random = new Random(seed);
         var samples = new byte[(int)(length.TotalSeconds * SampleRate) * 2];
         for (var i = 0; i < samples.Length; i += 2)
         {
-            BitConverter.TryWriteBytes(samples.AsSpan(i), (short)random.Next(-2000, 2000));
+            BitConverter.TryWriteBytes(samples.AsSpan(i), (short)(((random.NextDouble() * 2) - 1) * shape((double)i / samples.Length) * short.MaxValue));
         }
 
         using var stream = new MemoryStream();

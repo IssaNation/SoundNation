@@ -23,7 +23,7 @@ Do not report security problems in public. Follow [SECURITY.md](SECURITY.md) ins
 - Your audio devices: headphones or speakers, microphone, and how each is connected (USB, Bluetooth, 3.5 mm jack, HDMI).
 - The virtual cable you use, if any, such as VB-CABLE.
 - Other audio software running at the same time, such as SteelSeries Sonar, Voicemod, Elgato Wave Link, Voicemeeter or a headset maker's audio app.
-- The output of "Copy diagnostics" in Settings, once that button exists. It is planned for milestone M4. Read it before you paste it, and remove anything you do not want to share.
+- The output of "Copy diagnostics" in Settings, under Help. Read it before you paste it, and remove anything you do not want to share.
 - What you did, what you expected, and what happened instead.
 
 ## Response times

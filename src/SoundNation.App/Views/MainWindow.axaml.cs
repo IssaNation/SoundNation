@@ -1,9 +1,13 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
+using SoundNation.App.Controls;
 using SoundNation.App.ViewModels;
+using SoundNation.Platform.Windows.Accessibility;
 
 namespace SoundNation.App.Views;
 
@@ -18,7 +22,33 @@ internal sealed partial class MainWindow : Window
     private Size _normalSize;
     private bool _isMaximized;
 
-    public MainWindow() => InitializeComponent();
+    // What a screen reader was told a moment ago.
+    private readonly List<string> _justSaid = [];
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        _ = new FocusKeeper(this);
+        AddHandler(LiveText.SaidEvent, OnSaid);
+        Notice.PropertyChanged += OnNoticePropertyChanged;
+        Notice.KeyDown += OnNoticeKeyDown;
+    }
+
+    /// <summary>
+    /// F6 goes from one part of the window to the next, as in Windows' own apps, and back with Shift. It is the quick
+    /// way to a message before it goes away.
+    /// </summary>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+
+        if (e is { Handled: false, Key: Key.F6, KeyModifiers: KeyModifiers.None or KeyModifiers.Shift }
+            && !FocusKeeper.IsCovered(this, e.Source))
+        {
+            GoToNextPart(e.KeyModifiers == KeyModifiers.Shift ? -1 : 1);
+            e.Handled = true;
+        }
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -27,12 +57,15 @@ internal sealed partial class MainWindow : Window
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _viewModel.Notices.Said -= OnNoticeSaid;
         }
 
         _viewModel = DataContext as MainWindowViewModel;
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            _viewModel.Notices.Said += OnNoticeSaid;
+            _viewModel.SetTyping(() => IsActive && FocusManager?.GetFocusedElement() is TextBox { IsReadOnly: false });
             RestoreSize(_viewModel);
             SelectPage(_viewModel.Page);
         }
@@ -101,6 +134,65 @@ internal sealed partial class MainWindow : Window
         if (!_isMaximized)
         {
             _normalSize = ClientSize;
+        }
+    }
+
+    private void GoToNextPart(int step)
+    {
+        // From the page to a notice, which goes away soon. The navigation is around the page, so the page is asked first.
+        var page = Navigation.GetVisualDescendants().OfType<UserControl>().FirstOrDefault();
+        Visual?[] parts = [page, Notice, StatusStrip, Navigation];
+        var current = Array.FindIndex(parts, part => part is InputElement { IsKeyboardFocusWithin: true });
+        current = current < 0 && step < 0 ? 0 : current;
+        for (var i = 1; i <= parts.Length; i++)
+        {
+            if (parts[(current + (step * i) + (parts.Length * 2)) % parts.Length] is { IsEffectivelyVisible: true } part && FocusKeeper.FocusFirstIn(part))
+            {
+                return;
+            }
+        }
+    }
+
+    private void OnNoticeSaid(object? sender, string text)
+    {
+        if (IsVisible)
+        {
+            LiveText.Say(this, text);
+        }
+    }
+
+    private void OnSaid(object? sender, LiveText.SaidEventArgs e)
+    {
+        // A page and the status strip can show the same problem, and both say it at once.
+        if (_justSaid.Contains(e.Text))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        _justSaid.Add(e.Text);
+        DispatcherTimer.RunOnce(() => _justSaid.Remove(e.Text), TimeSpan.FromMilliseconds(500));
+        if (TryGetPlatformHandle() is { HandleDescriptor: "HWND", Handle: var handle })
+        {
+            ScreenReader.Say(handle, e.Text);
+        }
+    }
+
+    // A message stays while the keyboard is in it.
+    private void OnNoticePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == IsKeyboardFocusWithinProperty)
+        {
+            _viewModel?.Notices.IsHeld = Notice.IsKeyboardFocusWithin;
+        }
+    }
+
+    private void OnNoticeKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e is { Key: Key.Escape, KeyModifiers: KeyModifiers.None })
+        {
+            _viewModel?.Notices.Dismiss();
+            e.Handled = true;
         }
     }
 

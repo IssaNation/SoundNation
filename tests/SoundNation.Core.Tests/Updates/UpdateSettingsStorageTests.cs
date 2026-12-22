@@ -76,8 +76,7 @@ public sealed class UpdateSettingsStorageTests : IDisposable
 
         var loaded = await store.LoadAsync(_cancellationToken);
 
-        Assert.NotNull(loaded.Updates);
-        Assert.Equal(UpdateMode.Notify, loaded.Updates.Mode);
+        Assert.Equal(new UpdateSettings(), loaded.Updates);
     }
 
     [Theory]
@@ -88,7 +87,7 @@ public sealed class UpdateSettingsStorageTests : IDisposable
     [InlineData("{ \"every\": \"week\" }")]
     public async Task AnUnknownModeReadsAsOffAndTheRestOfTheFileIsKept(string mode)
     {
-        // Off, not the Notify default: a mode this build cannot read must not turn network checks on.
+        // Off, not "not asked": the user has chosen something, so they are not asked again.
         var path = _directory.Combine("settings.json");
         var lastCheck = new DateTimeOffset(2026, 12, 20, 8, 30, 15, TimeSpan.Zero);
         await File.WriteAllTextAsync(
@@ -174,7 +173,7 @@ public sealed class UpdateSettingsStorageTests : IDisposable
     [InlineData("""{ "updates": { "mode": "Off", "lastCheckUtc": "yesterday" } }""")]
     [InlineData("""{ "updates": { "mode": "Off" """)]
     [InlineData("not json")]
-    public async Task AnUnreadableFileTurnsUpdateChecksOffForThisRunAndTheNext(string broken)
+    public async Task AfterAnUnreadableFileTheUserHasToBeAskedAgain(string broken)
     {
         var path = _directory.Combine("settings.json");
         await File.WriteAllTextAsync(path, broken, _cancellationToken);
@@ -183,17 +182,17 @@ public sealed class UpdateSettingsStorageTests : IDisposable
         {
             var loaded = await store.LoadAsync(_cancellationToken);
 
-            Assert.Equal(UpdateMode.Off, loaded.Updates.Mode);
-            Assert.Equal(new AppSettings() with { Updates = new() { Mode = UpdateMode.Off } }, loaded);
+            Assert.Equal(new AppSettings(), loaded);
+            Assert.Null(loaded.Updates.Mode);
             Assert.NotNull(store.UnreadableCopyPath);
 
-            // A later load in the same run, as the updater does before each check.
-            Assert.Equal(UpdateMode.Off, (await store.LoadAsync(_cancellationToken)).Updates.Mode);
+            // A later load in the same run.
+            Assert.Null((await store.LoadAsync(_cancellationToken)).Updates.Mode);
         }
 
         // The next start.
         using var nextStart = new JsonSettingsStore(path);
-        Assert.Equal(UpdateMode.Off, (await nextStart.LoadAsync(_cancellationToken)).Updates.Mode);
+        Assert.Null((await nextStart.LoadAsync(_cancellationToken)).Updates.Mode);
         Assert.Null(nextStart.UnreadableCopyPath);
     }
 

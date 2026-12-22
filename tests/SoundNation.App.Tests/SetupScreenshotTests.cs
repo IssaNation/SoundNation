@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SoundNation.App.ViewModels;
@@ -15,6 +14,7 @@ namespace SoundNation.App.Tests;
 /// Draws the setup, and the pages about devices, in the states a user can get into. To keep the pictures, set
 /// <c>SOUNDNATION_SCREENSHOTS</c> to a folder.
 /// </summary>
+[Collection(PseudoLanguage.Collection)]
 public sealed class SetupScreenshotTests
 {
     private static readonly string[] States =
@@ -28,15 +28,16 @@ public sealed class SetupScreenshotTests
     private static string? Folder =>
         Environment.GetEnvironmentVariable("SOUNDNATION_SCREENSHOTS") is { Length: > 0 } folder ? folder : null;
 
-    public static TheoryData<string, string> StatesAndThemes => new MatrixTheoryData<string, string>(States, ["dark", "light"]);
+    public static TheoryData<string, string> StatesAndThemes => new MatrixTheoryData<string, string>(States, ["dark", "light", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(StatesAndThemes))]
     public async Task EveryStateCanBeDrawn(string state, string theme)
     {
+        using var language = PseudoLanguage.For(theme);
         using var bench = new SetupBench(state.StartsWith("setup", StringComparison.Ordinal) ? null : SetupBench.Done);
         var show = () => bench.ShowAsync(
-            Enum.Parse<AppPage>(state.Split('-')[0], ignoreCase: true), theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light);
+            Enum.Parse<AppPage>(state.Split('-')[0], ignoreCase: true), PlayerBarTests.Themes.Named(theme));
         await ReachAsync(bench, state, show);
         bench.App.Engine.Meters.Microphone.Update(0.2f, 480);
         bench.App.Services.Poll.Tick();

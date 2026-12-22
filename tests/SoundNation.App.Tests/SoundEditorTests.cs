@@ -21,6 +21,7 @@ namespace SoundNation.App.Tests;
 /// <summary>
 /// The dialog that changes one sound, mostly in the window and with the keyboard.
 /// </summary>
+[Collection(PseudoLanguage.Collection)]
 public sealed class SoundEditorTests
 {
     private const string Family = "\U0001F468\u200D\U0001F469\u200D\U0001F467";
@@ -763,12 +764,13 @@ public sealed class SoundEditorTests
     }
 
     public static TheoryData<string, string> Pictures => new MatrixTheoryData<string, string>(
-        ["emoji", "picture", "error", "small", "playing", "capture", "playing-hints", "playing-small"], ["dark", "light", "contrast"]);
+        ["emoji", "picture", "error", "small", "playing", "capture", "playing-hints", "playing-small"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(Pictures))]
     public async Task ItCanBeDrawn(string state, string theme)
     {
+        using var language = PseudoLanguage.For(theme);
         using var app = new TestApp { SoundLength = TimeSpan.FromSeconds(1.5) };
         await app.StartAsync();
         var id = (await app.AddSoundsAsync("Drum roll"))[0];
@@ -824,15 +826,15 @@ public sealed class SoundEditorTests
         window.Close();
     }
 
-    private static SoundEditorViewModel NewEditor(TestApp app, SoundId id) => new(app.Services, SoundOf(app, id));
+    internal static SoundEditorViewModel NewEditor(TestApp app, SoundId id) => new(app.Services, SoundOf(app, id));
 
-    private static Sound SoundOf(TestApp app, SoundId id) =>
+    internal static Sound SoundOf(TestApp app, SoundId id) =>
         app.Services.Session.Snapshot.TryGetSound(id, out var sound) ? sound : throw new InvalidOperationException("The sound is gone.");
 
     private static Board BoardOf(TestApp app, BoardId id) => app.Services.Session.Snapshot.Boards.Single(board => board.Id == id);
 
     // With the dialogs of the real app, over the test's window.
-    private static Task Show(TestApp app, MainWindow window, SoundId id, bool onPlaying = false)
+    internal static Task Show(TestApp app, MainWindow window, SoundId id, bool onPlaying = false)
     {
         var editing = SoundEditor.ShowAsync(app.Services, id, onPlaying, new WindowDialogs(() => window));
         var first = onPlaying ? "SetButton" : "NameBox";
@@ -844,7 +846,7 @@ public sealed class SoundEditorTests
         return editing;
     }
 
-    private static async Task FinishAsync(Task editing)
+    internal static async Task FinishAsync(Task editing)
     {
         await TestApp.WaitUntilAsync(() =>
         {
@@ -854,17 +856,17 @@ public sealed class SoundEditorTests
         await editing;
     }
 
-    private static async Task CloseAsync(MainWindow window, Task editing)
+    internal static async Task CloseAsync(MainWindow window, Task editing)
     {
         Click(window.GetVisualDescendants().OfType<FAContentDialog>().Single().GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CloseButton"));
         await FinishAsync(editing);
     }
 
-    private static SoundEditorViewModel EditorIn(MainWindow window) =>
+    internal static SoundEditorViewModel EditorIn(MainWindow window) =>
         (SoundEditorViewModel)window.GetVisualDescendants().OfType<SoundEditorView>().Single().DataContext!;
 
     // The names of what the Tab key comes to, one after the other.
-    private static string[] Tour(MainWindow window, int count)
+    internal static string[] Tour(MainWindow window, int count)
     {
         var names = new List<string>();
         for (var i = 0; i < count; i++)
@@ -876,30 +878,30 @@ public sealed class SoundEditorTests
         return [.. names];
     }
 
-    private static void AssertEverythingHasAName(MainWindow window) =>
+    internal static void AssertEverythingHasAName(MainWindow window) =>
         Assert.Empty(window.GetVisualDescendants().OfType<FAContentDialog>().Single().GetVisualDescendants().OfType<Control>()
             .Where(control => control.Focusable && control.IsEffectivelyVisible)
             .Where(control => string.IsNullOrWhiteSpace(ControlAutomationPeer.CreatePeerForElement(control).GetName()))
             .Select(control => $"{control.GetType().Name} {control.Name}"));
 
-    private static void Settle()
+    internal static void Settle()
     {
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
     }
 
-    private static void Press(MainWindow window, Key key, RawInputModifiers modifiers = RawInputModifiers.None)
+    internal static void Press(MainWindow window, Key key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         window.KeyPress(key, modifiers, PhysicalKey.None, null);
         window.KeyRelease(key, modifiers, PhysicalKey.None, null);
         Settle();
     }
 
-    private static T Find<T>(MainWindow window, string name)
+    internal static T Find<T>(MainWindow window, string name)
         where T : Control =>
         window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
 
-    private static void Click(Button button)
+    internal static void Click(Button button)
     {
         ControlAutomationPeer.CreatePeerForElement(button).GetProvider<IInvokeProvider>()!.Invoke();
         Settle();

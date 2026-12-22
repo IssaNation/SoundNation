@@ -7,6 +7,7 @@ using SoundNation.App.Hotkeys;
 using SoundNation.App.Services;
 using SoundNation.App.ViewModels;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Editor;
 
@@ -22,6 +23,9 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
 
     /// <summary>The <see cref="PageIndex"/> of the tab with the hotkey and all about playing.</summary>
     public const int PlayingPage = 1;
+
+    /// <summary>The <see cref="PageIndex"/> of the tab with the part that plays and its fades.</summary>
+    public const int TrimPage = 2;
 
     private static readonly bool?[] NormalizeChoices = [null, true, false];
 
@@ -51,12 +55,13 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
         StopOthers = play.StopOthers;
         MuteMicrophone = play.MuteMicrophone;
         Hotkey = new(services, sound.Id, isDraft: true);
+        Trim = new(services, sound);
         Emoji = sound.Emoji ?? "";
         Image = sound.Image;
         Boards = [.. services.Session.Snapshot.Boards.Select(board => new EditorBoard(board, sound.Id))];
-        FollowSettingText = $"As in the settings ({(services.Settings.Current.Sounds.EffectiveNormalize ? "on" : "off")})";
-        NamePlaceholder = Path.GetFileNameWithoutExtension(sound.Media?.OriginalFileName) is { Length: > 0 } fileName ? fileName : "Sound";
-        FileName = sound.Media?.OriginalFileName ?? "No file";
+        FollowSettingText = services.Settings.Current.Sounds.EffectiveNormalize ? Texts.Editor_NormalizeAsSettingsOn : Texts.Editor_NormalizeAsSettingsOff;
+        NamePlaceholder = Path.GetFileNameWithoutExtension(sound.Media?.OriginalFileName) is { Length: > 0 } fileName ? fileName : Texts.Library_SoundName;
+        FileName = sound.Media?.OriginalFileName ?? Texts.Editor_NoFile;
         FileDetails = DescribeFile(sound, services.Session.Library?.GetMediaState(sound.Id) ?? MediaState.Unknown);
         services.Hotkeys.Changed += OnHotkeysChanged;
         services.Playback.Changed += OnPlaybackChanged;
@@ -65,7 +70,7 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
         Hotkey.PropertyChanged += OnHotkeyPropertyChanged;
     }
 
-    /// <summary>Gets or sets the tab: 0 for what the sound is, <see cref="PlayingPage"/> for how it plays.</summary>
+    /// <summary>Gets or sets the tab: 0 for what the sound is, <see cref="PlayingPage"/> or <see cref="TrimPage"/>.</summary>
     [ObservableProperty]
     public partial int PageIndex { get; set; }
 
@@ -97,7 +102,7 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     public partial double VolumeDb { get; set; }
 
     public string VolumeText =>
-        (IsVolumeChanged ? VolumeDb : _original.VolumeDb).ToString("+0.#;-0.#;0", CultureInfo.CurrentCulture) + " dB";
+        Texts.Editor_Decibels.With(IsVolumeChanged ? VolumeDb : _original.VolumeDb);
 
     /// <summary>Gets or sets the place in: as in the settings, on, off.</summary>
     [ObservableProperty]
@@ -108,6 +113,9 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     /// <summary>Gets the hotkey, which is applied with everything else.</summary>
     public HotkeyBoxViewModel Hotkey { get; }
 
+    /// <summary>Gets which part plays, with its fades.</summary>
+    public TrimViewModel Trim { get; }
+
     /// <summary>Gets or sets what pressing the sound again does: a <see cref="PlayMode"/>.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ModeText), nameof(LoopHint))]
@@ -116,15 +124,15 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     /// <summary>Gets the chosen mode in a sentence.</summary>
     public string ModeText => (PlayMode)ModeIndex switch
     {
-        PlayMode.Pause => "The next press pauses it, and the one after that goes on.",
-        PlayMode.Restart => "Every press starts it from the beginning.",
+        PlayMode.Pause => Texts.Editor_ModePause,
+        PlayMode.Restart => Texts.Editor_ModeRestart,
         PlayMode.Overlap when _services.Settings.Current.Sounds.OneAtATime =>
-            "Every press starts it again. It cannot play over itself while the settings allow only one sound at a time.",
-        PlayMode.Overlap => "Every press plays it once more, on top of what plays already.",
+            Texts.Editor_ModeOverlapNever,
+        PlayMode.Overlap => Texts.Editor_ModeOverlap,
         PlayMode.Hold when Hotkey.IsReserved =>
-            "It plays only while you hold its hotkey. After a click on its tile, or in a game run as administrator, the next press stops it.",
-        PlayMode.Hold => "It plays only while you hold its hotkey. A click on its tile starts it, and the next one stops it.",
-        _ => "The next press stops it.",
+            Texts.Editor_ModeHoldReserved,
+        PlayMode.Hold => Texts.Editor_ModeHold,
+        _ => Texts.Editor_ModeStop,
     };
 
     /// <summary>Gets or sets who hears the sound: a <see cref="SoundAudience"/>.</summary>
@@ -136,7 +144,7 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     public partial bool Loop { get; set; }
 
     /// <summary>Gets how a sound that repeats is stopped, where pressing it again does not do that.</summary>
-    public string? LoopHint => Loop && (PlayMode)ModeIndex is PlayMode.Restart or PlayMode.Overlap ? "Pressing it again does not stop it. Stop all does." : null;
+    public string? LoopHint => Loop && (PlayMode)ModeIndex is PlayMode.Restart or PlayMode.Overlap ? Texts.Editor_LoopHint : null;
 
     [ObservableProperty]
     public partial bool StopOthers { get; set; }
@@ -147,7 +155,7 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     /// <summary>Gets a value indicating whether the user listens to the sound, or it is loaded for that.</summary>
     public bool IsListening => _services.Playback.IsPreviewing(_original.Id);
 
-    public string ListenText => IsListening ? "Stop" : "Listen";
+    public string ListenText => IsListening ? Texts.Editor_StopListening : Texts.Editor_Listen;
 
     /// <summary>Gets why the user hears nothing, or <see langword="null"/>. The app says it too, but behind the dialog.</summary>
     [ObservableProperty]
@@ -159,7 +167,7 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     public partial int ColorIndex { get; set; }
 
     /// <summary>Gets the name of the chosen colour. In a contrast theme all colours look the same.</summary>
-    public string ColorName => ColorIndex <= 0 ? "Automatic" : NameOfColor(SoundPalette.Names[ColorIndex - 1]);
+    public string ColorName => ColorIndex <= 0 ? Texts.Editor_ColorAutomatic : NameOfColor(SoundPalette.Names[ColorIndex - 1]);
 
     /// <summary>
     /// Gets or sets the text of the emoji field. It is never corrected while the user types, because an emoji
@@ -172,7 +180,7 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     /// <summary>Gets what is wrong with the emoji, or <see langword="null"/>.</summary>
     public string? EmojiProblem => string.IsNullOrWhiteSpace(Emoji) || ValidEmoji is not null
         ? null
-        : "Only one emoji fits here. Remove the rest.";
+        : Texts.Editor_EmojiProblem;
 
     /// <summary>Gets the picture the sound is to have.</summary>
     [ObservableProperty]
@@ -182,7 +190,7 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     public bool HasPicture => Image is not null;
 
     /// <summary>Gets why the emoji is not in the preview, if it is not.</summary>
-    public string? LookNote => HasPicture && ValidEmoji is not null ? "The picture is shown instead of the emoji." : null;
+    public string? LookNote => HasPicture && ValidEmoji is not null ? Texts.Editor_LookNote : null;
 
     /// <summary>Gets why the last picture could not be used, or <see langword="null"/>.</summary>
     [ObservableProperty]
@@ -277,7 +285,7 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
         {
             if (reading == _reading)
             {
-                PictureProblem = exception is PictureException ? exception.Message : "The picture could not be saved with your sounds.";
+                PictureProblem = exception is PictureException ? exception.Message : Texts.Editor_PictureNotSaved;
             }
         }
         finally
@@ -303,22 +311,22 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Finds out whether the changes can be saved now, and sets <see cref="Problem"/> if not.
+    /// Finds out whether the changes can be saved now. If not, this, the emoji or the trim has a problem to show.
     /// </summary>
     public bool CanSave()
     {
         Problem = _services.Session.EditObstacle
-            ?? (!_services.Session.Snapshot.TryGetSound(_original.Id, out _) ? "This sound was deleted meanwhile, so the changes cannot be saved."
-                : IsReadingPicture ? "The picture is still being read. Try again in a moment."
+            ?? (!_services.Session.Snapshot.TryGetSound(_original.Id, out _) ? Texts.Editor_SoundGone
+                : IsReadingPicture ? Texts.Editor_PictureStillRead
                 : null);
-        return Problem is null && EmojiProblem is null;
+        return Trim.CheckTimes() && Problem is null && EmojiProblem is null;
     }
 
     /// <summary>
     /// Saves what the user changed.
     /// </summary>
-    /// <returns>Whether that was possible. If not, the changes are still here and <see cref="Problem"/> or
-    /// <see cref="EmojiProblem"/> says why.</returns>
+    /// <returns>Whether that was possible. If not, the changes are still here, and <see cref="Problem"/>,
+    /// <see cref="EmojiProblem"/> or <see cref="TrimViewModel.Problem"/> says why.</returns>
     public bool TrySave()
     {
         if (!CanSave())
@@ -338,7 +346,7 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
             // Said below.
         }
 
-        Problem = _services.Session.EditObstacle ?? "Your sounds cannot be changed now.";
+        Problem = _services.Session.EditObstacle ?? Texts.Editor_CannotChange;
         return false;
     }
 
@@ -356,13 +364,26 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
             _services.Playback.StopPreview(_original.Id);
         }
 
+        Trim.Dispose();
+
         CancelReading();
         _stored?.Dispose();
         _stored = null;
     }
 
     /// <summary>Gets a colour of <see cref="SoundPalette"/> as a word to show.</summary>
-    internal static string NameOfColor(string name) => char.ToUpperInvariant(name[0]) + name[1..];
+    internal static string NameOfColor(string name) => name switch
+    {
+        "blue" => Texts.Color_Blue,
+        "yellow" => Texts.Color_Yellow,
+        "red" => Texts.Color_Red,
+        "green" => Texts.Color_Green,
+        "pink" => Texts.Color_Pink,
+        "purple" => Texts.Color_Purple,
+        "orange" => Texts.Color_Orange,
+        "teal" => Texts.Color_Teal,
+        _ => name,
+    };
 
     private static string DescribeFile(Sound sound, MediaState state)
     {
@@ -371,30 +392,30 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
         {
             details.Add(state switch
             {
-                MediaState.Missing => "the file is missing",
-                MediaState.Damaged => "the file is damaged",
-                _ => "this PC cannot play it",
+                MediaState.Missing => Texts.Editor_FileMissing,
+                MediaState.Damaged => Texts.Editor_FileDamaged,
+                _ => Texts.Editor_FileUnsupported,
             });
         }
 
         if (sound.Analysis is { } analysis)
         {
-            details.Add(analysis.SourceFormat ?? "Sound");
+            details.Add(analysis.SourceFormat ?? Texts.Editor_UnknownFormat);
             details.Add(analysis.Duration.TotalMinutes >= 1
                 ? analysis.Duration.ToString(analysis.Duration.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.CurrentCulture)
-                : $"{analysis.Duration.TotalSeconds:0.0} s");
-            details.Add($"{analysis.SourceSampleRate / 1000.0:0.#} kHz");
-            details.Add(analysis.SourceChannels switch { 1 => "mono", 2 => "stereo", var channels => $"{channels} channels" });
+                : Texts.Editor_Seconds.With(analysis.Duration.TotalSeconds));
+            details.Add(Texts.Editor_Kilohertz.With(analysis.SourceSampleRate / 1000.0));
+            details.Add(analysis.SourceChannels switch { 1 => Texts.Editor_Mono, 2 => Texts.Editor_Stereo, var channels => Texts.Editor_Channels.With(channels) });
         }
 
         if (sound.Media is { } media)
         {
-            details.Add(media.ByteLength >= 1024 * 1024 ? $"{media.ByteLength / 1024.0 / 1024:0.0} MB" : $"{Math.Max(1, media.ByteLength / 1024)} KB");
+            details.Add(FileSize.Describe(media.ByteLength));
         }
 
         if (sound.AddedUtc is { } added)
         {
-            details.Add($"added {added.ToLocalTime():d}");
+            details.Add(Texts.Editor_Added.With(added.ToLocalTime()));
         }
 
         var text = string.Join(", ", details);
@@ -417,6 +438,11 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
         if (Normalize != _original.Normalize)
         {
             library.SetSoundNormalize(id, Normalize);
+        }
+
+        if (Trim.IsChanged)
+        {
+            library.SetSoundTrim(id, Trim.Result);
         }
 
         if (library.Snapshot.TryGetSound(id, out var current))
@@ -447,7 +473,7 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
 
         if (gone.Count > 0)
         {
-            _services.Notices.Show($"Saved, but not on {string.Join(", ", gone)}, which was deleted meanwhile.");
+            _services.Notices.Show(TextFormat.Count(gone.Count, Texts.Editor_BoardGoneOne, Texts.Editor_BoardGoneOther, string.Join(", ", gone)));
         }
     }
 
@@ -462,11 +488,23 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     };
 
     /// <summary>
-    /// Plays the sound for the user alone with the volume and loudness as chosen now, or stops that again.
+    /// Plays the sound for the user alone with the volume, loudness and trim as chosen now, or stops that again.
     /// </summary>
     [RelayCommand]
-    private void Listen() =>
-        _services.Playback.Preview(_original.Id, _original with { VolumeDb = IsVolumeChanged ? VolumeDb : _original.VolumeDb, Normalize = Normalize });
+    private void Listen()
+    {
+        var trim = Trim.Result;
+        if (!IsListening)
+        {
+            Trim.Follow(trim);
+        }
+
+        _services.Playback.Preview(
+            _original.Id,
+            _original with { VolumeDb = IsVolumeChanged ? VolumeDb : _original.VolumeDb, Normalize = Normalize, Trim = trim });
+    }
+
+    partial void OnPageIndexChanged(int value) => Trim.Show(value == TrimPage);
 
     private void OnHotkeysChanged(object? sender, EventArgs e) => Hotkey.Refresh();
 

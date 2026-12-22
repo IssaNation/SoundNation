@@ -1,3 +1,5 @@
+using SoundNation.App.Diagnostics;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Settings;
@@ -40,6 +42,12 @@ internal sealed class MicrophoneGuard
         settings.SaveEnded += OnSaveEnded;
     }
 
+    /// <summary>
+    /// Gets a value indicating whether the microphone may be heard after the next start although it is silent now:
+    /// neither the settings nor a marker could be written.
+    /// </summary>
+    public bool HasFailed { get; private set; }
+
     private enum Silence
     {
         None,
@@ -67,10 +75,10 @@ internal sealed class MicrophoneGuard
         _log($"The microphone starts silent: marker {marker}, settings {_settings.LoadProblem}.");
         return _settings.LoadProblem switch
         {
-            SettingsLoadProblem.Reset => "Your settings could not be read and were reset. No device is in use, and the microphone is off.",
-            SettingsLoadProblem.NotOpened => "Your settings could not be opened. No device is in use, and the microphone is off. Starting SoundNation again may help.",
+            SettingsLoadProblem.Reset => Texts.Start_SettingsReset,
+            SettingsLoadProblem.NotOpened => Texts.Start_SettingsNotOpened,
             _ when wasSilent => null,
-            _ => "SoundNation could not save your last change to the microphone, so the microphone starts silent.",
+            _ => Texts.Start_MicrophoneSilent,
         };
     }
 
@@ -82,6 +90,7 @@ internal sealed class MicrophoneGuard
         var silence = SilenceIn(_settings.Current.Audio);
         if (silence == Silence.None)
         {
+            HasFailed = false;
             return;
         }
 
@@ -93,14 +102,17 @@ internal sealed class MicrophoneGuard
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                     File.WriteAllText(path, silence == Silence.Muted ? MutedText : "off");
+                    HasFailed = false;
                     return;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
                     // On a full disk the file may exist now but be empty, which counts as off.
-                    _log($"The microphone marker could not be written: {exception.GetType().Name}.");
+                    _log($"The microphone marker could not be written: {AppLog.Describe(exception)}.");
                 }
             }
+
+            HasFailed = true;
         }
     }
 
@@ -134,6 +146,7 @@ internal sealed class MicrophoneGuard
                 return;
             }
 
+            HasFailed = false;
             foreach (var path in _markers)
             {
                 try
@@ -146,7 +159,7 @@ internal sealed class MicrophoneGuard
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
-                    _log($"The microphone marker could not be deleted: {exception.GetType().Name}.");
+                    _log($"The microphone marker could not be deleted: {AppLog.Describe(exception)}.");
                 }
             }
         }

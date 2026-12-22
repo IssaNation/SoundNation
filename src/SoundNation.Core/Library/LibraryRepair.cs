@@ -107,6 +107,7 @@ internal static class LibraryRepair
         VolumeDb = RepairVolume(sound.VolumeDb),
         Emoji = LibraryNames.ForEmoji(sound.Emoji),
         Image = Repair(sound.Image),
+        Trim = SoundTrim.Repair(sound.Trim),
     };
 
     // Windows does not tell names apart by case, so neither does a hand edit have to.

@@ -7,7 +7,9 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
+using SoundNation.App.Controls;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Editor;
 
@@ -16,10 +18,7 @@ namespace SoundNation.App.Editor;
 /// </summary>
 internal sealed partial class SoundEditorView : UserControl
 {
-    private static readonly FilePickerFileType PictureFiles = new("Pictures")
-    {
-        Patterns = ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.ico"],
-    };
+    private static readonly string[] PicturePatterns = ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.ico"];
 
     private readonly SoundEditorViewModel _viewModel;
     private readonly Action<FAContentDialogResult> _close;
@@ -71,6 +70,12 @@ internal sealed partial class SoundEditorView : UserControl
             EmojiBox.Focus();
             EmojiProblemText.BringIntoView();
         }
+        else if (_viewModel.Trim.Problem is not null)
+        {
+            _viewModel.PageIndex = SoundEditorViewModel.TrimPage;
+            TimeFields.Children.OfType<TextBox>().FirstOrDefault(box => box.DataContext is TimeField { IsWrong: true })?.Focus();
+            TrimProblemText.BringIntoView();
+        }
     }
 
     /// <inheritdoc/>
@@ -79,7 +84,7 @@ internal sealed partial class SoundEditorView : UserControl
         base.OnKeyDown(e);
 
         // A text field that has the focus has taken it already.
-        if (!e.Handled && _viewModel.PageIndex != SoundEditorViewModel.PlayingPage && e is { Key: Key.V, KeyModifiers: KeyModifiers.Control })
+        if (!e.Handled && _viewModel.PageIndex == 0 && e is { Key: Key.V, KeyModifiers: KeyModifiers.Control })
         {
             e.Handled = true;
             _ = PasteAsync();
@@ -91,11 +96,10 @@ internal sealed partial class SoundEditorView : UserControl
 
     private void AddColors()
     {
-        ColorList.Items.Add(NewColor("Automatic", "TextFillColorSecondaryBrush", "A"));
+        ColorList.Items.Add(NewColor(Texts.Editor_ColorAutomatic, "TextFillColorSecondaryBrush", "A"));
         foreach (var name in SoundPalette.Names)
         {
-            var words = SoundEditorViewModel.NameOfColor(name);
-            ColorList.Items.Add(NewColor(words, $"Sound{words}Brush", null));
+            ColorList.Items.Add(NewColor(SoundEditorViewModel.NameOfColor(name), SoundArt.BrushKeyOf(new() { Color = name }), null));
         }
 
         ListBoxItem NewColor(string name, string brushKey, string? letter)
@@ -116,6 +120,14 @@ internal sealed partial class SoundEditorView : UserControl
         {
             e.Handled = true;
             _close(FAContentDialogResult.Primary);
+        }
+    }
+
+    private void OnTimeLeft(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: TimeField field })
+        {
+            _viewModel.Trim.Leave(field);
         }
     }
 
@@ -140,13 +152,13 @@ internal sealed partial class SoundEditorView : UserControl
         {
             files = await window.StorageProvider.OpenFilePickerAsync(new()
             {
-                Title = "Choose a picture",
-                FileTypeFilter = [PictureFiles, FilePickerFileTypes.All],
+                Title = Texts.Editor_ChoosePicture,
+                FileTypeFilter = [new(Texts.Editor_PictureFiles) { Patterns = PicturePatterns }, new(Texts.Editor_AllFiles) { Patterns = ["*.*"] }],
             });
         }
         catch (COMException)
         {
-            _viewModel.PictureProblem = "Windows could not show its window for choosing files. Try again.";
+            _viewModel.PictureProblem = Texts.Editor_PickerFailed;
             return;
         }
 
@@ -171,10 +183,10 @@ internal sealed partial class SoundEditorView : UserControl
         }
         catch (Exception exception) when (exception is COMException or TimeoutException or InvalidOperationException or ArgumentException or IOException)
         {
-            throw new PictureException("The clipboard could not be read. Try again.", exception);
+            throw new PictureException(Texts.Editor_ClipboardFailed, exception);
         }
 
-        return open ?? throw new PictureException("There is no picture on the clipboard. Copy one first.");
+        return open ?? throw new PictureException(Texts.Editor_ClipboardEmpty);
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)
@@ -199,7 +211,7 @@ internal sealed partial class SoundEditorView : UserControl
 
         if (open is null)
         {
-            _viewModel.PictureProblem = "No picture arrived. Save it to your PC first, then choose it here.";
+            _viewModel.PictureProblem = Texts.Editor_DropEmpty;
             return;
         }
 

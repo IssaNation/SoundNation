@@ -1,3 +1,5 @@
+using SoundNation.Core.Library;
+
 namespace SoundNation.Audio;
 
 /// <summary>
@@ -19,6 +21,13 @@ public sealed record PlayOptions
 
     /// <summary>Gets a value indicating whether the sound repeats until it is stopped.</summary>
     public bool Loop { get; init; }
+
+    /// <summary>
+    /// Gets which part of the clip plays, and its fades, or <see langword="null"/> for all of it. Times outside the clip are
+    /// limited as <see cref="SoundTrim.FitTo"/> does. Positions and lengths in <see cref="VoiceInfo"/> are those of the part,
+    /// a sound that repeats or restarts goes back to its start, and the fades are played each time.
+    /// </summary>
+    public SoundTrim? Trim { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether the level and sends of the sounds, as they are when it starts, can only make it

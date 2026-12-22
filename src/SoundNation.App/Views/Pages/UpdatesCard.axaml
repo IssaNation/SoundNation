@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:controls="using:SoundNation.App.Controls"
+             xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             x:Class="SoundNation.App.Views.Pages.UpdatesCard"
+             x:ClassModifier="internal"
+             x:DataType="vm:UpdatesCardViewModel"
+             AutomationProperties.AccessibilityView="Raw">
+
+  <!-- The style of the lines comes from the Settings page. -->
+  <Border Classes="Card">
+    <Panel>
+      <StackPanel Spacing="20" IsVisible="{Binding CanUpdate}">
+        <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+          <StackPanel>
+            <TextBlock Text="{x:Static texts:Texts.Updates_New}" />
+            <TextBlock Classes="Secondary"
+                       Text="{x:Static texts:Texts.Updates_NewHint}" />
+          </StackPanel>
+          <ComboBox x:Name="UpdateModeBox" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" PlaceholderText="{x:Static texts:Texts.Updates_NotChosen}"
+                    AutomationProperties.Name="{x:Static texts:Texts.Updates_New}" />
+        </Grid>
+        <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+          <StackPanel>
+            <TextBlock Text="{x:Static texts:Texts.Updates_Channel}" />
+            <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Updates_ChannelHint}" />
+          </StackPanel>
+          <ComboBox x:Name="UpdateChannelBox" ItemsSource="{Binding Channels}" SelectedItem="{Binding Channel}" AutomationProperties.Name="{x:Static texts:Texts.Updates_Channel}" />
+        </Grid>
+        <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+          <StackPanel>
+            <TextBlock x:Name="UpdateCheckText" Text="{Binding CheckText}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
+                       IsVisible="{Binding CheckText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock x:Name="UpdateLastCheckText" Classes="Secondary" Text="{Binding LastCheckText}"
+                       IsVisible="{Binding LastCheckText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+          <Button x:Name="CheckNowButton" Grid.Column="1" Content="{x:Static texts:Texts.Updates_CheckNow}" Command="{Binding CheckNowCommand}" VerticalAlignment="Center" />
+        </Grid>
+        <Grid Classes="Setting" ColumnDefinitions="*,Auto"
+              IsVisible="{Binding UpdateLine, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <StackPanel>
+            <TextBlock x:Name="UpdateLine" Text="{Binding UpdateLine}" TextWrapping="Wrap" controls:LiveText.IsOn="True" />
+            <ProgressBar x:Name="UpdateDownloadBar" Value="{Binding DownloadPercent}" IsVisible="{Binding IsDownloading}" Margin="0,6,0,0"
+                         AutomationProperties.Name="{x:Static texts:Texts.Updates_Download}" />
+          </StackPanel>
+          <Button x:Name="DownloadButton" Grid.Column="1" Classes="accent" Content="{Binding DownloadText}" Command="{Binding DownloadCommand}"
+                  Margin="24,0,0,0" VerticalAlignment="Center" IsVisible="{Binding DownloadText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Grid>
+      </StackPanel>
+
+      <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24" IsVisible="{Binding !CanUpdate}">
+        <StackPanel>
+          <TextBlock x:Name="NoUpdatesText" Text="{x:Static texts:Texts.Updates_Portable}" TextWrapping="Wrap" />
+          <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Updates_PortableHint}" />
+        </StackPanel>
+        <Button x:Name="ReleasesButton" Grid.Column="1" Content="{x:Static texts:Texts.Updates_OpenReleases}" Command="{Binding OpenReleasesCommand}" VerticalAlignment="Center" />
+      </Grid>
+    </Panel>
+  </Border>
+
+</UserControl>
