@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Time.Testing;
 using SoundNation.Core.Mixer;
 
@@ -31,7 +32,7 @@ internal sealed class MixerWorld
     public MixerWorld()
     {
         Windows = new(Time) { OnSet = OnSet, OnStore = OnStore };
-        Journal = new(Pass);
+        Journal = new(JournalJsonContext.Default.JournalDocument, Pass);
     }
 
     public FakeTimeProvider Time { get; } = new();
@@ -41,7 +42,7 @@ internal sealed class MixerWorld
 
     public FakeWindows Windows { get; }
 
-    public FakeJournal Journal { get; }
+    public FakeJournal<JournalDocument> Journal { get; }
 
     public MixerWish Wish { get; private set; } = new();
 
@@ -414,9 +415,10 @@ internal sealed class MixerWorld
     }
 
     /// <summary>The disk with the journal on it.</summary>
-    internal sealed class FakeJournal(Action pass) : IJournalFile
+    internal sealed class FakeJournal<TDocument>(JsonTypeInfo<TDocument> type, Action pass) : IJournalFile<TDocument>
+        where TDocument : new()
     {
-        private string _json = JsonSerializer.Serialize(new(), JournalJsonContext.Default.JournalDocument);
+        private string _json = JsonSerializer.Serialize(new(), type);
 
         public bool CanLoad { get; set; } = true;
 
@@ -427,11 +429,11 @@ internal sealed class MixerWorld
 
         public int SaveCount { get; private set; }
 
-        public JournalDocument OnDisk => JsonSerializer.Deserialize(_json, JournalJsonContext.Default.JournalDocument)!;
+        public TDocument OnDisk => JsonSerializer.Deserialize(_json, type)!;
 
-        public JournalDocument Load() => CanLoad ? OnDisk : throw new IOException();
+        public TDocument Load() => CanLoad ? OnDisk : throw new IOException();
 
-        public void Save(JournalDocument document)
+        public void Save(TDocument document)
         {
             pass();
             if (!CanSave)
@@ -439,7 +441,7 @@ internal sealed class MixerWorld
                 throw new UnauthorizedAccessException();
             }
 
-            _json = JsonSerializer.Serialize(document, JournalJsonContext.Default.JournalDocument);
+            _json = JsonSerializer.Serialize(document, type);
             SaveCount++;
             WhileSaving();
             pass();

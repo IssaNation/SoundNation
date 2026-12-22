@@ -44,7 +44,7 @@ public sealed class WindowsSessionsTests
         sink.RunNext();
         sink.RunNext();
         Assert.False(sink.HasAccess);
-        Assert.Single(log);
+        Assert.Single(log, line => line.Contains("0x", StringComparison.Ordinal));
 
         catalog.Devices = [];
         sink.RunNext();
@@ -55,7 +55,7 @@ public sealed class WindowsSessionsTests
     public void WithoutAJournalThereIsNothingToRecover()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "mixer-journal.json");
-        Assert.True(MixerRecovery.Run(path, (_, _) => throw new InvalidOperationException(), TimeSpan.FromSeconds(30), _ => { }));
+        Assert.True(MixerRecovery.Run(path, path + "2", (_, _) => throw new InvalidOperationException(), TimeSpan.FromSeconds(30), _ => { }));
         Assert.False(Directory.Exists(Path.GetDirectoryName(path)));
     }
 

@@ -263,7 +263,13 @@ sorted into, its volume and whether it plays. It only reads.
 plays digital silence on the device you name, and changes only the processes it started itself. It checks levels, a
 change by somebody else, an app that ends and starts again, two processes of one app, restoring, quitting, SoundNation
 being killed at rest and while a fader moves, and uninstalling after that. At the end the helper's volume is back at
-100 %, because Windows remembers it. It takes about two and a half minutes, because it waits for what Windows remembers.
+100 %, because Windows remembers it.
+
+If the PC has the two silent devices that Steam installs, "Steam Streaming Speakers" and "Steam Streaming Microphone", it also
+checks the device of an app on the same helper: choosing it, a stream that moves while it plays, an app that does not follow,
+a restart, a change by somebody else, restoring at once and later, SoundNation being killed while it changes the device,
+and uninstalling. It compares what Windows has stored for every other program before and after. The helper plays only on
+these two. It takes about four minutes in all, because it waits for what Windows remembers.
 
 Exit codes: 0 all checks passed, 1 a check failed, 2 bad command line.
 

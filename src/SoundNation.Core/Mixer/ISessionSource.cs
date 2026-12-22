@@ -5,6 +5,9 @@ namespace SoundNation.Core.Mixer;
 /// </summary>
 public interface ISessionSource : IDisposable
 {
+    /// <summary>Gets what chooses the device of programs, or <see langword="null"/> if this Windows does not have it.</summary>
+    IAppDevices? Devices { get; }
+
     /// <summary>
     /// Reports the sessions there are, and from then on what happens to them.
     /// </summary>
@@ -38,7 +41,7 @@ public interface ISessionSink
     /// <param name="session">The session. It is still used until it is released.</param>
     void Ended(IAppSession session);
 
-    /// <summary>Tells whether Windows lets the sessions be seen.</summary>
+    /// <summary>Tells whether Windows lets the sessions be seen, each time after the devices were looked at.</summary>
     /// <param name="hasAccess">Whether it does.</param>
     void SetAccess(bool hasAccess);
 }

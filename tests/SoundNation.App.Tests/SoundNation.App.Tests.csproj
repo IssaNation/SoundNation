@@ -18,6 +18,7 @@
 
   <!-- What Windows does with the volume of apps, as the tests of the mixer's logic use it. -->
   <ItemGroup>
+    <Compile Include="..\SoundNation.Core.Tests\Mixer\FakeDevices.cs" Link="Mixer\FakeDevices.cs" />
     <Compile Include="..\SoundNation.Core.Tests\Mixer\FakeWindows.cs" Link="Mixer\FakeWindows.cs" />
   </ItemGroup>
 
