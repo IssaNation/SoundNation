@@ -269,3 +269,18 @@ Put the mouse aside. Turn Narrator on and off with Ctrl+Win+Enter; the last thre
 | A message with a button | On a board, press Delete on a tile and then F6. Wait 15 seconds, and press Enter on **Put back**. | The message stays while the focus is in it, and the sound is back. |
 | Writing | Give a sound the hotkey K. Write a word with K into the search box, and then into Notepad. | In SoundNation's own text boxes K only writes. In Notepad it also plays the sound, as it does in a game. |
 | Contrast | Turn on a contrast theme with Left Alt+Left Shift+Print Screen and press Tab through two pages. | The focus is as easy to see as before. |
+
+## 10. Mixer page
+
+**Why:** the tests use the page with a mixer that only pretends, and check its pictures. How it feels in your hand, and what Narrator makes of it, needs a person.
+
+Play music in a browser, and start a game and a voice chat. Every app that makes a sound is on the page **Mixer**, in one of the four strips.
+
+| Check | What to do | Pass |
+|---|---|---|
+| Icons | Compare the apps on the page with Windows' volume mixer (**...** > **Open Windows' volume mixer**). | Each app has its own icon and a name you know, sharp also with Windows' scaling at 150% or more. |
+| Faders | Drag a fader slowly, then fast. Click above and below its handle, and use the arrow keys. | The handle stays under the mouse, and the sound follows at once. |
+| Meters | Let the music play, pause it, and minimise the window for a moment. | The meter beside the fader and the one of the app move with the music. They are empty soon after the pause. |
+| Drag an app | Drag an app to another strip with the mouse. Do it again with the window as small as it gets, and with a finger if you have a touch screen. | The strip under the app has a frame, and the app is in it after you let go. A finger scrolls instead; a tap opens the app. |
+| Narrator | Turn Narrator on with Ctrl+Win+Enter and press Tab through the page. Mute an app, open it with Enter, and choose another channel. | Each fader is read with its channel, its level and "Muted" if it is. The meters are never read. After the move you are on the same app in its new channel. |
+| Mute everything | Press **Mute everything**, and once more. | Everything is silent, and it is impossible to miss. Afterwards your microphone is still muted, as the line at the top said. |
