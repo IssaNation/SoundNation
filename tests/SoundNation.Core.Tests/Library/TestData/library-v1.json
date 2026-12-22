@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "sounds": [
+    {
+      "id": "3f2b8c1e-9a4d-4e57-b0c2-6d1f7a9e2b44",
+      "name": "Tröt",
+      "media": {
+        "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "extension": ".mp3",
+        "byteLength": 121669,
+        "originalFileName": "airhorn.mp3",
+        "future": 1
+      },
+      "analysis": {
+        "version": 1,
+        "frameCount": 242677,
+        "sourceSampleRate": 44100,
+        "sourceChannels": 2,
+        "sourceFormat": "MP3",
+        "integratedLufs": -9.8,
+        "truePeakDbtp": 0,
+        "audibleStartFrame": 0,
+        "audibleEndFrame": 242677,
+        "future": 2
+      },
+      "volumeDb": 0,
+      "normalize": false,
+      "addedUtc": "2026-12-21T10:15:00+00:00",
+      "future": {
+        "level": 3
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "c0a8e7d2-5b1f-4a3e-9d6c-2f4b8e1a7c90",
+      "name": "Main",
+      "items": [
+        {
+          "sound": "3f2b8c1e-9a4d-4e57-b0c2-6d1f7a9e2b44",
+          "future": 4
+        }
+      ],
+      "future": 5
+    }
+  ],
+  "future": 6
+}
