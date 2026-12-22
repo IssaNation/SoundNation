@@ -8,6 +8,7 @@ using SoundNation.App.Settings;
 using SoundNation.App.ViewModels;
 using SoundNation.App.Views;
 using SoundNation.Audio;
+using SoundNation.Core.Backups;
 using SoundNation.Core.Library;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Settings;
@@ -37,16 +38,18 @@ internal sealed class TestApp : IDisposable
     /// <param name="store">The store, for one that fails or waits. It has its own settings.</param>
     /// <param name="loadProblem">Whether the settings could not be read.</param>
     /// <param name="directory">The data folder of an earlier run, to start again.</param>
+    /// <param name="backupReport">What became of a backup that this start was to restore.</param>
     public TestApp(
         AppSettings? settings = null,
         InMemorySettingsStore? store = null,
         SettingsLoadProblem loadProblem = SettingsLoadProblem.None,
-        string? directory = null)
+        string? directory = null,
+        BackupStartReport? backupReport = null)
     {
         Store = store ?? new(settings ?? SetUp);
         Directory = directory ?? _directory.Path;
         Settings = new(Store, loadProblem == SettingsLoadProblem.None ? Store.Stored : new(), loadProblem);
-        Services = new(TestViewModels.Info, PathsIn(Directory), Settings, Engine, Catalog, Dialogs, Hotkeys, Log);
+        Services = new(TestViewModels.Info, PathsIn(Directory), Settings, Engine, Catalog, Dialogs, Hotkeys, Log) { BackupReport = backupReport ?? new() };
     }
 
     /// <summary>

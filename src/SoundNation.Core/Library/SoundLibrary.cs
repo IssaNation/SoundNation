@@ -799,6 +799,14 @@ public sealed class SoundLibrary : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Takes the lock of a library without opening it, so that nothing else can change the library meanwhile.
+    /// </summary>
+    /// <returns>The lock, to be disposed.</returns>
+    /// <exception cref="IOException">Another copy of the program has the library open, or the folder cannot be written to.</exception>
+    internal static FileStream LockFolder(string directory) =>
+        TakeLock(directory) is { Lock: { } taken } ? taken : throw new IOException("The library is in use, or its folder cannot be written to.");
+
     // The operating system releases the lock when the process ends, even in a crash.
     private static (FileStream? Lock, LibraryReadOnlyReason Reason) TakeLock(string directory)
     {

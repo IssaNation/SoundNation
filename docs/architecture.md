@@ -10,7 +10,7 @@ Built: the projects and the references between them.
 
 | Project | Purpose | May depend on |
 |---|---|---|
-| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), and the update policy (`Updates`). Planned: the sound-pack format. | No other SoundNation project |
+| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), sound packs (`Packs`), backups (`Backups`), and the update policy (`Updates`). | No other SoundNation project |
 | `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`). | Core |
 | `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`) and a check for Windows shutting down. Planned: start with Windows and the per-app volume (session) mixer. | Core |
 | `src/SoundNation.App` | The Avalonia user interface: views and view models, the services that run the engine and the library (`Services`), the tray icon, settings, and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
@@ -107,6 +107,7 @@ Built: the folders (`Core/Paths`), the settings file (`Core/Settings`) and the l
 |---|---|
 | Settings | `%APPDATA%\SoundNation\settings.json` |
 | Sound library and boards | `%LOCALAPPDATA%\SoundNation\Library` |
+| Backups of the settings file and the library file | `%LOCALAPPDATA%\SoundNation\Backups` |
 | Logs | `%LOCALAPPDATA%\SoundNation\Logs` |
 | Everything, in the portable copy | a `data` folder beside `SoundNation.exe` |
 
@@ -125,7 +126,9 @@ The program decides which case applies from files on disk:
 - The library is one file, `library.json`, with the sounds and boards, and a `Media` folder with a copy of every imported sound file, named by its content. [library-format.md](library-format.md) describes both.
 - `SoundLibrary` keeps the library in memory and is the only one that changes it. A lock file makes any second copy open it read-only. So does a library that only a newer version may change.
 - Each save of the library keeps the one before as `library.json.bak`, which is used when `library.json` is missing or unreadable.
-- Removing a sound does not delete its media file. Unused files are deleted when the library is next opened, only if the previous copy does not use them either and nothing about the load was unusual.
+- Removing a sound does not delete its media file. Unused files are deleted when the library is next opened, only if neither the previous copy nor a backup uses them and nothing about the load was unusual.
+- `BackupStore` copies `library.json` and `settings.json`, not the sounds, into one ZIP file per backup. It makes and restores backups only at a start, when nothing else has the files. A restore the user asks for is noted down in `restore.json`, and the app quits and starts again. Interrupted at any point, the next start does it again and ends the same. The present state is backed up first. Restored settings come with the microphone off and muted, without an allowed feedback pair, and with the update choices as they were before. [library-format.md](library-format.md#backups) has the files.
+- A sound pack is a ZIP file with sounds to give to others; [pack-format.md](pack-format.md) describes it and what an import refuses. `PackImport` checks, stores and decodes everything first and then adds a board with all sounds in one change, or nothing.
 
 ## Startup, window and tray
 
@@ -135,9 +138,10 @@ Built.
 
 1. The updater hook. When the installer starts the program to install, update or uninstall, Velopack does its work and exits here. Copies that are not installed skip it.
 2. Single instance. The first copy owns a mutex for the user's session; another copy's handle on it never holds the slot, and a copy that crashed frees it. A second copy asks the first to show its window, and exits. If the first copy does not answer because it is exiting, the second copy waits up to six seconds for the slot, one more than quitting may take, and starts normally if it gets it. A copy that may not open the mutex, for example while a copy started as administrator runs, treats the slot as taken. The first copy stops taking these requests as soon as its window has closed for good.
-3. The settings. They are read before the UI starts, because low-impact mode (drawing on the CPU instead of the GPU) can only be chosen then, and after the slot is won, because a copy that was still quitting may have just saved that the microphone is muted.
-4. The updater: an update downloaded earlier, but not installed because the app did not quit normally, is installed now, before any window opens. Then the background checks start.
-5. Avalonia, the services and the window. The window shows at once; the library opens and the audio devices start in the background, also with `--minimized`. After the window closes, a downloaded update is installed once the program has exited.
+3. Backups. A backup is made or restored, before anything has read the settings or opened the library.
+4. The settings. They are read before the UI starts, because low-impact mode (drawing on the CPU instead of the GPU) can only be chosen then, and after the slot is won, because a copy that was still quitting may have just saved that the microphone is muted.
+5. The updater: an update downloaded earlier, but not installed because the app did not quit normally, is installed now, before any window opens. Then the background checks start.
+6. Avalonia, the services and the window. The window shows at once; the library opens and the audio devices start in the background, also with `--minimized`. After the window closes, a downloaded update is installed once the program has exited. If a backup is to be restored, the program starts itself again instead, as the very last thing, and the new process installs the update in step 5.
 
 The tray icon's menu has Open, Mute microphone, Hotkeys, Stop all sounds and Quit. With "close to tray" on, closing the window hides it; a hidden window draws nothing. `--minimized` starts with only the tray icon. The window asks Windows for the Mica backdrop and uses a solid background where Mica is not available, as in low-impact mode. It opens with the size it had last, but never larger than the screen, and always in the middle of it.
 
@@ -166,7 +170,7 @@ The microphone has rules without exceptions, each with a test:
 
 **The test of the cable** (`CableRouteTest`, shown by `CableCheckViewModel` in the setup and on the Devices page) records by itself only from known virtual cables. A headset looks to Windows like a cable, and its other end is a real microphone. See [SoundNation.Audio](../src/SoundNation.Audio/README.md).
 
-Quitting takes at most five seconds, plus two for an update that waits, and needs no UI thread, which is blocked meanwhile. Sounds stop and imports are cancelled; then the library is saved and closed while the engine closes its devices and the settings are saved. A step that hangs is left behind and noted in the log.
+Quitting takes at most five seconds, plus two for an update that waits, and needs no UI thread, which is blocked meanwhile. Sounds stop, and imports and exports are cancelled; then the library is saved and closed while the engine closes its devices and the settings are saved. A step that hangs is left behind and noted in the log.
 
 ## Hotkeys
 

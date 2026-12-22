@@ -13,6 +13,7 @@ using SoundNation.App.ViewModels;
 using SoundNation.App.Views;
 using SoundNation.Audio;
 using SoundNation.Core;
+using SoundNation.Core.Backups;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Updates;
 using SoundNation.Platform.Windows.Input;
@@ -77,7 +78,15 @@ internal sealed partial class App : Application
             var icon = new WindowIcon(AssetLoader.Open(IconUri));
             var host = new MainWindowHost(CreateWindow, () => settings.Current.CloseToTray, () => desktop.Shutdown());
             var services = new AppServices(
-                start.Info, start.Paths, settings, new AudioEngine(), catalog, new WindowDialogs(() => host.Window), new GlobalHotkeys(), message => log.Info(message));
+                start.Info, start.Paths, settings, new AudioEngine(), catalog, new WindowDialogs(() => host.Window), new GlobalHotkeys(), message => log.Info(message))
+            {
+                BackupReport = start.BackupReport,
+                Restarter = () =>
+                {
+                    start.RequestRestart();
+                    host.Quit();
+                },
+            };
             viewModel = new MainWindowViewModel(services);
 
             // First of all: a page that is left gives back the devices it was trying out, and the saved
@@ -126,5 +135,13 @@ internal sealed partial class App : Application
     /// <param name="Paths">The data folders.</param>
     /// <param name="Settings">The settings, read after this copy won the single-instance slot.</param>
     /// <param name="StopActivation">Stops letting other copies show this one's window. Called on any thread.</param>
-    internal sealed record Start(AppInfo Info, IAppPaths Paths, SettingsService Settings, Action StopActivation);
+    /// <param name="BackupReport">What became of a backup that was to be restored.</param>
+    /// <param name="RequestRestart">Makes Program start the app again after it has quit.</param>
+    internal sealed record Start(
+        AppInfo Info,
+        IAppPaths Paths,
+        SettingsService Settings,
+        Action StopActivation,
+        BackupStartReport BackupReport,
+        Action RequestRestart);
 }

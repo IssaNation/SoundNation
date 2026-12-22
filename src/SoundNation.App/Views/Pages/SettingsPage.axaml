@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             xmlns:pages="using:SoundNation.App.Views.Pages"
              x:Class="SoundNation.App.Views.Pages.SettingsPage"
              x:ClassModifier="internal"
              x:DataType="vm:SettingsPageViewModel"
@@ -106,6 +107,8 @@
             <TextBlock x:Name="GlitchText" Classes="Secondary" Text="{Binding GlitchText}" />
           </StackPanel>
         </Border>
+
+        <pages:BackupsCard DataContext="{Binding Backups}" />
 
         <TextBlock Text="About" Classes="SectionTitle" />
         <Border Classes="Card">

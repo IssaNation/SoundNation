@@ -1,7 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SoundNation.App.Backups;
 using SoundNation.App.Services;
 using SoundNation.Audio;
+using SoundNation.Core.Backups;
 
 namespace SoundNation.App.ViewModels;
 
@@ -98,6 +100,15 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
         if (_services.StartNote is { } note)
         {
             yield return new(note, Severity.Warning, "Open Microphone", () => _services.NavigateTo(AppPage.Microphone));
+        }
+
+        if (BackupTexts.DescribeStart(_services.BackupReport) is { } restored)
+        {
+            yield return _services.BackupReport is { Restore: RestoreOutcome.Restored } report
+                ? report.Parts.HasFlag(BackupParts.Settings)
+                    ? new(restored, Severity.Information, "Open Microphone", () => _services.NavigateTo(AppPage.Microphone))
+                    : new(restored, Severity.Information)
+                : new(restored, Severity.Warning);
         }
 
         if (_services.Settings.IsSaveFailing)

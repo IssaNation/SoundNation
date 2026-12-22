@@ -447,24 +447,37 @@ public sealed class BackupStore
                     BackupUtc = ListFiles().Find(backup => backup.FileName == request.Backup)?.CreatedUtc,
                 };
                 var (problem, files) = Prepare(request);
-                report = report with
+                report = report with { Restore = problem ?? RestoreOutcome.Failed };
+                if (problem is null)
                 {
-                    Restore = problem is not null ? problem
-                        : !TrySavePresentState(request, files, appVersion) ? RestoreOutcome.PresentStateNotSaved
-                        : !TryReplace(files) ? RestoreOutcome.Failed
-                        : RestoreOutcome.Restored,
-                };
+                    using var libraryLock = request.Library ? LockLibrary() : null;
+                    report = report with
+                    {
+                        Restore = !TrySavePresentState(request, files, appVersion) ? RestoreOutcome.PresentStateNotSaved
+                            : !TryReplace(files) ? RestoreOutcome.Failed
+                            : RestoreOutcome.Restored,
+                    };
+                }
             }
         }
         catch (Exception exception) when (IsFileProblem(exception))
         {
-            _log($"The request for a restore could not be read: {exception.GetType().Name} 0x{exception.HResult:X8}.");
+            _log($"A restore did not begin: {exception.GetType().Name} 0x{exception.HResult:X8}.");
         }
 
         // Also when it failed: at a later start the user has other files, and may not want it any more.
         Step("delete the request");
         TryDelete(RequestPath);
         return report;
+    }
+
+    // A copy of the program in another Windows session is not kept out by this one, and would save its own state over
+    // what is restored.
+    private FileStream LockLibrary()
+    {
+        FileStream? taken = null;
+        FileRetry.RunAsync(() => taken = SoundLibrary.LockFolder(Path.GetDirectoryName(_libraryPath)!)).GetAwaiter().GetResult();
+        return taken!;
     }
 
     // What the files will hold, or why they cannot be restored. Changes nothing.

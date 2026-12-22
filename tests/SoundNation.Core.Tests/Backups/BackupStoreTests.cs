@@ -459,6 +459,7 @@ public sealed class BackupStoreTests : IDisposable
     [InlineData("library in the backup is newer")]
     [InlineData("library now is newer")]
     [InlineData("no backup possible")]
+    [InlineData("library open elsewhere")]
     [InlineData("library cannot be replaced")]
     [InlineData("settings cannot be replaced")]
     public void ARestoreThatIsNotPossibleChangesNothingAndIsNotTriedAgain(string how)
@@ -504,6 +505,10 @@ public sealed class BackupStoreTests : IDisposable
             case "no backup possible":
                 holder = new(Path.Combine(_backups, "backup.tmp"), FileMode.Create, FileAccess.Write, FileShare.None);
                 expected = RestoreOutcome.PresentStateNotSaved;
+                break;
+            case "library open elsewhere":
+                holder = new(Path.Combine(Path.GetDirectoryName(_library)!, "library.lock"), FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+                expected = RestoreOutcome.Failed;
                 break;
             case "library cannot be replaced":
                 holder = new(_library, FileMode.Open, FileAccess.Read, FileShare.Read);

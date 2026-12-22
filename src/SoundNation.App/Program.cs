@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Threading;
 using SoundNation.App.Settings;
+using SoundNation.App.Shell;
 using SoundNation.App.Startup;
 using SoundNation.App.Updates;
 using SoundNation.Core;
+using SoundNation.Core.Backups;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Updates;
@@ -34,6 +36,8 @@ internal static class Program
         var appInfo = AppInfo.FromAssembly(typeof(Program).Assembly);
         var paths = AppPaths.ForCurrentProcess(appInfo.ProductName);
 
+        // Disposed last, after the slot is free and the settings file is closed.
+        using var restart = new RestartRequest(args);
         using var instance = new SingleInstance(appInfo.ProductName);
         if (!instance.IsFirstInstance)
         {
@@ -51,6 +55,10 @@ internal static class Program
                 return 0;
             }
         }
+
+        // Backups are made and restored here and nowhere else: the slot is won, and nothing has read the
+        // settings or opened the library yet.
+        var backupReport = MakeOrRestoreBackup(appInfo, paths);
 
         // The only store on the settings file, shared by the window and the updater. The settings are
         // read now because low-impact mode (software rendering) must be chosen before Avalonia starts,
@@ -73,15 +81,26 @@ internal static class Program
 
         // Requests are accepted only after setup, once Avalonia's dispatcher exists to receive them.
         instance.ActivationRequested += (_, _) => Dispatcher.UIThread.Post(MainWindowActivator.Activate);
-        var start = new App.Start(appInfo, paths, settings, instance.StopListening);
+        var start = new App.Start(appInfo, paths, settings, instance.StopListening, backupReport, restart.Request);
         var exitCode = ConfigureAvalonia(AppBuilder.Configure(() => new App(start)))
             .With(RenderingOptions.ForSettings(settings.AtStartup))
             .AfterSetup(_ => instance.ListenForActivation())
             .StartWithClassicDesktopLifetime(args);
 
-        // A downloaded update is installed after this process exits.
-        updater.StopAndApplyOnExit();
+        // A downloaded update is installed after this process exits. If the program starts again right away,
+        // the new process does it, after it has restored what the restart was for.
+        if (!restart.IsRequested)
+        {
+            updater.StopAndApplyOnExit();
+        }
+
         return exitCode;
+    }
+
+    private static BackupStartReport MakeOrRestoreBackup(AppInfo appInfo, AppPaths paths)
+    {
+        var log = new FileUpdateLog(Path.Combine(paths.LogsDirectory, App.LogFileName), TimeProvider.System);
+        return new BackupStore(paths.LibraryDirectory, paths.SettingsFilePath, log: message => log.Info(message)).RunAtStart(appInfo.Version);
     }
 
     // Each time the settings file cannot be read, at this start or later in the run (the updater and
