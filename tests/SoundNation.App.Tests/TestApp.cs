@@ -115,6 +115,8 @@ internal sealed class TestApp : IDisposable
         .. Services.Session.Snapshot.Sounds.SelectMany(sound => (IEnumerable<string?>)[sound.Name, sound.Media?.OriginalFileName]).OfType<string>(),
         .. Services.Session.Snapshot.Boards.Select(board => board.Name),
         .. Names,
+        .. Mixer.State.Apps.SelectMany(app => app.Sessions.Select(session => session.DeviceName).Append(app.Name)),
+        .. Mixer.State.Changes.SelectMany(change => new[] { change.AppName, change.DeviceName }),
         .. Catalog.Devices.Select(device => device.Name),
     ];
 

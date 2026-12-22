@@ -23,6 +23,7 @@ internal sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         StatusStrip = new(services);
         _pages = new()
         {
+            [AppPage.Mixer] = new MixerPageViewModel(services),
             [AppPage.Soundboard] = new SoundboardPageViewModel(services),
             [AppPage.Microphone] = new MicrophonePageViewModel(services),
             [AppPage.Devices] = new DevicesPageViewModel(services),
@@ -34,7 +35,7 @@ internal sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         // Settings that could not be opened just now may well say that the setup was done.
         var needsSetup = !services.Settings.Current.Setup.Completed && services.Settings.LoadProblem != SettingsLoadProblem.NotOpened;
-        Page = needsSetup ? AppPage.Setup : AppPage.Soundboard;
+        Page = needsSetup ? AppPage.Setup : WindowSettings.OpensOnMixer ? AppPage.Mixer : AppPage.Soundboard;
         CurrentPage = _pages[Page];
         CurrentPage.OnNavigatedTo();
     }
@@ -69,6 +70,10 @@ internal sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         Page = page;
         CurrentPage = target;
         target.OnNavigatedTo();
+        if (page is AppPage.Mixer or AppPage.Soundboard)
+        {
+            _services.Settings.Save(settings => settings with { Window = settings.Window with { OpensOnMixer = page == AppPage.Mixer } });
+        }
     }
 
     /// <summary>

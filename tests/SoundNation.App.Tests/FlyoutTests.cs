@@ -187,7 +187,7 @@ public sealed class FlyoutTests
         // It mutes SoundNation's own sounds and the microphone, whatever Windows says.
         Assert.True(flyout.MuteEverythingButton.IsEffectivelyEnabled);
         Press(flyout.ProblemLink);
-        Assert.Equal([AppTrayIcon.MixerPage], _opened);
+        Assert.Equal([AppPage.Mixer], _opened);
         flyout.Close();
     }
 
@@ -201,7 +201,7 @@ public sealed class FlyoutTests
         Press(flyout.OpenMixerButton);
         Press(flyout.OpenAppButton);
 
-        Assert.Equal([AppTrayIcon.MixerPage, null], _opened);
+        Assert.Equal([AppPage.Mixer, null], _opened);
         flyout.Close();
     }
 

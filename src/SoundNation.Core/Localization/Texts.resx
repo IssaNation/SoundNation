@@ -156,6 +156,10 @@
   </data>
 
   <!-- Names of the pages. -->
+  <data name="Page_Mixer" xml:space="preserve">
+    <value>Mixer</value>
+    <comment>Name of a page.</comment>
+  </data>
   <data name="Page_Soundboard" xml:space="preserve">
     <value>Soundboard</value>
     <comment>Name of a page.</comment>
@@ -2998,34 +3002,6 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Quick mixer</value>
     <comment>Name of the small window that a click on the tray icon opens, for screen readers.</comment>
   </data>
-  <data name="Flyout_Game" xml:space="preserve">
-    <value>Game</value>
-    <comment>A channel of the mixer. There is little room.</comment>
-  </data>
-  <data name="Flyout_Chat" xml:space="preserve">
-    <value>Chat</value>
-    <comment>A channel of the mixer: voice chat. There is little room.</comment>
-  </data>
-  <data name="Flyout_Media" xml:space="preserve">
-    <value>Media</value>
-    <comment>A channel of the mixer: browsers and players. There is little room.</comment>
-  </data>
-  <data name="Flyout_Other" xml:space="preserve">
-    <value>Other</value>
-    <comment>A channel of the mixer: all other apps. There is little room.</comment>
-  </data>
-  <data name="Flyout_MuteChannel" xml:space="preserve">
-    <value>Mute {0}</value>
-    <comment>Name and tooltip of a button that stays pressed. {0}: a channel of the mixer, such as Game.</comment>
-  </data>
-  <data name="Flyout_Balance" xml:space="preserve">
-    <value>Balance between Game and Chat</value>
-    <comment>Name of a slider, for screen readers. Game is at its left end, Chat at its right.</comment>
-  </data>
-  <data name="Flyout_MuteEverything" xml:space="preserve">
-    <value>Mute everything</value>
-    <comment>Button that stays pressed.</comment>
-  </data>
   <data name="Flyout_MicrophoneStays" xml:space="preserve">
     <value>Your microphone stays muted afterwards.</value>
     <comment>Shown while everything is muted.</comment>
@@ -3080,5 +3056,225 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   <data name="MixerEngine_SystemSounds" xml:space="preserve">
     <value>System sounds</value>
     <comment>Name of an app in the mixer: Windows' own sounds, such as those of messages.</comment>
+  </data>
+
+  <!-- The Mixer page. -->
+  <data name="Mixer_Game" xml:space="preserve">
+    <value>Game</value>
+    <comment>A channel of the mixer, and the left end of the balance.</comment>
+  </data>
+  <data name="Mixer_Chat" xml:space="preserve">
+    <value>Chat</value>
+    <comment>A channel of the mixer for voice chat, and the right end of the balance.</comment>
+  </data>
+  <data name="Mixer_Media" xml:space="preserve">
+    <value>Media</value>
+    <comment>A channel of the mixer for browsers and players.</comment>
+  </data>
+  <data name="Mixer_Other" xml:space="preserve">
+    <value>Other</value>
+    <comment>A channel of the mixer for all other apps.</comment>
+  </data>
+  <data name="Mixer_Sounds" xml:space="preserve">
+    <value>Sounds</value>
+    <comment>A fader of the mixer: the sounds of the soundboard.</comment>
+  </data>
+  <data name="Mixer_GameEmpty" xml:space="preserve">
+    <value>Games appear here when they make a sound.</value>
+    <comment>In an empty channel.</comment>
+  </data>
+  <data name="Mixer_ChatEmpty" xml:space="preserve">
+    <value>Discord and other voice chats appear here when they make a sound.</value>
+    <comment>In an empty channel.</comment>
+  </data>
+  <data name="Mixer_MediaEmpty" xml:space="preserve">
+    <value>Browsers and music players appear here when they make a sound.</value>
+    <comment>In an empty channel.</comment>
+  </data>
+  <data name="Mixer_OtherEmpty" xml:space="preserve">
+    <value>All other apps appear here when they make a sound.</value>
+    <comment>In an empty channel.</comment>
+  </data>
+  <data name="Mixer_Mute" xml:space="preserve">
+    <value>Mute</value>
+    <comment>Button that stays pressed.</comment>
+  </data>
+  <data name="Mixer_MuteNamed" xml:space="preserve">
+    <value>Mute {0}</value>
+    <comment>For screen readers and tooltips. {0}: a channel or an app.</comment>
+  </data>
+  <data name="Mixer_MuteAll" xml:space="preserve">
+    <value>Mute everything</value>
+    <comment>Button that stays pressed.</comment>
+  </data>
+  <data name="Mixer_AllMuted" xml:space="preserve">
+    <value>Everything is muted: your apps, your sounds and your microphone. When you turn this off, your microphone stays muted until you unmute it yourself.</value>
+    <comment>While "Mute everything" is on.</comment>
+  </data>
+  <data name="Mixer_Balance" xml:space="preserve">
+    <value>Balance between game and chat</value>
+    <comment>Name of a slider.</comment>
+  </data>
+  <data name="Mixer_GameQuieter" xml:space="preserve">
+    <value>The game is {0}% quieter</value>
+    <comment>What the balance does. {0}: a number from 1 to 99.</comment>
+  </data>
+  <data name="Mixer_ChatQuieter" xml:space="preserve">
+    <value>The chat is {0}% quieter</value>
+    <comment>What the balance does. {0}: a number from 1 to 99.</comment>
+  </data>
+  <data name="Mixer_OnlyGame" xml:space="preserve">
+    <value>You hear only the game</value>
+    <comment>What the balance does. The chat is silent.</comment>
+  </data>
+  <data name="Mixer_OnlyChat" xml:space="preserve">
+    <value>You hear only the chat</value>
+    <comment>What the balance does. The game is silent.</comment>
+  </data>
+  <data name="Mixer_ResetBalance" xml:space="preserve">
+    <value>Put the balance back to the middle</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Mixer_OpenMicrophone" xml:space="preserve">
+    <value>Microphone settings</value>
+    <comment>Button that opens the Microphone page.</comment>
+  </data>
+  <data name="Mixer_OpenSoundboard" xml:space="preserve">
+    <value>Open the soundboard</value>
+    <comment>Button that opens the Soundboard page.</comment>
+  </data>
+  <data name="Mixer_MicrophoneOff" xml:space="preserve">
+    <value>Your microphone is turned off.</value>
+    <comment>Below its fader.</comment>
+  </data>
+  <data name="Mixer_NoAccess" xml:space="preserve">
+    <value>Windows does not let SoundNation see or change the volume of your apps. Your microphone and your sounds work as always.</value>
+  </data>
+  <data name="Mixer_NoJournal" xml:space="preserve">
+    <value>SoundNation cannot save what it changes in Windows, so it changes no app. Look whether the drive with your user folder is full, then start SoundNation again.</value>
+  </data>
+  <data name="Mixer_Level" xml:space="preserve">
+    <value>Level</value>
+    <comment>Beside the slider of one app.</comment>
+  </data>
+  <data name="Mixer_Browser" xml:space="preserve">
+    <value>All tabs of a browser are one app for Windows, so they share one level.</value>
+  </data>
+  <data name="Mixer_MoveTo" xml:space="preserve">
+    <value>Move to</value>
+    <comment>Heading above four buttons with the names of the channels.</comment>
+  </data>
+  <data name="Mixer_LeaveAlone" xml:space="preserve">
+    <value>Leave this app alone</value>
+    <comment>Name of a switch.</comment>
+  </data>
+  <data name="Mixer_LeaveAloneHint" xml:space="preserve">
+    <value>It gets back the volume it had, and SoundNation does not change it any more.</value>
+    <comment>Below the switch "Leave this app alone".</comment>
+  </data>
+  <data name="Mixer_Windows" xml:space="preserve">
+    <value>{0}: {1}%</value>
+    <comment>What Windows has for an app. {0}: a device. {1}: a number.</comment>
+  </data>
+  <data name="Mixer_WindowsBefore" xml:space="preserve">
+    <value>{0}: {1}%, because it was at {2}% before SoundNation</value>
+    <comment>What Windows has for an app. {0}: a device. {1}: a number. {2}: a number.</comment>
+  </data>
+  <data name="Mixer_WindowsOutside" xml:space="preserve">
+    <value>{0}: {1}%. This was changed outside SoundNation, so it stays until you move something here.</value>
+    <comment>What Windows has for an app. {0}: a device. {1}: a number.</comment>
+  </data>
+  <data name="Mixer_WindowsMuted" xml:space="preserve">
+    <value>{0}: muted</value>
+    <comment>What Windows has for an app. {0}: a device.</comment>
+  </data>
+  <data name="Mixer_WindowsMutedBefore" xml:space="preserve">
+    <value>{0}: muted, because it was muted before SoundNation</value>
+    <comment>What Windows has for an app. {0}: a device.</comment>
+  </data>
+  <data name="Mixer_WindowsMutedOutside" xml:space="preserve">
+    <value>{0}: muted. This was done outside SoundNation, so it stays until you move something here.</value>
+    <comment>What Windows has for an app. {0}: a device.</comment>
+  </data>
+  <data name="Mixer_StateMuted" xml:space="preserve">
+    <value>Muted.</value>
+    <comment>About an app. A whole sentence; another one can follow.</comment>
+  </data>
+  <data name="Mixer_StateLevel" xml:space="preserve">
+    <value>Its own level is {0}%.</value>
+    <comment>About an app. A whole sentence; another one can follow. {0}: a number.</comment>
+  </data>
+  <data name="Mixer_StateOutside" xml:space="preserve">
+    <value>Changed outside SoundNation.</value>
+    <comment>About an app. A whole sentence.</comment>
+  </data>
+  <data name="Mixer_StateLeftAlone" xml:space="preserve">
+    <value>SoundNation leaves it alone.</value>
+    <comment>About an app. A whole sentence.</comment>
+  </data>
+  <data name="Mixer_More" xml:space="preserve">
+    <value>More about the mixer</value>
+    <comment>Button that opens a menu.</comment>
+  </data>
+  <data name="Mixer_ShowChanges" xml:space="preserve">
+    <value>What SoundNation changed...</value>
+    <comment>Menu item.</comment>
+  </data>
+  <data name="Mixer_RestoreMenu" xml:space="preserve">
+    <value>Restore Windows audio...</value>
+    <comment>Menu item.</comment>
+  </data>
+  <data name="Mixer_OpenWindows" xml:space="preserve">
+    <value>Open Windows' volume mixer</value>
+    <comment>Menu item.</comment>
+  </data>
+  <data name="Mixer_ChangesTitle" xml:space="preserve">
+    <value>What SoundNation changed</value>
+    <comment>Title of a dialog, and name of the list in it.</comment>
+  </data>
+  <data name="Mixer_ChangesAbout" xml:space="preserve">
+    <value>The volume of these apps is different in Windows because of the mixer. They get back what they had when you quit SoundNation.</value>
+    <comment>In the dialog "What SoundNation changed".</comment>
+  </data>
+  <data name="Mixer_ChangesNone" xml:space="preserve">
+    <value>Nothing. All apps have the volume they had before SoundNation.</value>
+    <comment>In the dialog "What SoundNation changed".</comment>
+  </data>
+  <data name="Mixer_ChangesBefore" xml:space="preserve">
+    <value>Before</value>
+    <comment>Heading of a column of volumes.</comment>
+  </data>
+  <data name="Mixer_ChangesNow" xml:space="preserve">
+    <value>Now</value>
+    <comment>Heading of a column of volumes.</comment>
+  </data>
+  <data name="Mixer_ChangesEnded" xml:space="preserve">
+    <value>Not running</value>
+    <comment>In the column "Now", in place of a volume.</comment>
+  </data>
+  <data name="Mixer_ChangesRow" xml:space="preserve">
+    <value>{0} on {1}. Before: {2}. Now: {3}.</value>
+    <comment>A row for screen readers. {0}: an app. {1}: a device. {2}: a volume, or "Muted". {3}: the same, or "Not running".</comment>
+  </data>
+  <data name="Mixer_Restore" xml:space="preserve">
+    <value>Restore Windows audio</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Mixer_RestoreTitle" xml:space="preserve">
+    <value>Restore Windows audio?</value>
+    <comment>Title of a question.</comment>
+  </data>
+  <data name="Mixer_RestoreText" xml:space="preserve">
+    <value>Every app gets back the volume it had before SoundNation. The faders, the mutes and the balance go back to where they change nothing. Your apps stay in their channels.</value>
+  </data>
+  <data name="Mixer_RestoreConfirm" xml:space="preserve">
+    <value>Restore</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Mixer_Restored" xml:space="preserve">
+    <value>Your apps have the volume again that they had before SoundNation.</value>
+  </data>
+  <data name="Mixer_RestoreFailed" xml:space="preserve">
+    <value>Not everything could be put back. "What SoundNation changed" shows what is left.</value>
   </data>
 </root>

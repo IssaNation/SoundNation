@@ -129,7 +129,7 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void OpenMixer() => _openWindow(AppTrayIcon.MixerPage);
+    private void OpenMixer() => _openWindow(AppPage.Mixer);
 
     [RelayCommand]
     private void OpenApp() => _openWindow(null);

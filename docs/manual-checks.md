@@ -165,7 +165,7 @@ It is the real app, so it saves its settings in `%APPDATA%\SoundNation`. At its 
 
 | Check | What to do | Pass |
 |---|---|---|
-| Tray icon | Click the arrow at the right of the taskbar that shows hidden icons. Right-click the SoundNation icon and choose **Open SoundNation**. Then right-click it again and choose **Quit SoundNation**. What a left click does is in [section 11](#11-the-small-mixer-the-mixers-hotkeys-and-the-bar-on-the-screen). | **Open SoundNation** opens the window or brings it to the front. The right-click menu has **Open SoundNation**, **Open the mixer**, **Mute microphone**, **Hotkeys**, **Stop all sounds** and **Quit SoundNation**. While the microphone is off, **Mute microphone** is grey. Quit closes the app within five seconds. |
+| Tray icon | Click the arrow at the right of the taskbar that shows hidden icons. Right-click the SoundNation icon and choose **Open SoundNation**. Then right-click it again and choose **Quit SoundNation**. What a left click does is in [section 12](#12-the-small-mixer-the-mixers-hotkeys-and-the-bar-on-the-screen). | **Open SoundNation** opens the window or brings it to the front. The right-click menu has **Open SoundNation**, **Open the mixer**, **Mute microphone**, **Hotkeys**, **Stop all sounds** and **Quit SoundNation**. While the microphone is off, **Mute microphone** is grey. Quit closes the app within five seconds. |
 | Close to tray | Open **Settings** in the app and turn on **Keep running in the notification area when the window is closed**. Close the window with its X button. Then open it again from the tray and close it with Alt+F4. | Both times the window disappears and the tray icon stays. **Open SoundNation** in the menu of the tray icon brings the window back. With the switch off, X closes the app. |
 | Signing out | With that switch on and the app running, sign out of Windows and sign back in. | Signing out is not held up by SoundNation, and the app is no longer running afterwards. |
 | Snap and drag | Hover the maximize button. Drag the window by its title bar. Double-click the title bar twice. | The snap layout panel appears on hover. Dragging moves the window. Double-click maximizes, and the second one restores it. |
@@ -263,7 +263,6 @@ Open Windows' volume mixer beside SoundNation (Windows' settings, **System > Sou
 |---|---|---|
 | Nothing by itself | Start SoundNation with music, a browser and a voice chat open. Move nothing. | No volume in Windows' mixer has changed. |
 | Levels | Move the fader of a channel, then of one app, and put both back to 100 %. | You hear it at once and without clicks. At the end Windows shows the volumes from before. |
-| Meters | Play music and turn its app down to 20 %. | Note whether its meter gets smaller with the sound, and about as much. The tests could not measure that. |
 | Your change wins | Turn an app down in SoundNation. Then change the same app in Windows' mixer. | It stays where you put it in Windows, until you move something here that affects it. |
 | A game | Start a game that is not in a folder of Steam or another store, in full screen, with sound. | It is under Game, at that channel's level. |
 | A device that goes | Turn an app down and unplug the headset it plays to. Plug it in again. | The app has the same level on the other device and again on the headset. |
@@ -289,7 +288,22 @@ Put the mouse aside. Turn Narrator on and off with Ctrl+Win+Enter; the last thre
 | Writing | Give a sound the hotkey K. Write a word with K into the search box, and then into Notepad. | In SoundNation's own text boxes K only writes. In Notepad it also plays the sound, as it does in a game. |
 | Contrast | Turn on a contrast theme with Left Alt+Left Shift+Print Screen and press Tab through two pages. | The focus is as easy to see as before. |
 
-## 11. The small mixer, the mixer's hotkeys and the bar on the screen
+## 11. Mixer page
+
+**Why:** the tests use the page with a mixer that only pretends, and check its pictures. How it feels in your hand, and what Narrator makes of it, needs a person.
+
+Play music in a browser, and start a game and a voice chat. Every app that makes a sound is on the page **Mixer**, in one of the four strips.
+
+| Check | What to do | Pass |
+|---|---|---|
+| Icons | Compare the apps on the page with Windows' volume mixer (**...** > **Open Windows' volume mixer**). | Each app has its own icon and a name you know, sharp also with Windows' scaling at 150% or more. |
+| Faders | Drag a fader slowly, then fast. Click above and below its handle, and use the arrow keys. | The handle stays under the mouse, and the sound follows at once. |
+| Meters | Let the music play, pause it, and minimise the window for a moment. | The meter beside the fader and the one of the app move with the music. They are empty soon after the pause. |
+| Drag an app | Drag an app to another strip with the mouse. Do it again with the window as small as it gets, and with a finger if you have a touch screen. | The strip under the app has a frame, and the app is in it after you let go. A finger scrolls instead; a tap opens the app. |
+| Narrator | Turn Narrator on with Ctrl+Win+Enter and press Tab through the page. Mute an app, open it with Enter, and choose another channel. | Each fader is read with its channel, its level and "Muted" if it is. The meters are never read. After the move you are on the same app in its new channel. |
+| Mute everything | Press **Mute everything**, and once more. | Everything is silent, and it is impossible to miss. Afterwards your microphone is still muted, as the line at the top said. |
+
+## 12. The small mixer, the mixer's hotkeys and the bar on the screen
 
 **Why:** the tests open these windows without a screen. A program has checked on one screen that the bar takes no focus and lets clicks through. Real games, more screens and a held key need a person.
 

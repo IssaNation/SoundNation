@@ -44,6 +44,11 @@ public sealed record WindowSettings
     public bool Maximized { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the window opens on the mixer, because that was shown after the soundboard.
+    /// </summary>
+    public bool OpensOnMixer { get; init; }
+
+    /// <summary>
     /// Gets what the soundboard showed last: the ID of a board, <see cref="Favorites"/>, or
     /// <see langword="null"/> for all sounds.
     /// </summary>

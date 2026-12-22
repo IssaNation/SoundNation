@@ -2,7 +2,7 @@
 
 This page explains how SoundNation is put together. It summarizes sections 3 and 5 of the [plan](PLAN.md), which has the reasons behind each choice.
 
-**Much of this is planned, not built.** Milestones M0 to M3 built the audio engine, the sound library, hotkeys and play modes, the updater, the data folders, and the app window with its soundboard, microphone, device, hotkey, settings and setup pages. Milestone M6 adds the mixer for other apps with its change journal. The voice changer does not exist yet. Each section says which parts are built.
+**Much of this is planned, not built.** Milestones M0 to M3 built the audio engine, the sound library, hotkeys and play modes, the updater, the data folders, and the app window with its soundboard, microphone, device, hotkey, settings and setup pages. Milestone M6 added the mixer for other apps: its page, the small one at the tray icon, its hotkeys and its change journal. The voice changer does not exist yet. Each section says which parts are built.
 
 ## Projects and layers
 
@@ -12,7 +12,7 @@ Built: the projects and the references between them.
 |---|---|---|
 | `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), sound packs (`Packs`), backups (`Backups`), what the mixer writes and its journal (`Mixer`), the update policy (`Updates`) and the log file (`Diagnostics`). | No other SoundNation project |
 | `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`), and the volume of other apps in Windows (`Sessions`). | Core |
-| `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`), start with Windows (`Startup`), the fenced-in process that decodes files (`Workers`), whether the window in front covers its screen, and a check for Windows shutting down. | Core |
+| `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`), start with Windows (`Startup`), the fenced-in process that decodes files (`Workers`), the icons of programs (`Shell`), whether the window in front covers its screen, and a check for Windows shutting down. | Core |
 | `src/SoundNation.App` | The Avalonia user interface: views and view models, the services that run the engine and the library (`Services`), the tray icon, settings, the log and the diagnostics (`Diagnostics`), and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
 | `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks, sound files and libraries, the mixer, and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
 | `tests/*` | Automated tests. | Not used by any project in `src` |
@@ -134,6 +134,8 @@ Windows makes this harder in two ways, both measured:
 - It remembers a session's values about 5 seconds after the last change, or when the program ends. So a note stays for 6 seconds after its value was put back, also past a quit, where it stays in the file with the time. A later start drops it.
 - An ended program can only be reached through an object that is still held. So its values are put back at once when it ends. If another process of the same program still runs, the values of that one are written again last, because Windows remembers only one.
 
+**Meters:** Windows gives the level of an app before its volume and mute (measured), so `SessionMixer` multiplies it by the volume. A meter shows what you hear.
+
 **Quitting** puts everything back in a step of its own that needs no UI thread. **Uninstalling** does so from the journal (`MixerRecovery`), for at most five seconds, and never stops the uninstall.
 
 What cannot be put right:
@@ -195,7 +197,7 @@ The tray icon's menu has Open, Open the mixer, Mute microphone, Hotkeys, Stop al
 
 "Start with Windows" (`Platform.Windows/Startup`) is an entry in the `Run` key of the current user, named after the product. An installed copy enters the launcher that Velopack keeps in the install folder, because an update replaces the program's own folder; other copies enter their own program. The page shows what the registry says and stores nothing itself, except whether to start hidden. An entry that starts another copy is named, and only changed when the user turns the switch on. Windows' own switch for startup programs is read and never written. While SoundNation runs as administrator the switch is disabled: the entry could belong to another account. The uninstall hook removes the entry only if it is exactly this install's.
 
-The window asks Windows for the Mica backdrop and uses a solid background where Mica is not available, as in low-impact mode. It opens with the size it had last, but never larger than the screen, and always in the middle of it.
+The window asks Windows for the Mica backdrop and uses a solid background where Mica is not available, as in low-impact mode. It opens with the size it had last, but never larger than the screen, and always in the middle of it. It shows the mixer or the soundboard, whichever was shown last, and the soundboard the first time.
 
 The look is called Harbor. `Themes/Harbor.axaml` has the accent and the app's own brushes for dark, light and Windows' contrast themes, and `Themes/FluentColors.axaml` the colours that FluentAvalonia's controls are drawn with. Pages use brushes from there and never a colour, so a contrast theme shows the user's own colours everywhere.
 
@@ -211,6 +213,8 @@ Built. `App.axaml.cs` is the only place that chooses implementations. It makes o
 - **`MixerControl`** changes the volume of other apps. See [Mixer](#mixer).
 - **`LivePoll`** is the one timer behind progress and meters. It stops while the window is hidden or minimised, and when nothing can move.
 - **`DeviceLists`**, **`SoundPictures`**, **`Notices`** and **`IDialogs`** are what the pages share besides.
+
+**The mixer page** (`MixerPageViewModel`) shows the state of an `IMixer` and tells it what the user does. It keeps nothing of its own and saves nothing. Its strips for the microphone and the sounds go through `AudioControl`, as everywhere in the app. It measures the apps only while the page is shown and the window can be seen. With room there are strips beside each other, and otherwise rows; both show the same view models. The icons of the apps are read in the background, once for each program, and stay in memory.
 
 The microphone has rules without exceptions, each with a test:
 

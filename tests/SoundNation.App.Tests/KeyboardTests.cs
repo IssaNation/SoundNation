@@ -77,7 +77,9 @@ public sealed class KeyboardTests
         await TestApp.WaitUntilAsync(() => Dialog(window) is null);
         SoundboardDriver.Settle();
         Assert.Same(library, app.Services.Session.Snapshot);
-        Assert.Equal(settings, app.Settings.Current);
+
+        // The board that shows is saved a moment after the page opened, which can be now.
+        Assert.Equal(settings with { Window = app.Settings.Current.Window }, app.Settings.Current);
         Assert.Same(opener, Focused(window));
     }
 
@@ -105,6 +107,7 @@ public sealed class KeyboardTests
     }
 
     [AvaloniaTheory]
+    [InlineData(nameof(AppPage.Mixer))]
     [InlineData(nameof(AppPage.Soundboard))]
     [InlineData(nameof(AppPage.Microphone))]
     [InlineData(nameof(AppPage.Devices))]
@@ -149,7 +152,7 @@ public sealed class KeyboardTests
     [InlineData("contrast")]
     public async Task TheFocusCanBeSeen(string theme)
     {
-        foreach (var page in new[] { nameof(AppPage.Soundboard), nameof(AppPage.Microphone), nameof(AppPage.Hotkeys), nameof(AppPage.Settings) })
+        foreach (var page in new[] { nameof(AppPage.Mixer), nameof(AppPage.Soundboard), nameof(AppPage.Microphone), nameof(AppPage.Hotkeys), nameof(AppPage.Settings) })
         {
             using var bench = await OpenPageAsync(page, theme);
             var window = bench.Window;

@@ -71,7 +71,7 @@ public sealed class AppTrayIconTests
         Click(tray, "Open the mixer");
 
         Assert.True(host.Window!.IsVisible);
-        Assert.Equal(AppTrayIcon.MixerPage, ((MainWindowViewModel)host.Window.DataContext!).Page);
+        Assert.Equal(AppPage.Mixer, ((MainWindowViewModel)host.Window.DataContext!).Page);
         host.Quit();
     }
 

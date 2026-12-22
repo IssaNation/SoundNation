@@ -11,7 +11,7 @@ internal sealed class FlyoutChannel(IMixer mixer, MixerChannel channel) : ViewMo
 {
     public string Name => IndicatorContent.NameOf(channel);
 
-    public string MuteName => Texts.Flyout_MuteChannel.With(Name);
+    public string MuteName => Texts.Mixer_MuteNamed.With(Name);
 
     /// <summary>Gets or sets the level, from 0 to 1.</summary>
     public double Level

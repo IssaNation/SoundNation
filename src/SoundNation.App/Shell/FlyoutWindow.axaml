@@ -53,10 +53,10 @@
         <!-- In steps, so that the middle is easy to find again. -->
         <Grid ColumnDefinitions="64,*,96" IsEnabled="{Binding IsWorking}">
           <TextBlock Text="{x:Static texts:Texts.Indicator_Balance}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                     ToolTip.Tip="{x:Static texts:Texts.Flyout_Balance}" AutomationProperties.AccessibilityView="Raw" />
+                     ToolTip.Tip="{x:Static texts:Texts.Mixer_Balance}" AutomationProperties.AccessibilityView="Raw" />
           <Border Grid.Column="1" Width="2" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource MeterTrackBrush}" />
           <Slider x:Name="BalanceSlider" Grid.Column="1" Minimum="-100" Maximum="100" Value="{Binding Balance}" SmallChange="5" LargeChange="25" TickFrequency="5" IsSnapToTickEnabled="True"
-                  VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.Flyout_Balance}" AutomationProperties.HelpText="{Binding BalanceText}" />
+                  VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.Mixer_Balance}" AutomationProperties.HelpText="{Binding BalanceText}" />
           <TextBlock x:Name="BalanceText" Grid.Column="2" Text="{Binding BalanceText}" VerticalAlignment="Center" TextAlignment="Right" TextTrimming="CharacterEllipsis"
                      ToolTip.Tip="{Binding BalanceText}" AutomationProperties.AccessibilityView="Raw" />
         </Grid>
@@ -67,8 +67,8 @@
             <TextBlock Text="{x:Static texts:Texts.Common_MuteMicrophone}" TextWrapping="Wrap" TextAlignment="Center" />
           </ToggleButton>
           <ToggleButton x:Name="MuteEverythingButton" Grid.Column="1" IsChecked="{Binding IsAllMuted}"
-                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.Flyout_MuteEverything}">
-            <TextBlock Text="{x:Static texts:Texts.Flyout_MuteEverything}" TextWrapping="Wrap" TextAlignment="Center" />
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.Mixer_MuteAll}">
+            <TextBlock Text="{x:Static texts:Texts.Mixer_MuteAll}" TextWrapping="Wrap" TextAlignment="Center" />
           </ToggleButton>
         </Grid>
         <TextBlock x:Name="MicrophoneStaysText" Classes="Secondary" Text="{x:Static texts:Texts.Flyout_MicrophoneStays}" IsVisible="{Binding IsAllMuted}" />

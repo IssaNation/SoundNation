@@ -39,7 +39,7 @@ internal sealed record IndicatorContent(string Name, string Value, double From =
             HotkeyAction.MuteMicrophone => new(Texts.Page_Microphone, audio.Microphone.Muted ? Texts.Level_Muted : Texts.Common_On),
             HotkeyAction.HearYourself => new(Texts.Common_HearYourself, audio.Microphone.Me > 0 ? Texts.Common_On : Texts.Common_Off),
             HotkeyAction.MuteEverything => new(
-                Texts.Flyout_MuteEverything,
+                Texts.Mixer_MuteAll,
                 services.Mixer.State.IsAllMuted ? Texts.Common_On
                     : audio is { IsMicrophoneOn: true, Microphone.Muted: true } ? Texts.Indicator_AllOffMicrophoneMuted
                     : Texts.Common_Off),
@@ -68,10 +68,10 @@ internal sealed record IndicatorContent(string Name, string Value, double From =
     /// </summary>
     public static string NameOf(MixerChannel channel) => channel switch
     {
-        MixerChannel.Game => Texts.Flyout_Game,
-        MixerChannel.Chat => Texts.Flyout_Chat,
-        MixerChannel.Media => Texts.Flyout_Media,
-        _ => Texts.Flyout_Other,
+        MixerChannel.Game => Texts.Mixer_Game,
+        MixerChannel.Chat => Texts.Mixer_Chat,
+        MixerChannel.Media => Texts.Mixer_Media,
+        _ => Texts.Mixer_Other,
     };
 
     private static IndicatorContent ForChannel(MixerChannel channel, MixerState state)

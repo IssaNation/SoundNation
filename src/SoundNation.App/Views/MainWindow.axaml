@@ -92,6 +92,12 @@
                          SelectionChanged="OnNavigationSelectionChanged"
                          AutomationProperties.Name="{x:Static texts:Texts.Window_Pages}">
       <ui:FANavigationView.MenuItems>
+        <views:NavigationItem Content="{x:Static texts:Texts.Page_Mixer}" Tag="{x:Static vm:AppPage.Mixer}"
+                              AutomationProperties.Name="{x:Static texts:Texts.Page_Mixer}" AutomationProperties.AutomationId="MixerNavigationItem">
+          <views:NavigationItem.IconSource>
+            <ui:FAPathIconSource Data="{StaticResource MixerIcon}" Stretch="Uniform" />
+          </views:NavigationItem.IconSource>
+        </views:NavigationItem>
         <views:NavigationItem Content="{x:Static texts:Texts.Page_Soundboard}" Tag="{x:Static vm:AppPage.Soundboard}"
                               AutomationProperties.Name="{x:Static texts:Texts.Page_Soundboard}" AutomationProperties.AutomationId="SoundboardNavigationItem">
           <views:NavigationItem.IconSource>

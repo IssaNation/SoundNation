@@ -13,9 +13,6 @@ namespace SoundNation.App.Shell;
 /// </summary>
 internal static class AppTrayIcon
 {
-    /// <summary>The page that "Open the mixer" shows. The Soundboard stands in until there is one for the mixer.</summary>
-    internal const AppPage MixerPage = AppPage.Soundboard;
-
     /// <param name="productName">The name of the app.</param>
     /// <param name="icon">The icon.</param>
     /// <param name="host">The main window's host.</param>
@@ -53,7 +50,7 @@ internal static class AppTrayIcon
 
         var menu = new NativeMenu();
         menu.Items.Add(new NativeMenuItem(Texts.Tray_Open.With(productName)) { Command = new RelayCommand(host.Show) });
-        menu.Items.Add(new NativeMenuItem(Texts.Flyout_OpenMixer) { Command = new RelayCommand(() => OpenWindow(MixerPage)) });
+        menu.Items.Add(new NativeMenuItem(Texts.Flyout_OpenMixer) { Command = new RelayCommand(() => OpenWindow(AppPage.Mixer)) });
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(mute);
         menu.Items.Add(hotkeys);

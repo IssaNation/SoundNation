@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-The first public version. It is a soundboard; the mixer and the voice changer come later.
+The first public version. It is a soundboard with a volume mixer for your apps. The rest of the mixer and the voice changer come later.
 
 ### Added
 
@@ -16,6 +16,7 @@ The first public version. It is a soundboard; the mixer and the voice changer co
 - **Hotkeys** that work in games, with keys, key combinations and mouse buttons. A sound can stop, pause, restart, overlap or play only while the key is held, repeat, stop the others, or mute your microphone meanwhile.
 - **Trim and fades** with a waveform. The file itself is never changed.
 - **Sound packs:** give a board to others as one file, in an open format.
+- **Mixer:** faders, meters and mutes for games, voice chats, media and other apps, sorted by itself. A balance between game and chat, a level for each app, and "Mute everything". Hotkeys for all of it, with a small bar on the screen that shows the change, and a small mixer at the tray icon. Your apps get their own volume back when you quit, and after a crash with the next start.
 - **Backups** of your boards and settings, made by themselves and kept on your PC.
 - **Updates** only if you allow them: off, tell me, or automatic. A running SoundNation is never restarted.
 - Start with Windows, a tray icon, light, dark and high contrast looks, a mode that leaves the graphics card alone, full use with the keyboard, and support for screen readers.

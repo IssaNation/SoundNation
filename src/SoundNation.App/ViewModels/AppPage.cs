@@ -5,6 +5,7 @@ namespace SoundNation.App.ViewModels;
 /// </summary>
 internal enum AppPage
 {
+    Mixer,
     Soundboard,
     Microphone,
     Devices,
