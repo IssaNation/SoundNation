@@ -429,6 +429,8 @@ internal sealed class MixerWorld
 
         public int SaveCount { get; private set; }
 
+        public bool IsPreviousCopy => false;
+
         public TDocument OnDisk => JsonSerializer.Deserialize(_json, type)!;
 
         public TDocument Load() => CanLoad ? OnDisk : throw new IOException();

@@ -43,10 +43,13 @@ internal sealed class DeviceJournal(IJournalFile<DeviceDocument> file, Func<stri
     }
 
     /// <inheritdoc/>
-    protected override bool Take(DeviceDocument document)
+    protected override bool Take(DeviceDocument document, bool isPreviousCopy)
     {
-        _entries = document.Programs.Where(entry => !isGone(entry.Program)).ToDictionary(entry => entry.Program, StringComparer.OrdinalIgnoreCase);
-        return _entries.Count == document.Programs.Count;
+        // The user may have decided otherwise since the save before. So it only shows what can be put back, and does not do it.
+        _entries = document.Programs.Where(entry => !isGone(entry.Program))
+            .Select(entry => entry with { IsToPutBack = entry.IsToPutBack && !isPreviousCopy })
+            .ToDictionary(entry => entry.Program, StringComparer.OrdinalIgnoreCase);
+        return _entries.Count == document.Programs.Count && !isPreviousCopy;
     }
 
     /// <inheritdoc/>
@@ -58,14 +61,19 @@ internal sealed class DeviceJournal(IJournalFile<DeviceDocument> file, Func<stri
 internal sealed class DeviceJournalFile(string path) : JournalFile<DeviceDocument>(path, DeviceJsonContext.Default.DeviceDocument, Upgrade)
 {
     // What makes no sense in an entry is left out, and the rest is used.
-    private static DeviceDocument Upgrade(DeviceDocument? read) => new()
+    private static DeviceDocument Upgrade(DeviceDocument? read)
     {
-        Programs = [.. (read?.Programs ?? throw new JsonException())
-            .Where(entry => entry?.Program is { Length: > 0 })
-            .Select(entry => entry with { Console = Checked(entry.Console), Multimedia = Checked(entry.Multimedia), Communications = Checked(entry.Communications) })
-            .Where(entry => !entry.IsEmpty)
-            .DistinctBy(entry => entry.Program, StringComparer.OrdinalIgnoreCase)],
-    };
+        var programs = read?.Programs ?? throw new JsonException();
+        DeviceDocument document = new()
+        {
+            Programs = [.. programs
+                .Where(entry => entry?.Program is { Length: > 0 })
+                .Select(entry => entry with { Console = Checked(entry.Console), Multimedia = Checked(entry.Multimedia), Communications = Checked(entry.Communications) })
+                .Where(entry => !entry.IsEmpty)
+                .DistinctBy(entry => entry.Program, StringComparer.OrdinalIgnoreCase)],
+        };
+        return document.IsEmpty && programs.Count > 0 ? throw new JsonException() : document;
+    }
 
     private static DeviceNote? Checked(DeviceNote? note) => note is { Before: not null, Now: not null } ? note : null;
 }

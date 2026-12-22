@@ -73,7 +73,7 @@ internal sealed class MixerJournal : Journal<JournalDocument>
     public void SetProcesses(string id, ImmutableDictionary<string, ProcessValues>? processes) => Put(_entries[id] with { Processes = processes });
 
     /// <inheritdoc/>
-    protected override bool Take(JournalDocument document)
+    protected override bool Take(JournalDocument document, bool isPreviousCopy)
     {
         _entries = document.Entries.Where(entry => entry.Program is null || !_isGone(entry.Program)).ToDictionary(entry => entry.Id);
         return _entries.Count == document.Entries.Count;
@@ -111,14 +111,19 @@ internal readonly record struct JournalKey(string Id, bool IsMute);
 internal sealed class JournalFile(string path) : JournalFile<JournalDocument>(path, JournalJsonContext.Default.JournalDocument, Upgrade)
 {
     // What makes no sense in an entry is left out, and the rest is used.
-    private static JournalDocument Upgrade(JournalDocument? read) => new()
+    private static JournalDocument Upgrade(JournalDocument? read)
     {
-        Entries = [.. (read?.Entries ?? throw new JsonException())
-            .Where(entry => entry?.Id is not null)
-            .Select(entry => entry with { Volume = Checked(entry.Volume), Mute = Checked(entry.Mute), Processes = Checked(entry.Processes) })
-            .Where(entry => entry.Volume is not null || entry.Mute is not null)
-            .DistinctBy(entry => entry.Id)],
-    };
+        var entries = read?.Entries ?? throw new JsonException();
+        JournalDocument document = new()
+        {
+            Entries = [.. entries
+                .Where(entry => entry?.Id is not null)
+                .Select(entry => entry with { Volume = Checked(entry.Volume), Mute = Checked(entry.Mute), Processes = Checked(entry.Processes) })
+                .Where(entry => entry.Volume is not null || entry.Mute is not null)
+                .DistinctBy(entry => entry.Id)],
+        };
+        return document.IsEmpty && entries.Count > 0 ? throw new JsonException() : document;
+    }
 
     private static JournalNote? Checked(JournalNote? note) =>
         note is { Before: >= 0 and <= 1, Low: >= 0 and <= 1, High: >= 0 and <= 1 } ? note : null;

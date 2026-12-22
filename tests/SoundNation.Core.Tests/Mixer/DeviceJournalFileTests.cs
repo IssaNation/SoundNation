@@ -29,6 +29,45 @@ public sealed class DeviceJournalFileTests : IDisposable
     }
 
     [Fact]
+    public void WhatComesFromTheSaveBeforeIsNeverPutBackByItself()
+    {
+        var pending = new DeviceEntry { Program = @"C:\a.exe", IsToPutBack = true, Multimedia = new("", "x") };
+        var other = new DeviceEntry { Program = @"C:\b.exe", Multimedia = new("", "x") };
+        using (var file = new DeviceJournalFile(DevicesPath))
+        {
+            // The user keeps the device of the first one.
+            file.Save(new() { Programs = [pending, other] });
+            file.Save(new() { Programs = [other] });
+        }
+
+        File.WriteAllText(DevicesPath, "");
+        using (var journal = new DeviceJournal(new DeviceJournalFile(DevicesPath), _ => false))
+        {
+            Assert.True(journal.TryLoad());
+            Assert.Equal([pending with { IsToPutBack = false }, other], journal.Entries);
+            Assert.True(journal.TrySave());
+        }
+
+        using var next = new DeviceJournal(new DeviceJournalFile(DevicesPath), _ => false);
+        Assert.True(next.TryLoad());
+        Assert.DoesNotContain(next.Entries, entry => entry.IsToPutBack);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{ \"programs\": [{}] }")]
+    [InlineData("{ \"programs\": [null, { \"program\": \"C:\\\\a.exe\" }] }")]
+    public void AFileOfWhichNothingMakesSenseIsReplacedByTheSaveBefore(string damaged)
+    {
+        var entry = new DeviceEntry { Program = @"C:\a.exe", Multimedia = new("", "x") };
+        using var file = new DeviceJournalFile(DevicesPath);
+        file.Save(new() { Programs = [entry] });
+        file.Save(new() { Programs = [entry] });
+        File.WriteAllText(DevicesPath, damaged);
+        Assert.Equal(entry, Assert.Single(file.Load().Programs));
+    }
+
+    [Fact]
     public void WhatMakesNoSenseIsLeftOut()
     {
         File.WriteAllText(
