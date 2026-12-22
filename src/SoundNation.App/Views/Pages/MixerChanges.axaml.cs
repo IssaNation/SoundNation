@@ -1,7 +1,11 @@
+using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using FluentAvalonia.UI.Controls;
 using SoundNation.App.ViewModels.Pages;
-using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Views.Pages;
 
@@ -10,17 +14,26 @@ namespace SoundNation.App.Views.Pages;
 /// </summary>
 internal sealed partial class MixerChanges : UserControl
 {
-    // The dialog around the list, with its title, its text and its buttons.
-    private const double Around = 290;
+    // The dialog around this, with its title and its buttons.
+    private const double Around = 230;
 
-    public MixerChanges(IReadOnlyList<MixerChangeRow> rows)
+    private readonly bool _hasVolumes;
+    private readonly ObservableCollection<MixerDeviceRow> _devices;
+    private readonly Action<string> _keep;
+
+    /// <param name="rows">The volumes.</param>
+    /// <param name="devices">The programs that play on another device.</param>
+    /// <param name="keep">Lets a program keep its device.</param>
+    public MixerChanges(IReadOnlyList<MixerChangeRow> rows, IReadOnlyList<MixerDeviceRow> devices, Action<string> keep)
     {
         ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(devices);
 
         InitializeComponent();
-        AboutText.Text = rows.Count > 0 ? Texts.Mixer_ChangesAbout : Texts.Mixer_ChangesNone;
-        Table.IsVisible = rows.Count > 0;
+        (_hasVolumes, _devices, _keep) = (rows.Count > 0, [.. devices], keep);
         ChangeList.ItemsSource = rows;
+        DeviceList.ItemsSource = _devices;
+        ShowParts();
     }
 
     /// <inheritdoc/>
@@ -28,7 +41,38 @@ internal sealed partial class MixerChanges : UserControl
     {
         base.OnAttachedToVisualTree(e);
 
-        // So that only the list scrolls, and not the dialog too.
-        ChangeList.MaxHeight = Math.Clamp((TopLevel.GetTopLevel(this)?.ClientSize.Height ?? 0) - Around, 120, 400);
+        // So that only this scrolls, and not the dialog too.
+        Scroller.MaxHeight = Math.Clamp((TopLevel.GetTopLevel(this)?.ClientSize.Height ?? 0) - Around, 160, 560);
+    }
+
+    private void ShowParts()
+    {
+        Table.IsVisible = _hasVolumes;
+        DevicePart.IsVisible = _devices.Count > 0;
+        NoneText.IsVisible = !_hasVolumes && _devices.Count == 0;
+    }
+
+    private void OnKeepClick(object? sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender!;
+        var row = (MixerDeviceRow)button.DataContext!;
+        var place = _devices.IndexOf(row);
+        _keep(row.Program);
+        _devices.Remove(row);
+        ShowParts();
+
+        // The focus goes to the next one, or on to the button that closes the dialog.
+        UpdateLayout();
+        var dialog = this.FindAncestorOfType<FAContentDialog>();
+        dialog?.IsPrimaryButtonEnabled = _hasVolumes || _devices.Count > 0;
+        var buttons = DeviceList.GetVisualDescendants().OfType<Button>().ToList();
+        if (buttons.Count > 0)
+        {
+            buttons[Math.Min(place, buttons.Count - 1)].Focus(NavigationMethod.Tab);
+        }
+        else
+        {
+            dialog?.GetVisualDescendants().OfType<Button>().FirstOrDefault(other => other.Name == "CloseButton")?.Focus(NavigationMethod.Tab);
+        }
     }
 }

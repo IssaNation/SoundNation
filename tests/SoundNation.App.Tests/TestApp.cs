@@ -117,6 +117,8 @@ internal sealed class TestApp : IDisposable
         .. Names,
         .. Mixer.State.Apps.SelectMany(app => app.Sessions.Select(session => session.DeviceName).Append(app.Name)),
         .. Mixer.State.Changes.SelectMany(change => new[] { change.AppName, change.DeviceName }),
+        .. Mixer.State.Apps.Select(app => app.Device?.Name).OfType<string>(),
+        .. Mixer.State.DeviceChanges.SelectMany(change => new[] { change.AppName, change.Now.Name, change.Before.Name }).OfType<string>(),
         .. Catalog.Devices.Select(device => device.Name),
     ];
 

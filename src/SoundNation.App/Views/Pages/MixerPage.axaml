@@ -38,6 +38,19 @@
       <Setter Property="BorderThickness" Value="2" />
       <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
+    <Style Selector="Border.DropDevice">
+      <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="MaxWidth" Value="260" />
+    </Style>
+    <Style Selector="Border.DropDevice.Over">
+      <Setter Property="BorderBrush" Value="{DynamicResource LevelFillBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="Padding" Value="13,9" />
+    </Style>
     <Style Selector="Border.Divider">
       <Setter Property="Background" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
     </Style>
@@ -334,7 +347,27 @@
                       HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Grid>
 
-    <!-- While an app is dragged. -->
+    <!-- While an app is dragged that can play on another device. -->
+    <Border x:Name="DeviceBar" Classes="Notice" Margin="28,16" Padding="16,12" VerticalAlignment="Bottom" IsHitTestVisible="False" IsVisible="{Binding !!DropDevices.Count}"
+            AutomationProperties.AccessibilityView="Raw">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.MixerDevice_Drop}" />
+        <ItemsControl ItemsSource="{Binding DropDevices}" AutomationProperties.AccessibilityView="Raw">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel ItemSpacing="8" LineSpacing="8" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MixerDropDevice">
+              <Border Classes="DropDevice" Classes.Over="{Binding IsDropTarget}" ToolTip.Tip="{Binding Name}">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
     <Canvas x:Name="DragLayer" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
   </Panel>
 
