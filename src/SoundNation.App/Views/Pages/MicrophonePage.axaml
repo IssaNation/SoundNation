@@ -31,7 +31,7 @@
                          VerticalAlignment="Center" controls:LiveText.IsOn="True" />
             </Grid>
             <Button x:Name="OpenDevicesButton" Content="{x:Static texts:Texts.Microphone_OpenDevices}" Command="{Binding OpenDevicesPageCommand}" IsVisible="{Binding NeedsOthers}" />
-            <ToggleButton x:Name="MuteButton" IsChecked="{Binding IsMuted}" IsEnabled="{Binding IsOn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+            <ToggleButton x:Name="MuteButton" Classes="Mute" IsChecked="{Binding IsMuted}" IsEnabled="{Binding IsOn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                           MinHeight="56" FontSize="17" AutomationProperties.Name="{x:Static texts:Texts.Common_MuteMicrophone}">
               <StackPanel Orientation="Horizontal" Spacing="10">
                 <Panel VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">

@@ -285,6 +285,23 @@ public sealed class MixerPageTests
         Assert.Equal(isOutside, shown.IsOutside);
     }
 
+    [AvaloniaTheory]
+    [InlineData(8, "Headphones: 8%, because it was at 50% before SoundNation")]
+    [InlineData(14, "Headphones: 14%")]
+    public void AlsoAtALowLevelItIsExplainedWhyAnAppIsQuieter(int percent, string expected)
+    {
+        using var app = Create();
+        app.Mixer.State = app.Mixer.State with
+        {
+            Channels = app.Mixer.State.Channels.SetItem(0, new(15, false)),
+            Apps = [Game with { Sessions = [new("Headphones", new(percent, false), IsOutside: false, IsActive: true)] }],
+            Changes = [new("Elden Ring", "Headphones", new(50, false), new(percent, false))],
+        };
+        using var driver = new MixerDriver(app);
+
+        Assert.Equal(expected, driver.Page.Channels[0].Apps[0].WindowsText);
+    }
+
     [AvaloniaFact]
     public async Task WhatWasChangedIsListedAndCanBePutBackAfterAQuestion()
     {

@@ -11,7 +11,7 @@ namespace SoundNation.App.ViewModels.Pages;
 /// </summary>
 internal sealed partial class MixerAppViewModel : ViewModelBase
 {
-    // This much quieter than the faders say, and a user would wonder why.
+    // This much quieter than the faders say, or a quarter of what they say, and a user would wonder why.
     private const int Surprise = 10;
 
     private static readonly HashSet<string> Browsers =
@@ -182,7 +182,7 @@ internal sealed partial class MixerAppViewModel : ViewModelBase
             _ => 100,
         };
         var faders = App.Mix.Percent * state[App.Channel].Percent * balance / 10_000;
-        return CanChange && before.Percent < 100 && percent < faders - Surprise
+        return CanChange && before.Percent < 100 && percent < faders - Math.Min(Surprise, faders / 4)
             ? Texts.Mixer_WindowsBefore.With(device, percent, before.Percent)
             : Texts.Mixer_Windows.With(device, percent);
     }

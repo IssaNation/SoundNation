@@ -38,7 +38,7 @@
             <DataTemplate x:DataType="shell:FlyoutChannel">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <controls:LevelSlider Header="{Binding Name}" HeaderWidth="64" HasMeter="False" Level="{Binding Level}" IsMuted="{Binding IsSilent}" />
-                <ToggleButton Grid.Column="1" IsChecked="{Binding IsMuted}" Padding="8" VerticalAlignment="Center"
+                <ToggleButton Grid.Column="1" Classes="Mute" IsChecked="{Binding IsMuted}" Padding="8" VerticalAlignment="Center"
                               AutomationProperties.Name="{Binding MuteName}" ToolTip.Tip="{Binding MuteName}">
                   <Panel>
                     <ui:FASymbolIcon Symbol="Speaker2" FontSize="16" IsVisible="{Binding !IsMuted}" />
@@ -54,19 +54,18 @@
         <Grid ColumnDefinitions="64,*,96" IsEnabled="{Binding IsWorking}">
           <TextBlock Text="{x:Static texts:Texts.Indicator_Balance}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                      ToolTip.Tip="{x:Static texts:Texts.Mixer_Balance}" AutomationProperties.AccessibilityView="Raw" />
-          <Border Grid.Column="1" Width="2" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource MeterTrackBrush}" />
-          <Slider x:Name="BalanceSlider" Grid.Column="1" Minimum="-100" Maximum="100" Value="{Binding Balance}" SmallChange="5" LargeChange="25" TickFrequency="5" IsSnapToTickEnabled="True"
+          <Slider x:Name="BalanceSlider" Grid.Column="1" Theme="{StaticResource BalanceTheme}" Value="{Binding Balance}" TickFrequency="5" IsSnapToTickEnabled="True"
                   VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.Mixer_Balance}" AutomationProperties.HelpText="{Binding BalanceText}" />
           <TextBlock x:Name="BalanceText" Grid.Column="2" Text="{Binding BalanceText}" VerticalAlignment="Center" TextAlignment="Right" TextTrimming="CharacterEllipsis"
                      ToolTip.Tip="{Binding BalanceText}" AutomationProperties.AccessibilityView="Raw" />
         </Grid>
 
         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-          <ToggleButton x:Name="MuteMicrophoneButton" IsChecked="{Binding IsMicrophoneMuted}" IsEnabled="{Binding CanMuteMicrophone}"
+          <ToggleButton x:Name="MuteMicrophoneButton" Classes="Mute" IsChecked="{Binding IsMicrophoneMuted}" IsEnabled="{Binding CanMuteMicrophone}"
                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.Common_MuteMicrophone}">
             <TextBlock Text="{x:Static texts:Texts.Common_MuteMicrophone}" TextWrapping="Wrap" TextAlignment="Center" />
           </ToggleButton>
-          <ToggleButton x:Name="MuteEverythingButton" Grid.Column="1" IsChecked="{Binding IsAllMuted}"
+          <ToggleButton x:Name="MuteEverythingButton" Grid.Column="1" Classes="Mute" IsChecked="{Binding IsAllMuted}"
                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.Mixer_MuteAll}">
             <TextBlock Text="{x:Static texts:Texts.Mixer_MuteAll}" TextWrapping="Wrap" TextAlignment="Center" />
           </ToggleButton>
