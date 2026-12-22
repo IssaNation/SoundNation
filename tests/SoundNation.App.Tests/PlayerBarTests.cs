@@ -249,10 +249,13 @@ public sealed class PlayerBarTests
         await app.StartAsync();
         var id = (await app.AddSoundsAsync("A sound with quite a long name that never ends"))[0];
         var window = app.ShowWindow();
+        window.Width = 1920;
         var bar = window.GetVisualDescendants().OfType<PlayerBar>().Single();
-        foreach (var width in (int[])[640, 760, 900, 1000, 1100, 1280, 1920])
+
+        // The bar's own width, because the menu beside it slides when the window's width changes. From the narrowest window to a wide one.
+        for (var width = 535; width <= 1680; width += 15)
         {
-            window.Width = width;
+            bar.Width = width;
             app.Services.Playback.StopAll();
             app.Services.Poll.Tick();
             Dispatcher.UIThread.RunJobs();
@@ -261,12 +264,12 @@ public sealed class PlayerBarTests
             app.Services.Poll.Tick();
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal((122, 122), (resting, bar.Bounds.Height));
+            Assert.Equal((width, 122, 122), (bar.Bounds.Width, resting, bar.Bounds.Height));
             var sliders = Find<StackPanel>(window, "Sliders");
             var right = sliders.TranslatePoint(new(sliders.Bounds.Width, 0), bar)!.Value.X;
-            Assert.True(right <= bar.Bounds.Width - 18, $"The sliders end at {right} of {bar.Bounds.Width} in a window of {width}.");
-            Assert.True(Find<TextBlock>(window, "NowPlayingText").Bounds.Width > 60, $"There is no room for the name in a window of {width}.");
-            Assert.True(Find<PlayerBarProgress>(window, "ProgressLine").Bounds.Width > 150, $"There is no room for the progress in a window of {width}.");
+            Assert.True(right <= bar.Bounds.Width - 18, $"The sliders end at {right} of {width}.");
+            Assert.True(Find<TextBlock>(window, "NowPlayingText").Bounds.Width > 60, $"There is no room for the name in a bar of {width}.");
+            Assert.True(Find<PlayerBarProgress>(window, "ProgressLine").Bounds.Width > 150, $"There is no room for the progress in a bar of {width}.");
         }
 
         window.Close();

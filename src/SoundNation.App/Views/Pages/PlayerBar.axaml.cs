@@ -9,7 +9,7 @@ namespace SoundNation.App.Views.Pages;
 internal sealed partial class PlayerBar : UserControl
 {
     // Narrower than this, the progress goes under the name.
-    private const double NarrowWidth = 840;
+    private const double NarrowWidth = 880;
 
     // Narrower than this, there is only room for the name beside the buttons.
     private const double PictureWidth = 620;
