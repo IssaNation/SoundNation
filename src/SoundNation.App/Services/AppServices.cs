@@ -1,4 +1,5 @@
 using SoundNation.App.Diagnostics;
+using SoundNation.App.Editor;
 using SoundNation.App.Hotkeys;
 using SoundNation.App.Settings;
 using SoundNation.App.ViewModels;
@@ -23,6 +24,7 @@ internal sealed class AppServices
 
     private readonly MicrophoneGuard _guard;
     private readonly IGlobalHotkeys _hotkeys;
+    private readonly MediaDecoders _decoders;
 
     /// <param name="info">The name and version of the app.</param>
     /// <param name="paths">The data folders.</param>
@@ -31,6 +33,7 @@ internal sealed class AppServices
     /// <param name="catalog">The PC's devices.</param>
     /// <param name="dialogs">Shows dialogs.</param>
     /// <param name="hotkeys">The keyboard and mouse hotkeys, not started.</param>
+    /// <param name="decoders">What reads sound files and pictures. <see cref="Quit"/> disposes it.</param>
     /// <param name="log">The log of the app.</param>
     public AppServices(
         AppInfo info,
@@ -40,10 +43,12 @@ internal sealed class AppServices
         IAudioDeviceCatalog catalog,
         IDialogs dialogs,
         IGlobalHotkeys hotkeys,
+        MediaDecoders decoders,
         AppLog log)
     {
         ArgumentNullException.ThrowIfNull(info);
         ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(decoders);
         ArgumentNullException.ThrowIfNull(log);
 
         Info = info;
@@ -52,6 +57,7 @@ internal sealed class AppServices
         Engine = engine;
         Dialogs = dialogs;
         _hotkeys = hotkeys;
+        _decoders = decoders;
         Log = log;
 
         // Before anything can open a device. It may mute the microphone in the settings.
@@ -60,7 +66,8 @@ internal sealed class AppServices
         Audio = new(engine, settings, log.Write);
         Poll = new(engine);
         Devices = new(catalog, settings);
-        Session = new(paths.LibraryDirectory, engine, settings, log.Write);
+        PictureMaker = new(decoders.DrawPicture);
+        Session = new(paths.LibraryDirectory, engine, settings, decoders.DecodeSound, PictureMaker, log.Write);
         SessionLog = new(log, engine, Session, TimeProvider.System);
         Playback = new(Session, engine, settings, Audio, Poll, Notices, () => NavigateTo(AppPage.Devices));
         Hotkeys = new(hotkeys, settings, Session, Playback, Audio, Notices, tone => tone.Play(engine), log.Write);
@@ -115,6 +122,9 @@ internal sealed class AppServices
 
     /// <summary>Gets the pictures of sounds.</summary>
     public SoundPictures Pictures { get; }
+
+    /// <summary>Gets what makes pictures small enough for the library.</summary>
+    public PictureMaker PictureMaker { get; }
 
     /// <summary>Gets the short messages at the bottom of the window.</summary>
     public Notices Notices { get; } = new();
@@ -219,6 +229,13 @@ internal sealed class AppServices
                     return Task.CompletedTask;
                 }),
                 ("the sound library", Session.CloseAsync),
+
+                // At once, whatever they are doing: an update may replace the program they run.
+                ("the decoding processes", () =>
+                {
+                    _decoders.Dispose();
+                    return Task.CompletedTask;
+                }),
                 ("the audio engine", async () => await Engine.DisposeAsync().ConfigureAwait(false)),
                 ("the settings", async () =>
                 {

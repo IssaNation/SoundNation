@@ -1,6 +1,6 @@
 # SoundNation plan
 
-Status: **approved by the owner on 2026-12-20, including the mixer (section 5). Milestones M0 to M4 are done, M5 is next.** M1's run across devices with different sample rates is still open: it needs a person with such devices ([check 1c](manual-checks.md)). Reviewed by Astra 6.3 (high) on 2026-12-20; its findings are folded in. Last updated 2026-12-22.
+Status: **approved by the owner on 2026-12-20, including the mixer (section 5). Milestones M0 to M4 are done. M5 is built; its release is still to be published. M6, the first part of the mixer, is next.** M1's run across devices with different sample rates is still open: it needs a person with such devices ([check 1c](manual-checks.md)). Reviewed by Astra 6.3 (high) on 2026-12-20; its findings are folded in. Last updated 2026-12-22.
 
 Owner's steer (2026-12-20): where a simpler design is much easier to build and maintain, it wins over the last bit of performance. Performance targets cover the soundboard and its UI only; the voice changer's speed, memory and delay are that module's own design question in Stage 2.
 
@@ -108,7 +108,7 @@ Carried over from the M0 review, to be designed in the milestone named:
 - M3: only keys that Windows cannot confuse with another key can be reserved (function keys, the keypad digits and operators, Pause, media keys). The hotkey editor says so and greys out the option for other keys.
 - M3: warn about Ctrl or Alt with a character key on keyboard layouts that have AltGr, where typing a character such as @ would fire the hotkey.
 - M4: ask the update question again after the settings file was reset, and tell the user when a second copy cannot reach a copy that runs as administrator.
-- M5, before the first public beta: decode sound files in a separate worker process with a memory and time limit, so a crafted or damaged file cannot take down the app or a live call. M1 decodes inside the app (found in the M1 design review).
+- M5, before the first public beta: decode sound files in a separate worker process with a memory and time limit, so a crafted or damaged file cannot take down the app or a live call. Done, for pictures too; see [Files from strangers](architecture.md#files-from-strangers).
 
 **M1. Audio engine and library.** Import (WAV, MP3, OGG, Opus, FLAC, M4A/AAC), loudness measurement, sound cache, mixer with both outputs, per-sound volume, pause and resume, mic passthrough, limiter, device selection and hot-plug, drift correction between devices, glitch counters, settings storage with versioning and atomic writes, recovery when a sound file has moved or gone missing. The voice bus's external-source interface for Stage 2 is defined here (see section 6). Tested with automated loopback through VB-CABLE on this PC, including a multi-hour run across devices with different sample rates.
 
@@ -118,7 +118,7 @@ Carried over from the M0 review, to be designed in the milestone named:
 
 **M4. Staples.** Auto-update with the three modes; start with Windows and start minimized; trim and fade editor with waveform; export and import a board as one pack file (open, documented format; sounds and images only, never voice models); automatic settings backups; local logs and a "copy diagnostics" button; keyboard navigation and screen-reader labels; text ready for translation.
 
-**M5. First public beta (0.1).** Release pipeline: tag, build on GitHub, checksums, attestations, draft release that a person publishes. README with screenshots, privacy statement, build instructions, third-party notices. A small starter pack of public-domain (CC0) sounds. A short performance report measured on this PC against the targets in section 1, in three states: idle in tray, mic passthrough running, sounds playing.
+**M5. First public beta (0.1).** Release pipeline: tag, build on GitHub, checksums, attestations, draft release that a person publishes. README with screenshots, privacy statement, build instructions, third-party notices. A small starter pack of public-domain (CC0) sounds. A short performance report measured on this PC against the targets in section 1, in three states: idle in tray, mic passthrough running, sounds playing. The report is in [performance.md](performance.md).
 
 **After 0.1, toward 1.0** (ordered by value): importers for Soundpad, Resanance and Soundux boards; compact mode and an always-on-top overlay; showing which apps are listening to the cable; a local control API (off by default, this PC only) for Stream Deck and scripts; record a new sound from the mic; offline text-to-speech; MIDI triggers; winget package; signed builds.
 

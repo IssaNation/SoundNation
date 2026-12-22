@@ -59,7 +59,7 @@ internal static class PictureTransfer
         using (bitmap)
         {
             var size = bitmap.PixelSize;
-            var scale = Math.Min(1, 2.0 * PictureMaker.MaxPixels / Math.Max(size.Width, size.Height));
+            var scale = Math.Min(1, 2.0 * PictureDrawing.MaxPixels / Math.Max(size.Width, size.Height));
             using var small = bitmap.CreateScaledBitmap(
                 new PixelSize(Math.Max(1, (int)(size.Width * scale)), Math.Max(1, (int)(size.Height * scale))),
                 BitmapInterpolationMode.MediumQuality);

@@ -32,6 +32,7 @@ LICENSE  -text
 *.aac    binary
 *.wma    binary
 *.aiff   binary
+*.snpack binary
 
 # Other binaries
 *.dll    binary

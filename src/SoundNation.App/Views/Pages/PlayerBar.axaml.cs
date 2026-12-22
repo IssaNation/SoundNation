@@ -103,7 +103,7 @@ internal sealed partial class PlayerBar : UserControl
 
         _isNarrow = isNarrow;
         Card.Classes.Set("Narrow", isNarrow);
-        Layout.ColumnDefinitions = new(isNarrow ? "Auto,*,Auto,Auto,Auto,Auto" : "Auto,2*,Auto,5*,Auto,Auto,Auto");
+        Layout.ColumnDefinitions = new(isNarrow ? "Auto,*,Auto,Auto,Auto,Auto" : "Auto,3*,Auto,5*,Auto,Auto,Auto");
         Layout.RowDefinitions = new(isNarrow ? "Auto,Auto" : "Auto");
         Layout.RowSpacing = isNarrow ? 2 : 0;
         Place(Art, 0, new(0, 0, 14, 0));

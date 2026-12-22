@@ -35,7 +35,7 @@ These notes describe how SoundNation is designed. They help you judge what count
 - **The app runs unelevated.** SoundNation runs as a normal user and does not ask for administrator rights. A way to make it run code with higher rights is in scope.
 - **There is no network service.** SoundNation does not listen on any network port. If a local control API is added later, it will be off by default, reachable only from the same PC, and in scope.
 - **Updates come from this repository only.** Update packages are downloaded from this repository's GitHub Releases, and only packages with SoundNation's own package id are accepted. A way to make the app install a package from anywhere else, or to accept a tampered package, is in scope. (The test-feed variable in [docs/releasing.md](docs/releasing.md) works only in test builds packed under another package id, never in SoundNation itself.)
-- **Files you import are untrusted input.** Sound files and sound packs may come from strangers. A crash, code execution or file write outside the app's own folders caused by a crafted file is in scope.
+- **Files you import are untrusted input.** Sound files and sound packs may come from strangers. A crash, code execution or file write outside the app's own folders caused by a crafted file is in scope. The app decodes sound files and pictures in a separate process that cannot change your files and, in the released program, cannot read your profile folder either. [docs/architecture.md](docs/architecture.md#files-from-strangers) says what it can still do. A way out of that process is in scope too.
 - **Hotkeys.** SoundNation reads keyboard and mouse input to detect its hotkeys. A way to get other keystrokes out of it is in scope.
 
 Out of scope:

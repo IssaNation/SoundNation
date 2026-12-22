@@ -16,7 +16,7 @@ namespace SoundNation.App.Updates;
 internal static class UpdaterHook
 {
     /// <summary>
-    /// Runs Velopack's startup code, unless this copy has no updater.
+    /// Runs Velopack's startup code, unless this copy has no updater or this process only decodes files.
     /// </summary>
     /// <param name="args">The program's command-line arguments.</param>
     /// <returns>What this start is.</returns>
@@ -24,10 +24,12 @@ internal static class UpdaterHook
     {
         var layout = AppPaths.DetectLayout(AppContext.BaseDirectory, File.Exists);
         var launch = new UpdaterLaunch(layout, StartedByUpdater: false);
-        if (!launch.CanUpdate)
+        if (!launch.CanUpdate || DecodeWorkerMode.IsIt(args))
         {
             // Without Update.exe nothing can send a hook, and Velopack would only create its log
             // folder in %LOCALAPPDATA%. The portable zip must not write outside its folder.
+            // The process that decodes files is started by the app alone, so it gets no hook either. It has
+            // no rights to what Velopack looks at, and would end with an error in there.
             return launch;
         }
 

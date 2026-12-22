@@ -27,6 +27,8 @@ internal sealed record ImportReport
 
     public double ElapsedMilliseconds { get; init; }
 
+    public long? WorkerPeakBytes { get; init; }
+
     public IReadOnlyList<string> Warnings { get; init; } = [];
 
     public string? Failure { get; init; }

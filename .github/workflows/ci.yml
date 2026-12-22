@@ -94,6 +94,17 @@ jobs:
           artifacts/publish/lab/SoundNation.Lab.exe import tests/SoundNation.Audio.Tests/Corpus/Supported
           exit $LASTEXITCODE
 
+      # As the app does it: in a process of its own with next to no rights. Only a native process has all the fences, so
+      # the unit tests cannot show that every decoder works behind them. The two files make the copy look installed: the
+      # updater must leave the process alone.
+      - name: Decode the test sounds in the app's decoding process
+        shell: pwsh
+        run: |
+          Copy-Item artifacts/publish/app artifacts/installed/current -Recurse
+          New-Item artifacts/installed/Update.exe, artifacts/installed/current/sq.version | Out-Null
+          artifacts/publish/lab/SoundNation.Lab.exe import tests/SoundNation.Audio.Tests/Corpus/Supported --worker artifacts/installed/current/SoundNation.exe
+          exit $LASTEXITCODE
+
       - name: Show published files
         shell: pwsh
         run: Get-ChildItem artifacts/publish/app | Format-Table Name, Length -AutoSize
@@ -103,7 +114,7 @@ jobs:
       - name: Check the licence and notices are published and current
         shell: pwsh
         run: |
-          $missing = @('LICENSE', 'THIRD-PARTY-NOTICES.txt', 'THIRD-PARTY-NOTICES-Velopack.txt' | Where-Object {
+          $missing = @('LICENSE', 'THIRD-PARTY-NOTICES.txt', 'THIRD-PARTY-NOTICES-Velopack.txt', 'StarterSounds.snpack' | Where-Object {
             -not (Test-Path -LiteralPath (Join-Path 'artifacts/publish/app' $_) -PathType Leaf)
           })
           if ($missing.Count -gt 0) { throw "Missing from the published app: $($missing -join ', ')" }

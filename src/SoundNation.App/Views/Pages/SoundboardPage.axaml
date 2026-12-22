@@ -76,6 +76,11 @@
                   <ui:FASymbolIcon Symbol="Library" />
                 </MenuItem.Icon>
               </MenuItem>
+              <MenuItem Header="{x:Static texts:Texts.Menu_StarterSounds}" Command="{Binding AddStarterSoundsCommand}">
+                <MenuItem.Icon>
+                  <ui:FASymbolIcon Symbol="Speaker2" />
+                </MenuItem.Icon>
+              </MenuItem>
             </MenuFlyout>
           </Button.Flyout>
         </Button>
@@ -176,8 +181,12 @@
                      controls:LiveText.IsOn="True" controls:LiveText.FollowsTyping="{Binding IsSearching}" />
           <TextBlock x:Name="HintText" Text="{Binding Hint}" Classes="Secondary" TextAlignment="Center"
                      IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <Button x:Name="MessageAction" Content="{Binding ActionText}" Command="{Binding ActCommand}" Click="OnMessageActionClick" HorizontalAlignment="Center" Margin="0,8,0,0"
-                  IsVisible="{Binding ActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <WrapPanel HorizontalAlignment="Center" Margin="0,8,0,0" ItemSpacing="8" LineSpacing="8">
+            <Button x:Name="MessageAction" Content="{Binding ActionText}" Command="{Binding ActCommand}" Click="OnMessageActionClick"
+                    IsVisible="{Binding ActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Button x:Name="StarterAction" Content="{x:Static texts:Texts.Soundboard_AddStarter}" Command="{Binding AddStarterSoundsCommand}"
+                    IsVisible="{Binding OffersStarterSounds}" />
+          </WrapPanel>
         </StackPanel>
       </ScrollViewer>
 

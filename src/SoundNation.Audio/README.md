@@ -245,9 +245,33 @@ takes, so never call it on the UI thread or an audio thread.
 - A file that is damaged or cut short keeps what could be read, with a warning. Too damaged, it ends
   in a `SoundDecodeException` with a message for the user and a reason for the program. An error of
   the stream itself, such as a removed drive, comes through unchanged.
-- The decoders run in this process. A decoder that hangs or crashes on a crafted file takes its thread
-  or the app with it; the plan is to move them into a worker process before the public beta. They
-  take a stream and give samples, so that this needs no change to them.
+- `SoundFileDecoder` runs the decoders in the process that calls it. That is for the Lab and for tests with files of
+  their own. The app uses `WorkerSoundDecoder`, described next.
+
+### In a process of its own (`Import/Workers`)
+
+A crafted file can crash a decoder, hang it, or take it over. So the app starts its own program again with
+`--decode-worker`, and that process does nothing but detect, decode and convert. A crash costs one file, not the app
+or a call.
+
+- `DecodeWorker` is the work of that process, `WorkerSoundDecoder` and `WorkerPictureDrawer` are the app's side, and
+  `WorkerPool` starts and ends processes. How a process is started and fenced in is `WorkerProcess` in
+  Platform.Windows; here it is only an `IWorkerProcess`. The tests use a thread in its place.
+- They talk through two pipes (`WorkerProtocol`): one byte for the kind of message, four for its length, and the content.
+  The process gets a read-only handle to the file and the longest duration to accept, never a name or a path. It sends
+  blocks of samples, and at the end the format, or a code for what is wrong.
+- **Nothing it sends is trusted.** Every kind has the smallest limit for its length that works, checked before memory is
+  taken. The app counts the frames itself, corrects samples that are not numbers or far too loud, collects them and
+  measures the loudness. A picture comes as pixels, not as a file that would have to be decoded. Messages for the user are made in the app from codes and numbers. Only a short
+  technical detail for the log is text, without control characters.
+- A process that ends or gives a bad answer is replaced once. If the second one fails too, the file counts as damaged.
+- Cancelling, the time limit and closing the app end the process at once.
+- A process starts when it is needed, is used for one file after the other, and ends after 10 seconds without work. There are
+  at most two for sounds, one for each thread of the cache. Pictures have another, so that a process for sounds never
+  loads the library that draws.
+- If a process that can read next to nothing does not start, one is started that can read what the user can, but change
+  nothing, and the log says so. If that fails too, files cannot be read, and nothing is started again for 10 seconds. The
+  app never decodes one itself.
 
 `LoudnessMeter` follows ITU-R BS.1770-5: integrated loudness, and true peak with four-times
 oversampling. It measures the part of the sound between the first and the last sample above
@@ -282,8 +306,9 @@ decoded in memory. `LibrarySoundPlayer` plays them on the engine.
   is known from the last decoding; for a new file it is a guess from the file's size. Playing a sound
   drops those not played for longest. Loading ahead and importing never drop anything. A sound larger
   than the whole budget can still be played.
-- A decoder can hang on a crafted file, and no thread can be stopped from outside. After two minutes
-  the file is reported as failed and its thread is left behind for another to take its place, up to
+- After two minutes a file is reported as failed. If its decoder hangs, that ends the decoder's process, and the thread
+  is free again. A disk or network folder can hang too, and no thread that waits for one can be stopped from
+  outside. Then the thread is left behind for another to take its place, up to
   four times. After that the remaining threads go on, and once those hang too, loading fails at once
   until one of them ends or the program restarts. All are background threads, and closing the cache
   waits for none of them.

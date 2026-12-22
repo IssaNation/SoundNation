@@ -35,7 +35,7 @@ public sealed class SoundFileDecoder
     /// <exception cref="SoundDecodeException">The file cannot be decoded; the message says why.</exception>
     /// <exception cref="OperationCanceledException">The decoding was cancelled.</exception>
     /// <exception cref="IOException">The stream could not be read.</exception>
-#pragma warning disable CA1822 // Not static: callers hold an instance, so that decoding can move to a worker process later.
+#pragma warning disable CA1822 // Not static: this is one of two decoders, and the other one, WorkerSoundDecoder, needs an instance.
     public DecodedSound Decode(
         Stream seekableStream,
         string? fileName,
@@ -50,43 +50,59 @@ public sealed class SoundFileDecoder
         }
 
         options ??= new SoundDecodeOptions();
+        var samples = NewSink(options);
+        var source = DecodeTo(samples, seekableStream, options, cancellationToken);
+        return Finish(samples, source, fileName, options, cancellationToken);
+    }
+
+    /// <summary>
+    /// Makes room for the samples of a file.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The maximum duration is not possible.</exception>
+    internal static MemorySink NewSink(SoundDecodeOptions options)
+    {
         if (options.MaxDuration <= TimeSpan.Zero || options.MaxDuration > MaxMaxDuration)
         {
             throw new ArgumentOutOfRangeException(nameof(options), options.MaxDuration, "The maximum duration must be above 0 and at most 5 hours.");
         }
 
+        return new(options.ExpectedFrames is { } expected ? Math.Min(expected, AudioEngineFormat.ToFrames(options.MaxDuration)) : null);
+    }
+
+    /// <summary>
+    /// Does all that has to do with the file's own bytes. It holds a block of samples at a time, so it can run in a
+    /// process with little memory.
+    /// </summary>
+    /// <param name="sink">Where the samples go.</param>
+    /// <param name="file">The file.</param>
+    /// <param name="options">How to decode.</param>
+    /// <param name="cancellationToken">Stops the decoding.</param>
+    /// <returns>What the file is.</returns>
+    /// <exception cref="SoundDecodeException">The file cannot be decoded.</exception>
+    internal static SourceInfo DecodeTo(IStereoFrameSink sink, Stream file, SoundDecodeOptions options, CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
-        var format = SoundFormatDetector.Detect(seekableStream);
+        var format = SoundFormatDetector.Detect(file);
         if (format.Decoder == SoundDecoderKind.None)
         {
-            throw DecodeMessages.Refused(format);
+            throw DecodeMessages.Create(format.Refusal);
         }
 
-        var warnings = new List<SoundDecodeWarning>();
-        var extension = Path.GetExtension(fileName);
-        if (!string.IsNullOrEmpty(extension) && !format.Extensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
-        {
-            warnings.Add(DecodeMessages.ExtensionMismatch(extension, format.Name));
-        }
-
-        long maxFrames = AudioEngineFormat.ToFrames(options.MaxDuration);
-        var sink = new MemorySink(options.ExpectedFrames is { } expected ? Math.Min(expected, maxFrames) : null);
-        using var source = new SourceStream(seekableStream, format.AudioOffset, cancellationToken)
+        SourceInfo info;
+        using var source = new SourceStream(file, format.AudioOffset, cancellationToken)
         {
             Patch = MediaFoundationDecoder.HeaderPatch(format),
         };
-        int sampleRate;
-        int channels;
         try
         {
             using var decoder = Open(source, format);
-            (sampleRate, channels) = (decoder.SampleRate, decoder.Speakers.Length);
-            warnings.AddRange(SoundConverter.Convert(
+            var warnings = SoundConverter.Convert(
                 decoder,
                 sink,
                 options.MaxDuration,
                 ProgressReporter(options, decoder, source),
-                cancellationToken));
+                cancellationToken);
+            info = new(format, decoder.SampleRate, decoder.Speakers.Length, warnings);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -102,14 +118,29 @@ public sealed class SoundFileDecoder
 
         // A decoder can also take a failed read for the end of the file.
         ThrowIfInterrupted(source, cancellationToken);
+        return info;
+    }
 
-        var clip = SoundClip.FromOwnedSamples(sink.Finish());
+    /// <summary>
+    /// Makes the sound out of its samples: measures it and adds the warnings that need no look at the file.
+    /// </summary>
+    internal static DecodedSound Finish(MemorySink samples, SourceInfo source, string? fileName, SoundDecodeOptions options, CancellationToken cancellationToken)
+    {
+        var warnings = new List<SoundDecodeWarning>();
+        var extension = Path.GetExtension(fileName);
+        if (!string.IsNullOrEmpty(extension) && !source.Format.Extensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
+        {
+            warnings.Add(DecodeMessages.ExtensionMismatch(extension, source.Format.Name));
+        }
+
+        warnings.AddRange(source.Warnings);
+        var clip = SoundClip.FromOwnedSamples(samples.Finish());
         if (clip.Duration > LongSound)
         {
             warnings.Add(DecodeMessages.LongSound(clip.Duration, (long)clip.Samples.Length * sizeof(float)));
         }
 
-        var analysis = options.Measure ? Analyze(clip, format, sampleRate, channels, cancellationToken) : null;
+        var analysis = options.Measure ? Analyze(clip, source, cancellationToken) : null;
         options.Progress?.Report(1);
         return new DecodedSound(clip, analysis, warnings);
     }
@@ -154,20 +185,23 @@ public sealed class SoundFileDecoder
         };
     }
 
-    private static SoundAnalysis Analyze(SoundClip clip, DetectedFormat format, int sampleRate, int channels, CancellationToken cancellationToken)
+    private static SoundAnalysis Analyze(SoundClip clip, SourceInfo source, CancellationToken cancellationToken)
     {
         var loudness = LoudnessMeter.Measure(clip.Samples.Span, cancellationToken);
         GC.KeepAlive(clip);
         return new SoundAnalysis
         {
             FrameCount = clip.FrameCount,
-            SourceSampleRate = sampleRate,
-            SourceChannels = channels,
-            SourceFormat = format.Name,
+            SourceSampleRate = source.SampleRate,
+            SourceChannels = source.Channels,
+            SourceFormat = source.Format.Name,
             IntegratedLufs = loudness.IntegratedLufs,
             TruePeakDbtp = loudness.TruePeakDbtp,
             AudibleStartFrame = loudness.AudibleStartFrame,
             AudibleEndFrame = loudness.AudibleEndFrame,
         };
     }
+
+    /// <summary>What decoding found out about a file besides its samples.</summary>
+    internal sealed record SourceInfo(DetectedFormat Format, int SampleRate, int Channels, List<SoundDecodeWarning> Warnings);
 }

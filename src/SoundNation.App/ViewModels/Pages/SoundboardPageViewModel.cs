@@ -32,6 +32,9 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     // Every sound in it, whether it shows or not.
     private readonly Dictionary<SoundId, TileViewModel> _tiles = [];
 
+    // Beside the program. See tools/starter-pack/make.py.
+    private static readonly string StarterPackPath = Path.Combine(AppContext.BaseDirectory, "StarterSounds.snpack");
+
     // Those that play, as of the last frame.
     private readonly List<TileViewModel> _playing = [];
     private readonly DispatcherTimer _tileSizeTimer;
@@ -150,6 +153,10 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     /// <summary>Gets the words on the message's button, or <see langword="null"/> for none.</summary>
     [ObservableProperty]
     public partial string? ActionText { get; private set; }
+
+    /// <summary>Gets a value indicating whether the message has a second button, which adds the starter sounds.</summary>
+    [ObservableProperty]
+    public partial bool OffersStarterSounds { get; private set; }
 
     /// <summary>Gets where files that are dropped now would go, in words.</summary>
     public string DropText => EditObstacle ?? (IsSearching || OpenTab is { Board: null, IsFavorites: false }
@@ -472,6 +479,18 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     }
 
     /// <summary>
+    /// Adds the sounds that come with SoundNation, on a board of their own.
+    /// </summary>
+    [RelayCommand]
+    public async Task AddStarterSoundsAsync()
+    {
+        if (CheckCanEdit())
+        {
+            await ImportPackAsync(StarterPackPath, asks: false);
+        }
+    }
+
+    /// <summary>
     /// Lets the user pick the file of a sound that has lost it.
     /// </summary>
     public async Task FindFileAsync(TileViewModel tile)
@@ -714,6 +733,8 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
             _ => WithAdding(Texts.Soundboard_BoardEmpty, Texts.Soundboard_BoardEmptyHint),
         };
 
+        OffersStarterSounds = session.State == SessionState.Ready && !IsSearching && _snapshot.Sounds.IsEmpty && CanEdit;
+
         (string?, string?, string?, Action?) WithAdding(string message, string hint) =>
             EditObstacle is { } obstacle ? (message, obstacle, null, null) : (message, hint, Texts.Soundboard_AddSounds, () => _ = AddFilesAsync());
     }
@@ -819,10 +840,10 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         }
     }
 
-    private async Task ImportPackAsync(string path)
+    private async Task ImportPackAsync(string path, bool asks = true)
     {
         var tab = SelectedTab;
-        if (await Packs.ImportAsync(path) is not { } board)
+        if (await Packs.ImportAsync(path, asks) is not { } board)
         {
             return;
         }

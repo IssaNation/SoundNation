@@ -1,4 +1,5 @@
 using SoundNation.App.Diagnostics;
+using SoundNation.App.Services;
 using SoundNation.App.Settings;
 using SoundNation.App.Startup;
 using SoundNation.App.ViewModels;
@@ -26,7 +27,7 @@ internal static class TestViewModels
     public static MainWindowViewModel MainWindow()
     {
         var paths = TestApp.PathsIn(Path.Combine(Path.GetTempPath(), "SoundNation.Tests", Guid.NewGuid().ToString("N")));
-        return new(new(Info, paths, Settings(TestApp.SetUp), new FakeAudioEngine(), new FakeAudioDeviceCatalog(), new FakeDialogs(), new FakeGlobalHotkeys(), new AppLog(paths.LogsDirectory, TimeProvider.System))
+        return new(new(Info, paths, Settings(TestApp.SetUp), new FakeAudioEngine(), new FakeAudioDeviceCatalog(), new FakeDialogs(), new FakeGlobalHotkeys(), MediaDecoders.InThisProcess(), new AppLog(paths.LogsDirectory, TimeProvider.System))
         {
             StartWithWindows = WindowsStartup.Create(Info, paths.Layout, paths.LibraryDirectory, new FakeStartupRegistry()),
         });

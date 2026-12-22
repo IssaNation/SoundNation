@@ -1,11 +1,11 @@
 using System.Buffers.Binary;
 
-namespace SoundNation.Core.Packs;
+namespace SoundNation.Core.Library;
 
 /// <summary>
-/// Checks a picture for a pack before anything decodes it.
+/// Checks a picture that came from elsewhere before anything decodes it.
 /// </summary>
-internal static class PackPicture
+public static class SmallPng
 {
     private const int MaxPixels = 256;
 
@@ -15,6 +15,8 @@ internal static class PackPicture
     /// <summary>
     /// Gets whether this starts like a PNG file of at most 256 x 256 pixels, which is all the app stores.
     /// </summary>
+    /// <param name="file">The content of the file.</param>
+    /// <returns>Whether it does.</returns>
     public static bool IsAllowed(ReadOnlySpan<byte> file) =>
         file.Length > Start.Length + 8
         && file.StartsWith(Start)

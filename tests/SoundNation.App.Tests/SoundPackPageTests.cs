@@ -18,6 +18,27 @@ public class SoundPackPageTests
     private const string ImportTitle = "Import a sound pack";
 
     [AvaloniaFact]
+    public async Task TheStarterSoundsAreAddedWithOneClickAndWithoutAQuestion()
+    {
+        using var app = new TestApp();
+        using var driver = await SoundboardDriver.OpenAsync(app);
+
+        driver.Click(driver.Find<Button>("StarterAction"));
+        await TestApp.WaitUntilAsync(() => driver.TabNames.Contains("Starter sounds") && !driver.Page.Packs.IsRunning);
+
+        Assert.Empty(app.Dialogs.Shown);
+        Assert.Equal(13, driver.Names.Length);
+        Assert.Equal("Starter sounds", driver.Page.OpenTab.Name);
+        Assert.False(driver.Page.OffersStarterSounds);
+        Assert.All(driver.Snapshot.Sounds, sound =>
+        {
+            Assert.NotNull(sound.Emoji);
+            Assert.NotNull(sound.Color);
+            Assert.InRange(sound.Analysis!.Duration.TotalSeconds, 0.3, 8);
+        });
+    }
+
+    [AvaloniaFact]
     public async Task ABoardGoesIntoAPackAndComesBackAsANewBoardOnAnotherPc()
     {
         using var folder = new TemporaryDirectory();

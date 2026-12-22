@@ -13,6 +13,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="SoundNation.Platform.Windows.Tests" />
+    <!-- Looks at the process that the app's program runs as. -->
+    <InternalsVisibleTo Include="SoundNation.App.Tests" />
   </ItemGroup>
 
 </Project>

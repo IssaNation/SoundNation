@@ -51,8 +51,9 @@ internal sealed partial class SoundPacks : ViewModelBase
     /// Shows what is in a pack and, if the user wants it, adds its sounds on a new board.
     /// </summary>
     /// <param name="path">The pack file.</param>
+    /// <param name="asks">Whether to show what is in it first. Not for the pack that comes with SoundNation.</param>
     /// <returns>The new board, or <see langword="null"/> if nothing was added. The user knows why.</returns>
-    public async Task<Board?> ImportAsync(string path)
+    public async Task<Board?> ImportAsync(string path, bool asks = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
@@ -71,7 +72,7 @@ internal sealed partial class SoundPacks : ViewModelBase
         {
             // The same open file from the first look to the end, so that what the user agreed to is what is added.
             using var pack = await SoundPack.OpenAsync(path);
-            if (await _services.Dialogs.ShowAsync(PackDialogs.CreateImport(pack)) != FAContentDialogResult.Primary)
+            if (asks && await _services.Dialogs.ShowAsync(PackDialogs.CreateImport(pack)) != FAContentDialogResult.Primary)
             {
                 return null;
             }

@@ -40,6 +40,8 @@ internal sealed class SoundSession : IDisposable
     private readonly string _directory;
     private readonly IAudioEngine _engine;
     private readonly SettingsService _settings;
+    private readonly SoundCache.DecodeFile _decode;
+    private readonly PictureMaker _pictures;
     private readonly Action<string> _log;
     private readonly UiRefresh _libraryRefresh;
     private readonly UiRefresh _stateRefresh;
@@ -56,17 +58,23 @@ internal sealed class SoundSession : IDisposable
     /// <param name="directory">The library folder.</param>
     /// <param name="engine">The engine sounds are played on.</param>
     /// <param name="settings">The settings, for the loudness and the memory for sounds.</param>
+    /// <param name="decode">Decodes a sound file.</param>
+    /// <param name="pictures">Draws the pictures of packs again.</param>
     /// <param name="log">Records an event.</param>
-    public SoundSession(string directory, IAudioEngine engine, SettingsService settings, Action<string> log)
+    public SoundSession(string directory, IAudioEngine engine, SettingsService settings, SoundCache.DecodeFile decode, PictureMaker pictures, Action<string> log)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(decode);
+        ArgumentNullException.ThrowIfNull(pictures);
         ArgumentNullException.ThrowIfNull(log);
 
         _directory = directory;
         _engine = engine;
         _settings = settings;
+        _decode = decode;
+        _pictures = pictures;
         _log = log;
         _libraryRefresh = new(() => LibraryChanged?.Invoke(this, EventArgs.Empty));
         _stateRefresh = new(() => StateChanged?.Invoke(this, EventArgs.Empty));
@@ -321,11 +329,11 @@ internal sealed class SoundSession : IDisposable
     }
 
     // What a pack calls a picture is only stored after it was decoded and written again.
-    private static async Task<byte[]> RedrawAsync(byte[] picture, CancellationToken cancellationToken)
+    private async Task<byte[]> RedrawAsync(byte[] picture, CancellationToken cancellationToken)
     {
         try
         {
-            return await PictureMaker.MakeAsync(() => Task.FromResult<Stream>(new MemoryStream(picture, writable: false)), cancellationToken).ConfigureAwait(false);
+            return await _pictures.MakeAsync(() => Task.FromResult<Stream>(new MemoryStream(picture, writable: false)), cancellationToken).ConfigureAwait(false);
         }
         catch (PictureException exception)
         {
@@ -364,7 +372,7 @@ internal sealed class SoundSession : IDisposable
     private async Task<Parts> OpenPartsAsync(SoundSettings sounds)
     {
         var library = await SoundLibrary.OpenAsync(_directory, log: _log, cancellationToken: _closing.Token).ConfigureAwait(false);
-        var cache = new SoundCache(library, sounds.EffectiveMemoryBudgetBytes, _log);
+        var cache = new SoundCache(library, sounds.EffectiveMemoryBudgetBytes, _log, _decode);
         return new(library, cache, new(library, cache, _engine, sounds), new(library, cache));
     }
 
