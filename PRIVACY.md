@@ -17,6 +17,7 @@ Everything SoundNation stores is on your own PC:
 |---|---|
 | Settings | `%APPDATA%\SoundNation` |
 | Your sound library and boards | `%LOCALAPPDATA%\SoundNation` |
+| Backups of your settings and the list of your sounds and boards | `%LOCALAPPDATA%\SoundNation` |
 | Logs | `%LOCALAPPDATA%\SoundNation` |
 
 In portable mode, all of this is kept beside the SoundNation program file (the `.exe`) instead, and nothing is written to the folders above.
@@ -27,7 +28,11 @@ The settings include the audio devices you chose: the ID Windows gives each one,
 
 When you import a sound, SoundNation copies the file into its library folder. The library also stores the file's original name and the date and time you added the sound, but not the folder it came from. SoundNation never changes or deletes the original.
 
-When you remove a sound, it disappears from the library at once, but its copy is not deleted at that moment. SoundNation keeps the previous save of the library as a backup, so the copy and the file's name stay until you have made another change to the library after removing the sound. The next time SoundNation starts after that, it deletes the copy. It deletes nothing at a start where it had to repair or recover the library. If it could not read a library file, or not take over all of its sounds, or the file was missing, it keeps a copy of the library file in the library folder with `unreadable` in its name, and deletes no copies of sounds until you delete that file. It also deletes none while the file of a sound in the library is missing. To remove a copy sooner, close SoundNation and delete the file from the `Library\Media` folder yourself.
+SoundNation backs up the settings and the list of sounds and boards by itself: at the first start of a day after something changed, before another version uses them, and before you restore a backup. It keeps up to 15 of these backups in the `Backups` folder. They hold what the settings and the list of your sounds hold, including the names of the files you imported, but not the sounds themselves.
+
+When you remove a sound, it disappears from the library at once, but its copy stays as long as a backup names it, so that you can go back. That can be weeks. **Delete backups...** in the settings deletes all backups at once. SoundNation also keeps the previous save of the library, so the copy and the file's name stay until you have made another change to the library after removing the sound. At the first start after nothing names the copy any more, SoundNation deletes it. It deletes nothing at a start where it had to repair or recover the library. If it could not read a library file, or not take over all of its sounds, or the file was missing, it keeps a copy of the library file in the library folder with `unreadable` in its name, and deletes no copies of sounds until you delete that file. It also deletes none while the file of a sound in the library is missing or a backup cannot be read. To remove a copy sooner, close SoundNation and delete the file from the `Library\Media` folder yourself.
+
+A sound pack is a file you make with **Export as a pack** to give sounds to others. It holds the complete files of its sounds, with everything written in them, such as titles and pictures, and the parts you cut off. It does not hold your hotkeys, favorites, the names the files had, or when you added them. Your name is in it only if you type it. SoundNation sends packs nowhere.
 
 Logs record what the app did. They are never sent anywhere, and are limited to about 1 MB each.
 

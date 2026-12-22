@@ -55,6 +55,9 @@ internal sealed partial class SettingsPageViewModel : PageViewModel
 
     public string Version => _services.Info.DisplayVersion;
 
+    /// <summary>Gets the backups, which have a card and a view model of their own.</summary>
+    public BackupsCardViewModel Backups => field ??= new(_services);
+
     /// <summary>
     /// Gets or sets a value indicating whether closing the window keeps the app running in the
     /// notification area.

@@ -1,8 +1,10 @@
 using SoundNation.App.Diagnostics;
+using SoundNation.App.Editor;
 using SoundNation.App.Settings;
 using SoundNation.Audio;
 using SoundNation.Audio.Library;
 using SoundNation.Core.Library;
+using SoundNation.Core.Packs;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Storage;
 
@@ -42,9 +44,9 @@ internal sealed class SoundSession : IDisposable
     private readonly UiRefresh _stateRefresh;
     private readonly CancellationTokenSource _closing = new();
 
-    // Imports under way. Added to on the UI thread, waited for on the pool.
-    private readonly Lock _importGate = new();
-    private readonly HashSet<Task> _imports = [];
+    // Imports and exports under way. Added to on the UI thread, waited for on the pool.
+    private readonly Lock _workGate = new();
+    private readonly HashSet<Task> _work = [];
 
     // The library as soon as it is open, which is before the UI thread hears of it. Quitting waits for this.
     private Task<Parts>? _opening;
@@ -196,37 +198,67 @@ internal sealed class SoundSession : IDisposable
     /// <returns>What became of each file.</returns>
     /// <exception cref="InvalidOperationException">The library cannot be changed now; see <see cref="EditObstacle"/>.</exception>
     /// <exception cref="OperationCanceledException">The import was cancelled before its first file.</exception>
-    public async Task<SoundImportReport> ImportAsync(
+    public Task<SoundImportReport> ImportAsync(
         IEnumerable<string> paths,
         BoardId? board = null,
         bool asFavorites = false,
         IProgress<SoundImportProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        RunAsync(EditObstacle, (parts, either) => parts.Importer.ImportAsync(paths, board, asFavorites, progress, either), cancellationToken);
+
+    /// <summary>
+    /// Adds the sounds of a pack on a new board, or nothing; see <see cref="SoundPackImporter.ImportAsync"/>.
+    /// Quitting cancels it.
+    /// </summary>
+    /// <param name="pack">The pack. It must stay open meanwhile.</param>
+    /// <param name="progress">Told how many of the files are done.</param>
+    /// <param name="cancellationToken">Cancels the import.</param>
+    /// <returns>The new board.</returns>
+    /// <exception cref="InvalidOperationException">The library cannot be changed now; see <see cref="EditObstacle"/>.</exception>
+    /// <exception cref="PackException">Something in the pack is wrong.</exception>
+    /// <exception cref="OperationCanceledException">It was cancelled.</exception>
+    public async Task<Board> ImportPackAsync(SoundPack pack, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
     {
-        if (EditObstacle is { } obstacle)
+        var board = await RunAsync(
+            EditObstacle,
+            (parts, either) => new SoundPackImporter(parts.Library, parts.Cache).ImportAsync(pack, RedrawAsync, progress, either),
+            cancellationToken);
+        if (!_closing.IsCancellationRequested)
         {
-            throw new InvalidOperationException(obstacle);
+            // The import kept none of them in memory.
+            _ = _parts!.Cache.PreloadAsync(board.Items.Select(item => item.Sound));
         }
 
-        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _closing.Token);
-        var import = _parts!.Importer.ImportAsync(paths, board, asFavorites, progress, either.Token);
-        lock (_importGate)
-        {
-            _imports.Add(import);
-        }
-
-        try
-        {
-            return await import;
-        }
-        finally
-        {
-            lock (_importGate)
-            {
-                _imports.Remove(import);
-            }
-        }
+        return board;
     }
+
+    /// <summary>
+    /// Looks at sounds that are to be exported.
+    /// </summary>
+    /// <param name="sounds">The sounds, in the order they get in the pack.</param>
+    /// <returns>What would be in the pack.</returns>
+    /// <exception cref="InvalidOperationException">The library is not open.</exception>
+    public Task<PackExport> PrepareExportAsync(IReadOnlyList<SoundId> sounds) =>
+        RunAsync(Library is null ? EditObstacle : null, (parts, _) => PackExport.PrepareAsync(parts.Library, sounds), default);
+
+    /// <summary>
+    /// Writes a pack; see <see cref="PackExport.WriteAsync"/>. Quitting cancels it.
+    /// </summary>
+    /// <param name="export">The sounds.</param>
+    /// <param name="path">The file to write.</param>
+    /// <param name="about">What the user wrote about the pack.</param>
+    /// <param name="progress">Told how many sounds are written.</param>
+    /// <param name="cancellationToken">Cancels it. Nothing is left behind.</param>
+    /// <returns>A task that completes when the file is there.</returns>
+    public Task ExportAsync(PackExport export, string path, PackInfo about, IProgress<int>? progress = null, CancellationToken cancellationToken = default) =>
+        RunAsync(
+            Library is null ? EditObstacle : null,
+            async (_, either) =>
+            {
+                await export.WriteAsync(path, about, progress, either);
+                return true;
+            },
+            cancellationToken);
 
     /// <summary>
     /// Stops telling the UI anything. Call it on the UI thread before <see cref="CloseAsync"/>.
@@ -262,13 +294,13 @@ internal sealed class SoundSession : IDisposable
             return;
         }
 
-        Task[] imports;
-        lock (_importGate)
+        Task[] work;
+        lock (_workGate)
         {
-            imports = [.. _imports];
+            work = [.. _work];
         }
 
-        await Task.WhenAll(imports.Select(import => Task.WhenAny(import))).ConfigureAwait(false);
+        await Task.WhenAll(work.Select(task => Task.WhenAny(task))).ConfigureAwait(false);
 
         // Also takes back sounds that were still being loaded to start.
         parts.Player.StopAll();
@@ -284,6 +316,47 @@ internal sealed class SoundSession : IDisposable
         }
 
         await parts.Library.DisposeAsync().ConfigureAwait(false);
+    }
+
+    // What a pack calls a picture is only stored after it was decoded and written again.
+    private static async Task<byte[]> RedrawAsync(byte[] picture, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await PictureMaker.MakeAsync(() => Task.FromResult<Stream>(new MemoryStream(picture, writable: false)), cancellationToken).ConfigureAwait(false);
+        }
+        catch (PictureException exception)
+        {
+            throw new PackException(PackProblem.Damaged, "A picture cannot be decoded.", exception);
+        }
+    }
+
+    // Work on the library that closing it cancels and then waits for.
+    private async Task<T> RunAsync<T>(string? obstacle, Func<Parts, CancellationToken, Task<T>> start, CancellationToken cancellationToken)
+    {
+        if (obstacle is not null)
+        {
+            throw new InvalidOperationException(obstacle);
+        }
+
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _closing.Token);
+        var work = start(_parts!, either.Token);
+        lock (_workGate)
+        {
+            _work.Add(work);
+        }
+
+        try
+        {
+            return await work;
+        }
+        finally
+        {
+            lock (_workGate)
+            {
+                _work.Remove(work);
+            }
+        }
     }
 
     private async Task<Parts> OpenPartsAsync(SoundSettings sounds)

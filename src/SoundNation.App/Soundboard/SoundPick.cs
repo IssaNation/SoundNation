@@ -13,4 +13,7 @@ internal enum SoundPick
 
     /// <summary>One or more folders.</summary>
     Folder,
+
+    /// <summary>One sound pack.</summary>
+    Pack,
 }

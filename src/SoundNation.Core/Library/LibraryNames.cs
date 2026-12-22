@@ -14,7 +14,7 @@ internal static class LibraryNames
     /// Removes control characters and the invisible characters that reorder text, trims the name and
     /// limits its length without cutting a character such as an emoji in half.
     /// </summary>
-    public static string Clean(string? name)
+    public static string Clean(string? name, int maxLength = MaxLength)
     {
         var kept = new StringBuilder();
 
@@ -28,7 +28,7 @@ internal static class LibraryNames
         }
 
         var cleaned = kept.ToString().Trim();
-        if (cleaned.Length <= MaxLength)
+        if (cleaned.Length <= maxLength)
         {
             return cleaned;
         }
@@ -37,7 +37,7 @@ internal static class LibraryNames
         while (true)
         {
             var next = StringInfo.GetNextTextElementLength(cleaned, length);
-            if (length + next > MaxLength)
+            if (length + next > maxLength)
             {
                 return cleaned[..length].TrimEnd();
             }

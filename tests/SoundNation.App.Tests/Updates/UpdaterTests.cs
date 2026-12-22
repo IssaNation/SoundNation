@@ -54,7 +54,8 @@ public sealed class UpdaterTests : IDisposable
             Assert.Null(updater.Coordinator);
             Assert.False(updater.ApplyPendingUpdateAtStartup(["--minimized"], startedByUpdater: false));
             updater.Start();
-            updater.StopAndApplyOnExit();
+            updater.Stop();
+            updater.ApplyOnExit();
         }
 
         var log = File.ReadAllText(Path.Combine(program, "data", "Logs", Updater.LogFileName));
@@ -75,7 +76,8 @@ public sealed class UpdaterTests : IDisposable
         {
             Assert.False(updater.ApplyPendingUpdateAtStartup([], startedByUpdater: false));
             updater.Start();
-            updater.StopAndApplyOnExit();
+            updater.Stop();
+            updater.ApplyOnExit();
         }
 
         var log = File.ReadAllText(Path.Combine(paths.LogsDirectory, Updater.LogFileName));

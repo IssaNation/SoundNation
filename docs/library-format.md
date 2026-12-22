@@ -18,6 +18,8 @@ The library folder is `%LOCALAPPDATA%\SoundNation\Library`, or `data\Library` be
 | `Media\<sha256><extension>` | The imported sound files, each named by the SHA-256 of its content |
 | `Images\<sha256>.png` | The pictures chosen for sounds, scaled down, each named by the SHA-256 of its content |
 
+Beside the library folder is a folder `Backups`, see [Backups](#backups).
+
 SoundNation copies every sound you import, so moving or deleting the original does not matter. The same file imported twice is stored once. No file here holds a path from your PC.
 
 ## library.json
@@ -117,11 +119,11 @@ The library opens read-only, with sounds playable where it could be read, when a
 
 ## Saving
 
-A save writes a temporary file, flushes it to the disk, renames `library.json` to `library.json.bak`, and renames the temporary file to `library.json`. A crash at any point leaves at least one complete file. Changes are saved 300 ms after the last one, and at most 2 seconds after the first.
+A save writes a temporary file, flushes it to the disk, renames `library.json` to `library.json.bak`, and renames the temporary file to `library.json`. A crash at any point leaves at least one complete file. Changes are saved 300 ms after the last one, and at most 2 seconds after the first. A library that would be larger than the 64 MB that can be read is not saved.
 
 ## When media files and pictures are deleted
 
-Removing a sound, or giving it another picture, changes only `library.json`. The files in `Media` and `Images` are looked at once, each time the library is opened. A file is deleted when neither `library.json` nor `library.json.bak` names its hash, whatever the extension, and only if all of this is true:
+Removing a sound, or giving it another picture, changes only `library.json`. The files in `Media` and `Images` are looked at once, each time the library is opened. A file is deleted when neither `library.json` nor `library.json.bak` nor a backup names its hash, whatever the extension, and only if all of this is true:
 
 - `library.json` was read normally and nothing in it had to be repaired
 - this version knows the schema version, and the library is not read-only
@@ -129,10 +131,27 @@ Removing a sound, or giving it another picture, changes only `library.json`. The
 - every sound in both files has a `media` entry, because a sound without one may belong to one of the stored files
 - the file of every sound in both files is there, because a sound whose file is missing may have the wrong hash (for `Images`: also every picture; a missing picture does not keep files in `Media`)
 - no `.unreadable-` file is in the library folder, because repairing it by hand would need its sounds
+- the folder with the backups can be listed, and every backup in it can be read, without repairs and by this version
 
 Only files with a name SoundNation gives are ever deleted. If you delete both `library.json` and its `.bak` to start over, the files of the old library are deleted at a later start.
 
+So the file of a removed sound goes when the last backup with that sound has gone. **Delete backups...** in the settings deletes all backups at once.
+
 An import or a new picture that fails deletes the file it had just added, unless another sound or import uses it. When a file that is being stored is already there but damaged, the good copy replaces it.
+
+## Backups
+
+The folder `Backups` is beside the library folder. A backup is a ZIP file named by its time in UTC and why it was made, such as `20261222T100000Z-daily.zip`. In it are `library.json` and `settings.json`, byte for byte, and `backup.json` with the version of SoundNation, the reason, the number of sounds and the SHA-256 of both files. The sound files are not in it.
+
+| Reason | When | How many are kept |
+|---|---|---|
+| `daily` | At the first start of a day, if a file changed since the last backup | 10 |
+| `version` | At the first start of another version of SoundNation | 5, together with `restore` |
+| `restore` | Before a backup is restored | |
+
+Old backups are deleted only after a new one was written and read back. SoundNation deletes only files with such names. A backup you renamed stays, and still protects the files it names, but is not in the list.
+
+`restore.json` in the same folder says which backup the next start has to restore. It is deleted when that is done, or when it is not possible.
 
 ## Changing the format
 

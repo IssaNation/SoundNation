@@ -10,6 +10,7 @@ using SoundNation.App.Startup;
 using SoundNation.App.ViewModels;
 using SoundNation.App.Views;
 using SoundNation.Audio;
+using SoundNation.Core.Backups;
 using SoundNation.Core.Library;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Settings;
@@ -46,6 +47,7 @@ internal sealed class TestApp : IDisposable
     /// <param name="updates">Finds the updates; without it, the app is a copy that does not update itself.</param>
     /// <param name="isElevated">Whether the app says that it runs as administrator.</param>
     /// <param name="programFolder">Where the installed program is.</param>
+    /// <param name="backupReport">What became of a backup that this start was to restore.</param>
     public TestApp(
         AppSettings? settings = null,
         InMemorySettingsStore? store = null,
@@ -53,7 +55,8 @@ internal sealed class TestApp : IDisposable
         string? directory = null,
         FakeUpdateService? updates = null,
         bool isElevated = false,
-        string programFolder = @"C:\Programs\SoundNation\current")
+        string programFolder = @"C:\Programs\SoundNation\current",
+        BackupStartReport? backupReport = null)
     {
         Store = store ?? new(settings ?? SetUp);
         Directory = directory ?? _directory.Path;
@@ -72,6 +75,7 @@ internal sealed class TestApp : IDisposable
             Updates = Updates,
             StartWithWindows = WindowsStartup.Create(TestViewModels.Info, AppLayout.Installed, programFolder, Registry),
             IsElevated = isElevated,
+            BackupReport = backupReport ?? new(),
         };
     }
 

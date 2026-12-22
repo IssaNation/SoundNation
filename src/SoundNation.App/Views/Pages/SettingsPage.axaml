@@ -131,6 +131,8 @@
           </StackPanel>
         </Border>
 
+        <pages:BackupsCard DataContext="{Binding Backups}" />
+
         <TextBlock Text="Updates" Classes="SectionTitle" />
         <pages:UpdatesCard DataContext="{Binding Updates}" />
 

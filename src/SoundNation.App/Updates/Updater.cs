@@ -10,7 +10,7 @@ namespace SoundNation.App.Updates;
 /// <summary>
 /// Wires updates into the program's start and exit. <c>Program.Main</c> calls
 /// <see cref="ApplyPendingUpdateAtStartup"/>, then <see cref="Start"/> before the window opens, and
-/// <see cref="StopAndApplyOnExit"/> after it has closed.
+/// <see cref="Stop"/> and <see cref="ApplyOnExit"/> after it has closed.
 /// </summary>
 internal sealed class Updater : IDisposable
 {
@@ -19,11 +19,12 @@ internal sealed class Updater : IDisposable
     /// </summary>
     public const string LogFileName = "updates.log";
 
-    /// <summary>The longest <see cref="StopAndApplyOnExit"/> takes.</summary>
+    /// <summary>The longest <see cref="Stop"/> and <see cref="ApplyOnExit"/> take together.</summary>
     internal static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(2);
 
     private readonly CancellationTokenSource _stop = new();
     private Task? _loop;
+    private TimeSpan _timeLeft = StopTimeout;
 
     private Updater(UpdateCoordinator? coordinator) => Coordinator = coordinator;
 
@@ -99,11 +100,9 @@ internal sealed class Updater : IDisposable
     }
 
     /// <summary>
-    /// Stops the background checks (a download in progress is abandoned) and installs a downloaded
-    /// update after this process exits, without starting the program again. If that takes too long, for
-    /// example because the disk does not answer, the update is installed at the next start instead.
+    /// Stops the background checks. A download in progress is abandoned.
     /// </summary>
-    public void StopAndApplyOnExit()
+    public void Stop()
     {
         var started = TimeProvider.System.GetTimestamp();
         _stop.Cancel();
@@ -116,11 +115,20 @@ internal sealed class Updater : IDisposable
             // The loop ends by reporting its cancellation.
         }
 
+        _timeLeft = StopTimeout - TimeProvider.System.GetElapsedTime(started);
+    }
+
+    /// <summary>
+    /// Installs a downloaded update after this process exits, without starting the program again. Call it after
+    /// <see cref="Stop"/>. If the two take too long, for example because the disk does not answer, the update is
+    /// installed at the next start instead.
+    /// </summary>
+    public void ApplyOnExit()
+    {
         if (Coordinator is not null)
         {
-            var left = StopTimeout - TimeProvider.System.GetElapsedTime(started);
             var isSessionEnding = WindowsSession.IsEnding;
-            Task.Run(() => Coordinator.ApplyPendingUpdateOnExit(isSessionEnding)).Wait(left > TimeSpan.Zero ? left : TimeSpan.Zero);
+            Task.Run(() => Coordinator.ApplyPendingUpdateOnExit(isSessionEnding)).Wait(_timeLeft > TimeSpan.Zero ? _timeLeft : TimeSpan.Zero);
         }
     }
 

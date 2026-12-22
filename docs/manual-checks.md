@@ -244,3 +244,18 @@ Right-click a sound of a few seconds, choose to edit it, and open the **Trim** t
 | Uninstall | With **Start with Windows** on, uninstall the test build in Windows' settings. | The entry is gone from **Startup apps**. |
 | Diagnostics | Press **Copy diagnostics** in **Settings** and paste into Notepad. Press **Open the log folder**. | You find no name of yours, of your sounds or of your devices in the text. The folder opens. |
 | Narrator | With Narrator on, press **Check now**. | Narrator reads what the check found. |
+
+## 8. Sound packs and backups
+
+**Why:** the tests make packs and restore backups in temporary folders, without the Windows file pickers, and they do not start the program again. Restoring is about your own library, so it has to be tried once with the real program.
+
+The app uses your real sounds and settings here. The checks take nothing away, but have a few sounds on a board first.
+
+| Check | What to do | Pass |
+|---|---|---|
+| Export | On a board of your own, press **...** at the right and choose **Export as a pack...**. Read the dialog, press **Choose where to save...** and pick the desktop. Export once more to the same file. | The dialog names the number of sounds, the size, and trimmed sounds if there are any. The file has the board's name and ends in `.snpack`. The second time Windows asks before it replaces the file. |
+| Import | Drag the file from the desktop onto the window and press **Import**. Then import it again with **Add sounds > Import a pack...**, and press **Cancel** while it runs, if you are fast enough. | A new board opens with the same sounds, order, pictures and colours. After a cancel nothing new is there. |
+| Somebody else's pack | Give the file to a friend who has SoundNation too, or use another PC. | It works there as well, and your hotkeys and favorites are not in it. |
+| Restore | Quit SoundNation and start it again tomorrow, or on the day after a change, so that there is a backup. Delete a sound, then open **Settings**, select the newest backup under **Backups** and press **Restore...**. Keep **Sounds, boards and settings** and press **Restore and start again**. | SoundNation closes and is back within a few seconds, in front of the other windows. The sound is there again and plays. The line at the top says that the microphone is off, and it is. |
+| Going back | In **Backups**, restore the newest backup, which is called **Made before a backup was restored**, with **Only sounds and boards**. | The library is as it was before the check above. The line at the top says nothing about the microphone. |
+| Narrator | With Narrator on, move through the list of backups and the two dialogs. | Each backup is read with its time, its number of sounds and why it was made. Every field and choice has a name. |

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.IO.Enumeration;
 using System.Runtime.ExceptionServices;
+using SoundNation.Core.Backups;
 using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Storage;
 
@@ -19,7 +20,7 @@ namespace SoundNation.Core.Library;
 /// <para>While a library is open, no other copy of the program can change it; a second one opens it
 /// read-only. Methods that change a read-only library throw <see cref="LibraryReadOnlyException"/>.</para>
 /// <para>Removing a sound never deletes its file or picture at once. The next open deletes files that neither the
-/// library nor the copy of its previous save uses, and only when nothing about the load was unusual, so
+/// library nor the copy of its previous save nor a backup uses, and only when nothing about the load was unusual, so
 /// a damaged library file can never cost the user their sounds.</para>
 /// </remarks>
 public sealed class SoundLibrary : IAsyncDisposable
@@ -31,6 +32,9 @@ public sealed class SoundLibrary : IAsyncDisposable
     private const string MediaFolderName = "Media";
     private const string ImageFolderName = "Images";
     private const int MaxFolderDepth = 16;
+
+    /// <summary>The names of the folders with the sounds' files and pictures, in the library folder.</summary>
+    internal static readonly string[] ContentFolderNames = [MediaFolderName, ImageFolderName];
 
     // Changes in quick succession, such as a dragged volume, are saved together, but not later than this.
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(300);
@@ -137,6 +141,11 @@ public sealed class SoundLibrary : IAsyncDisposable
     }
 
     /// <summary>
+    /// Gets or sets how large the library file may become when many sounds are added at once.
+    /// </summary>
+    internal long MaxDocumentBytes { get; set; } = LibraryJson.MaxFileBytes;
+
+    /// <summary>
     /// Opens a library, creating it if there is none. Dispose it to save the last changes and to let
     /// another copy of the program open it.
     /// </summary>
@@ -201,6 +210,51 @@ public sealed class SoundLibrary : IAsyncDisposable
         });
         SetMediaState(stored.Media, MediaState.Available);
         return sound;
+    }
+
+    /// <summary>
+    /// Adds a board with new sounds, all in one change.
+    /// </summary>
+    /// <param name="name">The name of the board; "Board" and a number if empty.</param>
+    /// <param name="sounds">The sounds, cleaned like <see cref="LibraryRepair"/> does. They get a new ID and the present
+    /// time.</param>
+    /// <param name="media">The files of the sounds, just stored and not disposed yet.</param>
+    /// <param name="images">The pictures of the sounds, just stored and not disposed yet.</param>
+    /// <returns>The board, or <see langword="null"/> if the library file would become too large to be read again.
+    /// Nothing was changed then.</returns>
+    internal Board? AddBoardWithSounds(string? name, IEnumerable<Sound> sounds, IReadOnlyList<StoredMedia> media, IReadOnlyList<StoredImage> images)
+    {
+        var addedUtc = _clock.GetUtcNow();
+        ImmutableArray<Sound> added = [.. sounds.Select(sound => sound with { Id = SoundId.New(), AddedUtc = addedUtc })];
+        Board? board = null;
+        Edit(snapshot =>
+        {
+            var candidate = new Board
+            {
+                Id = BoardId.New(),
+                Name = LibraryNames.ForBoard(name, snapshot.Boards.Length),
+                Items = [.. added.Select(sound => new BoardItem { Sound = sound.Id })],
+            };
+            var document = snapshot.Document with { Sounds = snapshot.Sounds.AddRange(added), Boards = snapshot.Boards.Add(candidate) };
+            if (LibraryJson.Measure(document) > MaxDocumentBytes)
+            {
+                return null;
+            }
+
+            foreach (var file in media)
+            {
+                file.Keep();
+            }
+
+            foreach (var image in images)
+            {
+                Images.TryKeep(image.Image);
+            }
+
+            board = candidate;
+            return (document, new(LibraryChangeKind.SoundsAdded, [.. added.Select(sound => sound.Id)], [candidate.Id]));
+        });
+        return board;
     }
 
     /// <summary>
@@ -716,8 +770,11 @@ public sealed class SoundLibrary : IAsyncDisposable
                 store.DeleteAbandonedTempFiles();
                 var isClean = load.Outcome == DocumentLoadOutcome.Loaded && repairs == 0;
                 var sounds = isClean ? await FindSoundsWithFilesAsync(document, store, cancellationToken).ConfigureAwait(false) : null;
-                deleted = library.Media.Sweep(FindUsedHashes(Path.Combine(directory, MediaFolderName), sounds?.Select(sound => sound.Media!.Sha256)))
-                    + library.Images.Sweep(FindUsedHashes(Path.Combine(directory, ImageFolderName), sounds?.Select(sound => sound.Image?.Sha256).OfType<string>()));
+
+                // What a backup names stays as long as the backup does. If one cannot be read, everything stays.
+                var backedUp = sounds is null ? null : BackupStore.FindHashes(BackupStore.FolderFor(directory));
+                deleted = library.Media.Sweep(FindUsedHashes(Path.Combine(directory, MediaFolderName), sounds?.Select(sound => sound.Media!.Sha256), backedUp))
+                    + library.Images.Sweep(FindUsedHashes(Path.Combine(directory, ImageFolderName), sounds?.Select(sound => sound.Image?.Sha256).OfType<string>(), backedUp));
             }
 
             library.OpenReport = new(load.Outcome, keptAs, reason, repairs, deleted);
@@ -741,6 +798,14 @@ public sealed class SoundLibrary : IAsyncDisposable
             throw;
         }
     }
+
+    /// <summary>
+    /// Takes the lock of a library without opening it, so that nothing else can change the library meanwhile.
+    /// </summary>
+    /// <returns>The lock, to be disposed.</returns>
+    /// <exception cref="IOException">Another copy of the program has the library open, or the folder cannot be written to.</exception>
+    internal static FileStream LockFolder(string directory) =>
+        TakeLock(directory) is { Lock: { } taken } ? taken : throw new IOException("The library is in use, or its folder cannot be written to.");
 
     // The operating system releases the lock when the process ends, even in a crash.
     private static (FileStream? Lock, LibraryReadOnlyReason Reason) TakeLock(string directory)
@@ -798,9 +863,9 @@ public sealed class SoundLibrary : IAsyncDisposable
 
     // The hashes of the files in one folder that must stay, or null when everything must stay. By content
     // alone, so that a wrong extension in the document costs no file.
-    private static HashSet<string>? FindUsedHashes(string folder, IEnumerable<string>? hashes)
+    private static HashSet<string>? FindUsedHashes(string folder, IEnumerable<string>? hashes, HashSet<string>? backedUp)
     {
-        if (hashes is null)
+        if (hashes is null || backedUp is null)
         {
             return null;
         }
@@ -811,7 +876,14 @@ public sealed class SoundLibrary : IAsyncDisposable
         var present = Directory.Exists(folder)
             ? Directory.EnumerateFiles(folder).Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase)
             : [];
-        return used.All(present.Contains) ? used : null;
+        if (!used.All(present.Contains))
+        {
+            return null;
+        }
+
+        // A file that only a backup misses says nothing about the others.
+        used.UnionWith(backedUp);
+        return used;
     }
 
     // Sounds with the same content share their measurements, because the content is decoded only once.

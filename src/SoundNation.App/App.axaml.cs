@@ -14,6 +14,7 @@ using SoundNation.App.ViewModels;
 using SoundNation.App.Views;
 using SoundNation.Audio;
 using SoundNation.Core;
+using SoundNation.Core.Backups;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Updates;
 using SoundNation.Platform.Windows.Input;
@@ -80,6 +81,12 @@ internal sealed partial class App : Application
                 Updates = start.Updates,
                 StartWithWindows = WindowsStartup.Create(start.Info, start.Paths.Layout, AppContext.BaseDirectory, new StartupRegistry()),
                 IsElevated = ForegroundProcess.IsCurrentProcessElevated,
+                BackupReport = start.BackupReport,
+                Restarter = () =>
+                {
+                    start.RequestRestart();
+                    host.Quit();
+                },
             };
             viewModel = new MainWindowViewModel(services);
 
@@ -131,5 +138,15 @@ internal sealed partial class App : Application
     /// <param name="Log">The log of the app.</param>
     /// <param name="Updates">What looks for updates, or <see langword="null"/> in a copy that does not update itself.</param>
     /// <param name="StopActivation">Stops letting other copies show this one's window. Called on any thread.</param>
-    internal sealed record Start(AppInfo Info, IAppPaths Paths, SettingsService Settings, AppLog Log, UpdateCoordinator? Updates, Action StopActivation);
+    /// <param name="BackupReport">What became of a backup that was to be restored.</param>
+    /// <param name="RequestRestart">Makes Program start the app again after it has quit.</param>
+    internal sealed record Start(
+        AppInfo Info,
+        IAppPaths Paths,
+        SettingsService Settings,
+        AppLog Log,
+        UpdateCoordinator? Updates,
+        Action StopActivation,
+        BackupStartReport BackupReport,
+        Action RequestRestart);
 }
