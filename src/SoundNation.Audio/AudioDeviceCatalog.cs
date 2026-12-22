@@ -40,45 +40,9 @@ public sealed class AudioDeviceCatalog : IAudioDeviceCatalog, IDisposable
     /// <inheritdoc/>
     public IReadOnlyList<AudioDeviceInfo>? TryEnumerate()
     {
-        IAudioEndpointSource? dropped = null;
-        try
-        {
-            lock (_gate)
-            {
-                ObjectDisposedException.ThrowIf(_disposed, this);
-
-                try
-                {
-                    if (_source is null)
-                    {
-                        var source = _createSource();
-                        dropped = source;
-                        source.StartWatching(OnEndpointsChanged);
-                        _source = source;
-                        dropped = null;
-                    }
-
-                    return _source.GetActiveEndpoints();
-                }
-                catch (Exception exception) when (IsAudioServiceUnavailable(exception))
-                {
-                    // Drop the source so the next call starts from scratch: after the audio service
-                    // restarts, objects obtained from the old one keep failing.
-                    dropped ??= _source;
-                    _source = null;
-                    return null;
-                }
-            }
-        }
-        finally
-        {
-            // On another thread: unregistering waits for a notification that is being delivered, and
-            // this call may come from the handler of that very notification.
-            if (dropped is not null)
-            {
-                _ = Task.Run(dropped.Dispose);
-            }
-        }
+        // A second time only if what failed was from before: after the audio service restarts, objects obtained from the old one keep
+        // failing. The new ones also raise the events from then on.
+        return TryEnumerate(out var isOld) ?? (isOld ? TryEnumerate(out _) : null);
     }
 
     /// <inheritdoc/>
@@ -100,6 +64,50 @@ public sealed class AudioDeviceCatalog : IAudioDeviceCatalog, IDisposable
         // Disposed outside the lock: unregistering waits for a notification that is being
         // delivered, and that notification must not wait for the lock.
         source?.Dispose();
+    }
+
+    private IReadOnlyList<AudioDeviceInfo>? TryEnumerate(out bool isOld)
+    {
+        IAudioEndpointSource? dropped = null;
+        isOld = false;
+        try
+        {
+            lock (_gate)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+
+                isOld = _source is not null;
+                try
+                {
+                    if (_source is null)
+                    {
+                        var source = _createSource();
+                        dropped = source;
+                        source.StartWatching(OnEndpointsChanged);
+                        _source = source;
+                        dropped = null;
+                    }
+
+                    return _source.GetActiveEndpoints();
+                }
+                catch (Exception exception) when (IsAudioServiceUnavailable(exception))
+                {
+                    // Drop the source so the next call starts from scratch.
+                    dropped ??= _source;
+                    _source = null;
+                    return null;
+                }
+            }
+        }
+        finally
+        {
+            // On another thread: unregistering waits for a notification that is being delivered, and
+            // this call may come from the handler of that very notification.
+            if (dropped is not null)
+            {
+                _ = Task.Run(dropped.Dispose);
+            }
+        }
     }
 
     // COMException covers HRESULTs from Core Audio (service not running, class not registered,

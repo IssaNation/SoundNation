@@ -63,11 +63,7 @@ public sealed class AudioDeviceCatalogTests
             deliveredInTime = delivered.Wait(TimeSpan.FromSeconds(10), CancellationToken.None);
             disposed.Set();
         };
-        catalog.DevicesChanged += (_, _) =>
-        {
-            Assert.Empty(catalog.Enumerate());
-            listed = catalog.Enumerate();
-        };
+        catalog.DevicesChanged += (_, _) => listed = catalog.Enumerate();
 
         failing.RaiseChanged();
         delivered.Set();
@@ -97,6 +93,26 @@ public sealed class AudioDeviceCatalogTests
         Assert.Empty(catalog.Enumerate());
         Assert.Equal([Headphones], catalog.Enumerate());
         Assert.Equal(2, attempts);
+    }
+
+    [Fact]
+    public void AfterTheAudioServiceWasRestartedOneCallIsEnough()
+    {
+        // What came from the old service keeps failing, also when the new one is there.
+        var old = new FakeEndpointSource { GetEndpoints = () => [Headphones] };
+        var working = new FakeEndpointSource { GetEndpoints = () => [Headphones] };
+        var sources = new Queue<FakeEndpointSource>([old, working]);
+        using var catalog = new AudioDeviceCatalog(sources.Dequeue);
+        var raised = 0;
+        catalog.DevicesChanged += (_, _) => raised++;
+        _ = catalog.Enumerate();
+        old.GetEndpoints = () => throw new CoreAudioException(AudioServiceNotRunning);
+
+        Assert.Equal([Headphones], catalog.TryEnumerate());
+
+        working.RaiseChanged();
+        Assert.Equal(1, raised);
+        Assert.True(SpinWait.SpinUntil(() => old.IsDisposed, TimeSpan.FromSeconds(30)));
     }
 
     [Fact]
