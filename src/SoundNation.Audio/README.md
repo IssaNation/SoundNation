@@ -152,9 +152,14 @@ takes, so never call it on the UI thread or an audio thread.
 - WAV: our own reader. 8, 16, 24 and 32-bit PCM, 32 and 64-bit float.
 - Opus: our own Ogg reader and Concentus. Vorbis: the same Ogg reader and NVorbis, whose own Ogg
   reader can loop forever on a damaged file. 5.1 Vorbis is refused: NVorbis decodes it wrongly.
+  `VorbisSetupHeader` refuses headers that would make NVorbis use gigabytes or loop forever, with
+  limits at least ten times what ffmpeg's encoders need. Behind it, NVorbis is stopped when it has
+  allocated 256 MB for the headers or reads on long after the end of a packet.
 - MP3, AAC (.m4a, .aac), ALAC and FLAC: Media Foundation, which is part of Windows except for the N
   editions. `MediaFoundationSupport` says what it can decode. MP3 and AAC sounds can come out up to
-  0.2 s longer than the original, with silence at the ends.
+  0.2 s longer than the original, with silence at the ends. NAudio does not show the channel mask, so
+  four channels in AAC and ALAC are taken for left, right, center and back center, their standard
+  layout. The rare AAC file with two front and two back channels gets its back channels in the middle.
 - WMA, WebM and compressed WAV files are not advertised, but work when Windows can open them.
 - Other rates go through NAudio's WDL resampler (sinc, 64 points). More than two channels are mixed
   down with the center and the surrounds at -3 dB and without the LFE. Samples that are not numbers
@@ -186,7 +191,8 @@ decoded in memory. Neither is connected to the engine yet.
   behind. Every file has its own result with a message for the user. Two files are worked on at once;
   the sounds are added in the order of the files.
 - An import takes up to 5,000 files of up to 2 GB, and looks 16 folders deep. It does not follow
-  linked folders and leaves out hidden files. Content the library has already is not added again.
+  linked folders and leaves out hidden files. Content the library has already is not added again, but
+  it brings back the file of a sound that was missing or damaged, whatever the extension.
 - The cache keeps clips by the hash of their file, so sounds that share a file share the samples.
   `TryGet` takes no lock and never waits. `LoadNowAsync`, for a sound the user plays, goes before
   everything else; imports come next, and `PreloadAsync` last.

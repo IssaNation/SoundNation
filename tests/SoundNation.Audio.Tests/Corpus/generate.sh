@@ -24,6 +24,11 @@ surround() {
   printf "aevalsrc=exprs='%s|%s|%s|%s|%s|%s':s=48000:d=%s:c=5.1" \
     "$(tone 0.2 500)" "$(tone 0.2 700)" "$(tone 0.2 900)" "$(tone 0.2 60)" "$(tone 0.2 1100)" "$(tone 0.2 1300)" "$1"
 }
+back_center() {
+  # Front left and right, center, back center.
+  printf "aevalsrc=exprs='%s|%s|%s|%s':s=48000:d=%s:c=4.0" \
+    "$(tone 0.2 500)" "$(tone 0.2 700)" "$(tone 0.2 900)" "$(tone 0.2 1100)" "$1"
+}
 
 make Supported/mp3-cbr-44k.mp3 "$(stereo 1)" -ar 44100 -c:a libmp3lame -b:a 64k
 make Supported/mp3-vbr-44k.mp3 "$(stereo 1)" -ar 44100 -c:a libmp3lame -q:a 6
@@ -38,6 +43,7 @@ make Supported/alac-22k-mono.m4a "$(mono 0.5)" -ar 22050 -c:a alac
 make Supported/flac-16bit-22k-mono.flac "$(mono 0.5)" -ar 22050 -c:a flac
 make Supported/flac-24bit-96k-mono.flac "$(mono 0.5)" -ar 96000 -c:a flac -sample_fmt s32
 make Supported/flac-16bit-8k-51.flac "$(surround 0.5)" -ar 8000 -c:a flac -sample_fmt s16
+make Supported/aac-48k-40.m4a "$(back_center 1)" -c:a aac -b:a 128k
 make Supported/vorbis-44k.ogg "$(stereo 1)" -ar 44100 -c:a libvorbis -q:a 0
 make Supported/vorbis-22k-mono.ogg "$(mono 1)" -ar 22050 -c:a libvorbis -q:a 0
 make Supported/opus-stereo.opus "$(stereo 1)" -c:a libopus -b:a 48k

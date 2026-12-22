@@ -156,6 +156,7 @@ public sealed class SoundImporter
             stored = await _library.Media.StoreAsync(path, cancellationToken).ConfigureAwait(false);
             if (FindSound(stored) is not null)
             {
+                await RestoreAsync(stored.Media, path, cancellationToken).ConfigureAwait(false);
                 return new(path, new(SoundLoadOutcome.Loaded)) { Stored = stored };
             }
 
@@ -184,6 +185,22 @@ public sealed class SoundImporter
             }
 
             return new(path, result);
+        }
+    }
+
+    // The same content under another extension is another file in the library, which does not bring back the
+    // one a sound is missing.
+    private async Task RestoreAsync(SoundMedia imported, string path, CancellationToken cancellationToken)
+    {
+        foreach (var sound in _library.Snapshot.SoundsWithContent(imported.Sha256).Where(sound => sound.Media!.FileName != imported.FileName))
+        {
+            // Looked at again only when it seems to be there: a file known to be damaged would count as good.
+            var state = _library.GetMediaState(sound.Id);
+            state = state == MediaState.Available ? _library.CheckMedia(sound.Id) : state;
+            if (state is MediaState.Missing or MediaState.Damaged)
+            {
+                await _library.RelinkFromFileAsync(sound.Id, path, cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 

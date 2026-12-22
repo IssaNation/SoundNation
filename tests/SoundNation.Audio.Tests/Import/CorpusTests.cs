@@ -28,6 +28,7 @@ public sealed class CorpusTests
     [InlineData("aac-44k.m4a", "AAC", "M4A", 44_100, 2)]
     [InlineData("aac-22k-mono.m4a", "AAC", "M4A", 22_050, 1)]
     [InlineData("aac-48k-51.m4a", "AAC", "M4A", 48_000, 6)]
+    [InlineData("aac-48k-40.m4a", "AAC", "M4A", 48_000, 4)]
     [InlineData("aac-44k.aac", "AAC", "AAC", 44_100, 2)]
     public void WindowsReadsLossyFiles(string name, string codec, string format, int sampleRate, int channels)
     {
@@ -91,6 +92,9 @@ public sealed class CorpusTests
         {
             1 => (new[] { (1000, 0.5) }, new[] { (1000, 0.5) }),
             2 => ([(1000, 0.5)], [(1500, 0.5)]),
+            4 => (
+                new[] { (500, 0.2), (900, 0.2 * 0.70710678), (1100, 0.2 * 0.70710678) },
+                new[] { (700, 0.2), (900, 0.2 * 0.70710678), (1100, 0.2 * 0.70710678) }),
             _ => (
                 new[] { (500, 0.2), (900, 0.2 * 0.70710678), (1100, 0.2 * 0.70710678) },
                 new[] { (700, 0.2), (900, 0.2 * 0.70710678), (1300, 0.2 * 0.70710678) }),

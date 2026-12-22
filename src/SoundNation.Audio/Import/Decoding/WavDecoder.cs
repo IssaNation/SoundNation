@@ -9,7 +9,8 @@ namespace SoundNation.Audio.Import.Decoding;
 /// <remarks>
 /// Our own because it is small, works without Media Foundation, and Media Foundation misreads 64-bit
 /// float. The length in the header is not trusted: a data length of 0 or 0xFFFFFFFF (a header never
-/// finished, or one written to a pipe) means the audio runs to the end of the file.
+/// finished, or one written to a pipe) means the audio runs to the end of the file. Only when another
+/// chunk follows a length of 0 is there really no audio.
 /// </remarks>
 internal sealed class WavDecoder : ISoundDecoder
 {
@@ -151,10 +152,28 @@ internal sealed class WavDecoder : ISoundDecoder
     private void FindLength(long declaredBytes)
     {
         var present = Math.Max(0, _stream.Length - _stream.Position) / FrameLength;
+        if (declaredBytes == 0 && IsAtChunk())
+        {
+            present = 0;
+        }
+
         var declared = declaredBytes is 0 or uint.MaxValue ? present : declaredBytes / FrameLength;
         _remainingFrames = Math.Min(declared, present);
         LengthFrames = _remainingFrames;
         EndedEarly = present < declared;
+    }
+
+    // Whether the next bytes look like the header of a chunk that fits in the file: a name in ASCII and a
+    // length. Sound that begins like this is loud from its first sample and next to impossible.
+    private bool IsAtChunk()
+    {
+        var start = _stream.Position;
+        Span<byte> chunk = stackalloc byte[ChunkHeaderLength];
+        var isChunk = TryReadExactly(chunk)
+            && !chunk[..4].ContainsAnyExceptInRange((byte)' ', (byte)'~')
+            && BinaryPrimitives.ReadUInt32LittleEndian(chunk[4..]) <= _stream.Length - _stream.Position;
+        _stream.Position = start;
+        return isChunk;
     }
 
     private void Decode(ReadOnlySpan<byte> bytes, Span<float> destination)
