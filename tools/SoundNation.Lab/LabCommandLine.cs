@@ -29,6 +29,9 @@ internal static class LabCommandLine
           import <files|folders> [--write-wav <folder>] [--json]
                     Decode and measure sound files as the app does: format, length,
                     loudness, gain and warnings. Exit code 1 if a file failed.
+          library import|list|load|relink ... --library <folder>
+                    Import into a sound library, list it, load it into memory with times
+                    and memory use, or look for missing files. Never uses your own library.
           decoders  List the sound decoders on this PC.
           hotkeys   Print every key and mouse button event the global hotkey listener
                     sees, sample hotkeys firing, and the window in front with its
@@ -56,6 +59,11 @@ internal static class LabCommandLine
         if (string.Equals(args[0], "import", StringComparison.OrdinalIgnoreCase))
         {
             return ImportCommand.Run(args[1..], output, error);
+        }
+
+        if (string.Equals(args[0], "library", StringComparison.OrdinalIgnoreCase))
+        {
+            return LibraryCommands.Run(args[1..], output, error);
         }
 
         if (args.Length > 1)
