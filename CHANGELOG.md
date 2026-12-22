@@ -17,6 +17,7 @@ The first public version. It is a soundboard with a volume mixer for your apps. 
 - **Trim and fades** with a waveform. The file itself is never changed.
 - **Sound packs:** give a board to others as one file, in an open format.
 - **Mixer:** faders, meters and mutes for games, voice chats, media and other apps, sorted by itself. A balance between game and chat, a level for each app, and "Mute everything". Hotkeys for all of it, with a small bar on the screen that shows the change, and a small mixer at the tray icon. Your apps get their own volume back when you quit, and after a crash with the next start.
+- **Output devices:** switch between your headset and your speakers with a hotkey, at the tray icon or on the Devices page. If you turn it on, SoundNation moves the sound to the next device of your order when one is unplugged. Give devices names of your own, and send a single app to another device. These choices are made in Windows itself, so they stay when you quit.
 - **Backups** of your boards and settings, made by themselves and kept on your PC.
 - **Updates** only if you allow them: off, tell me, or automatic. A running SoundNation is never restarted.
 - Start with Windows, a tray icon, light, dark and high contrast looks, a mode that leaves the graphics card alone, full use with the keyboard, and support for screen readers.
