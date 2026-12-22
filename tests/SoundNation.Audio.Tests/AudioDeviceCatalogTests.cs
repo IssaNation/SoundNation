@@ -42,6 +42,35 @@ public sealed class AudioDeviceCatalogTests
     }
 
     [Fact]
+    public void ANotificationInDeliveryCanListTheDevicesWhileTheOldSourceIsDropped()
+    {
+        // Unregistering from Windows waits for a notification that is being delivered. If its
+        // handler lists the devices, that must not wait for the call that is unregistering.
+        var working = new FakeEndpointSource { GetEndpoints = () => [Headphones] };
+        var failing = new FakeEndpointSource
+        {
+            GetEndpoints = () => throw new CoreAudioException(AudioServiceNotRunning),
+        };
+        var sources = new Queue<FakeEndpointSource>([failing, working]);
+        using var catalog = new AudioDeviceCatalog(sources.Dequeue);
+        IReadOnlyList<AudioDeviceInfo>? listed = null;
+        var finished = false;
+        failing.Disposing = () =>
+        {
+            var delivery = new Thread(() => listed = catalog.Enumerate()) { IsBackground = true };
+            delivery.Start();
+            finished = delivery.Join(TimeSpan.FromSeconds(10));
+        };
+
+        Assert.Empty(catalog.Enumerate());
+
+        Assert.True(finished, "Listing the devices waited for the source that was being dropped.");
+        Assert.Equal([Headphones], listed);
+        Assert.True(failing.IsDisposed);
+        Assert.False(working.IsDisposed);
+    }
+
+    [Fact]
     public void EnumerateReturnsAnEmptyListWhenAccessIsDenied()
     {
         using var catalog = new AudioDeviceCatalog(() => throw new UnauthorizedAccessException());

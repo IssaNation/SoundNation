@@ -9,6 +9,11 @@ internal sealed class FakeEndpointSource : IAudioEndpointSource
 
     public Func<IReadOnlyList<AudioDeviceInfo>> GetEndpoints { get; set; } = static () => [];
 
+    /// <summary>
+    /// Runs while the source is being disposed, as a notification that is still in delivery would.
+    /// </summary>
+    public Action? Disposing { get; set; }
+
     public bool IsDisposed { get; private set; }
 
     public bool IsWatching => _onChanged is not null;
@@ -19,5 +24,9 @@ internal sealed class FakeEndpointSource : IAudioEndpointSource
 
     public void RaiseChanged() => _onChanged?.Invoke();
 
-    public void Dispose() => IsDisposed = true;
+    public void Dispose()
+    {
+        Disposing?.Invoke();
+        IsDisposed = true;
+    }
 }
