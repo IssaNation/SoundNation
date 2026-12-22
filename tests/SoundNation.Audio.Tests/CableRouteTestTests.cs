@@ -207,6 +207,23 @@ public sealed class CableRouteTestTests
         Assert.Equal(new(CableRouteOutcome.Heard), await FinishAsync(bench, testing));
     }
 
+    [Fact]
+    public async Task ALateReportThatOthersIsBeingOpenedIsNotAChange()
+    {
+        await using var bench = await StartAsync();
+        await bench.Engine.SelectEndpointAsync(EndpointRole.Others, EndpointSelection.None, TestContext.Current.CancellationToken);
+        using var reports = new ManualResetEventSlim();
+        bench.Engine.EndpointStatusChanged += (_, _) => reports.Wait(TimeSpan.FromSeconds(20));
+        var testing = Test(bench);
+
+        _ = bench.Engine.SelectEndpointAsync(
+            EndpointRole.Others, EndpointSelection.Device(EngineBench.CableInput), TestContext.Current.CancellationToken);
+        await RunUntilRecordingAsync(bench, testing);
+        reports.Set();
+
+        Assert.Equal(new(CableRouteOutcome.Heard), await FinishAsync(bench, testing));
+    }
+
     [Theory]
     [InlineData(EngineBench.CableInput)]
     [InlineData(EngineBench.CableOutput)]

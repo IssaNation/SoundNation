@@ -99,7 +99,7 @@ public sealed class CableRouteTest
         var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var run = new Run(others.Id, end.Id, chosenEnd is not null, changed);
         var system = _createSystem();
-        EventHandler<EndpointStatus> onStatusChanged = (_, status) => run.OnStatusChanged(status);
+        EventHandler<EndpointStatus> onStatusChanged = (_, _) => run.OnStatusChanged(_engine.GetEndpointStatus(EndpointRole.Others));
         system.DeviceChanged += run.OnDeviceChanged;
         _engine.EndpointStatusChanged += onStatusChanged;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -201,7 +201,7 @@ public sealed class CableRouteTest
             if (isTheOne && status.State == EndpointState.Running)
             {
                 // From here on, whatever else happens to it ends the test.
-                run.HasOthersRun = true;
+                run.OthersGeneration = status.Generation;
                 return null;
             }
 
@@ -343,7 +343,8 @@ public sealed class CableRouteTest
     /// <summary>One run: its devices, and what is heard of them. The handlers come on any thread and return at once.</summary>
     private sealed class Run(string othersId, string endId, bool isChosenByUser, TaskCompletionSource changed)
     {
-        private volatile bool _hasOthersRun;
+        // Of the opened device, or -1 before it runs.
+        private long _othersGeneration = -1;
 
         public string OthersId => othersId;
 
@@ -351,9 +352,9 @@ public sealed class CableRouteTest
 
         public bool IsChosenByUser => isChosenByUser;
 
-        public bool HasOthersRun
+        public long OthersGeneration
         {
-            set => _hasOthersRun = value;
+            set => Volatile.Write(ref _othersGeneration, value);
         }
 
         public void OnDeviceChanged(string id)
@@ -364,11 +365,12 @@ public sealed class CableRouteTest
             }
         }
 
-        public void OnStatusChanged(EndpointStatus status)
+        // Takes the status as it is now. The engine reports each change a little later, so that it was being opened
+        // can still come in once it runs. A device that was opened again meanwhile has another generation.
+        public void OnStatusChanged(EndpointStatus now)
         {
-            if (_hasOthersRun
-                && status.Role == EndpointRole.Others
-                && (status.State != EndpointState.Running || !EndpointTarget.IsSameDevice(status.DeviceId, othersId)))
+            var generation = Volatile.Read(ref _othersGeneration);
+            if (generation >= 0 && (now.State != EndpointState.Running || now.Generation != generation))
             {
                 changed.TrySetResult();
             }
