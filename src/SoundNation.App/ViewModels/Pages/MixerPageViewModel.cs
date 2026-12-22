@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FluentAvalonia.UI.Controls;
 using SoundNation.App.Services;
@@ -117,6 +118,10 @@ internal sealed partial class MixerPageViewModel : PageViewModel
         }
     }
 
+    /// <summary>Gets the devices to drop an app on, while one is dragged that can be sent to another device.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<MixerDropDevice> DropDevices { get; private set; } = [];
+
     /// <summary>Gets why apps cannot be changed, or <see langword="null"/>.</summary>
     public string? ProblemText => _mixer.State.Problem switch
     {
@@ -124,6 +129,10 @@ internal sealed partial class MixerPageViewModel : PageViewModel
         MixerProblem.NoJournal => Texts.Mixer_NoJournal,
         _ => null,
     };
+
+    /// <summary>Gets what restoring does, for the question before it.</summary>
+    public string RestoreText =>
+        _mixer.State.DeviceChanges.Any(change => !change.IsRunning) ? $"{Texts.Mixer_RestoreText} {Texts.MixerDevice_RestoreLater}" : Texts.Mixer_RestoreText;
 
     /// <summary>Gets a value indicating whether apps can be changed.</summary>
     public bool CanMix => _mixer.State.Problem == MixerProblem.None;
@@ -133,10 +142,12 @@ internal sealed partial class MixerPageViewModel : PageViewModel
         _mixer.Changed += OnChanged;
         _services.Audio.Changed += OnChanged;
         _services.Settings.Changed += OnChanged;
+        _services.Devices.Changed += OnChanged;
         _services.Poll.WindowVisibleChanged += OnWindowVisibleChanged;
         _poll = _services.Poll.Register(frame => _microphone.Peak = frame.Microphone);
         OnChanged(this, EventArgs.Empty);
         OnWindowVisibleChanged(this, EventArgs.Empty);
+        _ = _services.Devices.Load();
     }
 
     public override void OnNavigatedFrom()
@@ -144,6 +155,7 @@ internal sealed partial class MixerPageViewModel : PageViewModel
         _mixer.Changed -= OnChanged;
         _services.Audio.Changed -= OnChanged;
         _services.Settings.Changed -= OnChanged;
+        _services.Devices.Changed -= OnChanged;
         _services.Poll.WindowVisibleChanged -= OnWindowVisibleChanged;
         _poll?.Dispose();
         _poll = null;
@@ -160,6 +172,25 @@ internal sealed partial class MixerPageViewModel : PageViewModel
         {
             _mixer.Move(app.App.Key, channel);
         }
+    }
+
+    /// <summary>
+    /// Shows the devices that an app can be dropped on, or hides them.
+    /// </summary>
+    /// <param name="app">The app that is dragged, or <see langword="null"/>.</param>
+    public void ShowDropDevices(MixerAppViewModel? app) =>
+        DropDevices = app is { HasDevices: true, CanChange: true }
+            ? [.. app.Devices.Where(device => !device.IsMissing && device != app.Device).Select(device => new MixerDropDevice(device))]
+            : [];
+
+    /// <summary>
+    /// Sends an app to a device.
+    /// </summary>
+    public void Send(MixerAppViewModel app, MixerDropDevice device)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(device);
+        _mixer.SetDevice(app.App.Key, device.Id);
     }
 
     private MixerStripViewModel CreateChannel(MixerChannel channel, string emptyText)
@@ -221,7 +252,7 @@ internal sealed partial class MixerPageViewModel : PageViewModel
             }
             else
             {
-                _apps.Add(app.Key, new(_mixer, _icons, app));
+                _apps.Add(app.Key, new(_services, _icons, OpenWindowsMixerCommand, app));
             }
         }
 
@@ -296,13 +327,16 @@ internal sealed partial class MixerPageViewModel : PageViewModel
     [RelayCommand]
     private async Task ShowChangesAsync()
     {
-        var rows = _mixer.State.Changes.Select(change => new MixerChangeRow(change)).ToList();
+        // Somebody can have chosen another device in Windows since.
+        await _mixer.LookAtDeviceAsync(null);
+        var rows = _mixer.State.Changes.Select(change => new MixerChangeRow(_services.DeviceNames, change)).ToList();
+        var devices = _mixer.State.DeviceChanges.Select(change => new MixerDeviceRow(_services, change)).ToList();
         var answer = await _services.Dialogs.ShowAsync(new()
         {
             Title = Texts.Mixer_ChangesTitle,
-            Content = new MixerChanges(rows),
+            Content = new MixerChanges(rows, devices, _mixer.KeepDevice),
             PrimaryButtonText = Texts.Mixer_Restore,
-            IsPrimaryButtonEnabled = rows.Count > 0,
+            IsPrimaryButtonEnabled = rows.Count + devices.Count > 0,
             CloseButtonText = Texts.Common_Close,
             DefaultButton = FAContentDialogButton.Close,
         });
@@ -315,9 +349,11 @@ internal sealed partial class MixerPageViewModel : PageViewModel
     [RelayCommand]
     private async Task RestoreAsync()
     {
-        if (await _services.Dialogs.ConfirmAsync(Texts.Mixer_RestoreTitle, Texts.Mixer_RestoreText, Texts.Mixer_RestoreConfirm))
+        if (await _services.Dialogs.ConfirmAsync(Texts.Mixer_RestoreTitle, RestoreText, Texts.Mixer_RestoreConfirm))
         {
-            _services.Notices.Show(await _mixer.RestoreAsync() ? Texts.Mixer_Restored : Texts.Mixer_RestoreFailed);
+            _services.Notices.Show(await _mixer.RestoreAsync() ? Texts.Mixer_Restored
+                : _mixer.State is { Changes.IsEmpty: true, Problem: MixerProblem.None, DeviceChanges.IsEmpty: false } state && state.DeviceChanges.All(change => change.IsToPutBack) ? Texts.MixerDevice_RestoredLater
+                : Texts.Mixer_RestoreFailed);
         }
     }
 }

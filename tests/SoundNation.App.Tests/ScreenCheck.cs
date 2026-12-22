@@ -177,9 +177,9 @@ internal static class ScreenCheck
         .Where(parent => parent.ClipToBounds)
         .Aggregate(place, (rest, parent) => PlaceOf(parent, window) is { } bounds ? rest.Intersect(bounds) : rest);
 
-    // What lies over the page: a dialog, a menu, a list that is open, the notice.
+    // What lies over the page: a dialog, a menu, a list that is open, the notice, the devices to drop an app on.
     private static Visual LayerOf(Visual visual) => visual.GetVisualAncestors().First(parent =>
-        parent is FAContentDialog or OverlayPopupHost or Window || (parent as Control)?.Name == "Notice");
+        parent is FAContentDialog or OverlayPopupHost or Window || (parent as Control)?.Name is "Notice" or "DeviceBar");
 
     private static string Describe(Control control)
     {

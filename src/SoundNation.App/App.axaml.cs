@@ -96,7 +96,7 @@ internal sealed partial class App : Application
                 settings,
                 services.Audio,
                 new FullScreenWatcher(),
-                start.Paths.MixerJournalPath,
+                start.Paths,
                 sink => new WindowsSessions(sink, catalog, WindowsSessions.CreateFilter(Environment.GetEnvironmentVariable(WindowsSessions.OnlyVariable), Environment.ProcessPath), start.Log.Write),
                 start.Log.Write);
             viewModel = new MainWindowViewModel(services);

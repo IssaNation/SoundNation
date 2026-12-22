@@ -89,6 +89,12 @@ internal sealed class SessionMixer : IDisposable
     /// <summary>Gets or sets a value indicating whether <see cref="CreateSnapshot"/> has something new.</summary>
     public bool IsChanged { get; set; } = true;
 
+    /// <summary>Gets what the user wants.</summary>
+    public MixerWish Wish => _wish;
+
+    /// <summary>Gets the sessions that go on.</summary>
+    public IEnumerable<IAppSession> Sessions => _sessions.Where(session => !session.IsEnded).Select(session => session.Native);
+
     private TimeSpan Now => _time.GetElapsedTime(_start);
 
     /// <summary>Takes a new wish of the user.</summary>
@@ -359,6 +365,11 @@ internal sealed class SessionMixer : IDisposable
         return new([.. channels], apps.ToImmutable());
     }
 
+    /// <summary>Tells whether what a session plays is what others hear of somebody.</summary>
+    /// <param name="native">The session.</param>
+    public bool IsVoice(IAppSession native) =>
+        native.FeedsMicrophone || string.Equals(native.DeviceId, _wish.OthersDeviceId, StringComparison.OrdinalIgnoreCase);
+
     /// <inheritdoc/>
     public void Dispose() => _journal.Dispose();
 
@@ -367,10 +378,6 @@ internal sealed class SessionMixer : IDisposable
     private Session? Find(IAppSession native) => _sessions.Find(session => session.Native == native && !session.IsEnded);
 
     private string? PathOf(string key) => _programs.GetValueOrDefault(key);
-
-    // What is played there is what others hear of somebody.
-    private bool IsVoice(IAppSession native) =>
-        native.FeedsMicrophone || string.Equals(native.DeviceId, _wish.OthersDeviceId, StringComparison.OrdinalIgnoreCase);
 
     private float WantFor(Session session, Value value)
     {
@@ -831,11 +838,14 @@ internal sealed class SessionMixer : IDisposable
     {
         var running = _sessions
             .Where(session => !session.IsEnded && session.Values.Any(value => value.IsOwned))
-            .Select(session => new MixerChange(session.Native.Name, session.Native.DeviceName, session.Before, session.Now));
+            .Select(session => new MixerChange(session.Native.Name, session.Native.DeviceName, session.Before, session.Now) { DeviceId = session.Native.DeviceId });
         var waiting = _journal.Entries
             .Where(entry => _unclaimed.Contains(new(entry.Id, IsMute: false)) || _unclaimed.Contains(new(entry.Id, IsMute: true)))
             .Select(entry => new MixerChange(
-                entry.App ?? "", entry.Device ?? "", Session.ToLevel(entry.Volume?.Before ?? entry.ShownVolume, entry.Mute?.Before ?? 0), Now: null));
+                entry.App ?? "", entry.Device ?? "", Session.ToLevel(entry.Volume?.Before ?? entry.ShownVolume, entry.Mute?.Before ?? 0), Now: null)
+            {
+                DeviceId = entry.DeviceId,
+            });
         return [.. running.Concat(waiting).Distinct().OrderBy(change => change.AppName, StringComparer.CurrentCultureIgnoreCase)];
     }
 
@@ -961,6 +971,12 @@ internal sealed class SessionMixer : IDisposable
 /// <param name="Problem">Why it does not work, if it does not.</param>
 public sealed record MixerSnapshot(ImmutableArray<MixerApp> Apps, ImmutableArray<MixerChange> Changes, MixerProblem Problem)
 {
+    /// <summary>Gets a value indicating whether the device of apps can be chosen.</summary>
+    public bool CanChooseDevice { get; init; }
+
+    /// <summary>Gets the programs whose device is different because of SoundNation.</summary>
+    public ImmutableArray<MixerDeviceChange> DeviceChanges { get; init; } = [];
+
     /// <summary>
     /// Gets a value indicating whether, with faders that change nothing, something will still be put back: there is a problem, or Windows refused
     /// something. Programs that do not run are not waited for.

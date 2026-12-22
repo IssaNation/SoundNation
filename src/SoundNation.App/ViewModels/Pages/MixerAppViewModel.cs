@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SoundNation.App.Services;
@@ -17,13 +18,19 @@ internal sealed partial class MixerAppViewModel : ViewModelBase
     private static readonly HashSet<string> Browsers =
         ["arc.exe", "brave.exe", "chrome.exe", "chromium.exe", "firefox.exe", "librewolf.exe", "msedge.exe", "opera.exe", "vivaldi.exe", "waterfox.exe", "zen.exe"];
 
+    private readonly AppServices _services;
     private readonly IMixer _mixer;
     private readonly ProgramIcons _icons;
     private string? _iconPath;
+    private bool _isRefreshing;
 
-    public MixerAppViewModel(IMixer mixer, ProgramIcons icons, MixerApp app)
+    /// <param name="services">The app's services.</param>
+    /// <param name="icons">Reads the programs' icons.</param>
+    /// <param name="openWindowsMixer">Opens the volume mixer of Windows.</param>
+    /// <param name="app">The app.</param>
+    public MixerAppViewModel(AppServices services, ProgramIcons icons, ICommand openWindowsMixer, MixerApp app)
     {
-        (_mixer, _icons, App) = (mixer, icons, app);
+        (_services, _mixer, _icons, OpenWindowsMixerCommand, App) = (services, services.Mixer, icons, openWindowsMixer, app);
         Refresh(app);
     }
 
@@ -40,7 +47,10 @@ internal sealed partial class MixerAppViewModel : ViewModelBase
         nameof(HasOwnLevel),
         nameof(OwnLevelText),
         nameof(HasMuteMark),
-        nameof(IsOutside))]
+        nameof(IsOutside),
+        nameof(HasDevices),
+        nameof(IsDeviceMissing),
+        nameof(DevicePlaceholder))]
     public partial MixerApp App { get; private set; }
 
     public string Name => App.Name;
@@ -97,6 +107,29 @@ internal sealed partial class MixerAppViewModel : ViewModelBase
 
     public bool CanChange => !IsLeftAlone;
 
+    /// <summary>Gets a value indicating whether the user can choose the device it plays on.</summary>
+    public bool HasDevices => _mixer.State.CanChooseDevice && App.Device is not null;
+
+    /// <summary>Gets a value indicating whether to say that this cannot be done on this PC.</summary>
+    public bool IsDeviceMissing => !_mixer.State.CanChooseDevice && !IsSystemSounds;
+
+    public ICommand OpenWindowsMixerCommand { get; }
+
+    /// <summary>Gets the devices to choose from: Windows' default, the outputs, and the chosen one also when it is none of them.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<DeviceChoice> Devices { get; private set; } = [];
+
+    /// <summary>Gets or sets the one that Windows has for it. The list sets <see langword="null"/> while its lines change.</summary>
+    [ObservableProperty]
+    public partial DeviceChoice? Device { get; set; }
+
+    /// <summary>Gets what to show if that is no single device.</summary>
+    public string DevicePlaceholder => App.Device?.Kind == MixerDeviceKind.Mixed ? Texts.MixerDevice_Several : Texts.MixerDevice_Unknown;
+
+    /// <summary>Gets what became of the last choice, or <see langword="null"/> if it is as chosen.</summary>
+    [ObservableProperty]
+    public partial string? DeviceNote { get; private set; }
+
     // The marks beside its name. While it is left alone, the others mean nothing.
 
     /// <summary>Gets a value indicating whether to show its own level, which is not 100 %.</summary>
@@ -130,6 +163,9 @@ internal sealed partial class MixerAppViewModel : ViewModelBase
     [ObservableProperty]
     public partial double Peak { get; set; }
 
+    /// <summary>Asks Windows again for the app's device, which can be chosen there too.</summary>
+    public void Look() => _ = _mixer.LookAtDeviceAsync(App.Key);
+
     /// <summary>
     /// Shows how the app is now. The balance and the channel's fader are part of that.
     /// </summary>
@@ -151,6 +187,7 @@ internal sealed partial class MixerAppViewModel : ViewModelBase
         var sentences = marks.OfType<string>().ToList();
         StateText = sentences.Count > 0 ? string.Join(' ', sentences) : null;
         WindowsText = string.Join('\n', app.Sessions.Select(Describe).Distinct());
+        RefreshDevices();
         if (app.ExecutablePath is { } path && path != _iconPath)
         {
             _iconPath = path;
@@ -158,9 +195,56 @@ internal sealed partial class MixerAppViewModel : ViewModelBase
         }
     }
 
+    private void RefreshDevices()
+    {
+        _isRefreshing = true;
+        var names = _services.DeviceNames;
+        var windowsDefault = _services.Devices.Playback.FirstOrDefault(device => device.IsDefault);
+        List<DeviceChoice> choices =
+        [
+            new(null, windowsDefault is null ? Texts.MixerDevice_DefaultUnknown : Texts.MixerDevice_Default.With(names.Of(windowsDefault.Id, windowsDefault.Name)), null),
+            .. _services.Devices.Outputs.Select(device => new DeviceChoice(device.Id, names.Of(device.Id, device.Name), device)),
+        ];
+        var chosen = App.Device is { Kind: MixerDeviceKind.Chosen or MixerDeviceKind.Default } device ? device : null;
+        if (chosen?.Id is { } id && !choices.Exists(IsChosen))
+        {
+            var name = names.Of(id, chosen.Name) ?? Texts.Device_Unknown;
+            var connected = _services.Devices.Playback.FirstOrDefault(device => string.Equals(device.Id, id, StringComparison.OrdinalIgnoreCase));
+            choices.Add(new(id, connected is null && _services.Devices.IsLoaded ? Texts.Device_Absent.With(name) : name, connected));
+        }
+
+        if (!choices.SequenceEqual(Devices))
+        {
+            Devices = choices;
+        }
+
+        Device = chosen is null ? null : choices.Find(IsChosen);
+        DeviceNote = App.DeviceProblem switch
+        {
+            MixerDeviceProblem.NotConnected => Texts.MixerDevice_NotConnected,
+            MixerDeviceProblem.Refused => Texts.MixerDevice_Refused,
+            MixerDeviceProblem.NoJournal => Texts.MixerDevice_NoJournal.With(Name),
+            // While the chosen device is not connected, a restart would not help.
+            _ => App.StillOn is { } session && Device is not { IsMissing: true } ? Texts.MixerDevice_StillOn.With(Name, names.Of(session.DeviceId, session.DeviceName)) : null,
+        };
+        _isRefreshing = false;
+
+        bool IsChosen(DeviceChoice choice) => string.Equals(choice.Id, chosen.Id, StringComparison.OrdinalIgnoreCase);
+    }
+
+    partial void OnDeviceChanged(DeviceChoice? value)
+    {
+        // One that is not connected can only be the one that is chosen already.
+        if (!_isRefreshing && value is { IsMissing: false })
+        {
+            _mixer.SetDevice(App.Key, value.Id);
+        }
+    }
+
     private string Describe(MixerSession session)
     {
-        var (device, (percent, isMuted), isOutside, _) = session;
+        var (windowsName, (percent, isMuted), isOutside, _) = session;
+        var device = _services.DeviceNames.Of(session.DeviceId, windowsName);
         if (isOutside)
         {
             return isMuted ? Texts.Mixer_WindowsMutedOutside.With(device) : Texts.Mixer_WindowsOutside.With(device, percent);
@@ -168,7 +252,7 @@ internal sealed partial class MixerAppViewModel : ViewModelBase
 
         // Where SoundNation changed nothing, what Windows has now is also what it had before.
         var state = _mixer.State;
-        var change = state.Changes.FirstOrDefault(change => change.AppName == Name && change.DeviceName == device && change.Now == session.Level);
+        var change = state.Changes.FirstOrDefault(change => change.AppName == Name && change.DeviceName == windowsName && change.Now == session.Level);
         var before = change?.Before ?? session.Level;
         if (isMuted)
         {

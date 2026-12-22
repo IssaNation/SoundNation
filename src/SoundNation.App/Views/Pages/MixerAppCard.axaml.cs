@@ -30,6 +30,15 @@ internal sealed partial class MixerAppCard : UserControl
         }
     }
 
+    // When the list closes, the focus can go to the page below, and then Escape does not close the card.
+    private void OnDevicesClosed(object? sender, EventArgs e)
+    {
+        if (!IsKeyboardFocusWithin)
+        {
+            DeviceBox.Focus();
+        }
+    }
+
     private void OnChannelClick(object? sender, RoutedEventArgs e)
     {
         var button = (ToggleButton)sender!;

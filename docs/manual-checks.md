@@ -352,3 +352,20 @@ First, with nobody listening and quiet music in a browser. This moves the sound 
 | After the quit | Switch, and quit SoundNation. | Windows keeps the device. |
 | Your names | Rename the headset. Look at the page, the small mixer, the bar at the bottom of the soundboard, the setup, and Windows. | Your name is everywhere in SoundNation, but the setup and Windows still show Windows' name. **Use Windows' name** in the same dialog brings the old one back. |
 | Narrator | Go through the card with Tab, open the menu of a device, move it down, and rename it. | Each button is read with its device. After the move you are on the same device. |
+
+## 14. The device of an app
+
+**Why:** the automated checks send a silent program of their own from one device to another. Real apps follow in their own ways, and some choose their device themselves.
+
+You need two playback devices, such as a headset and speakers. Play music in a browser. Keep Windows' volume mixer open (Windows' settings, **System > Sound > Volume mixer**).
+
+| Check | What to do | Pass |
+|---|---|---|
+| Choosing | Open the browser on the page **Mixer** and choose the other device under **Plays on**. Choose Windows' default again. | The music moves within about a second, both times. Windows shows the same device. |
+| Dropping | Drag the browser on a device in the bar that appears. Do it again with the window as small as it gets, and from a strip further down. | The bar is never under the mouse when the drag begins. The music moves, and the app's card opens. |
+| A game and a voice chat | Do the same with a running game, and with Discord. | They move, or the card says that they still play on the old device and what to do. After a restart they play on the new one, unless their own settings name a device. |
+| It stays | Quit SoundNation. Restart the browser, then the PC. | The browser still plays on the device you chose. |
+| Changed in Windows | Choose a device in SoundNation, and then another one in Windows' volume mixer. Open the app's card again. | The card shows the one from Windows, and it stays. |
+| Unplugging | Send the browser to the headset and unplug that. Open the card. Plug the headset in again. | The card shows the headset as not connected, and the music goes on elsewhere. It comes back to the headset by itself. |
+| Putting back | Send two apps to another device and close one of them. Press **...** > **Restore Windows audio...** and read the question. Open the closed app again. | The question says that one app gets its device back later. The other one moves at once. The closed app plays on its old device soon after it starts. |
+| Uninstall | With the test build of section 7, send an app to another device and uninstall the test build while the app plays. | The app plays on its old device again. |

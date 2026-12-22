@@ -13,7 +13,7 @@ public sealed class MixerControlTests : IDisposable
     private const string Game = "game.exe";
 
     private readonly TestApp _app = new();
-    private readonly FakeWindows _windows = new(TimeProvider.System);
+    private readonly FakeWindows _windows = new(TimeProvider.System) { Devices = new() };
     private readonly FakeScreen _screen = new();
     private MixerControl? _mixer;
 
@@ -60,6 +60,29 @@ public sealed class MixerControlTests : IDisposable
         Assert.True(mixer.State.Apps[0].IsLeftAlone);
         Assert.Equal((MixerChannel.Media, true), (Saved.App(Game).Channel, Saved.App(Game).IsLeftAlone));
         await TestApp.WaitUntilAsync(() => (session.Volume, session.IsMuted) == (1, false));
+    }
+
+    [AvaloniaFact]
+    public async Task ADeviceStaysAfterQuittingAndIsNoSetting()
+    {
+        var program = _windows.Open(Game).ProgramFile!;
+        var mixer = Start();
+        await TestApp.WaitUntilAsync(() => mixer.State is { CanChooseDevice: true, Apps.Length: 1 });
+
+        mixer.SetDevice(Game, "Headset");
+        await TestApp.WaitUntilAsync(() => mixer.State.DeviceChanges.Length == 1);
+        Assert.Equal("Headset", mixer.State.Apps[0].Device?.Id);
+        Assert.Empty(_app.Store.Saved);
+
+        // It is known without waiting for a report, because there is none.
+        _windows.Devices!.SetOutside(program, AppDeviceRole.Console, "Monitor");
+        await mixer.LookAtDeviceAsync(Game);
+        Assert.Equal(MixerDeviceKind.Mixed, mixer.State.Apps[0].Device?.Kind);
+
+        mixer.SetLeftAlone(Game, true);
+        mixer.SetDevice(Game, "Speakers");
+        _app.Quit();
+        Assert.Equal(["Monitor", "Headset", "Headset"], _windows.Devices[program]);
     }
 
     [AvaloniaFact]
@@ -261,7 +284,7 @@ public sealed class MixerControlTests : IDisposable
 
     private MixerControl Start()
     {
-        _mixer = new(_app.Settings, _app.Services.Audio, _screen, _app.Services.Paths.MixerJournalPath, _windows.Connect, _app.Services.Log.Write);
+        _mixer = new(_app.Settings, _app.Services.Audio, _screen, _app.Services.Paths, _windows.Connect, _app.Services.Log.Write);
         _app.Services.Mixer = _mixer;
         return _mixer;
     }

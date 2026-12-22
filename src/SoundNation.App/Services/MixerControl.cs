@@ -2,6 +2,7 @@ using Avalonia.Threading;
 using SoundNation.App.Settings;
 using SoundNation.Audio;
 using SoundNation.Core.Mixer;
+using SoundNation.Core.Paths;
 using SoundNation.Platform.Windows.Input;
 
 namespace SoundNation.App.Services;
@@ -36,15 +37,16 @@ internal sealed class MixerControl : IMixer, IDisposable
     /// <param name="settings">The settings, with the faders.</param>
     /// <param name="audio">Mutes SoundNation's own channels.</param>
     /// <param name="screen">Finds games. This object disposes it.</param>
-    /// <param name="journalPath">The file that says what was changed in Windows.</param>
+    /// <param name="paths">Where the files are that say what was changed in Windows.</param>
     /// <param name="openSessions">Makes what finds the apps.</param>
     /// <param name="log">Records an event.</param>
     public MixerControl(
-        SettingsService settings, AudioControl audio, IFullScreenWatcher screen, string journalPath, Func<ISessionSink, ISessionSource> openSessions, Action<string> log)
+        SettingsService settings, AudioControl audio, IFullScreenWatcher screen, IAppPaths paths, Func<ISessionSink, ISessionSource> openSessions, Action<string> log)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(audio);
         ArgumentNullException.ThrowIfNull(screen);
+        ArgumentNullException.ThrowIfNull(paths);
 
         _settings = settings;
         _audio = audio;
@@ -64,7 +66,7 @@ internal sealed class MixerControl : IMixer, IDisposable
         settings.Changed += OnSettingsChanged;
         screen.ForegroundChanged += OnForegroundChanged;
 
-        _thread = new(journalPath, openSessions, _wish, log);
+        _thread = new(paths.MixerJournalPath, paths.MixerDevicesPath, openSessions, _wish, log);
         _thread.Changed += snapshot =>
         {
             _snapshot = snapshot;
@@ -110,6 +112,26 @@ internal sealed class MixerControl : IMixer, IDisposable
 
     /// <inheritdoc/>
     public void SetLeftAlone(string key, bool isLeftAlone) => ChangeApp(key, app => app with { LeftAlone = isLeftAlone ? true : null });
+
+    /// <inheritdoc/>
+    public void SetDevice(string key, string? deviceId)
+    {
+        // The settings do not have it: Windows does, and shows it here a moment later.
+        if (State.Apps.Any(app => app.Key == key && !app.IsLeftAlone))
+        {
+            _thread.SetDevice(key, deviceId);
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task LookAtDeviceAsync(string? key)
+    {
+        await _thread.LookAtDeviceAsync(key);
+        OnSnapshot();
+    }
+
+    /// <inheritdoc/>
+    public void KeepDevice(string program) => _thread.KeepDevice(program);
 
     /// <inheritdoc/>
     public async Task<bool> RestoreAsync()
@@ -286,6 +308,8 @@ internal sealed class MixerControl : IMixer, IDisposable
                 IsLeftAlone = _wish.Settings.App(app.Key).IsLeftAlone,
             })],
             Changes = snapshot.Changes,
+            DeviceChanges = snapshot.DeviceChanges,
+            CanChooseDevice = snapshot.CanChooseDevice,
             Problem = snapshot.Problem,
         };
     }

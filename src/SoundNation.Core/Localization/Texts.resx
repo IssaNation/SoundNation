@@ -3325,7 +3325,7 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <comment>Name of a switch.</comment>
   </data>
   <data name="Mixer_LeaveAloneHint" xml:space="preserve">
-    <value>It gets back the volume it had, and SoundNation does not change it any more.</value>
+    <value>It gets back the volume it had and keeps its device. SoundNation does not change it any more.</value>
     <comment>Below the switch "Leave this app alone".</comment>
   </data>
   <data name="Mixer_Windows" xml:space="preserve">
@@ -3393,7 +3393,7 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <comment>In the dialog "What SoundNation changed".</comment>
   </data>
   <data name="Mixer_ChangesNone" xml:space="preserve">
-    <value>Nothing. All apps have the volume they had before SoundNation.</value>
+    <value>Nothing. All apps have the volume and the device they had before SoundNation.</value>
     <comment>In the dialog "What SoundNation changed".</comment>
   </data>
   <data name="Mixer_ChangesBefore" xml:space="preserve">
@@ -3421,16 +3421,98 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <comment>Title of a question.</comment>
   </data>
   <data name="Mixer_RestoreText" xml:space="preserve">
-    <value>Every app gets back the volume it had before SoundNation. The faders, the mutes and the balance go back to where they change nothing. Your apps stay in their channels.</value>
+    <value>Every app gets back the volume and the device it had before SoundNation. The faders, the mutes and the balance go back to where they change nothing. Your apps stay in their channels.</value>
   </data>
   <data name="Mixer_RestoreConfirm" xml:space="preserve">
     <value>Restore</value>
     <comment>Button.</comment>
   </data>
   <data name="Mixer_Restored" xml:space="preserve">
-    <value>Your apps have the volume again that they had before SoundNation.</value>
+    <value>Your apps have the volume and the device again that they had before SoundNation.</value>
   </data>
   <data name="Mixer_RestoreFailed" xml:space="preserve">
     <value>Not everything could be put back. "What SoundNation changed" shows what is left.</value>
+  </data>
+
+  <!-- Mixer: the device of an app. -->
+  <data name="MixerDevice_PlaysOn" xml:space="preserve">
+    <value>Plays on</value>
+    <comment>Name of a list of devices.</comment>
+  </data>
+  <data name="MixerDevice_Default" xml:space="preserve">
+    <value>Windows' default ({0})</value>
+    <comment>Line of a list of devices: whatever Windows plays on. {0}: the device that is now.</comment>
+  </data>
+  <data name="MixerDevice_DefaultUnknown" xml:space="preserve">
+    <value>Windows' default</value>
+    <comment>The same if that device is not known, and in sentences.</comment>
+  </data>
+  <data name="MixerDevice_Several" xml:space="preserve">
+    <value>Several devices</value>
+    <comment>In place of a device, for an app that has not the same one everywhere.</comment>
+  </data>
+  <data name="MixerDevice_Unknown" xml:space="preserve">
+    <value>Windows does not say</value>
+    <comment>In place of a device.</comment>
+  </data>
+  <data name="MixerDevice_Hint" xml:space="preserve">
+    <value>This stays, also when SoundNation is closed.</value>
+    <comment>Below the list "Plays on".</comment>
+  </data>
+  <data name="MixerDevice_StillOn" xml:space="preserve">
+    <value>{0} still plays on {1}. Restart it, or choose the device in its own settings.</value>
+    <comment>After a device was chosen. {0}: an app. {1}: another device.</comment>
+  </data>
+  <data name="MixerDevice_NotConnected" xml:space="preserve">
+    <value>This device is not connected any more.</value>
+    <comment>After a device was chosen.</comment>
+  </data>
+  <data name="MixerDevice_Refused" xml:space="preserve">
+    <value>Windows did not take this. Try again, or choose the device in Windows' volume mixer.</value>
+    <comment>After a device was chosen.</comment>
+  </data>
+  <data name="MixerDevice_NoJournal" xml:space="preserve">
+    <value>SoundNation could not write down which device {0} had before, so it changed nothing.</value>
+    <comment>After a device was chosen. {0}: an app.</comment>
+  </data>
+  <data name="MixerDevice_Missing" xml:space="preserve">
+    <value>SoundNation cannot choose the device of an app on this PC. You can do it in Windows' volume mixer.</value>
+    <comment>Above a button that opens it.</comment>
+  </data>
+  <data name="MixerDevice_Drop" xml:space="preserve">
+    <value>Drop it here to choose where it plays</value>
+    <comment>Above devices, while an app is dragged.</comment>
+  </data>
+  <data name="MixerDevice_ChangesAbout" xml:space="preserve">
+    <value>These apps play on another device because you chose it here. That stays when you quit SoundNation.</value>
+    <comment>Above a list of apps.</comment>
+  </data>
+  <data name="MixerDevice_ChangesRow" xml:space="preserve">
+    <value>Plays on {0}. Before: {1}.</value>
+    <comment>Below the name of an app. {0}, {1}: devices.</comment>
+  </data>
+  <data name="MixerDevice_ChangesLater" xml:space="preserve">
+    <value>Gets its old device back when it next plays: {0}.</value>
+    <comment>Below the name of an app. {0}: a device.</comment>
+  </data>
+  <data name="MixerDevice_ChangesAbsent" xml:space="preserve">
+    <value>Gets its old device back as soon as that is connected: {0}.</value>
+    <comment>Below the name of an app. {0}: a device.</comment>
+  </data>
+  <data name="MixerDevice_Keep" xml:space="preserve">
+    <value>Keep</value>
+    <comment>Button beside such an app: it keeps the device that was chosen here.</comment>
+  </data>
+  <data name="MixerDevice_KeepNamed" xml:space="preserve">
+    <value>Let {0} keep the device it has now</value>
+    <comment>The same for a screen reader and as a tooltip. {0}: an app.</comment>
+  </data>
+  <data name="MixerDevice_RestoreLater" xml:space="preserve">
+    <value>An app that has no sound now gets its device back when it next plays.</value>
+    <comment>Added to the question before restoring.</comment>
+  </data>
+  <data name="MixerDevice_RestoredLater" xml:space="preserve">
+    <value>Some apps get their device back later. "What SoundNation changed" shows which ones.</value>
+    <comment>Shown after restoring. In quotes: a menu item.</comment>
   </data>
 </root>

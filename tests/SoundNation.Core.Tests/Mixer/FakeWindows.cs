@@ -31,6 +31,9 @@ internal sealed class FakeWindows(TimeProvider time)
     /// <summary>Gets or sets what tells whether setting a volume (<see langword="false"/>) or a mute fails, although the session is there.</summary>
     public Func<bool, bool> Refuses { get; set; } = _ => false;
 
+    /// <summary>Gets what has the device of each program, or <see langword="null"/> for a Windows without that.</summary>
+    public FakeDevices? Devices { get; init; }
+
     /// <summary>Gets how often SoundNation set a value.</summary>
     public int SetCount { get; private set; }
 
@@ -63,11 +66,18 @@ internal sealed class FakeWindows(TimeProvider time)
     }
 
     /// <summary>A program starts to play.</summary>
-    public FakeSession Open(string program, string device = "Speakers", string? path = null, bool feedsMicrophone = false, bool isActive = true)
+    public FakeSession Open(
+        string program, string device = "Speakers", string? path = null, bool feedsMicrophone = false, bool isActive = true, uint? processId = 1, string? key = null)
     {
         lock (_lock)
         {
-            var session = new FakeSession(this, program, device, path ?? $@"C:\Programs\{program}") { FeedsMicrophone = feedsMicrophone, IsActive = isActive, OpenedAt = time.GetUtcNow() };
+            var session = new FakeSession(this, program, device, path ?? $@"C:\Programs\{program}", key ?? program.ToLowerInvariant())
+            {
+                FeedsMicrophone = feedsMicrophone,
+                IsActive = isActive,
+                OpenedAt = time.GetUtcNow(),
+                ProcessId = processId,
+            };
             (session.Volume, session.IsMuted) = Remembered(session.Id);
             _sessions.Add(session);
             Report(sink => sink.Appeared(session));
@@ -126,6 +136,15 @@ internal sealed class FakeWindows(TimeProvider time)
             _sessions.Remove(session);
             Store(session);
             Report(sink => sink.Ended(session));
+        }
+    }
+
+    /// <summary>Devices came or went.</summary>
+    public void ReportDevices()
+    {
+        lock (_lock)
+        {
+            Report(sink => sink.SetAccess(true));
         }
     }
 
@@ -211,6 +230,8 @@ internal sealed class FakeWindows(TimeProvider time)
 
     private sealed class Source(FakeWindows windows, ISessionSink sink) : ISessionSource
     {
+        public IAppDevices? Devices => windows.Devices;
+
         public void Start()
         {
             IReadOnlyList<FakeSession> present;
@@ -236,17 +257,21 @@ internal sealed class FakeWindows(TimeProvider time)
     }
 
     /// <summary>A session of a program. Its methods are what SoundNation calls.</summary>
-    internal sealed class FakeSession(FakeWindows windows, string program, string device, string path) : IAppSession
+    internal sealed class FakeSession(FakeWindows windows, string program, string device, string path, string key) : IAppSession
     {
         public string Id { get; } = $"{device}|{path}";
 
         public string InstanceId { get; } = $"{device}|{path}|{++windows._sessionCount}";
 
-        public string Key { get; } = program.ToLowerInvariant();
+        public string Key => key;
 
         public string Name { get; } = Path.GetFileNameWithoutExtension(program);
 
         public string? ProgramPath => path;
+
+        public string? ProgramFile => path;
+
+        public uint? ProcessId { get; init; }
 
         public string DeviceId => device;
 

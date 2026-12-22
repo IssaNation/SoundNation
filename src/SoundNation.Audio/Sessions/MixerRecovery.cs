@@ -3,20 +3,21 @@ using SoundNation.Core.Mixer;
 namespace SoundNation.Audio.Sessions;
 
 /// <summary>
-/// Puts back what SoundNation changed about apps that run now, without the app: before it is uninstalled.
+/// Puts back what SoundNation changed about the volume and the device of apps that run now, without the app: before it is uninstalled.
 /// </summary>
-/// <remarks>Apps that are not running cannot be reached. Their notes stay in the journal.</remarks>
+/// <remarks>Apps that are not running cannot be reached. What is noted about them stays noted.</remarks>
 public static class MixerRecovery
 {
     /// <summary>
-    /// Puts back what the journal says.
+    /// Puts back what the notes say.
     /// </summary>
     /// <param name="journalPath">The journal's file.</param>
+    /// <param name="devicesPath">The file with what was changed about devices.</param>
     /// <param name="accepts">Tells which processes may be changed; see <see cref="WindowsSessions.CreateFilter"/>.</param>
     /// <param name="limit">How long it may take in all. What is not done by then is left.</param>
     /// <param name="log">Records an event.</param>
     /// <returns>Whether it came to its end.</returns>
-    public static bool Run(string journalPath, Func<uint, string?, bool> accepts, TimeSpan limit, Action<string> log)
+    public static bool Run(string journalPath, string devicesPath, Func<uint, string?, bool> accepts, TimeSpan limit, Action<string> log)
     {
         // On a thread of its own, with all that belongs to it: the disk and Windows can take their time at every step, also when something is
         // let go of.
@@ -25,7 +26,7 @@ public static class MixerRecovery
         {
             try
             {
-                isDone = RunHere(journalPath, accepts, limit, log);
+                isDone = RunHere(journalPath, devicesPath, accepts, limit, log);
             }
             catch (Exception exception)
             {
@@ -38,9 +39,9 @@ public static class MixerRecovery
         return thread.Join(limit) && isDone;
     }
 
-    private static bool RunHere(string journalPath, Func<uint, string?, bool> accepts, TimeSpan limit, Action<string> log)
+    private static bool RunHere(string journalPath, string devicesPath, Func<uint, string?, bool> accepts, TimeSpan limit, Action<string> log)
     {
-        if (!File.Exists(journalPath) && !File.Exists(journalPath + ".bak"))
+        if (!new[] { journalPath, devicesPath }.Any(path => File.Exists(path) || File.Exists(path + ".bak")))
         {
             // Nothing was ever changed.
             return true;
@@ -50,7 +51,7 @@ public static class MixerRecovery
         using var isThrough = new ManualResetEventSlim();
 
         // Faders that change nothing: whatever is SoundNation's goes back as soon as it is seen.
-        var mixer = new MixerThread(journalPath, sink => new WindowsSessions(sink, catalog, accepts, log), new(), log);
+        var mixer = new MixerThread(journalPath, devicesPath, sink => new WindowsSessions(sink, catalog, accepts, log), new(), log);
         mixer.Changed += snapshot =>
         {
             if (!snapshot.IsWaiting)
@@ -59,7 +60,10 @@ public static class MixerRecovery
             }
         };
         mixer.Start();
-        var isDone = isThrough.Wait(limit);
+
+        // A device is only put back when that is asked for. Nothing is noted for later: there is no later.
+        var restored = mixer.RestoreAsync(new(), isLater: false);
+        var isDone = restored.Wait(limit) && isThrough.Wait(limit);
         return mixer.Stop(Timeout.InfiniteTimeSpan) && isDone;
     }
 }

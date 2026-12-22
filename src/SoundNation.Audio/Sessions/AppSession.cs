@@ -23,15 +23,16 @@ internal sealed unsafe partial class AppSession : IAppSession
 
     /// <param name="control">The session. This object releases it.</param>
     /// <param name="device">The device it is on.</param>
+    /// <param name="feedsMicrophone">Whether what is played there comes out of a microphone.</param>
     /// <param name="onEvent">Called on a thread of Windows.</param>
-    public AppSession(IAudioSessionControl2 control, AudioDeviceInfo device, Action<AppSession, SessionEvent, (float Volume, bool IsMuted)> onEvent)
+    public AppSession(IAudioSessionControl2 control, AudioDeviceInfo device, bool feedsMicrophone, Action<AppSession, SessionEvent, (float Volume, bool IsMuted)> onEvent)
     {
         _control = control;
         _volume = (ISimpleAudioVolume)control;
         _meter = (IAudioMeterInformation)control;
         DeviceId = device.Id;
         DeviceName = device.Name;
-        FeedsMicrophone = KnownCables.FeedsMicrophone(device);
+        FeedsMicrophone = feedsMicrophone;
         SessionInterop.Check(control.GetSessionIdentifier(out var id));
         SessionInterop.Check(control.GetSessionInstanceIdentifier(out var instanceId));
         Id = id;
@@ -48,6 +49,10 @@ internal sealed unsafe partial class AppSession : IAppSession
     public required string Name { get; init; }
 
     public required string? ProgramPath { get; init; }
+
+    public required string? ProgramFile { get; init; }
+
+    public required uint? ProcessId { get; init; }
 
     public string DeviceId { get; }
 

@@ -7,7 +7,8 @@ using SoundNation.Core.Mixer;
 namespace SoundNation.Audio.Sessions;
 
 /// <summary>
-/// Finds the audio sessions of other programs on all playback devices. It opens no stream and changes nothing itself.
+/// Finds the audio sessions of other programs on all playback devices, and reaches the device that each program has. It opens no stream and changes
+/// nothing itself.
 /// </summary>
 /// <remarks>
 /// It is made, used and disposed on the mixer's thread, which owns all COM objects. The callbacks of Windows only post to it.
@@ -31,6 +32,7 @@ public sealed partial class WindowsSessions : ISessionSource
     private readonly Action<string> _log;
     private readonly Dictionary<string, Device> _devices = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _names = [];
+    private readonly WindowsAppDevices? _appDevices;
     private readonly Timer _refresh;
     private int _failure;
     private bool _isDisposed;
@@ -50,8 +52,23 @@ public sealed partial class WindowsSessions : ISessionSource
         _catalog = catalog;
         _accepts = accepts;
         _log = log;
+        _appDevices = WindowsAppDevices.TryCreate(catalog, device => !FeedsMicrophone(device), accepts);
+        if (_appDevices is null)
+        {
+            log("The device of single apps cannot be chosen: this Windows does not have what that needs.");
+        }
+
         _refresh = new(_ => sink.TryPost(Refresh));
     }
+
+    /// <inheritdoc/>
+    public IAppDevices? Devices => _appDevices;
+
+    /// <summary>
+    /// Gets what tells whether something played on a device comes out of a microphone, and so is not to be changed. Only for the Lab, whose helper
+    /// plays silence there.
+    /// </summary>
+    public Func<AudioDeviceInfo, bool> FeedsMicrophone { get; init; } = KnownCables.FeedsMicrophone;
 
     /// <summary>Gets the time until it is tried again to list or open the devices after that did not work.</summary>
     internal TimeSpan RetryTime { get; init; } = TimeSpan.FromSeconds(5);
@@ -92,6 +109,7 @@ public sealed partial class WindowsSessions : ISessionSource
         }
 
         _devices.Clear();
+        _appDevices?.Dispose();
     }
 
     private void OnDevicesChanged(object? sender, EventArgs e) => RefreshIn(QuietTime);
@@ -157,6 +175,7 @@ public sealed partial class WindowsSessions : ISessionSource
         }
 
         _failure = failure;
+        _appDevices?.ForgetNames();
 
         _sink.SetAccess(failure == 0 || _devices.Count > 0);
     }
@@ -174,7 +193,14 @@ public sealed partial class WindowsSessions : ISessionSource
                 return;
             }
 
-            session = new(control, device.Info, OnEvent) { Key = app.Key, Name = app.Name, ProgramPath = app.Path };
+            session = new(control, device.Info, FeedsMicrophone(device.Info), OnEvent)
+            {
+                Key = app.Key,
+                Name = app.Name,
+                ProgramPath = app.Path,
+                ProgramFile = app.File,
+                ProcessId = app.ProcessId,
+            };
             if (device.Sessions.GetValueOrDefault(session.InstanceId) is null or { IsReleased: true } && session.Watch())
             {
                 isKept = true;
@@ -234,10 +260,11 @@ public sealed partial class WindowsSessions : ISessionSource
         }
     }
 
-    private (string Key, string Name, string? Path)? Identify(IAudioSessionControl2 control)
+    private (string Key, string Name, string? Path, string? File, uint? ProcessId)? Identify(IAudioSessionControl2 control)
     {
         // For sessions of several processes it gives the first one, with a code that is no error.
-        SessionInterop.Check(control.GetProcessId(out var processId));
+        var result = control.GetProcessId(out var processId);
+        SessionInterop.Check(result);
         var isSystemSounds = control.IsSystemSoundsSession() == 0;
         var program = isSystemSounds || processId == 0 ? null : SessionInterop.FindProgram(processId);
         if (!_accepts(processId, program))
@@ -247,7 +274,7 @@ public sealed partial class WindowsSessions : ISessionSource
 
         if (isSystemSounds)
         {
-            return (MixerApp.SystemSoundsKey, Texts.MixerEngine_SystemSounds, null);
+            return (MixerApp.SystemSoundsKey, Texts.MixerEngine_SystemSounds, null, null, null);
         }
 
         if (program is null)
@@ -257,11 +284,11 @@ public sealed partial class WindowsSessions : ISessionSource
             var path = id[(id.IndexOf('|') + 1)..];
             var end = path.LastIndexOf("%b", StringComparison.Ordinal);
             var fileName = Path.GetFileName(end < 0 ? path : path[..end]);
-            return fileName.Length == 0 ? null : (fileName.ToLowerInvariant(), Path.GetFileNameWithoutExtension(fileName), null);
+            return fileName.Length == 0 ? null : (fileName.ToLowerInvariant(), Path.GetFileNameWithoutExtension(fileName), null, null, null);
         }
 
         var (key, main) = AppSorting.Identify(program, File.Exists);
-        return (key, NameOf(main), main);
+        return (key, NameOf(main), main, program, result == SessionInterop.NoSingleProcess ? null : processId);
     }
 
     private string NameOf(string path)

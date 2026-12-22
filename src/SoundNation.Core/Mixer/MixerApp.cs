@@ -24,6 +24,15 @@ public sealed record MixerApp(
     /// <summary>The key of Windows' own sounds.</summary>
     public const string SystemSoundsKey = "#system";
 
+    /// <summary>Gets the device that Windows has for it, or <see langword="null"/> if it cannot have one of its own.</summary>
+    public MixerDevice? Device { get; init; }
+
+    /// <summary>Gets what went wrong with the device that was chosen here last.</summary>
+    public MixerDeviceProblem DeviceProblem { get; init; }
+
+    /// <summary>Gets a session that went on playing on another device than the one chosen here, because the app does not follow Windows.</summary>
+    public MixerSession? StillOn { get; init; }
+
     /// <summary>Gets a value indicating whether it plays something now, be it silence.</summary>
     public bool IsActive => Sessions.Any(session => session.IsActive);
 }
@@ -40,4 +49,44 @@ public sealed record MixerSession(string DeviceName, MixLevel Level, bool IsOuts
 {
     /// <summary>Gets the ID of that device, by which the user may have given it another name.</summary>
     public string? DeviceId { get; init; }
+}
+
+/// <summary>
+/// The device that Windows has for a program.
+/// </summary>
+/// <param name="Kind">Which one.</param>
+/// <param name="Id">The ID of a chosen one. It need not be connected.</param>
+/// <param name="Name">The name Windows has for it, if it still knows it.</param>
+public sealed record MixerDevice(MixerDeviceKind Kind, string? Id = null, string? Name = null);
+
+/// <summary>Which device a program has.</summary>
+public enum MixerDeviceKind
+{
+    /// <summary>Windows does not say.</summary>
+    Unknown,
+
+    /// <summary>Windows' default, whichever that is.</summary>
+    Default,
+
+    /// <summary>One that was chosen for it, here or in Windows' settings.</summary>
+    Chosen,
+
+    /// <summary>Several, for its programs or for different kinds of sound.</summary>
+    Mixed,
+}
+
+/// <summary>What went wrong with the choice of a device.</summary>
+public enum MixerDeviceProblem
+{
+    /// <summary>Nothing.</summary>
+    None,
+
+    /// <summary>The device is not connected any more.</summary>
+    NotConnected,
+
+    /// <summary>Windows did not take it, or not for all of the app.</summary>
+    Refused,
+
+    /// <summary>What the app had before could not be noted down, so nothing was changed.</summary>
+    NoJournal,
 }

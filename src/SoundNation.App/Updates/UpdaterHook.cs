@@ -12,7 +12,7 @@ namespace SoundNation.App.Updates;
 /// Hands control to the installer framework (Velopack) at the very start of <c>Main</c>. When Windows
 /// starts the program as an install, update or uninstall hook, Velopack does its work and exits the
 /// process inside <see cref="Run"/>, before any window, single-instance check or settings load. Of our own there is
-/// only to give the other apps their volume back and to take back "Start with Windows" when this copy is uninstalled.
+/// only to give the other apps their volume and device back and to take back "Start with Windows" when this copy is uninstalled.
 /// </summary>
 internal static class UpdaterHook
 {
@@ -64,7 +64,7 @@ internal static class UpdaterHook
         {
             var paths = AppPaths.ForCurrentProcess(AppInfo.FromAssembly(typeof(UpdaterHook).Assembly).ProductName);
             var accepts = WindowsSessions.CreateFilter(Environment.GetEnvironmentVariable(WindowsSessions.OnlyVariable), Environment.ProcessPath);
-            _ = MixerRecovery.Run(paths.MixerJournalPath, accepts, MixerTimeout, _ => { });
+            _ = MixerRecovery.Run(paths.MixerJournalPath, paths.MixerDevicesPath, accepts, MixerTimeout, _ => { });
         }
         catch (Exception)
         {
