@@ -97,6 +97,11 @@ internal sealed class HotkeyService : IDisposable
     }
 
     /// <summary>
+    /// Gets a value indicating whether anything has a hotkey, whether or not it works now.
+    /// </summary>
+    public bool HasAny => All().Any(hotkey => !hotkey.Setting.Chord.IsEmpty);
+
+    /// <summary>
     /// Gets the hotkey of something.
     /// </summary>
     /// <param name="target">What it belongs to.</param>
@@ -405,6 +410,9 @@ internal sealed class HotkeyService : IDisposable
         if (!_disposed)
         {
             Tell(() => _hotkeys.EndCapture());
+
+            // Windows was not asked for the hotkeys that were set meanwhile, so what is wrong with them is known only now.
+            Changed?.Invoke(this, EventArgs.Empty);
         }
     }
 

@@ -153,6 +153,33 @@ public sealed class HotkeyServiceTests
     }
 
     [AvaloniaFact]
+    public async Task WhatIsWrongWithAHotkeySetDuringACaptureIsToldAfterIt()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var hotkeys = app.Services.Hotkeys;
+        var problem = HotkeyProblem.None;
+        hotkeys.Changed += (_, _) => problem = hotkeys.GetProblem(HotkeyAction.StopAll);
+        app.Hotkeys.HeldElsewhere.Add(Chord.Parse("F5"));
+
+        using (hotkeys.BeginCapture(_ => { }))
+        {
+            hotkeys.Set(HotkeyAction.StopAll, HotkeySetting.For(Chord.Parse("F5"), reserved: true));
+            Assert.Equal(HotkeyProblem.None, problem);
+        }
+
+        Assert.Equal(HotkeyProblem.HeldElsewhere, problem);
+    }
+
+    [AvaloniaFact]
+    public void AHotkeyIsShortOnATile()
+    {
+        Assert.Equal("Ctrl+F6", HotkeyText.FormatShort(Chord.Parse("Ctrl+F6")));
+        Assert.Equal("Shift+Mouse 4", HotkeyText.FormatShort(Chord.Parse("Shift+Mouse4")));
+        Assert.Equal("", HotkeyText.FormatShort(default));
+    }
+
+    [AvaloniaFact]
     public async Task WithoutAKeyboardToListenToTheAppGoesOn()
     {
         using var app = new TestApp();

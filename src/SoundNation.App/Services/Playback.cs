@@ -82,6 +82,12 @@ internal sealed class Playback : IDisposable
     public bool IsLoading(SoundId id) => _loading.ContainsKey(id);
 
     /// <summary>
+    /// Gets whether a sound plays, is paused or is about to start, other than to try it out.
+    /// </summary>
+    public bool IsPlaying(SoundId id) =>
+        (_loading.TryGetValue(id, out var request) && !request.IsPreview) || Voices(id).Any(voice => !_previews.Contains(voice.Voice));
+
+    /// <summary>
     /// Gets whether a sound plays for the user alone, to try it out.
     /// </summary>
     public bool IsPreviewing(SoundId id) =>
