@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.IO.Enumeration;
 using System.Runtime.ExceptionServices;
+using SoundNation.Core.Backups;
 using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Storage;
 
@@ -19,7 +20,7 @@ namespace SoundNation.Core.Library;
 /// <para>While a library is open, no other copy of the program can change it; a second one opens it
 /// read-only. Methods that change a read-only library throw <see cref="LibraryReadOnlyException"/>.</para>
 /// <para>Removing a sound never deletes its file or picture at once. The next open deletes files that neither the
-/// library nor the copy of its previous save uses, and only when nothing about the load was unusual, so
+/// library nor the copy of its previous save nor a backup uses, and only when nothing about the load was unusual, so
 /// a damaged library file can never cost the user their sounds.</para>
 /// </remarks>
 public sealed class SoundLibrary : IAsyncDisposable
@@ -31,6 +32,9 @@ public sealed class SoundLibrary : IAsyncDisposable
     private const string MediaFolderName = "Media";
     private const string ImageFolderName = "Images";
     private const int MaxFolderDepth = 16;
+
+    /// <summary>The names of the folders with the sounds' files and pictures, in the library folder.</summary>
+    internal static readonly string[] ContentFolderNames = [MediaFolderName, ImageFolderName];
 
     // Changes in quick succession, such as a dragged volume, are saved together, but not later than this.
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(300);
@@ -766,8 +770,11 @@ public sealed class SoundLibrary : IAsyncDisposable
                 store.DeleteAbandonedTempFiles();
                 var isClean = load.Outcome == DocumentLoadOutcome.Loaded && repairs == 0;
                 var sounds = isClean ? await FindSoundsWithFilesAsync(document, store, cancellationToken).ConfigureAwait(false) : null;
-                deleted = library.Media.Sweep(FindUsedHashes(Path.Combine(directory, MediaFolderName), sounds?.Select(sound => sound.Media!.Sha256)))
-                    + library.Images.Sweep(FindUsedHashes(Path.Combine(directory, ImageFolderName), sounds?.Select(sound => sound.Image?.Sha256).OfType<string>()));
+
+                // What a backup names stays as long as the backup does. If one cannot be read, everything stays.
+                var backedUp = sounds is null ? null : BackupStore.FindHashes(BackupStore.FolderFor(directory));
+                deleted = library.Media.Sweep(FindUsedHashes(Path.Combine(directory, MediaFolderName), sounds?.Select(sound => sound.Media!.Sha256), backedUp))
+                    + library.Images.Sweep(FindUsedHashes(Path.Combine(directory, ImageFolderName), sounds?.Select(sound => sound.Image?.Sha256).OfType<string>(), backedUp));
             }
 
             library.OpenReport = new(load.Outcome, keptAs, reason, repairs, deleted);
@@ -848,9 +855,9 @@ public sealed class SoundLibrary : IAsyncDisposable
 
     // The hashes of the files in one folder that must stay, or null when everything must stay. By content
     // alone, so that a wrong extension in the document costs no file.
-    private static HashSet<string>? FindUsedHashes(string folder, IEnumerable<string>? hashes)
+    private static HashSet<string>? FindUsedHashes(string folder, IEnumerable<string>? hashes, HashSet<string>? backedUp)
     {
-        if (hashes is null)
+        if (hashes is null || backedUp is null)
         {
             return null;
         }
@@ -861,7 +868,14 @@ public sealed class SoundLibrary : IAsyncDisposable
         var present = Directory.Exists(folder)
             ? Directory.EnumerateFiles(folder).Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase)
             : [];
-        return used.All(present.Contains) ? used : null;
+        if (!used.All(present.Contains))
+        {
+            return null;
+        }
+
+        // A file that only a backup misses says nothing about the others.
+        used.UnionWith(backedUp);
+        return used;
     }
 
     // Sounds with the same content share their measurements, because the content is decoded only once.
