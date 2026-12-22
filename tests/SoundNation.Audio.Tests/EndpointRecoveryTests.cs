@@ -473,6 +473,44 @@ public sealed class EndpointRecoveryTests
     }
 
     [Fact]
+    public async Task AConfigurationThatStillWaitsNeverTurnsTheMicrophoneOnAgain()
+    {
+        await using var bench = new EngineBench();
+        var cancellation = TestContext.Current.CancellationToken;
+        var off = Configuration with { VoiceSource = VoiceSource.None };
+        await bench.StartAsync(off);
+
+        // Other changes keep the engine busy, so that some configurations have to wait for their turn.
+        using var stop = new CancellationTokenSource();
+        var others = Enumerable.Range(0, 2).Select(_ => Task.Run(
+            async () =>
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    await bench.Engine.SelectEndpointAsync(EndpointRole.Me, EndpointSelection.None, cancellation);
+                }
+            },
+            cancellation)).ToArray();
+
+        for (var i = 0; i < 300; i++)
+        {
+            var on = bench.Engine.ConfigureAsync(Configuration, cancellation);
+            bench.Engine.SetVoiceSource(VoiceSource.None);
+            await on;
+            Assert.Equal(VoiceSource.None, bench.Engine.GetStatistics().VoiceBus.Source);
+        }
+
+        await stop.CancelAsync();
+        await Task.WhenAll(others);
+        await bench.SettleAsync();
+        Assert.Equal(EndpointState.Off, bench.StateOf(EndpointRole.Microphone));
+
+        // A configuration made after it counts again.
+        await bench.Engine.ConfigureAsync(Configuration, cancellation);
+        Assert.Equal(EndpointState.Running, bench.StateOf(EndpointRole.Microphone));
+    }
+
+    [Fact]
     public async Task AMicrophoneThatIsNoLongerWantedWhenItOpensIsNeverUsed()
     {
         await using var bench = new EngineBench();

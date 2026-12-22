@@ -83,6 +83,8 @@ public interface IAudioEngine : IAsyncDisposable
 
     /// <summary>
     /// Changes the configuration of the running engine. Only devices whose settings changed are reopened.
+    /// A <see cref="SetVoiceSource"/> made after this call wins over the configuration's voice source, also
+    /// when the configuration is still waiting for its turn: what was turned off stays off.
     /// </summary>
     /// <param name="configuration">The new configuration.</param>
     /// <param name="cancellationToken">Stops waiting; the change is made all the same.</param>

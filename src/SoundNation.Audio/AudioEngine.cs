@@ -57,6 +57,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
     private AudioEngineConfiguration _configuration = new();
     private IExternalVoiceTransport? _transport;
     private long _run;
+    private long _voiceSourceCalls;
     private bool _running;
     private bool _disposed;
 
@@ -192,7 +193,16 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
     {
         ArgumentNullException.ThrowIfNull(configuration);
         configuration.Validate();
-        var settled = await ChangeAsync(() => Task.WhenAll(Apply(configuration)), cancellationToken).ConfigureAwait(false);
+        long calls;
+        lock (_gate)
+        {
+            calls = _voiceSourceCalls;
+        }
+
+        // A voice source that was set while this waited for its turn is the newer wish.
+        var settled = await ChangeAsync(
+            () => Task.WhenAll(Apply(calls == _voiceSourceCalls ? configuration : configuration with { VoiceSource = _configuration.VoiceSource })),
+            cancellationToken).ConfigureAwait(false);
         await settled.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -224,6 +234,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         lock (_gate)
         {
             ThrowIfStopped();
+            _voiceSourceCalls++;
             Apply(_configuration with { VoiceSource = source });
         }
     }

@@ -123,6 +123,8 @@ voice changer, or nothing. An external source implements `IExternalVoiceTranspor
 code never runs on an audio thread, on a caller's thread or under a lock. What it declares is read once per use, and if that
 fails, hangs or cannot work, the source counts as failed (`VoiceBusStatistics.Health` and `HealthDetail`).
 
+- The settings choose nothing until the user turned the microphone on. "Nothing" closes the microphone; a mute
+  keeps it open. A `SetVoiceSource` wins over a `ConfigureAsync` called before it, also over one that still waits.
 - The microphone is the clock: one block is played for every 10 ms recorded. A source that delivers
   300 ms at a time therefore plays without gaps, as long as each batch is on time.
 - Every mute, unmute, source change, reopened microphone, stall and `ResetVoiceBus` begins a new
