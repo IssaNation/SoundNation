@@ -119,7 +119,10 @@ public sealed class MixerPageTests
         app.Services.Audio.SetMuted(EngineChannel.Microphone, false);
         app.Mixer.SetLeftAlone(Game.Key, true);
         SoundboardDriver.Settle();
-        Assert.Equal("Your apps and your sounds are muted. Your microphone is on. Apps that SoundNation leaves alone are not muted.", text.Text);
+        Assert.Equal("Your apps and your sounds are muted. Your microphone is on. Some apps are not muted: SoundNation leaves them alone, or they were unmuted elsewhere.", text.Text);
+        app.Mixer.State = app.Mixer.State with { Apps = [Game with { Sessions = [new("Headphones", MixLevel.Neutral, IsOutside: true, IsActive: true)] }] };
+        SoundboardDriver.Settle();
+        Assert.Contains("unmuted elsewhere", text.Text, StringComparison.Ordinal);
         app.Mixer.State = app.Mixer.State with { Problem = MixerProblem.NoAccess };
         SoundboardDriver.Settle();
         Assert.Equal("Your sounds are muted, but your apps are not: SoundNation cannot change them now. Your microphone is on.", text.Text);

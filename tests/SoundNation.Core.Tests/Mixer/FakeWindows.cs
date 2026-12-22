@@ -28,8 +28,8 @@ internal sealed class FakeWindows(TimeProvider time)
     /// <summary>Gets or sets a value indicating whether somebody else's changes are reported.</summary>
     public bool IsReporting { get; set; } = true;
 
-    /// <summary>Gets or sets a value indicating whether setting something fails, although the session is there.</summary>
-    public bool IsRefusing { get; set; }
+    /// <summary>Gets or sets what tells whether setting a volume (<see langword="false"/>) or a mute fails, although the session is there.</summary>
+    public Func<bool, bool> Refuses { get; set; } = _ => false;
 
     /// <summary>Gets how often SoundNation set a value.</summary>
     public int SetCount { get; private set; }
@@ -162,7 +162,7 @@ internal sealed class FakeWindows(TimeProvider time)
         OnSet(session, false);
         lock (_lock)
         {
-            if (!session.IsReachable || IsRefusing)
+            if (!session.IsReachable || Refuses(isMuted is not null))
             {
                 return false;
             }

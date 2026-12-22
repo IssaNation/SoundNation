@@ -111,15 +111,20 @@ internal sealed class MixerJournal : IDisposable
     /// <param name="session">Its session.</param>
     public ProcessValues? FindProcess(IAppSession session) => _entries.GetValueOrDefault(session.Id)?.Processes?.GetValueOrDefault(session.InstanceId);
 
+    /// <summary>Drops what a process had before.</summary>
+    /// <param name="session">Its session.</param>
+    public void RemoveProcess(IAppSession session)
+    {
+        if (_entries.GetValueOrDefault(session.Id) is { Processes: { } processes } entry)
+        {
+            Put(entry with { Processes = processes.Remove(session.InstanceId) });
+        }
+    }
+
     /// <summary>Replaces what the single processes of a program had before.</summary>
     /// <param name="id">See <see cref="IAppSession.Id"/>.</param>
     /// <param name="processes">See <see cref="JournalEntry.Processes"/>.</param>
     public void SetProcesses(string id, ImmutableDictionary<string, ProcessValues>? processes) => Put(_entries[id] with { Processes = processes });
-
-    /// <summary>Notes when everything about a session went back, or that it did not.</summary>
-    /// <param name="id">See <see cref="IAppSession.Id"/>.</param>
-    /// <param name="time">See <see cref="JournalEntry.PutBack"/>.</param>
-    public void SetPutBack(string id, DateTimeOffset? time) => Put(_entries[id] with { PutBack = time });
 
     /// <inheritdoc/>
     public void Dispose() => _file.Dispose();
@@ -175,7 +180,13 @@ internal sealed class JournalFile(string path) : IJournalFile
     {
         // Nobody else saves it: only one SoundNation runs with these folders.
         _store.DeleteAbandonedTempFiles();
-        return _store.LoadAsync().GetAwaiter().GetResult().Document;
+        var load = _store.LoadAsync().GetAwaiter().GetResult();
+        if (load is { Outcome: DocumentLoadOutcome.Loaded, Document.Entries.Count: 0 })
+        {
+            DeletePreviousCopy();
+        }
+
+        return load.Document;
     }
 
     public void Save(JournalDocument document)
@@ -183,19 +194,24 @@ internal sealed class JournalFile(string path) : IJournalFile
         _store.SaveAsync(document).GetAwaiter().GetResult();
         if (document.Entries.Count == 0)
         {
-            // Nothing is left to put back, so the save before is only a list of the user's programs.
-            try
-            {
-                File.Delete(path + JsonDocumentStore<JournalDocument>.PreviousCopySuffix);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // The next save replaces it.
-            }
+            DeletePreviousCopy();
         }
     }
 
     public void Dispose() => _store.Dispose();
+
+    // When nothing is left to put back, the save before is only a list of the user's programs.
+    private void DeletePreviousCopy()
+    {
+        try
+        {
+            File.Delete(path + JsonDocumentStore<JournalDocument>.PreviousCopySuffix);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The next start tries again.
+        }
+    }
 
     // What makes no sense in an entry is left out, and the rest is used.
     private static JournalDocument Upgrade(JournalDocument? read) => new()
@@ -254,12 +270,6 @@ internal sealed record JournalEntry
     /// </summary>
     public ImmutableDictionary<string, ProcessValues>? Processes { get; init; }
 
-    /// <summary>
-    /// Gets when everything went back, if SoundNation quit then. For a few seconds more a program that starts can get a value of SoundNation,
-    /// which this explains to a SoundNation that is started again at once.
-    /// </summary>
-    public DateTimeOffset? PutBack { get; init; }
-
     public JournalNote? Note(bool isMute) => isMute ? Mute : Volume;
 
     public JournalEntry With(bool isMute, JournalNote? note) => isMute ? this with { Mute = note } : this with { Volume = note };
@@ -278,6 +288,12 @@ internal sealed record ProcessValues(float Volume, bool IsMuted);
 /// <param name="High">The highest one.</param>
 internal sealed record JournalNote(float Before, float Low, float High)
 {
+    /// <summary>
+    /// Gets when the value went back, if SoundNation quit then. For a few seconds more a program that starts can get a value of SoundNation,
+    /// which this explains to a SoundNation that is started again at once.
+    /// </summary>
+    public DateTimeOffset? PutBack { get; init; }
+
     /// <summary>Tells whether a value found in Windows is one of SoundNation's.</summary>
     public bool Covers(float value) => value >= Low - SessionMixer.Precision && value <= High + SessionMixer.Precision;
 

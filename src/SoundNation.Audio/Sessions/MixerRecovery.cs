@@ -18,21 +18,34 @@ public static class MixerRecovery
     /// <returns>Whether it came to its end.</returns>
     public static bool Run(string journalPath, Func<uint, string?, bool> accepts, TimeSpan limit, Action<string> log)
     {
+        // On a thread of its own, with all that belongs to it: the disk and Windows can take their time at every step, also when something is
+        // let go of.
+        var isDone = false;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                isDone = RunHere(journalPath, accepts, limit, log);
+            }
+            catch (Exception exception)
+            {
+                // It must not end the process, which has more to do.
+                log($"The recovery had an error: {exception.GetType().Name} 0x{exception.HResult:X8}.");
+            }
+        })
+        { IsBackground = true, Name = "Mixer recovery" };
+        thread.Start();
+        return thread.Join(limit) && isDone;
+    }
+
+    private static bool RunHere(string journalPath, Func<uint, string?, bool> accepts, TimeSpan limit, Action<string> log)
+    {
         if (!File.Exists(journalPath) && !File.Exists(journalPath + ".bak"))
         {
             // Nothing was ever changed.
             return true;
         }
 
-        // On a thread of its own, with all that belongs to it: Windows can take its time at every step, also when it is let go of.
-        var isDone = false;
-        var thread = new Thread(() => isDone = Run(journalPath, accepts, log)) { IsBackground = true, Name = "Mixer recovery" };
-        thread.Start();
-        return thread.Join(limit) && isDone;
-    }
-
-    private static bool Run(string journalPath, Func<uint, string?, bool> accepts, Action<string> log)
-    {
         using var catalog = new AudioDeviceCatalog();
         using var isThrough = new ManualResetEventSlim();
 
@@ -47,7 +60,7 @@ public static class MixerRecovery
             }
         };
         mixer.Start();
-        isThrough.Wait();
-        return mixer.Stop(Timeout.InfiniteTimeSpan);
+        var isDone = isThrough.Wait(limit);
+        return mixer.Stop(Timeout.InfiniteTimeSpan) && isDone;
     }
 }

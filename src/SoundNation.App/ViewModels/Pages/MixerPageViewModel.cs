@@ -108,9 +108,9 @@ internal sealed partial class MixerPageViewModel : PageViewModel
                 sentences.Add(Texts.Mixer_AllMutedMicrophoneOn);
             }
 
-            if (CanMix && _mixer.State.Apps.Any(app => app.IsLeftAlone))
+            if (CanMix && _mixer.State.Apps.Any(app => app.IsLeftAlone || app.Sessions.Any(session => session is { IsOutside: true, Level.IsMuted: false })))
             {
-                sentences.Add(Texts.Mixer_AllMutedLeftAlone);
+                sentences.Add(Texts.Mixer_AllMutedNotAll);
             }
 
             return string.Join(' ', sentences);

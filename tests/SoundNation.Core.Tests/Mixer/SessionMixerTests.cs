@@ -264,16 +264,153 @@ public class SessionMixerTests
         _world.Wait(2);
         Assert.True(app.IsMuted);
 
-        Windows.IsRefusing = true;
+        Windows.Refuses = _ => true;
         _world.Move(new());
         _world.Wait(3);
         Assert.True(app.IsMuted);
         Assert.NotEmpty(_world.Snapshot.Changes);
 
-        Windows.IsRefusing = false;
+        Windows.Refuses = _ => false;
         _world.Settle();
         Assert.False(app.IsMuted);
         Assert.Empty(_world.Journal.OnDisk.Entries);
+    }
+
+    [Fact]
+    public void AnAppThatEndsWhileWindowsRefusesIsPutBackAMomentLater()
+    {
+        var app = _world.Open();
+        _world.Start(Level(50, isMuted: true));
+        _world.Settle();
+        Windows.Refuses = _ => true;
+        _world.Close(app);
+        Windows.Refuses = _ => false;
+        _world.Wait(14);
+        Assert.Equal((1, false), Windows.Remembered(app.Id));
+        Assert.Empty(_world.Journal.OnDisk.Entries);
+        Assert.True(app.IsReleased);
+    }
+
+    [Fact]
+    public void WhenOnlyOneValueGoesBackAtTheEndTheOtherIsStillExplained()
+    {
+        _world.Open();
+        _world.Start(Level(50, isMuted: true));
+        _world.Settle();
+        Windows.Refuses = isMute => !isMute;
+        _world.Quit();
+        Windows.Refuses = _ => false;
+
+        // Windows has not stored the unmute, so this one starts muted.
+        _world.Start(new());
+        var next = _world.Open();
+        _world.Settle();
+        Assert.Equal((1, false), (next.Volume, next.IsMuted));
+        _world.AssertUntouched();
+        Assert.Empty(_world.Journal.OnDisk.Entries);
+    }
+
+    [Fact]
+    public void AChangeElsewhereIsWaitedForAlsoWhenAnotherProcessEnds()
+    {
+        var first = _world.Open();
+        var second = _world.Open();
+        _world.Start(Level(50));
+        _world.Wait(2);
+        _world.Move(Level(40));
+        _world.Move(Level(30));
+        Windows.IsReporting = false;
+        _world.SetOutside(first, volume: 0.8f, isAtOnce: false);
+        _world.Wait(0.06);
+        _world.Close(second);
+        _world.Wait(0.02);
+        Windows.Report(first);
+        _world.Wait(1);
+        Assert.Equal(0.8f, first.Volume);
+    }
+
+    [Fact]
+    public void WhatTheUserChoseInOneOfTwoProcessesRightBeforeTheEndStays()
+    {
+        var first = _world.Open();
+        var second = _world.Open();
+        _world.SetOutside(first, volume: 0.9f);
+        _world.SetOutside(second, volume: 0.3f);
+        _world.Start(Level(50));
+        _world.Settle();
+        _world.SetOutside(first, volume: 0.35f, isAtOnce: false);
+        _world.Quit();
+        _world.Start(new());
+        _world.Settle();
+        Assert.Equal((0.35f, 0.3f), (first.Volume, second.Volume));
+    }
+
+    [Fact]
+    public void WhatTheUserChoseWhileTheJournalCannotBeReadStays()
+    {
+        var app = _world.Open();
+        _world.Start(Level(50));
+        _world.Wait(1);
+        _world.Move(Level(20));
+        _world.Wait(1);
+        _world.Quit();
+        _world.Journal.CanLoad = false;
+        _world.Start(new());
+        _world.Wait(2);
+        _world.SetOutside(app, volume: 0.35f);
+        _world.Wait(0.2);
+        _world.Journal.CanLoad = true;
+        _world.Settle();
+        Assert.Equal(0.35f, app.Volume);
+    }
+
+    [Fact]
+    public void WithoutAJournalNothingIsWrittenEitherWhenAnAppEnds()
+    {
+        var first = _world.Open();
+        _world.Open();
+        _world.Start(new());
+        _world.Wait(2);
+        _world.Journal.CanSave = false;
+        _world.Move(Level(50));
+        _world.Wait(1);
+        _world.Close(first);
+        _world.Settle();
+        Assert.Equal(0, Windows.SetCount);
+
+        _world.Journal.CanSave = true;
+        _world.Settle();
+        Assert.Equal(0.5f, Assert.Single(Windows.Sessions).Volume);
+    }
+
+    [Fact]
+    public void AProgramIsNotTakenForAnotherOneThatHasEnded()
+    {
+        _world.Start(new() { Settings = new MixerSettings().With(MixerChannel.Game, new(50, IsMuted: true)) });
+        Windows.Close(Windows.Open("play.exe", path: @"C:\Steam\steamapps\common\Game\play.exe"));
+        var other = Windows.Open("play.exe", path: @"C:\Tools\play.exe");
+        _world.Settle();
+        Assert.Equal(MixerChannel.Other, Assert.Single(_world.Snapshot.Apps).Channel);
+        Assert.Equal((1, false), (other.Volume, other.IsMuted));
+    }
+
+    [Fact]
+    public void ProcessesThatEndedAreNotNotedForEver()
+    {
+        var first = _world.Open();
+        var second = _world.Open();
+        _world.SetOutside(first, volume: 0.9f);
+        _world.SetOutside(second, volume: 0.3f);
+        _world.Start(Level(50));
+        for (var i = 0; i < 40; i++)
+        {
+            var app = _world.Open();
+            _world.Wait(0.5);
+            _world.Close(app);
+            _world.Wait(0.5);
+        }
+
+        Assert.InRange(Assert.Single(_world.Journal.OnDisk.Entries).Processes!.Count, 2, 10);
     }
 
     [Fact]
@@ -555,7 +692,7 @@ public class SessionMixerTests
                     var sessions = world.Windows.Sessions;
                     var session = sessions.Count == 0 ? null : sessions[random.Next(sessions.Count)];
                     var isAtOnce = random.Next(3) > 0;
-                    switch (random.Next(13))
+                    switch (random.Next(14))
                     {
                         case 0 or 1 or 2:
                             world.Move(RandomWish(), isAtOnce);
@@ -579,6 +716,23 @@ public class SessionMixerTests
                         case 7 when session is not null && world.Wish.For(session.Key, session.ProgramPath).IsMuted:
                             world.SetOutside(session, isMuted: false, isAtOnce: isAtOnce);
 
+                            break;
+                        case 11:
+                            // Windows does not take anything for a moment.
+                            world.Windows.Refuses = isMute => isMute == (seed % 2 == 0);
+                            if (session is not null && random.Next(2) == 0)
+                            {
+                                world.Close(session);
+                            }
+                            else
+                            {
+                                world.Move(RandomWish());
+                            }
+
+                            world.Windows.Refuses = _ => false;
+
+                            // Until it was tried again and Windows has stored that. An app that starts sooner can get what the user chose before.
+                            world.Settle();
                             break;
                         case 8:
                             world.CrashSoon(random.Next(1, 12));

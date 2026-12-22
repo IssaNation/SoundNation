@@ -12,8 +12,7 @@ public sealed class JournalFileTests : IDisposable
         App = "A",
         Device = "Speakers",
         ShownVolume = 0.8f,
-        Volume = new(0.8f, 0.1f, 0.4f),
-        PutBack = new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+        Volume = new(0.8f, 0.1f, 0.4f) { PutBack = new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero) },
     };
 
     private readonly TemporaryDirectory _directory = new();
@@ -56,6 +55,11 @@ public sealed class JournalFileTests : IDisposable
         file.Save(new() { Entries = [Entry] });
         Assert.True(File.Exists(JournalPath + ".bak"));
         file.Save(new());
+        Assert.Equal([JournalPath], Directory.GetFiles(_directory.Path));
+
+        // If it was interrupted before that.
+        File.WriteAllText(JournalPath + ".bak", "a.exe");
+        Assert.Empty(file.Load().Entries);
         Assert.Equal([JournalPath], Directory.GetFiles(_directory.Path));
     }
 

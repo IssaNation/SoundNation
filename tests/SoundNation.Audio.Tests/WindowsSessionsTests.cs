@@ -55,7 +55,7 @@ public sealed class WindowsSessionsTests
     public void WithoutAJournalThereIsNothingToRecover()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "mixer-journal.json");
-        Assert.True(MixerRecovery.Run(path, (_, _) => throw new InvalidOperationException(), TimeSpan.Zero, _ => { }));
+        Assert.True(MixerRecovery.Run(path, (_, _) => throw new InvalidOperationException(), TimeSpan.FromSeconds(30), _ => { }));
         Assert.False(Directory.Exists(Path.GetDirectoryName(path)));
     }
 

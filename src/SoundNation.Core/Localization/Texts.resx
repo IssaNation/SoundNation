@@ -3127,9 +3127,9 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Your microphone is on.</value>
     <comment>While "Mute everything" is on, but the user unmuted the microphone. A whole sentence.</comment>
   </data>
-  <data name="Mixer_AllMutedLeftAlone" xml:space="preserve">
-    <value>Apps that SoundNation leaves alone are not muted.</value>
-    <comment>While "Mute everything" is on. A whole sentence.</comment>
+  <data name="Mixer_AllMutedNotAll" xml:space="preserve">
+    <value>Some apps are not muted: SoundNation leaves them alone, or they were unmuted elsewhere.</value>
+    <comment>While "Mute everything" is on, after other sentences. A whole sentence.</comment>
   </data>
   <data name="Mixer_Balance" xml:space="preserve">
     <value>Balance between game and chat</value>

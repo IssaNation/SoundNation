@@ -130,7 +130,7 @@ internal sealed class SessionMixer : IDisposable
         }
 
         var added = new Session(native) { AppearedAt = Now };
-        if (native.ProgramPath is { } program && _programs.TryAdd(native.Key, program) && _sessions.Exists(session => session.Native.Key == native.Key))
+        if (native.ProgramPath is { } program && _programs.TryAdd(native.Key, program) && _sessions.Exists(session => !session.IsEnded && session.Native.Key == native.Key))
         {
             // Until now it was not known where that app is.
             SetWish(_wish);
@@ -192,9 +192,13 @@ internal sealed class SessionMixer : IDisposable
     public TimeSpan? Run()
     {
         var isLoading = !_journal.IsLoaded && Now >= _nextJournalTry;
-        foreach (var session in _sessions.Where(session => !session.IsEnded && (isLoading || session.IsStillAt <= Now)).ToList())
+        foreach (var session in _sessions.Where(session => session.IsStillAt <= Now || (isLoading && !session.IsEnded)).ToList())
         {
-            if (!Observe(session))
+            if (session.IsEnded)
+            {
+                PutBack(session, isQuitting: false);
+            }
+            else if (!Observe(session))
             {
                 End(session);
             }
@@ -222,10 +226,7 @@ internal sealed class SessionMixer : IDisposable
         {
             _sessions.Remove(session);
             session.Native.Release();
-            if (!_sessions.Exists(other => other.Native.Key == session.Native.Key))
-            {
-                _programs.Remove(session.Native.Key);
-            }
+            _journal.RemoveProcess(session.Native);
         }
 
         foreach (var (key, _) in _settling.Where(due => due.Value <= Now).ToList())
@@ -272,18 +273,10 @@ internal sealed class SessionMixer : IDisposable
                 PutBack(session, isQuitting: true);
             }
 
-            foreach (var entry in _journal.Entries.ToList())
+            NoteProcesses();
+            foreach (var key in NotedKeys().Where(key => !_unclaimed.Contains(key)))
             {
-                var (volume, mute) = KeysOf(entry);
-                if (_unclaimed.Contains(volume) || _unclaimed.Contains(mute))
-                {
-                    Settle(volume);
-                    Settle(mute);
-                }
-                else
-                {
-                    _journal.SetPutBack(entry.Id, _time.GetUtcNow());
-                }
+                _journal.Replace(key, _journal.Find(key)! with { PutBack = _time.GetUtcNow() });
             }
 
             _journal.TrySave();
@@ -351,8 +344,6 @@ internal sealed class SessionMixer : IDisposable
     /// <inheritdoc/>
     public void Dispose() => _journal.Dispose();
 
-    private static (JournalKey Volume, JournalKey Mute) KeysOf(JournalEntry entry) => (new(entry.Id, IsMute: false), new(entry.Id, IsMute: true));
-
     private static bool IsSame(float left, float right) => Math.Abs(left - right) < Precision;
 
     private Session? Find(IAppSession native) => _sessions.Find(session => session.Native == native && !session.IsEnded);
@@ -374,29 +365,25 @@ internal sealed class SessionMixer : IDisposable
         var isLoaded = _journal.TryLoad();
         _nextJournalTry = isLoaded ? Now : Now + RetryTime;
         SetJournalFailed(!isLoaded);
-        foreach (var entry in _journal.Entries.ToList())
+        foreach (var key in NotedKeys())
         {
-            var (volume, mute) = KeysOf(entry);
-            if (entry.PutBack is { } time)
+            var note = _journal.Find(key)!;
+            if (note.PutBack is { } time)
             {
                 // It explains what a program gets in the first seconds after that. Later such a value is somebody's choice. Seen from
                 // the start of this run, since a journal that could be read only now is about the programs that were there then, too.
                 var age = _time.GetUtcNow() - Now - time;
                 if (age >= TimeSpan.Zero && age < RememberTime)
                 {
-                    _journal.SetPutBack(entry.Id, null);
-                    _settling[volume] = _settling[mute] = Now + RememberTime;
+                    _journal.Replace(key, note with { PutBack = null });
+                    _settling[key] = Now + RememberTime;
                 }
                 else
                 {
-                    _journal.Replace(volume, null);
-                    _journal.Replace(mute, null);
+                    _journal.Replace(key, null);
                 }
-
-                continue;
             }
-
-            foreach (var key in new[] { volume, mute }.Where(key => _journal.Find(key) is not null))
+            else
             {
                 _unclaimed.Add(key);
             }
@@ -404,6 +391,9 @@ internal sealed class SessionMixer : IDisposable
 
         return _journal.IsLoaded;
     }
+
+    private List<JournalKey> NotedKeys() =>
+        [.. _journal.Entries.SelectMany(entry => new JournalKey[] { new(entry.Id, IsMute: false), new(entry.Id, IsMute: true) }).Where(key => _journal.Find(key) is not null)];
 
     // Two processes of a program share the notes, but can have had different values before.
     private void NoteProcesses()
@@ -463,7 +453,8 @@ internal sealed class SessionMixer : IDisposable
             var key = session.KeyOf(value);
             if (_journal.Find(key) is { } note)
             {
-                if (note.Covers(value.Known))
+                // One that changed while the journal could not be read is somebody's choice, whatever it is.
+                if (!value.IsOutside && note.Covers(value.Known))
                 {
                     value.Original = own is null ? note.Before : value.In((own.Volume, own.IsMuted));
                     value.IsPending = true;
@@ -488,11 +479,11 @@ internal sealed class SessionMixer : IDisposable
         }
     }
 
-    // Reads what Windows has. A value that is not as it was left was changed by somebody else, who wins. With isLater it is
+    // Reads what Windows has, also in between: what waits for something else to be over goes on to do so. A value that is not as it was left was changed by somebody else, who wins. With isLater it is
     // sure that this came after the last change made here.
     private bool Observe(Session session, bool isLater = false)
     {
-        session.IsStillAt = null;
+        session.IsStillAt = session.IsStillAt > Now ? session.IsStillAt : null;
         if (session.Native.Read() is not { } read)
         {
             return false;
@@ -549,7 +540,8 @@ internal sealed class SessionMixer : IDisposable
         return true;
     }
 
-    // Tells whether Windows has, or still has to store, something of SoundNation for this session. With what others did alone it gets on by itself.
+    // Tells whether Windows has, or still has to store, something of SoundNation for this session. With what others did alone it gets on by
+    // itself. Both values count together, since Windows stores both when one is set.
     private bool IsOurs(Session session) => session.Values.Any(value => value.IsOwned || _journal.Find(session.KeyOf(value)) is not null);
 
     // If the app also ended a moment ago, Windows still has to store what was put back then, and that would replace what was chosen since.
@@ -563,7 +555,11 @@ internal sealed class SessionMixer : IDisposable
                 to.Original = from.Original;
                 if (to.IsOwned)
                 {
-                    WriteOne(ended, to, to.Original);
+                    if (!WriteOne(ended, to, to.Original))
+                    {
+                        ended.IsStillAt = Now + RefusedTime;
+                    }
+
                     ended.ReleaseAt = Now + RememberTime;
                 }
             }
@@ -594,6 +590,7 @@ internal sealed class SessionMixer : IDisposable
         // Where a change was found just now, it is not clear yet who came last.
         sessions.RemoveAll(session => session.IsStillAt is not null);
         var isWriting = false;
+        List<JournalKey> added = [];
         foreach (var (session, value) in Pending(sessions))
         {
             if (IsSame(value.Target, value.Known))
@@ -606,7 +603,13 @@ internal sealed class SessionMixer : IDisposable
             if (!IsSame(value.Target, value.Original))
             {
                 var key = session.KeyOf(value);
-                var note = _journal.Find(key)?.Extend(value.Target) ?? new JournalNote(value.Original, value.Target, value.Target);
+                var note = _journal.Find(key)?.Extend(value.Target);
+                if (note is null)
+                {
+                    added.Add(key);
+                    note = new(value.Original, value.Target, value.Target);
+                }
+
                 _journal.Set(session.Native, value.IsMute, note with { Before = value.Original }, session.Volume.Original);
                 _unclaimed.Remove(key);
                 Unsettle(session);
@@ -622,6 +625,12 @@ internal sealed class SessionMixer : IDisposable
         NoteProcesses();
         var hadToSave = _journal.IsDirty;
         var isSaved = TrySaveJournal();
+        if (!isSaved)
+        {
+            // Nothing will be written that they would be about.
+            added.ForEach(key => _journal.Replace(key, null));
+        }
+
         foreach (var session in sessions)
         {
             // The disk took its time, in which somebody else may have been here. Then the note is not the right one.
@@ -682,11 +691,16 @@ internal sealed class SessionMixer : IDisposable
         session.IsEnded = true;
         session.ReleaseAt = Now + RememberTime;
         IsChanged = true;
+        if (!_sessions.Exists(other => !other.IsEnded && other.Native.Key == session.Native.Key))
+        {
+            _programs.Remove(session.Native.Key);
+        }
     }
 
     private void PutBack(Session session, bool isQuitting)
     {
         var canRead = Observe(session);
+        session.IsStillAt = null;
         if (!IsOurs(session))
         {
             return;
@@ -704,11 +718,22 @@ internal sealed class SessionMixer : IDisposable
         // With a note also if nothing is SoundNation's any more, so that Windows stores this one last, after whatever is still on its way.
         foreach (var value in session.Values.Where(value => value.IsOwned || _journal.Find(session.KeyOf(value)) is not null))
         {
+            var key = session.KeyOf(value);
             var isOwned = value.IsOwned;
-            if ((!canRead || !WriteOne(session, value, value.Original)) && isOwned)
+            if (canRead && WriteOne(session, value, value.Original))
             {
-                // The note stays, and puts it back when the program or the device is there again.
-                _unclaimed.Add(session.KeyOf(value));
+                _unclaimed.Remove(key);
+                session.ReleaseAt = Now + RememberTime;
+            }
+            else
+            {
+                // If only Windows refused, it is tried again.
+                session.IsStillAt = canRead ? Now + RefusedTime : null;
+                if (isOwned)
+                {
+                    // The note stays, and puts it back at the latest when the program or the device is there again.
+                    _unclaimed.Add(key);
+                }
             }
         }
     }
@@ -768,7 +793,11 @@ internal sealed class SessionMixer : IDisposable
         TimeSpan? next = null;
         foreach (var session in _sessions)
         {
-            Take(session.IsEnded ? session.ReleaseAt : session.IsStillAt);
+            Take(session.IsStillAt);
+            if (session.IsEnded)
+            {
+                Take(session.ReleaseAt);
+            }
         }
 
         foreach (var due in _settling.Values)
