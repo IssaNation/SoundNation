@@ -1,14 +1,17 @@
 # SoundNation
 
-SoundNation is a free, open-source audio app for Windows that is being built as a soundboard and a sound mixer in one program. It will need no account and no internet connection.
+SoundNation is a free, open-source soundboard for Windows. It needs no account and no internet connection. A sound mixer and a voice changer are planned for the same program.
 
-**Status: pre-alpha.** Nothing has been released yet and there is no download. The soundboard works when you build it from source. The mixer and the voice changer do not exist yet.
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/soundboard-light.png">
+  <img src="docs/images/soundboard-dark.png" alt="The soundboard: thirteen colored tiles with emojis, two of them playing, and a bar below with pause, progress, Stop all and the volumes for you and for others.">
+</picture>
 
-## What it will do
+**Status: the first beta is being prepared.** Once it is published, the installer and a portable zip are on the [releases page](https://github.com/IssaNation/SoundNation/releases). Until then you can [build it from source](#building-from-source).
 
-What works today is named as such. The rest is planned.
+## What it does
 
-- **Soundboard (partly built).** Play sound clips into your microphone feed, so people in Discord or a game hear them, and into your own headphones at the same time. This works, with boards, favorites, search, pictures, global hotkeys, several play modes, trimming with fades and a guided setup. Boards can be given to others as sound packs, in an [open format](docs/pack-format.md). A few [starter sounds](tools/starter-pack/README.md) are included.
+- **Soundboard.** Play sound clips into your microphone feed, so people in Discord or a game hear them, and into your own headphones at the same time. There are boards, favorites, search, pictures, global hotkeys, several play modes, trimming with fades and a guided setup. Boards can be given to others as sound packs, in an [open format](docs/pack-format.md). A few [starter sounds](tools/starter-pack/README.md) are included.
 - **Mixer (planned).** Balance game, chat and media audio, set the volume of each app, switch output devices, and clean up your microphone with a noise gate, compressor, EQ and noise suppression.
 - **Voice changer (planned, later).** A voice changer that runs on your own PC, with no online service. It comes after the soundboard and the mixer.
 
@@ -19,6 +22,8 @@ What works today is named as such. The rest is planned.
 - No telemetry, no analytics and no crash upload.
 - The only network call is an optional update check. You can turn it off.
 - It never changes your Windows audio devices without asking you first.
+- Light on your PC: in the tray it takes less than 1% of one processor core. [docs/performance.md](docs/performance.md) has the measurements.
+- Sound files and pictures, which may come from strangers, are read in a [separate process with next to no rights](docs/architecture.md#files-from-strangers).
 
 [PRIVACY.md](PRIVACY.md) explains what this means in detail.
 
@@ -41,7 +46,7 @@ dotnet run --project src\SoundNation.App
 
 ## Roadmap
 
-The plan and its milestones are in [docs/PLAN.md](docs/PLAN.md). Milestones M0 to M4 are done: the foundations, the audio engine with the sound library, the app window, hotkeys with play modes, and the rest of the everyday functions, such as trimming, sound packs, backups and updates. Next is M5, the first public beta.
+The plan and its milestones are in [docs/PLAN.md](docs/PLAN.md). The soundboard is built (milestones M0 to M5). Next is the mixer (M6 to M9), and then the voice changer.
 
 ## Contributing
 
