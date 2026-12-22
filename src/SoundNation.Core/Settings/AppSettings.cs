@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using SoundNation.Core.Mixer;
@@ -92,6 +93,24 @@ public sealed record AppSettings
         get;
         init => field = value ?? new();
     } = new();
+
+    /// <summary>
+    /// Gets the devices to switch between. A missing section reads as nothing set.
+    /// </summary>
+    public OutputSettings Outputs
+    {
+        get;
+        init => field = value ?? new();
+    } = new();
+
+    /// <summary>
+    /// Gets what the user chose for single devices, such as a name of their own, by the device's ID in lower case.
+    /// </summary>
+    public ImmutableDictionary<string, DeviceSettings> Devices
+    {
+        get;
+        init => field = value ?? ImmutableDictionary<string, DeviceSettings>.Empty;
+    } = ImmutableDictionary<string, DeviceSettings>.Empty;
 
     /// <summary>
     /// Gets how the main window was left. A missing section reads as nothing set.

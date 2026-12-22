@@ -67,6 +67,7 @@ internal sealed class AppServices
         Audio = new(engine, settings, log.Write);
         Poll = new(engine);
         Devices = new(catalog, settings);
+        DeviceNames = new(settings);
         PictureMaker = new(decoders.DrawPicture);
         Session = new(paths.LibraryDirectory, engine, settings, decoders.DecodeSound, PictureMaker, log.Write);
         SessionLog = new(log, engine, Session, TimeProvider.System);
@@ -113,6 +114,9 @@ internal sealed class AppServices
 
     /// <summary>Gets the lists of devices.</summary>
     public DeviceLists Devices { get; }
+
+    /// <summary>Gets the names to show for devices.</summary>
+    public DeviceNames DeviceNames { get; }
 
     /// <summary>Gets the sound library.</summary>
     public SoundSession Session { get; }

@@ -36,4 +36,8 @@ public sealed record MixerApp(
 /// <param name="IsOutside">Whether something else than SoundNation changed it last. SoundNation leaves it like that until
 /// the user changes the app or its channel here.</param>
 /// <param name="IsActive">Whether it plays now.</param>
-public sealed record MixerSession(string DeviceName, MixLevel Level, bool IsOutside, bool IsActive);
+public sealed record MixerSession(string DeviceName, MixLevel Level, bool IsOutside, bool IsActive)
+{
+    /// <summary>Gets the ID of that device, by which the user may have given it another name.</summary>
+    public string? DeviceId { get; init; }
+}

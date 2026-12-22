@@ -51,6 +51,12 @@ internal sealed class DeviceLists : IDisposable
     /// <summary>Gets the devices that play.</summary>
     public IReadOnlyList<AudioDeviceInfo> Playback { get; private set; } = [];
 
+    /// <summary>
+    /// Gets the devices to hear something on: those that play, without the ones whose sound ends up in a microphone.
+    /// </summary>
+    public IEnumerable<AudioDeviceInfo> Outputs =>
+        Playback.Where(device => !KnownCables.FeedsMicrophone(device) && !IsSame(device.Id, _settings.Current.Audio.Others?.DeviceId));
+
     /// <summary>Gets the devices that record.</summary>
     public IReadOnlyList<AudioDeviceInfo> Recording { get; private set; } = [];
 

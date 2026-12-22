@@ -328,7 +328,7 @@ internal sealed class SessionMixer : IDisposable
                     _wish.ChannelOf(app.Key, path),
                     choice.Mix,
                     choice.IsLeftAlone,
-                    [.. app.Select(session => new MixerSession(session.Native.DeviceName, session.Now, session.Values.Any(value => value.IsOutside), session.Native.IsActive))
+                    [.. app.Select(session => new MixerSession(session.Native.DeviceName, session.Now, session.Values.Any(value => value.IsOutside), session.Native.IsActive) { DeviceId = session.Native.DeviceId })
                         .OrderBy(session => session.DeviceName, StringComparer.CurrentCultureIgnoreCase)]);
             });
         return new(
