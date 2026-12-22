@@ -143,6 +143,13 @@ internal sealed class Voice
         var samples = _samples;
         for (var frame = 0; frame < frames; frame++)
         {
+            if (_rewinding && !_loop && _position >= _frameCount)
+            {
+                // The clip ran out during the fade before a restart. It has faded out by itself, so the
+                // restart goes on from silence.
+                _envelope = 0f;
+            }
+
             if (request == RequestPlay && !_rewinding)
             {
                 _envelope = Math.Min(1f, _envelope + Rise);

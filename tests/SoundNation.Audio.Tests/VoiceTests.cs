@@ -122,6 +122,43 @@ public sealed class VoiceTests
         AssertSmooth(output);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(100)]
+    [InlineData(FadeIn - 1)]
+    [InlineData(FadeIn)]
+    public void ARestartJustBeforeTheEndWins(int framesLeft)
+    {
+        var voice = Begin(TestAudio.ConstantClip(1000, 1f));
+        List<float> output = [.. Mix(voice, 1000 - framesLeft)];
+
+        voice.Restart();
+        output.AddRange(Mix(voice, 600));
+
+        Assert.True(voice.IsActive);
+        Assert.Equal(1f, output[^1], 5);
+        Assert.InRange(voice.Position, 600 - FadeIn - 1, 600);
+
+        // The fade of the restart and the one at the end of the clip add up.
+        AssertSmooth([.. output], Smooth + (1.05f / VoicePool.TailFadeFrames));
+        output.AddRange(Mix(voice, 1000));
+        Assert.True(voice.HasEnded && voice.EndedByItself);
+    }
+
+    [Fact]
+    public void AStopAfterARestartJustBeforeTheEndStillStops()
+    {
+        var voice = Begin(TestAudio.ConstantClip(1000, 1f));
+        Mix(voice, 900);
+
+        voice.Restart();
+        Mix(voice, 10);
+        voice.Stop(48000);
+        Mix(voice, 200);
+
+        Assert.True(voice.HasEnded);
+    }
+
     [Fact]
     public void ARestartWhilePausedPlays()
     {
@@ -213,12 +250,12 @@ public sealed class VoiceTests
         return output;
     }
 
-    private static void AssertSmooth(float[] output)
+    private static void AssertSmooth(float[] output, float smooth = Smooth)
     {
         for (var frame = 1; frame < output.Length / 2; frame++)
         {
             var step = Math.Abs(TestAudio.Left(output, frame) - TestAudio.Left(output, frame - 1));
-            Assert.True(step <= Smooth, $"A jump of {step} at frame {frame}.");
+            Assert.True(step <= smooth, $"A jump of {step} at frame {frame}.");
         }
     }
 }

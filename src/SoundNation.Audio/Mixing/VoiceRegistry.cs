@@ -225,6 +225,12 @@ internal sealed class VoiceRegistry
 
         public void Stop(int fadeFrames, VoiceEndReason reason)
         {
+            if (HasEnded())
+            {
+                // It was over before this, and only waits to be collected.
+                return;
+            }
+
             // A second stop counts only if it is quicker, as when "stop all" follows a long fade.
             if (StopReason is null || fadeFrames < _stopFade)
             {
