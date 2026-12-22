@@ -17,9 +17,11 @@ internal static class TimeLimit
     /// <returns>Whether the call came back in time, and its result.</returns>
     public static async Task<(bool Completed, T? Result)> RunAsync<T>(Func<T> work, TimeSpan limit, TimeProvider time, Action<T>? onLateResult = null)
     {
-        var running = Task.Run(work);
+        // The timer first, so that it runs by the time the call does.
         using var cancelDelay = new CancellationTokenSource();
-        var first = await Task.WhenAny(running, Task.Delay(limit, time, cancelDelay.Token)).ConfigureAwait(false);
+        var delay = Task.Delay(limit, time, cancelDelay.Token);
+        var running = Task.Run(work);
+        var first = await Task.WhenAny(running, delay).ConfigureAwait(false);
         await cancelDelay.CancelAsync().ConfigureAwait(false);
         if (first == running)
         {

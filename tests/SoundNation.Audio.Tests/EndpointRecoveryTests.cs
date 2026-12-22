@@ -354,6 +354,7 @@ public sealed class EndpointRecoveryTests
         bench.HeadphonesDevice.DescribeGate.Hang();
         var start = bench.Engine.StartAsync(Configuration, TestContext.Current.CancellationToken);
         await WaitUntilAsync(() => bench.StateOf(EndpointRole.Others) == EndpointState.Running, "The others output waited.");
+        await WaitUntilAsync(() => bench.HeadphonesDevice.DescribeGate.IsBlocking, "The headphones were not looked at.");
 
         bench.Time.Advance(EndpointController.CallLimit);
         await start;
@@ -444,7 +445,10 @@ public sealed class EndpointRecoveryTests
         try
         {
             var start = bench.Engine.StartAsync(Configuration, cancellation);
-            await WaitUntilAsync(() => bench.HeadphonesDevice.OpenGate.IsBlocking && bench.System.OpenCalls == 3, "Nothing was opened.");
+            await WaitUntilAsync(() => bench.HeadphonesDevice.OpenGate.IsBlocking, "Nothing was opened.");
+            await WaitUntilAsync(
+                () => bench.StateOf(EndpointRole.Others) == EndpointState.Running && bench.StateOf(EndpointRole.Microphone) == EndpointState.Running,
+                "The other devices were not opened.");
             bench.Time.Advance(EndpointController.CallLimit);
             await start;
 
