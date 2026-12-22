@@ -41,7 +41,7 @@ dotnet run --project src\SoundNation.App
 
 ## Roadmap
 
-The plan and its milestones are in [docs/PLAN.md](docs/PLAN.md). Milestones M0 to M3 are done: the foundations, the audio engine with the sound library, the app window, and hotkeys with play modes. Next is M4: updates in the app, start with Windows, a trim editor, sound packs, backups and diagnostics. The first public beta is milestone M5.
+The plan and its milestones are in [docs/PLAN.md](docs/PLAN.md). Milestones M0 to M4 are done: the foundations, the audio engine with the sound library, the app window, hotkeys with play modes, and the rest of the everyday functions, such as trimming, sound packs, backups and updates. Next is M5, the first public beta.
 
 ## Contributing
 
