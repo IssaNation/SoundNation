@@ -1,0 +1,386 @@
+using SoundNation.Audio;
+
+namespace SoundNation.App.Tests;
+
+/// <summary>
+/// An engine without devices or audio. It keeps the rules of the real one that the app relies on: a new one is
+/// not muted, a configuration can take long, and a later <see cref="SetVoiceSource"/> wins over one that waits.
+/// </summary>
+/// <remarks>
+/// It writes down each call, and also whether the microphone was ever open or could ever be heard. Every device
+/// that is chosen runs, unless <see cref="Problems"/> says otherwise.
+/// </remarks>
+internal sealed class FakeAudioEngine : IAudioEngine
+{
+    private readonly Lock _gate = new();
+    private readonly List<string> _calls = [];
+    private readonly List<VoiceInfo> _voices = [];
+    private readonly Dictionary<EndpointRole, EndpointStatus> _statuses = new()
+    {
+        [EndpointRole.Me] = new() { Role = EndpointRole.Me },
+        [EndpointRole.Others] = new() { Role = EndpointRole.Others },
+        [EndpointRole.Microphone] = new() { Role = EndpointRole.Microphone },
+    };
+
+    private long _lastVoice;
+    private int _voiceSourceCalls;
+
+    public event EventHandler<EndpointStatus>? EndpointStatusChanged;
+
+    public event EventHandler<EngineEvent>? EventRaised;
+
+    /// <summary>Gets the calls so far, such as "Start None" or "Mute Microphone".</summary>
+    public IReadOnlyList<string> Calls
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _calls];
+            }
+        }
+    }
+
+    /// <summary>Gets the configuration in use.</summary>
+    public AudioEngineConfiguration? Configuration { get; private set; }
+
+    /// <summary>Gets a value indicating whether the microphone's device is open now.</summary>
+    public bool IsMicrophoneOpen => IsRunning && Configuration is { VoiceSource: VoiceSource.Microphone, Microphone.IsNone: false };
+
+    /// <summary>Gets a value indicating whether others can hear the microphone now.</summary>
+    public bool IsMicrophoneHeard => IsMicrophoneOpen && !Channels[EngineChannel.Microphone].Muted;
+
+    /// <summary>Gets a value indicating whether the microphone's device was open at any time.</summary>
+    public bool WasMicrophoneOpened { get; private set; }
+
+    /// <summary>Gets a value indicating whether others could hear the microphone at any time.</summary>
+    public bool WasMicrophoneHeard { get; private set; }
+
+    /// <summary>Gets the channels. A new engine has everything at unity and nothing muted.</summary>
+    public Dictionary<EngineChannel, FakeChannel> Channels { get; } = new()
+    {
+        [EngineChannel.Microphone] = new(),
+        [EngineChannel.Sounds] = new(),
+    };
+
+    /// <summary>Gets the problems that devices have when they are to be opened.</summary>
+    public Dictionary<EndpointRole, EndpointProblem> Problems { get; } = [];
+
+    /// <summary>Gets or sets what <see cref="StartAsync"/> waits for before its task ends.</summary>
+    public TaskCompletionSource? HoldStart { get; set; }
+
+    /// <summary>Gets or sets what each <see cref="ConfigureAsync"/> waits for before it does anything.</summary>
+    public TaskCompletionSource? HoldConfigure { get; set; }
+
+    /// <summary>Gets or sets what <see cref="DisposeAsync"/> waits for.</summary>
+    public TaskCompletionSource? HoldDispose { get; set; }
+
+    /// <summary>Gets or sets what the next start or configuration throws.</summary>
+    public Exception? FailWith { get; set; }
+
+    public bool IsRunning { get; private set; }
+
+    public bool IsDisposed { get; private set; }
+
+    public long GlitchCount => 0;
+
+    public AudioEngineMeters Meters { get; } = new();
+
+    public int ActiveVoiceCount => _voices.Count;
+
+    /// <summary>Gets how often the voices were read, which is once for each frame of the poll.</summary>
+    public int GetVoicesCalls { get; private set; }
+
+    public async Task StartAsync(AudioEngineConfiguration configuration, CancellationToken cancellationToken = default)
+    {
+        Record($"Start {configuration.VoiceSource}");
+        ThrowIfFailing();
+        if (IsRunning)
+        {
+            throw new InvalidOperationException("The engine is already running.");
+        }
+
+        IsRunning = true;
+        Use(configuration);
+        if (HoldStart is { } hold)
+        {
+            await hold.Task.WaitAsync(cancellationToken);
+        }
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken = default)
+    {
+        Record("Stop");
+        IsRunning = false;
+        return Task.CompletedTask;
+    }
+
+    public async Task ConfigureAsync(AudioEngineConfiguration configuration, CancellationToken cancellationToken = default)
+    {
+        Record($"Configure {configuration.VoiceSource}");
+        ThrowIfFailing();
+        ThrowIfStopped();
+        var voiceSourceCalls = _voiceSourceCalls;
+        if (HoldConfigure is { } hold)
+        {
+            // The change is made all the same when nobody waits for it any more.
+            await ApplyAfterAsync(hold.Task).WaitAsync(cancellationToken);
+            return;
+        }
+
+        Use(configuration);
+
+        async Task ApplyAfterAsync(Task before)
+        {
+            await before;
+            Use(voiceSourceCalls == _voiceSourceCalls ? configuration : configuration with { VoiceSource = Configuration!.VoiceSource });
+        }
+    }
+
+    public async Task<EndpointStatus> SelectEndpointAsync(EndpointRole role, EndpointSelection selection, CancellationToken cancellationToken = default)
+    {
+        await ConfigureAsync(Configuration!.With(role, selection), cancellationToken);
+        return GetEndpointStatus(role);
+    }
+
+    public void RetryEndpoint(EndpointRole role) => Record($"Retry {role}");
+
+    public EndpointStatus GetEndpointStatus(EndpointRole role)
+    {
+        lock (_gate)
+        {
+            return _statuses[role];
+        }
+    }
+
+    public void SetVoiceSource(VoiceSource source)
+    {
+        Record($"Voice {source}");
+        ThrowIfStopped();
+        _voiceSourceCalls++;
+        Use(Configuration! with { VoiceSource = source });
+    }
+
+    public void SetExternalVoiceTransport(IExternalVoiceTransport? transport)
+    {
+    }
+
+    public void ResetVoiceBus()
+    {
+    }
+
+    public PlayResult PlaySound(SoundClip clip, PlayOptions? options = null)
+    {
+        options ??= PlayOptions.Default;
+        Record("Play");
+        if (!IsRunning)
+        {
+            return new(default, AudioOutputs.None, PlayRefusal.EngineStopped);
+        }
+
+        var playingOn = (options.MeSend > 0 && IsRunningOn(EndpointRole.Me) ? AudioOutputs.Me : AudioOutputs.None)
+            | (options.OthersSend > 0 && IsRunningOn(EndpointRole.Others) ? AudioOutputs.Others : AudioOutputs.None);
+        if (playingOn == AudioOutputs.None)
+        {
+            return new(default, AudioOutputs.None, PlayRefusal.NoOutput);
+        }
+
+        var voice = new VoiceId(++_lastVoice);
+        _voices.Add(new(voice, options.Tag, VoicePlayState.Playing, playingOn, TimeSpan.Zero, clip.Duration));
+        return new(voice, playingOn, PlayRefusal.None);
+    }
+
+    public void StopSound(VoiceId voice, TimeSpan? fadeOut = null)
+    {
+        Record("StopSound");
+        End(voice);
+    }
+
+    public void StopAllSounds(TimeSpan? fadeOut = null)
+    {
+        Record("StopAll");
+        foreach (var voice in _voices.ToList())
+        {
+            End(voice.Voice);
+        }
+    }
+
+    public void PauseSound(VoiceId voice) => SetState(voice, VoicePlayState.Paused);
+
+    public void ResumeSound(VoiceId voice) => SetState(voice, VoicePlayState.Playing);
+
+    public void RestartSound(VoiceId voice) => Move(voice, TimeSpan.Zero);
+
+    public void SetSoundGain(VoiceId voice, float gain)
+    {
+    }
+
+    public int GetVoices(Span<VoiceInfo> destination)
+    {
+        GetVoicesCalls++;
+        _voices.CopyTo(destination);
+        return _voices.Count;
+    }
+
+    public void SetChannelLevel(EngineChannel channel, float level)
+    {
+        Record($"Level {channel} {level:0.##}");
+        Channels[channel].Level = level;
+    }
+
+    public void SetChannelMuted(EngineChannel channel, bool muted)
+    {
+        Record($"{(muted ? "Mute" : "Unmute")} {channel}");
+        Channels[channel].Muted = muted;
+        Watch();
+    }
+
+    public void SetSendLevel(EngineChannel channel, AudioOutputs outputs, float level)
+    {
+        Record($"Send {channel} {outputs} {level:0.##}");
+        if (outputs.HasFlag(AudioOutputs.Me))
+        {
+            Channels[channel].Me = level;
+        }
+
+        if (outputs.HasFlag(AudioOutputs.Others))
+        {
+            Channels[channel].Others = level;
+        }
+    }
+
+    public AudioEngineStatistics GetStatistics() => new() { IsRunning = IsRunning };
+
+    public void ResetMinMaxStatistics()
+    {
+    }
+
+    public void ResetStatistics()
+    {
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Record("Dispose");
+        if (HoldDispose is { } hold)
+        {
+            await hold.Task;
+        }
+
+        IsRunning = false;
+        IsDisposed = true;
+    }
+
+    /// <summary>Changes the state of a device, as when it is unplugged.</summary>
+    public void SetStatus(EndpointStatus status)
+    {
+        lock (_gate)
+        {
+            if (_statuses[status.Role] == status)
+            {
+                return;
+            }
+
+            _statuses[status.Role] = status;
+        }
+
+        EndpointStatusChanged?.Invoke(this, status);
+    }
+
+    /// <summary>Ends a sound, as when it has been played to its end.</summary>
+    public void End(VoiceId voice)
+    {
+        var index = _voices.FindIndex(info => info.Voice == voice);
+        if (index >= 0)
+        {
+            var tag = _voices[index].Tag;
+            _voices.RemoveAt(index);
+            EventRaised?.Invoke(this, new(EngineEventKind.VoiceEnded, voice, tag));
+        }
+    }
+
+    /// <summary>Moves a sound to a position.</summary>
+    public void Move(VoiceId voice, TimeSpan position) => Change(voice, info => info with { Position = position });
+
+    private void SetState(VoiceId voice, VoicePlayState state) => Change(voice, info => info with { State = state });
+
+    private void Change(VoiceId voice, Func<VoiceInfo, VoiceInfo> change)
+    {
+        var index = _voices.FindIndex(info => info.Voice == voice);
+        if (index >= 0)
+        {
+            _voices[index] = change(_voices[index]);
+        }
+    }
+
+    private bool IsRunningOn(EndpointRole role) => GetEndpointStatus(role).State == EndpointState.Running;
+
+    private void Use(AudioEngineConfiguration configuration)
+    {
+        Configuration = configuration;
+        Watch();
+        for (var role = EndpointRole.Me; role <= EndpointRole.Microphone; role++)
+        {
+            var selection = configuration.For(role);
+            var problem = selection.IsNone ? EndpointProblem.NotSelected
+                : role == EndpointRole.Microphone && configuration.VoiceSource != VoiceSource.Microphone ? EndpointProblem.VoiceSourceNone
+                : Problems.GetValueOrDefault(role);
+            SetStatus(new()
+            {
+                Role = role,
+                Problem = problem,
+                State = problem switch
+                {
+                    EndpointProblem.None => EndpointState.Running,
+                    EndpointProblem.NotSelected or EndpointProblem.VoiceSourceNone => EndpointState.Off,
+                    _ => EndpointState.Waiting,
+                },
+                DeviceId = selection.DeviceId,
+                DeviceName = selection.LastKnownName,
+            });
+        }
+    }
+
+    private void Watch()
+    {
+        WasMicrophoneOpened |= IsMicrophoneOpen;
+        WasMicrophoneHeard |= IsMicrophoneHeard;
+    }
+
+    private void Record(string call)
+    {
+        lock (_gate)
+        {
+            _calls.Add(call);
+        }
+    }
+
+    private void ThrowIfStopped()
+    {
+        if (!IsRunning)
+        {
+            throw new InvalidOperationException("The engine is not running.");
+        }
+    }
+
+    private void ThrowIfFailing()
+    {
+        if (FailWith is { } failure)
+        {
+            FailWith = null;
+            throw failure;
+        }
+    }
+
+    /// <summary>One channel's settings.</summary>
+    internal sealed class FakeChannel
+    {
+        public float Level { get; set; } = 1;
+
+        public bool Muted { get; set; }
+
+        public float Me { get; set; } = 1;
+
+        public float Others { get; set; } = 1;
+    }
+}

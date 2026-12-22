@@ -473,6 +473,44 @@ public sealed class EndpointRecoveryTests
     }
 
     [Fact]
+    public async Task AConfigurationThatStillWaitsNeverTurnsTheMicrophoneOnAgain()
+    {
+        await using var bench = new EngineBench();
+        var cancellation = TestContext.Current.CancellationToken;
+        var off = Configuration with { VoiceSource = VoiceSource.None };
+        await bench.StartAsync(off);
+
+        // Other changes keep the engine busy, so that some configurations have to wait for their turn.
+        using var stop = new CancellationTokenSource();
+        var others = Enumerable.Range(0, 2).Select(_ => Task.Run(
+            async () =>
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    await bench.Engine.SelectEndpointAsync(EndpointRole.Me, EndpointSelection.None, cancellation);
+                }
+            },
+            cancellation)).ToArray();
+
+        for (var i = 0; i < 300; i++)
+        {
+            var on = bench.Engine.ConfigureAsync(Configuration, cancellation);
+            bench.Engine.SetVoiceSource(VoiceSource.None);
+            await on;
+            Assert.Equal(VoiceSource.None, bench.Engine.GetStatistics().VoiceBus.Source);
+        }
+
+        await stop.CancelAsync();
+        await Task.WhenAll(others);
+        await bench.SettleAsync();
+        Assert.Equal(EndpointState.Off, bench.StateOf(EndpointRole.Microphone));
+
+        // A configuration made after it counts again.
+        await bench.Engine.ConfigureAsync(Configuration, cancellation);
+        Assert.Equal(EndpointState.Running, bench.StateOf(EndpointRole.Microphone));
+    }
+
+    [Fact]
     public async Task AMicrophoneThatIsNoLongerWantedWhenItOpensIsNeverUsed()
     {
         await using var bench = new EngineBench();
@@ -490,6 +528,7 @@ public sealed class EndpointRecoveryTests
             await WaitUntilAsync(() => next.DescribeGate.IsBlocking, "The second one was not looked at.");
 
             Assert.True(bench.System.Capture(Microphone).IsDisposed);
+            Assert.False(bench.System.Capture(Microphone).IsStarted);
             Assert.Equal(0f, TestAudio.Peak(bench.Run(50, voice: 0.5f)));
 
             next.DescribeGate.Release();
@@ -502,6 +541,53 @@ public sealed class EndpointRecoveryTests
             bench.MicrophoneDevice.OpenGate.Release();
             next.DescribeGate.Release();
         }
+    }
+
+    [Fact]
+    public async Task AMicrophoneTurnedOffWhileWindowsIsAskedAboutItIsNeverOpened()
+    {
+        await using var bench = new EngineBench();
+        await bench.StartAsync(Configuration with { Microphone = EndpointSelection.None });
+        bench.MicrophoneDevice.DescribeGate.Hang();
+        try
+        {
+            var on = Select(bench, EndpointRole.Microphone, Microphone);
+            await WaitUntilAsync(() => bench.MicrophoneDevice.DescribeGate.IsBlocking, "It was not looked at.");
+            var off = bench.Engine.SelectEndpointAsync(EndpointRole.Microphone, EndpointSelection.None, TestContext.Current.CancellationToken);
+            bench.MicrophoneDevice.DescribeGate.Release();
+            await on;
+            await off;
+            await bench.SettleAsync();
+        }
+        finally
+        {
+            bench.MicrophoneDevice.DescribeGate.Release();
+        }
+
+        Assert.Empty(bench.System.StreamsOf(Microphone));
+        Assert.Equal(EndpointState.Off, bench.StateOf(EndpointRole.Microphone));
+    }
+
+    [Fact]
+    public async Task AMicrophoneThatOpensAfterItWasGivenUpDoesNotStart()
+    {
+        await using var bench = new EngineBench();
+        bench.MicrophoneDevice.OpenGate.Hang();
+        try
+        {
+            var start = bench.Engine.StartAsync(Configuration, TestContext.Current.CancellationToken);
+            await WaitUntilAsync(() => bench.MicrophoneDevice.OpenGate.IsBlocking, "It was not opened.");
+            bench.Time.Advance(EndpointController.CallLimit);
+            await start;
+            Assert.Equal(EndpointProblem.Unresponsive, bench.ProblemOf(EndpointRole.Microphone));
+        }
+        finally
+        {
+            bench.MicrophoneDevice.OpenGate.Release();
+        }
+
+        await WaitUntilAsync(() => bench.System.StreamsOf(Microphone) is [{ IsDisposed: true }], "The late microphone stayed open.");
+        Assert.False(bench.System.Capture(Microphone).IsStarted);
     }
 
     [Theory]

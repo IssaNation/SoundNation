@@ -7,11 +7,11 @@ namespace SoundNation.Audio.Tests;
 public sealed class AudioSettingsMappingTests
 {
     [Fact]
-    public void SettingsNobodyChangedGiveTheEnginesDefaults()
+    public void SettingsNobodyChangedGiveTheEnginesDefaultsWithoutAVoice()
     {
         var configuration = new AudioSettings().ToEngineConfiguration();
 
-        Assert.Equal(new AudioEngineConfiguration(), configuration);
+        Assert.Equal(new AudioEngineConfiguration { VoiceSource = VoiceSource.None }, configuration);
         configuration.Validate();
     }
 

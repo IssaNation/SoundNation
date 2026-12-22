@@ -14,6 +14,9 @@ public sealed class LibrarySnapshot
 
     internal LibrarySnapshot(LibraryDocument document) => Document = document;
 
+    /// <summary>Gets a library without sounds and boards, for the time until one is open.</summary>
+    public static LibrarySnapshot Empty { get; } = new(new());
+
     /// <summary>Gets the sounds in the order they were added.</summary>
     public ImmutableArray<Sound> Sounds => Document.Sounds;
 
@@ -75,4 +78,9 @@ public sealed class LibrarySnapshot
     /// Tells whether a sound uses this media file.
     /// </summary>
     internal bool Uses(SoundMedia media) => Sounds.Any(sound => sound.Media?.FileName == media.FileName);
+
+    /// <summary>
+    /// Tells whether a sound has this picture.
+    /// </summary>
+    internal bool Uses(SoundImage image) => Sounds.Any(sound => sound.Image?.Sha256 == image.Sha256);
 }

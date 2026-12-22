@@ -9,8 +9,10 @@ internal interface IEndpointHost
     /// <param name="role">Which device.</param>
     /// <param name="description">The device.</param>
     /// <param name="target">What was asked for.</param>
+    /// <param name="isWanted">Whether anyone still waits for the device. Asked again before each step, because a driver can take its time.</param>
     /// <param name="onStopped">To be called when the stream ends by itself.</param>
-    IEndpointStream Open(EndpointRole role, EndpointDescription description, EndpointTarget target, Action<Exception?> onStopped);
+    /// <exception cref="OperationCanceledException">Nobody waited for it any more. It was not started.</exception>
+    IEndpointStream Open(EndpointRole role, EndpointDescription description, EndpointTarget target, Func<bool> isWanted, Action<Exception?> onStopped);
 
     /// <summary>Takes note that <see cref="EndpointController.MayFeed"/> has a new answer.</summary>
     void OnFeedbackChecked();

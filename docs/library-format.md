@@ -16,6 +16,7 @@ The library folder is `%LOCALAPPDATA%\SoundNation\Library`, or `data\Library` be
 | `library.json.<id>.tmp` | A save in progress. One left by a save that was killed is deleted when the library is next opened |
 | `library.lock` | Exists while SoundNation has the library open, so that a second copy only reads it |
 | `Media\<sha256><extension>` | The imported sound files, each named by the SHA-256 of its content |
+| `Images\<sha256>.png` | The pictures chosen for sounds, scaled down, each named by the SHA-256 of its content |
 
 SoundNation copies every sound you import, so moving or deleting the original does not matter. The same file imported twice is stored once. No file here holds a path from your PC.
 
@@ -47,6 +48,10 @@ SoundNation copies every sound you import, so moving or deleting the original do
       },
       "volumeDb": -3,
       "normalize": false,
+      "isFavorite": true,
+      "color": "blue",
+      "emoji": "📣",
+      "image": { "sha256": "5d41402abc4b2a76b9719d911017c592ae3f1e0c5a5d0c0e4c0b0a9f8e7d6c5b" },
       "addedUtc": "2026-12-21T10:15:00+00:00"
     }
   ],
@@ -71,6 +76,10 @@ SoundNation copies every sound you import, so moving or deleting the original do
 | `sounds[].analysis` | What was measured when the sound was decoded. Left out when it has to be measured |
 | `sounds[].volumeDb` | The sound's own volume, from -60 (silent) to 12. 0 plays it as it is |
 | `sounds[].normalize` | Whether to even out the loudness. Left out to follow the settings |
+| `sounds[].isFavorite` | Whether the sound is a favorite. Left out if not |
+| `sounds[].color` | `blue`, `yellow`, `red`, `green`, `pink`, `purple`, `orange` or `teal`. Left out, or a name this version does not know: a colour that follows from the ID |
+| `sounds[].emoji` | One emoji (or any other single character) to show for the sound |
+| `sounds[].image` | The picture to show for the sound. It goes before the emoji; without both, the first letter of the name is shown |
 | `boards` | The boards, in the order of their tabs. Each lists a sound at most once |
 
 Whether a file is missing or damaged is worked out while the program runs and is never stored.
@@ -78,8 +87,8 @@ Whether a file is missing or damaged is worked out while the program runs and is
 ## Reading
 
 - Comments, trailing commas and numbers in quotes are accepted. Keys SoundNation does not know are kept at every level.
-- Values that break the rules are repaired, and the repaired library is saved: an ID that is missing, invalid or used twice gets a new one; a board loses sounds that do not exist and repeats; names lose control characters and are limited to 200 characters; volumes are brought into range; the hash and extension of a `media` entry become lower case, and an entry that then names no possible library file is dropped, so the sound shows as missing.
-- When a repair drops a `media` entry or finds no `sounds` list, a copy of the file as it was is kept as `.unreadable-`. The same happens when `library.json` was missing and `.bak` took its place, because the sounds of the last save are then lost.
+- Values that break the rules are repaired, and the repaired library is saved: an ID that is missing, invalid or used twice gets a new one; a board loses sounds that do not exist and repeats; names lose control characters and are limited to 200 characters; volumes are brought into range; an `emoji` is cut to its first character; the hash and extension of a `media` or `image` entry become lower case, and an entry that then names no possible library file is dropped, so the sound shows as missing or without its picture.
+- When a repair drops a `media` or `image` entry or finds no `sounds` list, a copy of the file as it was is kept as `.unreadable-`. The same happens when `library.json` was missing and `.bak` took its place, because the sounds of the last save are then lost.
 - A file that is not valid JSON, or has the same key twice in one object, is moved aside, and `.bak` takes its place. If that is unreadable too, it is also kept and the library starts empty.
 - A file that only newer versions may change, or one over 64 MB, is never moved, replaced or saved.
 
@@ -89,24 +98,24 @@ The library opens read-only, with sounds playable where it could be read, when a
 
 A save writes a temporary file, flushes it to the disk, renames `library.json` to `library.json.bak`, and renames the temporary file to `library.json`. A crash at any point leaves at least one complete file. Changes are saved 300 ms after the last one, and at most 2 seconds after the first.
 
-## When media files are deleted
+## When media files and pictures are deleted
 
-Removing a sound changes only `library.json`. The files in `Media` are looked at once, each time the library is opened. A file is deleted when neither `library.json` nor `library.json.bak` names its hash, whatever the extension, and only if all of this is true:
+Removing a sound, or giving it another picture, changes only `library.json`. The files in `Media` and `Images` are looked at once, each time the library is opened. A file is deleted when neither `library.json` nor `library.json.bak` names its hash, whatever the extension, and only if all of this is true:
 
 - `library.json` was read normally and nothing in it had to be repaired
 - this version knows the schema version, and the library is not read-only
 - `library.json.bak` is absent, or could be read without repairs
 - every sound in both files has a `media` entry, because a sound without one may belong to one of the stored files
-- the file of every sound in both files is there, because a sound whose file is missing may have the wrong hash
+- the file of every sound in both files is there, because a sound whose file is missing may have the wrong hash (for `Images`: also every picture; a missing picture does not keep files in `Media`)
 - no `.unreadable-` file is in the library folder, because repairing it by hand would need its sounds
 
 Only files with a name SoundNation gives are ever deleted. If you delete both `library.json` and its `.bak` to start over, the files of the old library are deleted at a later start.
 
-An import that fails deletes the file it had just added, unless another sound or import uses it. When a file that is being imported is already in `Media` but damaged, the good copy replaces it.
+An import or a new picture that fails deletes the file it had just added, unless another sound or import uses it. When a file that is being stored is already there but damaged, the good copy replaces it.
 
 ## Changing the format
 
 1. Adding a key that older versions can ignore needs no new version. They keep it. If zero or `false` is a choice, make the property nullable, because a missing key must mean "not set".
-2. Raise `schemaVersion` when older data has to be converted, and add one step per version in `LibraryRepair`. **Also raise it for any new reference to a media file**, and add that reference to `LibrarySnapshot.Uses` and `SoundLibrary.FindUsedMediaAsync`. Older versions delete unused media, and a higher version stops them.
+2. Raise `schemaVersion` when older data has to be converted, and add one step per version in `LibraryRepair`. **Also raise it for any new reference to a media file**, and add that reference to `LibrarySnapshot.Uses` and `SoundLibrary.FindSoundsWithFilesAsync`. Older versions delete unused media, and a higher version stops them. A new kind of file can have a folder of its own instead, as `Images` has: older versions never look into it.
 3. Raise `minimumWriterVersion` as well when a save by an older version would damage the library: a key changed its type or meaning, or `MediaFormats` got a new extension. Older versions then open the library read-only, also after going back to an earlier release. `minimumWriterVersion` itself must stay a number at the top level, because older versions read it even from a file they cannot read otherwise.
 4. Keep `tests/SoundNation.Core.Tests/Library/TestData/library-v<N>.json` for every version, with a test that it is read correctly.

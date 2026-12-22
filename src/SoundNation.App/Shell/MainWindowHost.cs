@@ -39,6 +39,11 @@ internal sealed class MainWindowHost
     public event EventHandler? HiddenToTray;
 
     /// <summary>
+    /// Raised when the app begins to quit, before the window closes. It can be raised more than once.
+    /// </summary>
+    public event EventHandler? Quitting;
+
+    /// <summary>
     /// Gets the window, or <see langword="null"/> before it is first needed.
     /// </summary>
     public MainWindow? Window => _window;
@@ -113,7 +118,11 @@ internal sealed class MainWindowHost
     /// not start here: one the lifetime started itself, such as Windows signing out. Closing the
     /// window then does not start a second shutdown, and nothing opens the window again.
     /// </summary>
-    public void BeginQuit() => IsQuitting = true;
+    public void BeginQuit()
+    {
+        IsQuitting = true;
+        Quitting?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>
     /// Decides whether a request to close the window hides it instead. Only the user's own close
@@ -129,6 +138,10 @@ internal sealed class MainWindowHost
         {
             e.Cancel = true;
             HideToTray();
+        }
+        else
+        {
+            Quitting?.Invoke(this, EventArgs.Empty);
         }
     }
 

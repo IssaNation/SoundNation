@@ -1,0 +1,358 @@
+using SoundNation.App.Settings;
+using SoundNation.Audio;
+using SoundNation.Audio.Library;
+using SoundNation.Core.Library;
+using SoundNation.Core.Settings;
+using SoundNation.Core.Storage;
+
+namespace SoundNation.App.Services;
+
+/// <summary>
+/// Whether the sound library is there.
+/// </summary>
+internal enum SessionState
+{
+    /// <summary>It is being opened.</summary>
+    Opening,
+
+    /// <summary>It can be used. It may still be read-only.</summary>
+    Ready,
+
+    /// <summary>It could not be opened; see <see cref="SoundSession.Failure"/>.</summary>
+    Failed,
+}
+
+/// <summary>
+/// The sound library while the app runs, with the memory cache, the player and the importer that go with it.
+/// The library opens in the background, so the window never waits for it.
+/// </summary>
+/// <remarks>
+/// Use it on the UI thread, and events are raised on it. Only <see cref="CloseAsync"/> runs anywhere, because
+/// quitting must not need the UI thread. The library itself can be read from any thread, and its own events
+/// come on any; use <see cref="LibraryChanged"/> instead of them.
+/// </remarks>
+internal sealed class SoundSession : IDisposable
+{
+    private readonly string _directory;
+    private readonly IAudioEngine _engine;
+    private readonly SettingsService _settings;
+    private readonly Action<string> _log;
+    private readonly UiRefresh _libraryRefresh;
+    private readonly UiRefresh _stateRefresh;
+    private readonly CancellationTokenSource _closing = new();
+
+    // Imports under way. Added to on the UI thread, waited for on the pool.
+    private readonly Lock _importGate = new();
+    private readonly HashSet<Task> _imports = [];
+
+    // The library as soon as it is open, which is before the UI thread hears of it. Quitting waits for this.
+    private Task<Parts>? _opening;
+    private Parts? _parts;
+
+    /// <param name="directory">The library folder.</param>
+    /// <param name="engine">The engine sounds are played on.</param>
+    /// <param name="settings">The settings, for the loudness and the memory for sounds.</param>
+    /// <param name="log">Records an event.</param>
+    public SoundSession(string directory, IAudioEngine engine, SettingsService settings, Action<string> log)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        ArgumentNullException.ThrowIfNull(engine);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(log);
+
+        _directory = directory;
+        _engine = engine;
+        _settings = settings;
+        _log = log;
+        _libraryRefresh = new(() => LibraryChanged?.Invoke(this, EventArgs.Empty));
+        _stateRefresh = new(() => StateChanged?.Invoke(this, EventArgs.Empty));
+        settings.Changed += OnSettingsChanged;
+    }
+
+    /// <summary>
+    /// Raised after <see cref="State"/>, <see cref="EditObstacle"/> or <see cref="IsSaveFailing"/> changed.
+    /// </summary>
+    public event EventHandler? StateChanged;
+
+    /// <summary>
+    /// Raised after sounds, boards or the state of a sound's file changed, once for many changes. It says only
+    /// "look again": read <see cref="Snapshot"/>. Also raised when the library has opened.
+    /// </summary>
+    public event EventHandler? LibraryChanged;
+
+    /// <summary>Gets whether the library is there.</summary>
+    public SessionState State { get; private set; }
+
+    /// <summary>Gets why the library could not be opened, in words for the user.</summary>
+    public string? Failure { get; private set; }
+
+    /// <summary>Gets the library, or <see langword="null"/> until it is <see cref="SessionState.Ready"/>.</summary>
+    public SoundLibrary? Library => _parts?.Library;
+
+    /// <summary>Gets the player, or <see langword="null"/>. Pages use <see cref="Playback"/> instead.</summary>
+    public LibrarySoundPlayer? Player => _parts?.Player;
+
+    /// <summary>Gets the cache, or <see langword="null"/>.</summary>
+    public SoundCache? Cache => _parts?.Cache;
+
+    /// <summary>Gets the sounds and boards as they are now. Empty until the library is open.</summary>
+    public LibrarySnapshot Snapshot => _parts?.Library.Snapshot ?? LibrarySnapshot.Empty;
+
+    /// <summary>Gets a value indicating whether the library's last save failed. It is tried again until it works.</summary>
+    public bool IsSaveFailing => _parts?.Library.SaveStatus == LibrarySaveStatus.Failed;
+
+    /// <summary>
+    /// Gets why nothing in the library can be changed now, in words for the user, or <see langword="null"/>
+    /// if it can. Everything that edits is disabled with this as its reason.
+    /// </summary>
+    public string? EditObstacle => State switch
+    {
+        SessionState.Opening => "Your sounds are still being opened.",
+        SessionState.Failed => Failure,
+        _ => _parts!.Library.ReadOnlyReason switch
+        {
+            LibraryReadOnlyReason.None => null,
+            LibraryReadOnlyReason.NewerVersion =>
+                "A newer version of SoundNation changed your sounds. You can play them, but only that version can change them.",
+            LibraryReadOnlyReason.InUseElsewhere =>
+                "Another copy of SoundNation has your sounds open. You can play them here, but not change them.",
+            LibraryReadOnlyReason.FolderNotWritable =>
+                "SoundNation cannot write to the folder with your sounds. You can play them, but not change them.",
+            _ => "The file with your sounds is too large to be read.",
+        },
+    };
+
+    /// <summary>
+    /// Gets what happened to the library file when it was opened, in words for the user, or
+    /// <see langword="null"/> if all was well.
+    /// </summary>
+    public string? OpenNote
+    {
+        get
+        {
+            if (_parts?.Library.OpenReport is not { } report)
+            {
+                return null;
+            }
+
+            var kept = report.KeptAs is null ? "" : " The old file was kept.";
+            return report.Outcome switch
+            {
+                DocumentLoadOutcome.RecoveredFromPreviousCopy =>
+                    $"The file with your sounds was damaged, so SoundNation went back to the save before it.{kept}",
+                DocumentLoadOutcome.Reset => $"The file with your sounds could not be read, so SoundNation starts without any.{kept}",
+                DocumentLoadOutcome.Loaded when report.KeptAs is not null =>
+                    "Some entries in the file with your sounds could not be read. A copy of the file was kept.",
+                _ => null,
+            };
+        }
+    }
+
+    /// <summary>
+    /// Opens the library in the background. Also tries again after a failure.
+    /// </summary>
+    public void Open()
+    {
+        if (_opening is not null && State != SessionState.Failed)
+        {
+            return;
+        }
+
+        State = SessionState.Opening;
+        Failure = null;
+        _stateRefresh.Request();
+        var sounds = _settings.Current.Sounds;
+        _opening = Task.Run(() => OpenPartsAsync(sounds));
+        _ = PublishAsync(_opening);
+    }
+
+    /// <summary>
+    /// Changes the library, if it can be changed now.
+    /// </summary>
+    /// <param name="edit">Makes one or more changes. Do not write back lists that were read earlier.</param>
+    /// <returns>Whether the change was made. If not, <see cref="EditObstacle"/> says why.</returns>
+    public bool TryEdit(Action<SoundLibrary> edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+
+        if (EditObstacle is not null)
+        {
+            return false;
+        }
+
+        edit(_parts!.Library);
+        return true;
+    }
+
+    /// <summary>
+    /// Imports files and folders; see <see cref="SoundImporter.ImportAsync"/>. Quitting cancels it.
+    /// </summary>
+    /// <param name="paths">The files and folders.</param>
+    /// <param name="board">A board to put the sounds on.</param>
+    /// <param name="asFavorites">Whether to make the sounds favorites.</param>
+    /// <param name="progress">Told about each file. A <see cref="Progress{T}"/> made on the UI thread reports there.</param>
+    /// <param name="cancellationToken">Stops the import. What was added stays.</param>
+    /// <returns>What became of each file.</returns>
+    /// <exception cref="InvalidOperationException">The library cannot be changed now; see <see cref="EditObstacle"/>.</exception>
+    /// <exception cref="OperationCanceledException">The import was cancelled before its first file.</exception>
+    public async Task<SoundImportReport> ImportAsync(
+        IEnumerable<string> paths,
+        BoardId? board = null,
+        bool asFavorites = false,
+        IProgress<SoundImportProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (EditObstacle is { } obstacle)
+        {
+            throw new InvalidOperationException(obstacle);
+        }
+
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _closing.Token);
+        var import = _parts!.Importer.ImportAsync(paths, board, asFavorites, progress, either.Token);
+        lock (_importGate)
+        {
+            _imports.Add(import);
+        }
+
+        try
+        {
+            return await import;
+        }
+        finally
+        {
+            lock (_importGate)
+            {
+                _imports.Remove(import);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Stops telling the UI anything. Call it on the UI thread before <see cref="CloseAsync"/>.
+    /// </summary>
+    public void Dispose()
+    {
+        _settings.Changed -= OnSettingsChanged;
+        _libraryRefresh.Dispose();
+        _stateRefresh.Dispose();
+    }
+
+    /// <summary>
+    /// Stops all sounds, cancels imports, and saves and closes the library. Never waits for the UI thread.
+    /// </summary>
+    /// <returns>A task that completes when another copy of the program can open the library.</returns>
+    public async Task CloseAsync()
+    {
+        _parts?.Player.StopAll();
+        await _closing.CancelAsync().ConfigureAwait(false);
+        if (_opening is null)
+        {
+            return;
+        }
+
+        Parts parts;
+        try
+        {
+            parts = await _opening.ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // It never opened, and what was opened on the way is closed again.
+            return;
+        }
+
+        Task[] imports;
+        lock (_importGate)
+        {
+            imports = [.. _imports];
+        }
+
+        await Task.WhenAll(imports.Select(import => Task.WhenAny(import))).ConfigureAwait(false);
+
+        // Also takes back sounds that were still being loaded to start.
+        parts.Player.StopAll();
+        parts.Player.Dispose();
+        parts.Cache.Dispose();
+        try
+        {
+            await parts.Library.FlushAsync().ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            _log($"The last changes to the library could not be saved: {exception.GetType().Name}.");
+        }
+
+        await parts.Library.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private async Task<Parts> OpenPartsAsync(SoundSettings sounds)
+    {
+        var library = await SoundLibrary.OpenAsync(_directory, log: _log, cancellationToken: _closing.Token).ConfigureAwait(false);
+        var cache = new SoundCache(library, sounds.EffectiveMemoryBudgetBytes, _log);
+        return new(library, cache, new(library, cache, _engine, sounds), new(library, cache));
+    }
+
+    private async Task PublishAsync(Task<Parts> opening)
+    {
+        try
+        {
+            // Back on the UI thread. If that is gone, nobody needs to know.
+            _parts = await opening;
+        }
+        catch (Exception exception)
+        {
+            _log($"The library could not be opened: {exception.GetType().Name}: {exception.Message}");
+            State = SessionState.Failed;
+            Failure = exception is IOException or UnauthorizedAccessException
+                ? "Your sounds could not be opened. Another program may be using the file, or SoundNation may not be allowed to read it."
+                : "Your sounds could not be opened.";
+            _stateRefresh.Request();
+            return;
+        }
+
+        State = SessionState.Ready;
+        var library = _parts.Library;
+        library.Changed += (_, _) => _libraryRefresh.Request();
+        library.MediaStateChanged += (_, _) => _libraryRefresh.Request();
+        library.SaveStatusChanged += (_, _) => _stateRefresh.Request();
+        ApplySettings();
+        Preload();
+        _stateRefresh.Request();
+        _libraryRefresh.Request();
+    }
+
+    // What the user will probably play first, then the rest while there is room.
+    private void Preload()
+    {
+        var snapshot = Snapshot;
+        var last = _settings.Current.Window.LastBoard;
+        var first = last == WindowSettings.Favorites
+            ? snapshot.Sounds.Where(sound => sound.IsFavorite == true).Select(sound => sound.Id)
+            : snapshot.Boards.Where(board => board.Id.ToString() == last).SelectMany(board => board.Items).Select(item => item.Sound);
+        _ = _parts!.Cache.PreloadAsync(first.Concat(snapshot.Sounds.Select(sound => sound.Id)).Distinct());
+    }
+
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        if (_parts is not null && ApplySettings())
+        {
+            Preload();
+        }
+    }
+
+    // Returns whether there is more room than before.
+    private bool ApplySettings()
+    {
+        var sounds = _settings.Current.Sounds;
+        _parts!.Player.Settings = sounds;
+        var before = _parts.Cache.MemoryBudgetBytes;
+        if (before != sounds.EffectiveMemoryBudgetBytes)
+        {
+            _parts.Cache.MemoryBudgetBytes = sounds.EffectiveMemoryBudgetBytes;
+        }
+
+        return before < sounds.EffectiveMemoryBudgetBytes;
+    }
+
+    private sealed record Parts(SoundLibrary Library, SoundCache Cache, LibrarySoundPlayer Player, SoundImporter Importer);
+}

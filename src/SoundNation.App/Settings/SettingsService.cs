@@ -16,20 +16,24 @@ namespace SoundNation.App.Settings;
 internal sealed class SettingsService
 {
     private readonly ISettingsStore _store;
+    private volatile AppSettings _current;
+    private volatile AppSettings? _lastSaved;
+    private volatile bool _isSaveFailing;
     private Task _lastSave = Task.CompletedTask;
 
     // Changes whose save failed. The next save applies them again, so the file catches up with what
     // the page shows. Only the save chain touches it, one save at a time.
     private Func<AppSettings, AppSettings>? _unsaved;
 
-    public SettingsService(ISettingsStore store, AppSettings loaded)
+    public SettingsService(ISettingsStore store, AppSettings loaded, SettingsLoadProblem loadProblem = SettingsLoadProblem.None)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(loaded);
 
         _store = store;
         AtStartup = loaded;
-        Current = loaded;
+        LoadProblem = loadProblem;
+        _current = loaded;
     }
 
     /// <summary>
@@ -38,15 +42,37 @@ internal sealed class SettingsService
     public event EventHandler? Changed;
 
     /// <summary>
+    /// Raised on any thread when a save has ended, one after another, with what went wrong or
+    /// <see langword="null"/>. A save that works also holds every change whose save had failed.
+    /// </summary>
+    public event EventHandler<Exception?>? SaveEnded;
+
+    /// <summary>
     /// Gets the settings as they were when the app started. Settings that take effect only at
     /// start, such as low-impact mode, are read from here.
     /// </summary>
     public AppSettings AtStartup { get; }
 
     /// <summary>
-    /// Gets the current settings.
+    /// Gets why these are not the settings the user left, if so.
     /// </summary>
-    public AppSettings Current { get; private set; }
+    public SettingsLoadProblem LoadProblem { get; }
+
+    /// <summary>
+    /// Gets the current settings. They can be read on any thread.
+    /// </summary>
+    public AppSettings Current => _current;
+
+    /// <summary>
+    /// Gets what the last save that worked wrote, or <see langword="null"/> before the first one. It can be older than
+    /// <see cref="Current"/>, while more saves wait. It can be read on any thread.
+    /// </summary>
+    public AppSettings? LastSaved => _lastSaved;
+
+    /// <summary>
+    /// Gets a value indicating whether the last save failed, so that the file is older than <see cref="Current"/>.
+    /// </summary>
+    public bool IsSaveFailing => _isSaveFailing;
 
     /// <summary>
     /// Loads the settings and blocks until they are read. Used before the UI starts, because the
@@ -59,22 +85,31 @@ internal sealed class SettingsService
         ArgumentNullException.ThrowIfNull(store);
 
         AppSettings loaded;
+        var problem = SettingsLoadProblem.None;
         try
         {
             // Called on the main thread before Avalonia exists, so there is no UI context to deadlock on.
             loaded = store.LoadAsync().GetAwaiter().GetResult();
+            if (store is JsonSettingsStore { UnreadableCopyPath: not null })
+            {
+                problem = SettingsLoadProblem.Reset;
+            }
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             loaded = new AppSettings();
-        }
-        catch (UnauthorizedAccessException)
-        {
-            loaded = new AppSettings();
+            problem = SettingsLoadProblem.NotOpened;
         }
 
-        return new SettingsService(store, loaded);
+        return new SettingsService(store, loaded, problem);
     }
+
+    /// <summary>
+    /// Applies a change and saves it, for a caller that has nothing to do when saving fails: the status
+    /// strip tells the user, and the change is saved with the next one.
+    /// </summary>
+    /// <param name="change">As for <see cref="UpdateAsync"/>.</param>
+    public void Save(Func<AppSettings, AppSettings> change) => Task.WhenAny(UpdateAsync(change));
 
     /// <summary>
     /// Applies a change and saves it.
@@ -86,17 +121,22 @@ internal sealed class SettingsService
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        var updated = change(Current);
-        if (updated == Current)
+        var updated = change(_current);
+        if (updated == _current)
         {
             return Task.CompletedTask;
         }
 
-        Current = updated;
+        _current = updated;
         Changed?.Invoke(this, EventArgs.Empty);
         _lastSave = SaveAfterAsync(_lastSave, change);
         return _lastSave;
     }
+
+    /// <summary>
+    /// Tries to save the changes again whose save failed.
+    /// </summary>
+    public void RetrySave() => _lastSave = SaveAfterAsync(_lastSave, static settings => settings);
 
     /// <summary>
     /// Waits until every change made so far has been saved or has failed.
@@ -112,12 +152,16 @@ internal sealed class SettingsService
         var changes = unsaved is null ? change : stored => change(unsaved(stored));
         try
         {
-            await _store.UpdateAsync(changes).ConfigureAwait(false);
+            _lastSaved = await _store.UpdateAsync(changes).ConfigureAwait(false);
             _unsaved = null;
+            _isSaveFailing = false;
+            SaveEnded?.Invoke(this, null);
         }
-        catch
+        catch (Exception exception)
         {
             _unsaved = changes;
+            _isSaveFailing = true;
+            SaveEnded?.Invoke(this, exception);
             throw;
         }
     }

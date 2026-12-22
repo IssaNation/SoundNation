@@ -489,7 +489,13 @@ internal sealed class EndpointController
         switch (problem)
         {
             case EndpointProblem.None:
-                await OpenAsync(target, description!).ConfigureAwait(false);
+                // Looking at a device can take a slow driver seconds. If something else was asked for meanwhile,
+                // that is what comes next.
+                if (IsStillWanted(target))
+                {
+                    await OpenAsync(target, description!).ConfigureAwait(false);
+                }
+
                 break;
             case EndpointProblem.Unresponsive:
                 // Not tried again by itself: each try could leave another thread stuck in the driver.
@@ -547,16 +553,23 @@ internal sealed class EndpointController
     private async Task OpenAsync(EndpointTarget target, EndpointDescription description)
     {
         var generation = ++_generation;
+        var isGivenUp = false;
         SetStatus(target, description, EndpointState.Opening, EndpointProblem.None);
         try
         {
             var (completed, stream) = await TimeLimit.RunAsync(
-                () => _host.Open(_role, description, target, exception => OnStreamStopped(generation, exception)),
+                () => _host.Open(
+                    _role,
+                    description,
+                    target,
+                    () => !Volatile.Read(ref isGivenUp) && IsStillWanted(target),
+                    exception => OnStreamStopped(generation, exception)),
                 CallLimit,
                 _time,
                 onLateResult: static late => late.Dispose()).ConfigureAwait(false);
             if (!completed)
             {
+                Volatile.Write(ref isGivenUp, true);
                 SetStatus(target, description, EndpointState.Failed, EndpointProblem.Unresponsive, change: EndpointChange.OpenFailed);
                 return;
             }
@@ -573,6 +586,10 @@ internal sealed class EndpointController
             _openedAt = Now();
             _host.Publish(_role, stream!);
             SetRunning(target, description, EndpointChange.Opened);
+        }
+        catch (OperationCanceledException) when (!IsStillWanted(target))
+        {
+            // It was not started, because something else was asked for.
         }
         catch (Exception exception)
         {

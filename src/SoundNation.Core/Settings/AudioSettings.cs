@@ -50,9 +50,12 @@ public sealed record AudioSettings
         init => field = value ?? new();
     } = new();
 
-    /// <summary>Gets where the user's voice comes from. The microphone unless something else is chosen.</summary>
+    /// <summary>
+    /// Gets where the user's voice comes from. Nowhere unless something is chosen: a microphone is opened
+    /// only after the user turned it on, so also not after a reset.
+    /// </summary>
     [JsonIgnore]
-    public VoiceSourceChoice EffectiveVoiceSource => VoiceSource ?? VoiceSourceChoice.Microphone;
+    public VoiceSourceChoice EffectiveVoiceSource => VoiceSource ?? VoiceSourceChoice.None;
 
     /// <summary>Gets the length of the output buffers. The default if none in the engine's range is chosen.</summary>
     [JsonIgnore]

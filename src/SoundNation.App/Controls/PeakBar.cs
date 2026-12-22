@@ -1,0 +1,101 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using SoundNation.App.Services;
+
+namespace SoundNation.App.Controls;
+
+/// <summary>
+/// A thin bar that shows how loud something is now. Give it the peak from <see cref="LiveFrame"/>;
+/// it draws nothing new while the bar would look the same.
+/// </summary>
+/// <remarks>
+/// The scale is in decibels, from -60 on the left to full scale on the right. The last 6 dB have another
+/// colour, and the whole bar changes its colour at full scale. It is not in the way of the keyboard, the
+/// pointer or a screen reader.
+/// </remarks>
+internal sealed class PeakBar : Control
+{
+    public static readonly StyledProperty<double> PeakProperty = AvaloniaProperty.Register<PeakBar, double>(nameof(Peak));
+
+    private const double Range = 60;
+    private const double HighFrom = 1 - (6 / Range);
+
+    // In whole steps, so that a level that hardly moves draws nothing.
+    private const int Steps = 400;
+
+    private int _step;
+    private bool _isClipping;
+
+    static PeakBar()
+    {
+        IsHitTestVisibleProperty.OverrideDefaultValue<PeakBar>(false);
+        HeightProperty.OverrideDefaultValue<PeakBar>(3);
+    }
+
+    /// <summary>Gets or sets the level: linear, 1 is full scale.</summary>
+    public double Peak
+    {
+        get => GetValue(PeakProperty);
+        set => SetValue(PeakProperty, value);
+    }
+
+    /// <summary>
+    /// Gets how much of the bar is filled at a level.
+    /// </summary>
+    /// <param name="peak">The linear level.</param>
+    /// <returns>From 0 to 1.</returns>
+    internal static double FractionOf(double peak) =>
+        peak > 0 ? Math.Clamp(1 + (20 * Math.Log10(peak) / Range), 0, 1) : 0;
+
+    /// <inheritdoc/>
+    public override void Render(DrawingContext context)
+    {
+        var size = Bounds.Size;
+        var radius = size.Height / 2;
+        context.DrawRectangle(FindBrush("MeterTrackBrush"), null, new Rect(size), radius, radius);
+        if (_step == 0)
+        {
+            return;
+        }
+
+        var fraction = (double)_step / Steps;
+        using var clip = context.PushClip(new RoundedRect(new(size), radius));
+        if (_isClipping)
+        {
+            context.FillRectangle(FindBrush("MeterClippingBrush"), new(0, 0, size.Width * fraction, size.Height));
+            return;
+        }
+
+        context.FillRectangle(FindBrush("MeterSignalBrush"), new(0, 0, size.Width * Math.Min(fraction, HighFrom), size.Height));
+        if (fraction > HighFrom)
+        {
+            context.FillRectangle(FindBrush("MeterHighBrush"), new(size.Width * HighFrom, 0, size.Width * (fraction - HighFrom), size.Height));
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == PeakProperty)
+        {
+            var step = (int)Math.Round(FractionOf(Peak) * Steps);
+            var isClipping = Peak >= 0.999;
+            if (step != _step || isClipping != _isClipping)
+            {
+                _step = step;
+                _isClipping = isClipping;
+                InvalidateVisual();
+            }
+        }
+        else if (change.Property == ThemeVariantScope.ActualThemeVariantProperty)
+        {
+            InvalidateVisual();
+        }
+    }
+
+    private IBrush FindBrush(string key) =>
+        this.TryFindResource(key, ActualThemeVariant, out var brush) && brush is IBrush found ? found : Brushes.Transparent;
+}

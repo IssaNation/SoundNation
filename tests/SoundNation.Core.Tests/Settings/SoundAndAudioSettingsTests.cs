@@ -28,7 +28,7 @@ public sealed class SoundAndAudioSettingsTests : IDisposable
         Assert.Null(settings.Audio.Me);
         Assert.Null(settings.Audio.Others);
         Assert.Null(settings.Audio.Microphone);
-        Assert.Equal(VoiceSourceChoice.Microphone, settings.Audio.EffectiveVoiceSource);
+        Assert.Equal(VoiceSourceChoice.None, settings.Audio.EffectiveVoiceSource);
         Assert.Equal(TimeSpan.FromMilliseconds(40), settings.Audio.EffectiveBufferDuration);
         Assert.Equal(TimeSpan.FromMilliseconds(50), settings.Audio.EffectiveMicrophoneQueueDuration);
         Assert.Equal(new ChannelMix(1, Muted: true, 0, 1), settings.Audio.MicrophoneMix);

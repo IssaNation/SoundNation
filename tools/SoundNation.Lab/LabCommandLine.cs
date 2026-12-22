@@ -28,6 +28,9 @@ internal static class LabCommandLine
                     --expect-reconnect allows unplugging and replugging a device;
                     --expect-mixed-rates fails if every device is at 48 kHz;
                     --library <folder> also plays the sounds of a library.
+          cable-test --others <device> [--end <recording device>] [--guard <recording device>]...
+                    The app's test of a virtual cable: a quiet tone into it, and whether
+                    it arrives at the other end. Exit code 0 only if it was heard.
           audio-sessions <recording device>
                     List the programs recording from a device. Read-only.
           import <files|folders> [--write-wav <folder>] [--json]

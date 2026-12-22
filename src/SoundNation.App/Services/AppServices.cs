@@ -1,0 +1,178 @@
+using SoundNation.App.Settings;
+using SoundNation.App.ViewModels;
+using SoundNation.Audio;
+using SoundNation.Core;
+using SoundNation.Core.Paths;
+
+namespace SoundNation.App.Services;
+
+/// <summary>
+/// Everything the pages work with, made once by the composition root. Each page's view model gets this one
+/// object, so a page that needs one service more changes nothing but itself.
+/// </summary>
+/// <remarks>On the UI thread only.</remarks>
+internal sealed class AppServices
+{
+    private static readonly Uri MicrophonePrivacy = new("ms-settings:privacy-microphone");
+
+    private readonly MicrophoneGuard _guard;
+    private readonly Action<string> _log;
+
+    /// <param name="info">The name and version of the app.</param>
+    /// <param name="paths">The data folders.</param>
+    /// <param name="settings">The settings.</param>
+    /// <param name="engine">The audio engine, not started. <see cref="Quit"/> disposes it.</param>
+    /// <param name="catalog">The PC's devices.</param>
+    /// <param name="dialogs">Shows dialogs.</param>
+    /// <param name="log">Records an event. Called on any thread.</param>
+    public AppServices(
+        AppInfo info,
+        IAppPaths paths,
+        SettingsService settings,
+        IAudioEngine engine,
+        IAudioDeviceCatalog catalog,
+        IDialogs dialogs,
+        Action<string> log)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        ArgumentNullException.ThrowIfNull(paths);
+
+        Info = info;
+        Paths = paths;
+        Settings = settings;
+        Engine = engine;
+        Dialogs = dialogs;
+        _log = log;
+
+        // Before anything can open a device. It may mute the microphone in the settings.
+        _guard = new(settings, [paths.SettingsDirectory, paths.LibraryDirectory], log);
+        StartNote = _guard.ApplyAtStart();
+        Audio = new(engine, settings, log);
+        Poll = new(engine);
+        Devices = new(catalog, settings);
+        Session = new(paths.LibraryDirectory, engine, settings, log);
+        Playback = new(Session, engine, Poll, Notices, () => NavigateTo(AppPage.Devices));
+        Pictures = new(Session);
+    }
+
+    /// <summary>Gets the name and version of the app.</summary>
+    public AppInfo Info { get; }
+
+    /// <summary>Gets the data folders.</summary>
+    public IAppPaths Paths { get; }
+
+    /// <summary>Gets the settings. Change them with <see cref="SettingsService.Save"/>.</summary>
+    public SettingsService Settings { get; }
+
+    /// <summary>
+    /// Gets the engine, to read its statistics. Its settings belong to <see cref="Audio"/> and its sounds to
+    /// <see cref="Playback"/>.
+    /// </summary>
+    public IAudioEngine Engine { get; }
+
+    /// <summary>Gets the devices, levels and mutes.</summary>
+    public AudioControl Audio { get; }
+
+    /// <summary>Gets the lists of devices.</summary>
+    public DeviceLists Devices { get; }
+
+    /// <summary>Gets the sound library.</summary>
+    public SoundSession Session { get; }
+
+    /// <summary>Gets the commands that play and stop sounds.</summary>
+    public Playback Playback { get; }
+
+    /// <summary>Gets the timer for what moves.</summary>
+    public LivePoll Poll { get; }
+
+    /// <summary>Gets the pictures of sounds.</summary>
+    public SoundPictures Pictures { get; }
+
+    /// <summary>Gets the short messages at the bottom of the window.</summary>
+    public Notices Notices { get; } = new();
+
+    /// <summary>Gets the dialogs.</summary>
+    public IDialogs Dialogs { get; }
+
+    /// <summary>Gets what the user should know about how the microphone started, or <see langword="null"/>.</summary>
+    public string? StartNote { get; }
+
+    /// <summary>
+    /// Gets or sets who shows pages: the main window's view model.
+    /// </summary>
+    public Action<AppPage>? Navigator { get; set; }
+
+    /// <summary>
+    /// Shows a page.
+    /// </summary>
+    public void NavigateTo(AppPage page) => Navigator?.Invoke(page);
+
+    /// <summary>
+    /// Does what an <see cref="EndpointAdvice"/> offers.
+    /// </summary>
+    /// <param name="role">The device it is about.</param>
+    /// <param name="action">The action.</param>
+    public void Do(EndpointRole role, EndpointAction action)
+    {
+        switch (action)
+        {
+            case EndpointAction.Retry:
+                Audio.Retry(role);
+                break;
+            case EndpointAction.ChooseDevice:
+                NavigateTo(AppPage.Devices);
+                break;
+            case EndpointAction.OpenPrivacySettings:
+                _ = Dialogs.OpenAsync(MicrophonePrivacy);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Opens the library and starts the engine, both in the background.
+    /// </summary>
+    public void Start()
+    {
+        Audio.Start();
+        Session.Open();
+    }
+
+    /// <summary>
+    /// Saves and closes everything, and waits for it, but not longer than the limit. The UI thread is blocked
+    /// meanwhile, so nothing here needs it.
+    /// </summary>
+    /// <param name="limit">How long to wait in all.</param>
+    /// <param name="others">What else to do at the same time, each with a name for the log.</param>
+    public void Quit(TimeSpan limit, params (string Name, Action Step)[] others)
+    {
+        // This saves the sliders, so it comes before the settings are waited for.
+        Audio.Dispose();
+        Poll.Dispose();
+        Devices.Dispose();
+        Session.Dispose();
+        Notices.Dismiss();
+
+        var isSaved = false;
+        BoundedQuit.Run(
+            limit,
+            _log,
+            [
+                ("the sound library", Session.CloseAsync),
+                ("the audio engine", async () => await Engine.DisposeAsync().ConfigureAwait(false)),
+                ("the settings", async () =>
+                {
+                    await Settings.FlushAsync().ConfigureAwait(false);
+                    Volatile.Write(ref isSaved, true);
+                }),
+                .. others.Select(other => (other.Name, new Func<Task>(() =>
+                {
+                    other.Step();
+                    return Task.CompletedTask;
+                }))),
+            ]);
+        if (!Volatile.Read(ref isSaved))
+        {
+            _guard.KeepForNextStart();
+        }
+    }
+}

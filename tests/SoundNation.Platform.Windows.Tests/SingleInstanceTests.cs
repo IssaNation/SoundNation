@@ -63,6 +63,32 @@ public sealed class SingleInstanceTests
     }
 
     [Fact]
+    public async Task ACopyCanWaitForTheFirstCopyToGo()
+    {
+        // As when the first copy still saves the user's sounds and settings.
+        var first = new SingleInstance(_applicationId);
+        using var second = new SingleInstance(_applicationId);
+
+        var claim = Task.Run(() => second.TryClaimSlot(TimeSpan.FromSeconds(30)), TestContext.Current.CancellationToken);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.False(claim.IsCompleted);
+        first.Dispose();
+
+        Assert.True(await claim);
+        Assert.True(second.IsFirstInstance);
+    }
+
+    [Fact]
+    public void ACopyGivesUpWhenTheFirstCopyStays()
+    {
+        using var first = new SingleInstance(_applicationId);
+        using var second = new SingleInstance(_applicationId);
+
+        Assert.False(second.TryClaimSlot(TimeSpan.FromMilliseconds(50)));
+        Assert.False(second.IsFirstInstance);
+    }
+
+    [Fact]
     public void TheSlotCannotBeClaimedWhileTheFirstCopyHoldsIt()
     {
         using var first = new SingleInstance(_applicationId);

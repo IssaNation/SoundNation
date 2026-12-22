@@ -2,22 +2,23 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Platform;
 using SoundNation.App.Shell;
+using SoundNation.App.ViewModels;
 using SoundNation.App.Views;
+using SoundNation.Audio;
 
 namespace SoundNation.App.Tests;
 
 public sealed class AppTrayIconTests
 {
     [AvaloniaFact]
-    public void TheMenuHasOnlyOpenAndQuit()
+    public void TheMenuHasWhatIsNeededWithoutTheWindow()
     {
-        var (tray, _) = CreateTray();
+        using var app = new TestApp();
+        var (tray, _) = CreateTray(app);
 
-        var items = tray.Menu!.Items;
-        var headers = items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator).Select(item => item.Header);
+        var headers = tray.Menu!.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator).Select(item => item.Header);
 
-        Assert.Equal(["Open SoundNation", "Quit SoundNation"], headers);
-        Assert.IsType<NativeMenuItemSeparator>(items[1]);
+        Assert.Equal(["Open SoundNation", "Mute microphone", "Stop all sounds", "Quit SoundNation"], headers);
         Assert.Equal("SoundNation", tray.ToolTipText);
         Assert.NotNull(tray.Icon);
     }
@@ -25,7 +26,8 @@ public sealed class AppTrayIconTests
     [AvaloniaFact]
     public void ALeftClickOpensTheWindow()
     {
-        var (tray, host) = CreateTray();
+        using var app = new TestApp();
+        var (tray, host) = CreateTray(app);
 
         tray.Command!.Execute(null);
 
@@ -36,11 +38,12 @@ public sealed class AppTrayIconTests
     [AvaloniaFact]
     public void OpenShowsTheWindowHiddenInTheTray()
     {
-        var (tray, host) = CreateTray();
+        using var app = new TestApp();
+        var (tray, host) = CreateTray(app);
         host.Show();
         host.HideToTray();
 
-        Item(tray, "Open SoundNation").Command!.Execute(null);
+        Click(tray, "Open SoundNation");
 
         Assert.True(host.Window!.IsVisible);
         host.Quit();
@@ -49,26 +52,68 @@ public sealed class AppTrayIconTests
     [AvaloniaFact]
     public void QuitShutsTheAppDown()
     {
-        var (tray, host) = CreateTray();
+        using var app = new TestApp();
+        var (tray, host) = CreateTray(app);
         host.Show();
 
-        Item(tray, "Quit SoundNation").Command!.Execute(null);
+        Click(tray, "Quit SoundNation");
 
         Assert.True(host.IsQuitting);
         Assert.Null(host.Window);
     }
 
+    [AvaloniaFact]
+    public void MuteMicrophoneMutesAndItsMarkFollowsEveryChange()
+    {
+        using var app = new TestApp();
+        app.Services.Audio.Start();
+        var (tray, _) = CreateTray(app);
+        var mute = Item(tray, "Mute microphone");
+        Assert.True(mute.IsEnabled);
+        Assert.False(mute.IsChecked);
+
+        Click(tray, "Mute microphone");
+        Assert.True(mute.IsChecked);
+        Assert.False(app.Engine.IsMicrophoneHeard);
+
+        app.Services.Audio.SetMuted(EngineChannel.Microphone, false);
+        Assert.False(mute.IsChecked);
+
+        // Off is more silent than muted.
+        app.Services.Audio.SetMicrophoneOn(false);
+        Assert.False(mute.IsEnabled);
+        app.Services.Audio.SetMicrophoneOn(true);
+        Assert.True(mute.IsEnabled);
+    }
+
+    [AvaloniaFact]
+    public async Task StopAllSoundsStopsThem()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var sounds = await app.AddSoundsAsync("Airhorn");
+        app.Services.Playback.Play(sounds[0]);
+        Assert.Equal(1, app.Engine.ActiveVoiceCount);
+
+        Click(CreateTray(app).Tray, "Stop all sounds");
+
+        Assert.Equal(0, app.Engine.ActiveVoiceCount);
+    }
+
     private static NativeMenuItem Item(TrayIcon tray, string header) =>
         tray.Menu!.Items.OfType<NativeMenuItem>().Single(item => item.Header == header);
 
-    private static (TrayIcon Tray, MainWindowHost Host) CreateTray()
+    // As Windows' menu does it: the item's command and its Click event.
+    private static void Click(TrayIcon tray, string header) => ((INativeMenuItemExporterEventsImplBridge)Item(tray, header)).RaiseClicked();
+
+    private static (TrayIcon Tray, MainWindowHost Host) CreateTray(TestApp app)
     {
         MainWindowHost? host = null;
         host = new MainWindowHost(
-            () => new MainWindow { DataContext = TestViewModels.MainWindow() },
+            () => new MainWindow { DataContext = new MainWindowViewModel(app.Services) },
             () => true,
             () => host!.Window?.Close());
         var icon = new WindowIcon(AssetLoader.Open(new Uri("avares://SoundNation/Assets/SoundNation.ico")));
-        return (AppTrayIcon.Create("SoundNation", icon, host), host);
+        return (AppTrayIcon.Create("SoundNation", icon, host, app.Services), host);
     }
 }

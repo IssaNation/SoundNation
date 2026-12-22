@@ -3,22 +3,34 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
+using FluentAvalonia.Styling;
+using SoundNation.App.Services;
 using SoundNation.App.Settings;
 using SoundNation.App.Shell;
 using SoundNation.App.Startup;
+using SoundNation.App.Themes;
 using SoundNation.App.ViewModels;
 using SoundNation.App.Views;
 using SoundNation.Audio;
 using SoundNation.Core;
+using SoundNation.Core.Paths;
+using SoundNation.Core.Updates;
 
 namespace SoundNation.App;
 
 internal sealed partial class App : Application
 {
-    private static readonly Uri IconUri = new("avares://SoundNation/Assets/SoundNation.ico");
-    private static readonly TimeSpan SaveOnExitTimeout = TimeSpan.FromSeconds(2);
+    /// <summary>
+    /// How long quitting may take in all. A second copy of the app waits longer than this for its turn.
+    /// </summary>
+    internal static readonly TimeSpan QuitTimeout = TimeSpan.FromSeconds(5);
 
-    private readonly SettingsService? _startupSettings;
+    /// <summary>The name of the log of the sound engine, the library and quitting.</summary>
+    internal const string LogFileName = "app.log";
+
+    private static readonly Uri IconUri = new("avares://SoundNation/Assets/SoundNation.ico");
+
+    private readonly Start? _start;
 
     /// <summary>
     /// Used by the IDE previewer and the headless UI tests, which do not start the desktop app.
@@ -28,39 +40,53 @@ internal sealed partial class App : Application
     }
 
     /// <summary>
-    /// Used by Program: the settings were read before Avalonia started, to choose the rendering mode.
-    /// Program owns them and their store, which the updater still uses after the window has closed.
+    /// Used by Program, which reads the settings before Avalonia starts, to choose the rendering mode.
     /// </summary>
-    public App(SettingsService settings) => _startupSettings = settings;
+    /// <param name="start">What Program has made.</param>
+    public App(Start start) => _start = start;
 
     /// <summary>
     /// Gets the main window's host once the desktop app is running.
     /// </summary>
     internal MainWindowHost? WindowHost { get; private set; }
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        new FluentColors().ApplyTo(Styles.OfType<FluentAvaloniaTheme>().Single());
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
         // The composition root: the only place that chooses concrete implementations.
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var settings = _startupSettings
+            var start = _start
                 ?? throw new InvalidOperationException("The desktop app is started by Program, which passes in the settings.");
+            var settings = start.Settings;
             var arguments = StartupArguments.Parse(desktop.Args ?? []);
+            var log = new FileUpdateLog(Path.Combine(start.Paths.LogsDirectory, LogFileName), TimeProvider.System);
             var catalog = new AudioDeviceCatalog();
-            var appInfo = AppInfo.FromAssembly(typeof(App).Assembly);
-            var viewModel = new MainWindowViewModel(appInfo, catalog, settings);
-            var icon = new WindowIcon(AssetLoader.Open(IconUri));
 
             // The app quits through the window host (the window really closed, or Quit in the tray
             // menu), never because "the last window" closed: the tray menu is a window too, and with
             // --minimized there is no window at all until it is opened.
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            MainWindowViewModel? viewModel = null;
+            var icon = new WindowIcon(AssetLoader.Open(IconUri));
             var host = new MainWindowHost(CreateWindow, () => settings.Current.CloseToTray, () => desktop.Shutdown());
-            WindowHost = host;
-            TrayIcon.SetIcons(this, [AppTrayIcon.Create(appInfo.ProductName, icon, host)]);
+            var services = new AppServices(
+                start.Info, start.Paths, settings, new AudioEngine(), catalog, new WindowDialogs(() => host.Window), message => log.Info(message));
+            viewModel = new MainWindowViewModel(services);
 
+            // First of all: a page that is left gives back the devices it was trying out, and the saved
+            // microphone must not open for that moment.
+            host.Quitting += (_, _) => services.Audio.Dispose();
+            WindowHost = host;
+            TrayIcon.SetIcons(this, [AppTrayIcon.Create(start.Info.ProductName, icon, host, services)]);
+
+            // Also without a window: sounds and the microphone work from the notification area.
+            services.Start();
             if (!arguments.StartMinimized)
             {
                 // The lifetime shows MainWindow once the app has started.
@@ -70,9 +96,9 @@ internal sealed partial class App : Application
             DesktopShutdown.Attach(desktop, host, () =>
             {
                 viewModel.Dispose();
-                catalog.Dispose();
-                // A setting changed just before quitting must still reach the disk.
-                settings.FlushAsync().Wait(SaveOnExitTimeout);
+
+                // A copy started from now on must not be told that it was let in.
+                services.Quit(QuitTimeout, ("activation", start.StopActivation), ("the device list", catalog.Dispose));
             });
 
             MainWindow CreateWindow()
@@ -90,4 +116,14 @@ internal sealed partial class App : Application
 
         base.OnFrameworkInitializationCompleted();
     }
+
+    /// <summary>
+    /// What <c>Program</c> hands to the app. Program owns the settings' store, which the updater still uses
+    /// after the window has closed.
+    /// </summary>
+    /// <param name="Info">The name and version of the app.</param>
+    /// <param name="Paths">The data folders.</param>
+    /// <param name="Settings">The settings, read after this copy won the single-instance slot.</param>
+    /// <param name="StopActivation">Stops letting other copies show this one's window. Called on any thread.</param>
+    internal sealed record Start(AppInfo Info, IAppPaths Paths, SettingsService Settings, Action StopActivation);
 }

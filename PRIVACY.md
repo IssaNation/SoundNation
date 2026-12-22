@@ -21,7 +21,7 @@ Everything SoundNation stores is on your own PC:
 
 In portable mode, all of this is kept beside the SoundNation program file (the `.exe`) instead, and nothing is written to the folders above.
 
-The settings include the audio devices you chose: the ID Windows gives each one, and its name, to show it while it is unplugged. A device's name can contain a person's name, such as "Anna's headphones".
+The settings include the audio devices you chose: the ID Windows gives each one, and its name, to show it while it is unplugged. A device's name can contain a person's name, such as "Anna's headphones". They also include the size of the window. If the settings cannot be saved after you muted the microphone or turned it off, a small file named `microphone-silenced` in the settings or library folder remembers only that, and is deleted once the settings are saved.
 
 When you import a sound, SoundNation copies the file into its library folder. The library also stores the file's original name and the date and time you added the sound, but not the folder it came from. SoundNation never changes or deletes the original.
 

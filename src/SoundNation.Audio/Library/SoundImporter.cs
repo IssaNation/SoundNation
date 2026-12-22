@@ -49,6 +49,7 @@ public sealed class SoundImporter
     /// <param name="paths">The files and folders. From a folder only files with a known extension are
     /// taken, sorted by path, at most 16 folders deep. Hidden files and linked folders are left out.</param>
     /// <param name="board">A board to put the sounds on, also those the library had already.</param>
+    /// <param name="asFavorites">Whether to make the sounds favorites, also those the library had already.</param>
     /// <param name="progress">Told about each file that is done.</param>
     /// <param name="cancellationToken">Stops the import. Sounds added until then stay, and the other files
     /// are reported as cancelled.</param>
@@ -59,6 +60,7 @@ public sealed class SoundImporter
     public Task<SoundImportReport> ImportAsync(
         IEnumerable<string> paths,
         BoardId? board = null,
+        bool asFavorites = false,
         IProgress<SoundImportProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
@@ -70,7 +72,7 @@ public sealed class SoundImporter
 
         // Looking through folders can take a while, so not on the caller's thread.
         var given = paths.ToList();
-        return Task.Run(() => ImportCoreAsync(given, board, progress, cancellationToken), cancellationToken);
+        return Task.Run(() => ImportCoreAsync(given, board, asFavorites, progress, cancellationToken), cancellationToken);
     }
 
     private static SoundImportResult Failed(string path, SoundLoadResult load)
@@ -91,6 +93,7 @@ public sealed class SoundImporter
     private async Task<SoundImportReport> ImportCoreAsync(
         List<string> paths,
         BoardId? board,
+        bool asFavorites,
         IProgress<SoundImportProgress>? progress,
         CancellationToken cancellationToken)
     {
@@ -111,7 +114,7 @@ public sealed class SoundImporter
                 // Added here one after another, so the sounds keep the order of the files, and the same
                 // content given twice is noticed.
                 using var candidate = await underWay.Dequeue().ConfigureAwait(false);
-                results.Add(Add(candidate, board, cancellationToken));
+                results.Add(Add(candidate, board, asFavorites, cancellationToken));
                 progress?.Report(new(results.Count, files.Count, results[^1]));
             }
 
@@ -204,7 +207,7 @@ public sealed class SoundImporter
         }
     }
 
-    private SoundImportResult Add(Candidate candidate, BoardId? board, CancellationToken cancellationToken)
+    private SoundImportResult Add(Candidate candidate, BoardId? board, bool asFavorites, CancellationToken cancellationToken)
     {
         var (path, load) = candidate;
         if (candidate.IsTooLarge)
@@ -230,10 +233,15 @@ public sealed class SoundImporter
                 _library.AddToBoard(target, existing.Id);
             }
 
+            if (asFavorites && existing.IsFavorite != true)
+            {
+                _library.SetSoundFavorite(existing.Id, true);
+            }
+
             return new(path, SoundImportOutcome.AlreadyInLibrary) { Sound = existing.Id };
         }
 
-        var sound = _library.AddSound(stored, load.Analysis, board: board);
+        var sound = _library.AddSound(stored, load.Analysis, board: board, isFavorite: asFavorites);
         return new(path, SoundImportOutcome.Added) { Sound = sound.Id, Warnings = load.Warnings };
     }
 

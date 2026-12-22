@@ -7,7 +7,8 @@ namespace SoundNation.Core.Library;
 
 /// <summary>
 /// The user's sounds and boards. It keeps them in memory, saves changes to <c>library.json</c> a moment
-/// after they are made, and owns the folder with the sounds' files (<see cref="Media"/>).
+/// after they are made, and owns the folders with the sounds' files (<see cref="Media"/>) and their
+/// pictures (<see cref="Images"/>).
 /// </summary>
 /// <remarks>
 /// <para>All members can be called from any thread. <see cref="Snapshot"/> is read without waiting.
@@ -16,7 +17,7 @@ namespace SoundNation.Core.Library;
 /// snapshot rather than rebuild it from events.</para>
 /// <para>While a library is open, no other copy of the program can change it; a second one opens it
 /// read-only. Methods that change a read-only library throw <see cref="LibraryReadOnlyException"/>.</para>
-/// <para>Removing a sound never deletes its file at once. The next open deletes files that neither the
+/// <para>Removing a sound never deletes its file or picture at once. The next open deletes files that neither the
 /// library nor the copy of its previous save uses, and only when nothing about the load was unusual, so
 /// a damaged library file can never cost the user their sounds.</para>
 /// </remarks>
@@ -27,6 +28,7 @@ public sealed class SoundLibrary : IAsyncDisposable
 
     private const string LockFileName = "library.lock";
     private const string MediaFolderName = "Media";
+    private const string ImageFolderName = "Images";
     private const int MaxFolderDepth = 16;
 
     // Changes in quick succession, such as a dragged volume, are saved together, but not later than this.
@@ -40,6 +42,7 @@ public sealed class SoundLibrary : IAsyncDisposable
     private readonly Action<string> _log;
     private readonly ITimer _saveTimer;
     private readonly SemaphoreSlim _saveGate = new(1, 1);
+    private readonly ContentFolder[] _folders;
 
     // Guards everything below it.
     private readonly Lock _gate = new();
@@ -68,7 +71,13 @@ public sealed class SoundLibrary : IAsyncDisposable
         _log = log;
         _snapshot = new(document);
         ReadOnlyReason = readOnlyReason;
-        Media = new(Path.Combine(directory, MediaFolderName), readOnlyReason, OnMediaStored, log);
+        _folders =
+        [
+            new(Path.Combine(directory, MediaFolderName), readOnlyReason, log),
+            new(Path.Combine(directory, ImageFolderName), readOnlyReason, log),
+        ];
+        Media = new(_folders[0], OnMediaStored);
+        Images = new(_folders[1], image => _snapshot.Uses(image));
         _saveTimer = clock.CreateTimer(_ => _ = SaveInBackgroundAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
@@ -106,6 +115,11 @@ public sealed class SoundLibrary : IAsyncDisposable
     /// Gets the folder with the sounds' files.
     /// </summary>
     public MediaStore Media { get; }
+
+    /// <summary>
+    /// Gets the folder with the sounds' pictures.
+    /// </summary>
+    public ImageStore Images { get; }
 
     /// <summary>
     /// Gets whether every change is on disk.
@@ -155,8 +169,9 @@ public sealed class SoundLibrary : IAsyncDisposable
     /// sound with the same content are taken over.</param>
     /// <param name="name">The name; the file's name if not given.</param>
     /// <param name="board">A board to put the sound at the end of. Ignored if there is no such board.</param>
+    /// <param name="isFavorite">Whether it is one of the user's favorites.</param>
     /// <returns>The sound.</returns>
-    public Sound AddSound(StoredMedia stored, SoundAnalysis? analysis = null, string? name = null, BoardId? board = null)
+    public Sound AddSound(StoredMedia stored, SoundAnalysis? analysis = null, string? name = null, BoardId? board = null, bool isFavorite = false)
     {
         ArgumentNullException.ThrowIfNull(stored);
 
@@ -166,6 +181,7 @@ public sealed class SoundLibrary : IAsyncDisposable
             Name = LibraryNames.ForSound(name, stored.Media),
             Media = stored.Media,
             AddedUtc = _clock.GetUtcNow(),
+            IsFavorite = isFavorite ? true : null,
         };
         Edit(snapshot =>
         {
@@ -261,6 +277,37 @@ public sealed class SoundLibrary : IAsyncDisposable
     /// <returns>Whether the library has the sound.</returns>
     public bool SetSoundNormalize(SoundId id, bool? normalize) =>
         EditSound(id, LibraryChangeKind.SoundsEdited, (_, sound) => sound with { Normalize = normalize });
+
+    /// <summary>
+    /// Makes a sound one of the user's favorites, or takes it from them.
+    /// </summary>
+    /// <param name="id">The sound.</param>
+    /// <param name="isFavorite">Whether it is a favorite.</param>
+    /// <returns>Whether the library has the sound.</returns>
+    public bool SetSoundFavorite(SoundId id, bool isFavorite) =>
+        EditSound(id, LibraryChangeKind.SoundsEdited, (_, sound) => sound with { IsFavorite = isFavorite ? true : null });
+
+    /// <summary>
+    /// Sets everything that makes up how a sound is shown, in one step.
+    /// </summary>
+    /// <param name="id">The sound.</param>
+    /// <param name="color">One of <see cref="SoundPalette.Names"/>, or <see langword="null"/> for an automatic colour.</param>
+    /// <param name="emoji">The emoji, or <see langword="null"/>. Only the first character is taken.</param>
+    /// <param name="image">The picture, or <see langword="null"/>: one a sound has already, or one just stored in
+    /// <see cref="Images"/> and not disposed yet.</param>
+    /// <returns>Whether the library has the sound.</returns>
+    /// <exception cref="ArgumentException">The picture is not one of this library.</exception>
+    public bool SetSoundLook(SoundId id, string? color, string? emoji, SoundImage? image) =>
+        EditSound(id, LibraryChangeKind.SoundsEdited, (snapshot, sound) =>
+        {
+            // Marked as kept in any case, because a sound that uses it too may let go of it any moment.
+            if (image is not null && !Images.TryKeep(image) && !snapshot.Uses(image))
+            {
+                throw new ArgumentException("The picture is not stored in this library.", nameof(image));
+            }
+
+            return sound with { Color = color, Emoji = LibraryNames.ForEmoji(emoji), Image = image };
+        });
 
     /// <summary>
     /// Removes sounds, also from every board. Their files stay until a later open; see the remarks on
@@ -394,6 +441,37 @@ public sealed class SoundLibrary : IAsyncDisposable
         snapshot.IndexOf(sound) < 0 ? null
         : board.Items.Any(item => item.Sound == sound) ? board
         : board with { Items = board.Items.Add(new() { Sound = sound }) });
+
+    /// <summary>
+    /// Takes a sound off a board, without touching the others. It stays in the library.
+    /// </summary>
+    /// <param name="id">The board.</param>
+    /// <param name="sound">The sound. Nothing happens if it is not on the board.</param>
+    /// <returns>Whether the library has the board.</returns>
+    public bool RemoveFromBoard(BoardId id, SoundId sound) => EditBoard(id, (_, board) =>
+        IndexOf(board, sound) is var index and >= 0 ? board with { Items = board.Items.RemoveAt(index) } : board);
+
+    /// <summary>
+    /// Moves a sound to another place on a board, without touching the others. Sounds that were added in the
+    /// meantime stay, which writing back a whole list read earlier would not ensure.
+    /// </summary>
+    /// <param name="id">The board.</param>
+    /// <param name="sound">The sound.</param>
+    /// <param name="before">The sound to put it in front of, or <see langword="null"/> for the end.</param>
+    /// <returns>Whether the board has both sounds. If not, nothing was changed.</returns>
+    public bool MoveInBoard(BoardId id, SoundId sound, SoundId? before = null) => EditBoard(id, (_, board) =>
+    {
+        var from = IndexOf(board, sound);
+        var to = before is null ? board.Items.Length : IndexOf(board, before.Value);
+        if (from < 0 || to < 0)
+        {
+            return null;
+        }
+
+        // Taking the sound out moves everything behind it one place forward.
+        to -= to > from ? 1 : 0;
+        return to == from ? board : board with { Items = board.Items.RemoveAt(from).Insert(to, board.Items[from]) };
+    });
 
     /// <summary>
     /// Gets whether a sound's file can be played, as far as is known.
@@ -563,7 +641,11 @@ public sealed class SoundLibrary : IAsyncDisposable
         }
 
         _saveGate.Release();
-        Media.Close();
+        foreach (var folder in _folders)
+        {
+            folder.Close();
+        }
+
         _store.Dispose();
         if (_lock is not null)
         {
@@ -593,7 +675,7 @@ public sealed class SoundLibrary : IAsyncDisposable
                 // Sounds were lost, but their files may still be wanted. The next load is a normal one again,
                 // so only this copy keeps it from deleting them. Without library.json, what the last save
                 // added is lost too.
-                if (LibraryRepair.LostMedia(load.Document, document)
+                if (LibraryRepair.LostFiles(load.Document, document)
                     || (load.Outcome == DocumentLoadOutcome.RecoveredFromPreviousCopy && keptAs is null))
                 {
                     var copy = store.KeepCopyAside();
@@ -602,8 +684,9 @@ public sealed class SoundLibrary : IAsyncDisposable
 
                 store.DeleteAbandonedTempFiles();
                 var isClean = load.Outcome == DocumentLoadOutcome.Loaded && repairs == 0;
-                var used = isClean ? await FindUsedMediaAsync(document, store, cancellationToken).ConfigureAwait(false) : null;
-                deleted = library.Media.Sweep(used is null ? null : media => used.Contains(media.Sha256));
+                var sounds = isClean ? await FindSoundsWithFilesAsync(document, store, cancellationToken).ConfigureAwait(false) : null;
+                deleted = library.Media.Sweep(FindUsedHashes(Path.Combine(directory, MediaFolderName), sounds?.Select(sound => sound.Media!.Sha256)))
+                    + library.Images.Sweep(FindUsedHashes(Path.Combine(directory, ImageFolderName), sounds?.Select(sound => sound.Image?.Sha256).OfType<string>()));
             }
 
             library.OpenReport = new(load.Outcome, keptAs, reason, repairs, deleted);
@@ -611,7 +694,7 @@ public sealed class SoundLibrary : IAsyncDisposable
             if (load.Outcome is not (DocumentLoadOutcome.Loaded or DocumentLoadOutcome.NothingSaved)
                 || reason != LibraryReadOnlyReason.None || repairs > 0 || deleted > 0)
             {
-                log($"Library opened: {load.Outcome}, read-only: {reason}, repairs: {repairs}, media files deleted: {deleted}, kept as: {Path.GetFileName(keptAs) ?? "-"}.");
+                log($"Library opened: {load.Outcome}, read-only: {reason}, repairs: {repairs}, files deleted: {deleted}, kept as: {Path.GetFileName(keptAs) ?? "-"}.");
             }
 
             return library;
@@ -647,9 +730,8 @@ public sealed class SoundLibrary : IAsyncDisposable
         }
     }
 
-    // The hashes of the files that must stay, or null when this cannot be known for certain and
-    // everything must stay.
-    private static async Task<HashSet<string>?> FindUsedMediaAsync(
+    // Every sound whose files must stay, or null when this cannot be known for certain and everything must stay.
+    private static async Task<List<Sound>?> FindSoundsWithFilesAsync(
         LibraryDocument document,
         JsonDocumentStore<LibraryDocument> store,
         CancellationToken cancellationToken)
@@ -680,17 +762,21 @@ public sealed class SoundLibrary : IAsyncDisposable
         // The program never makes a sound without a file, so one of the stored files may belong to it, as
         // after a hand edit that misspelled a key.
         var sounds = document.Sounds.Concat(previous?.Sounds ?? []).ToList();
-        if (sounds.Exists(sound => sound.Media is null))
+        return sounds.Exists(sound => sound.Media is null) ? null : sounds;
+    }
+
+    // The hashes of the files in one folder that must stay, or null when everything must stay. By content
+    // alone, so that a wrong extension in the document costs no file.
+    private static HashSet<string>? FindUsedHashes(string folder, IEnumerable<string>? hashes)
+    {
+        if (hashes is null)
         {
             return null;
         }
 
-        // By content alone, so that a wrong extension in the document costs no file.
-        var used = sounds.Select(sound => sound.Media!.Sha256).ToHashSet(StringComparer.Ordinal);
-
-        // While a sound's file is missing, a stored file nobody names may be the one it should name, as
-        // after a hand edit that changed a hash.
-        var folder = Path.Combine(Path.GetDirectoryName(store.FilePath)!, MediaFolderName);
+        // While a file is missing, a stored file nobody names may be the one that should be named, as after
+        // a hand edit that changed a hash.
+        var used = hashes.ToHashSet(StringComparer.Ordinal);
         var present = Directory.Exists(folder)
             ? Directory.EnumerateFiles(folder).Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase)
             : [];
@@ -706,6 +792,19 @@ public sealed class SoundLibrary : IAsyncDisposable
         for (var i = 0; i < snapshot.Boards.Length; i++)
         {
             if (snapshot.Boards[i].Id == id)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static int IndexOf(Board board, SoundId sound)
+    {
+        for (var i = 0; i < board.Items.Length; i++)
+        {
+            if (board.Items[i].Sound == sound)
             {
                 return i;
             }
@@ -792,7 +891,7 @@ public sealed class SoundLibrary : IAsyncDisposable
             string hash;
             try
             {
-                hash = await MediaStore.HashFileAsync(path, cancellationToken).ConfigureAwait(false);
+                hash = await ContentFolder.HashFileAsync(path, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

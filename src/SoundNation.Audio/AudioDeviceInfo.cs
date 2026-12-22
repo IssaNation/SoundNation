@@ -21,4 +21,10 @@ public sealed record AudioDeviceInfo(
     /// earphones and microphone or both ends of a virtual cable.
     /// </summary>
     public string? DeviceName { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether this is the device Windows plays or records with by default. It is
+    /// only a suggestion for the user: SoundNation never opens a device because it is the default.
+    /// </summary>
+    public bool IsDefault { get; init; }
 }

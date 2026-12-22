@@ -16,6 +16,9 @@ public sealed class SoundCacheTests : LibraryTestBase
         Assert.Equal(SoundLoadOutcome.Loaded, result.Outcome);
         Assert.True(Cache.TryGet(sound.Id, out var clip));
         Assert.Equal(1000, clip.FrameCount);
+
+        // The library had it loaded already, and it can be played a moment before that load counts as done.
+        Assert.True(SpinWait.SpinUntil(() => Cache.GetStatistics().WaitingSounds == 0, TimeSpan.FromSeconds(30)));
         var statistics = Cache.GetStatistics();
         Assert.Equal((1, 1000L * FrameBytes, 0), (statistics.LoadedSounds, statistics.LoadedBytes, statistics.WaitingSounds));
         Assert.Equal(["horn"], Decoder.Started);

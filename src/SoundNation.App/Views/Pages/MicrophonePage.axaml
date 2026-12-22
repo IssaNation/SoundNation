@@ -1,16 +1,82 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             xmlns:controls="using:SoundNation.App.Controls"
+             xmlns:setup="using:SoundNation.App.Setup"
              x:Class="SoundNation.App.Views.Pages.MicrophonePage"
              x:ClassModifier="internal"
              x:DataType="vm:MicrophonePageViewModel"
              AutomationProperties.Name="Microphone"
              AutomationProperties.LandmarkType="Main">
 
-  <StackPanel Margin="32" Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
-    <TextBlock Text="Microphone" Theme="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="1" />
-    <TextBlock TextWrapping="Wrap"
-               Text="Coming in milestone 8: gain, noise gate, compressor, EQ and limiter for your microphone, noise suppression, hearing yourself, and presets." />
-  </StackPanel>
+  <ScrollViewer>
+    <Grid Margin="28,24,28,28">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="720" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Spacing="16">
+        <TextBlock Text="Microphone" Classes="PageTitle" />
+
+        <!-- The one thing to know at a glance, and the way to change it. -->
+        <Border Classes="Card">
+          <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <Panel VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw">
+                <ui:FASymbolIcon Symbol="Microphone" FontSize="24" IsVisible="{Binding IsHeard}" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                <ui:FASymbolIcon Symbol="Microphone" FontSize="24" IsVisible="{Binding !IsHeard}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+              </Panel>
+              <TextBlock x:Name="OthersHearText" Grid.Column="1" Classes="SectionTitle" Text="{Binding OthersHear}" TextWrapping="Wrap"
+                         VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            </Grid>
+            <Button x:Name="OpenDevicesButton" Content="Open Devices" Command="{Binding OpenDevicesPageCommand}" IsVisible="{Binding NeedsOthers}" />
+            <ToggleButton x:Name="MuteButton" IsChecked="{Binding IsMuted}" IsEnabled="{Binding IsOn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                          MinHeight="56" FontSize="17" AutomationProperties.Name="Mute microphone">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Panel VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+                  <ui:FASymbolIcon Symbol="Microphone" FontSize="20" />
+                  <Line StartPoint="1,1" EndPoint="19,19" StrokeThickness="2" IsVisible="{Binding IsMuted}"
+                        Stroke="{Binding #MuteLabel.Foreground}" />
+                </Panel>
+                <TextBlock x:Name="MuteLabel" Text="{Binding MuteText}" VerticalAlignment="Center" />
+              </StackPanel>
+            </ToggleButton>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="Card">
+          <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="Let others hear you through SoundNation" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="When this is off, SoundNation does not open your microphone at all." />
+              </StackPanel>
+              <ToggleSwitch x:Name="OnSwitch" Grid.Column="1" IsChecked="{Binding IsOn}" OnContent="On" OffContent="Off" VerticalAlignment="Center"
+                            AutomationProperties.Name="Let others hear you through SoundNation" />
+            </Grid>
+            <setup:DeviceChooserView DataContext="{Binding Device}" />
+            <controls:LevelSlider x:Name="LevelSlider" Header="Level" HeaderWidth="72" Maximum="2" Level="{Binding Level}" Peak="{Binding Peak}"
+                                  IsMuted="{Binding IsMuted}" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="Card">
+          <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="Hear yourself" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary"
+                           Text="Plays your microphone to you, a moment late. Use headphones: with speakers it can howl. When you are muted, you do not hear yourself either." />
+              </StackPanel>
+              <ToggleSwitch x:Name="HearSelfSwitch" Grid.Column="1" IsChecked="{Binding HearsSelf}" OnContent="On" OffContent="Off"
+                            VerticalAlignment="Center" AutomationProperties.Name="Hear yourself" />
+            </Grid>
+            <controls:LevelSlider x:Name="OwnLevelSlider" Header="Your voice" HeaderWidth="72" HasMeter="False" Level="{Binding OwnLevel}"
+                                  IsVisible="{Binding HearsSelf}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
 
 </UserControl>

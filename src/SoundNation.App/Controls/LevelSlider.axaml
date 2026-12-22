@@ -1,0 +1,31 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:SoundNation.App.Controls">
+
+  <ControlTheme x:Key="{x:Type controls:LevelSlider}" TargetType="controls:LevelSlider">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid ColumnDefinitions="Auto,*,52">
+          <TextBlock Text="{TemplateBinding Header}" Width="{TemplateBinding HeaderWidth}" VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+          <Panel Grid.Column="1">
+            <Slider Name="PART_Slider" Minimum="0" SmallChange="1" LargeChange="10" VerticalAlignment="Center"
+                    AutomationProperties.Name="{TemplateBinding Header}" />
+            <controls:PeakBar IsVisible="{TemplateBinding HasMeter}" Peak="{TemplateBinding MeterPeak}"
+                              Margin="2,26,2,0" VerticalAlignment="Center" />
+          </Panel>
+          <TextBlock Name="LevelLabel" Grid.Column="2" Text="{TemplateBinding LevelText}" VerticalAlignment="Center"
+                     TextAlignment="Right" AutomationProperties.AccessibilityView="Raw" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:muted /template/ Slider#PART_Slider">
+      <Setter Property="Foreground" Value="{DynamicResource MeterTrackBrush}" />
+    </Style>
+    <Style Selector="^:muted /template/ TextBlock#LevelLabel">
+      <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+    </Style>
+  </ControlTheme>
+
+</ResourceDictionary>

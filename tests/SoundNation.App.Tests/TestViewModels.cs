@@ -1,13 +1,12 @@
 using SoundNation.App.Settings;
 using SoundNation.App.ViewModels;
-using SoundNation.Audio;
 using SoundNation.Core;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Tests;
 
 /// <summary>
-/// View models wired to fakes: no audio hardware and no settings file.
+/// View models wired to fakes, for tests that need a window but nothing that happens in it.
 /// </summary>
 internal static class TestViewModels
 {
@@ -19,6 +18,12 @@ internal static class TestViewModels
         return new SettingsService(store ?? new InMemorySettingsStore(loaded), loaded);
     }
 
-    public static MainWindowViewModel MainWindow(IAudioDeviceCatalog? catalog = null, SettingsService? settings = null) =>
-        new(Info, catalog ?? new FakeAudioDeviceCatalog(), settings ?? Settings());
+    /// <summary>
+    /// Makes the main window's view model with nothing started. Its folders are never made.
+    /// </summary>
+    public static MainWindowViewModel MainWindow()
+    {
+        var paths = TestApp.PathsIn(Path.Combine(Path.GetTempPath(), "SoundNation.Tests", Guid.NewGuid().ToString("N")));
+        return new(new(Info, paths, Settings(TestApp.SetUp), new FakeAudioEngine(), new FakeAudioDeviceCatalog(), new FakeDialogs(), _ => { }));
+    }
 }

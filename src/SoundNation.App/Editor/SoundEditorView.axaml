@@ -1,0 +1,182 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:controls="using:SoundNation.App.Controls"
+             xmlns:editor="using:SoundNation.App.Editor"
+             x:Class="SoundNation.App.Editor.SoundEditorView"
+             x:ClassModifier="internal"
+             x:DataType="editor:SoundEditorViewModel"
+             DragDrop.AllowDrop="True"
+             Background="Transparent">
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock.Label">
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <Style Selector="TextBlock.Hint">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.Problem">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="AutomationProperties.LiveSetting" Value="Assertive" />
+    </Style>
+
+    <!-- The colours: circles in one row, the chosen one with a ring. -->
+    <Style Selector="ListBox#ColorList">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox#ColorList ListBoxItem">
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="CornerRadius" Value="16" />
+      <!-- One stop for Tab, at the chosen colour. The arrows go through them. -->
+      <Setter Property="IsTabStop" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent" CornerRadius="16" BorderThickness="2" BorderBrush="Transparent" Name="Ring">
+            <Panel Margin="3">
+              <Ellipse Fill="{TemplateBinding Background}" />
+              <TextBlock Text="{TemplateBinding Tag}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         Foreground="{DynamicResource CardBackgroundFillColorDefaultBrush}" AutomationProperties.AccessibilityView="Raw" />
+            </Panel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ListBox#ColorList ListBoxItem:selected">
+      <Setter Property="IsTabStop" Value="True" />
+    </Style>
+    <Style Selector="ListBox#ColorList ListBoxItem:pointerover /template/ Border#Ring">
+      <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+    </Style>
+    <Style Selector="ListBox#ColorList ListBoxItem:selected /template/ Border#Ring">
+      <Setter Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="18">
+
+    <TextBlock x:Name="ProblemText" Classes="Problem" FontSize="14" Text="{Binding Problem}"
+               IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+    <!-- How it looks. -->
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
+      <Border x:Name="DropTarget" Width="124" Height="124" CornerRadius="8" VerticalAlignment="Top">
+        <Panel>
+          <controls:SoundArt Sound="{Binding Preview}" Pictures="{Binding Pictures}" />
+          <ui:FAProgressRing Width="32" Height="32" IsVisible="{Binding IsReadingPicture}" IsIndeterminate="{Binding IsReadingPicture}"
+                             AutomationProperties.Name="Reading the picture" />
+        </Panel>
+      </Border>
+      <StackPanel Grid.Column="1" Spacing="14">
+        <StackPanel>
+          <TextBlock Classes="Label" Text="Name" />
+          <TextBox x:Name="NameBox" Text="{Binding Name}" PlaceholderText="{Binding NamePlaceholder}" MaxLength="200" AutomationProperties.Name="Name" />
+        </StackPanel>
+        <StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="Label" Text="Color" />
+            <TextBlock x:Name="ColorNameText" Classes="Label" Text="{Binding ColorName}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                       AutomationProperties.AccessibilityView="Raw" />
+          </StackPanel>
+          <ListBox x:Name="ColorList" SelectedIndex="{Binding ColorIndex}" AutomationProperties.Name="Color"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+          </ListBox>
+        </StackPanel>
+      </StackPanel>
+    </Grid>
+
+    <Grid ColumnDefinitions="124,*" ColumnSpacing="20">
+      <StackPanel>
+        <TextBlock Classes="Label" Text="Emoji" />
+        <TextBox x:Name="EmojiBox" Text="{Binding Emoji}" FontSize="18" MaxLength="64" AutomationProperties.Name="Emoji"
+                 AutomationProperties.HelpText="One emoji. Windows key and full stop opens Windows' emoji panel." />
+      </StackPanel>
+      <StackPanel Grid.Column="1">
+        <TextBlock Classes="Label" Text="Picture" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="ChoosePictureButton" Content="Choose..." Click="OnChoosePicture" AutomationProperties.Name="Choose a picture" />
+          <Button x:Name="PastePictureButton" Content="Paste" Click="OnPastePicture" AutomationProperties.Name="Paste a picture" />
+          <!-- Hidden rather than disabled: Tab does not get past a disabled button at the end of a panel. -->
+          <Button x:Name="RemovePictureButton" Content="Remove" Click="OnRemovePicture" IsVisible="{Binding HasPicture}"
+                  AutomationProperties.Name="Remove the picture" />
+        </StackPanel>
+      </StackPanel>
+      <StackPanel Grid.ColumnSpan="2" Margin="0,72,0,0" Spacing="2">
+        <TextBlock x:Name="EmojiProblemText" Classes="Problem" Text="{Binding EmojiProblem}"
+                   IsVisible="{Binding EmojiProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock x:Name="PictureProblemText" Classes="Problem" Text="{Binding PictureProblem}"
+                   IsVisible="{Binding PictureProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="Hint" Text="{Binding LookNote}" IsVisible="{Binding LookNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="Hint" Text="Windows key + . opens the emoji panel. You can also drop a picture on this window." />
+      </StackPanel>
+    </Grid>
+
+    <!-- How it sounds. -->
+    <Grid ColumnDefinitions="*,200" ColumnSpacing="20">
+      <StackPanel>
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" x:Name="VolumeText" Text="{Binding VolumeText}" AutomationProperties.AccessibilityView="Raw" />
+          <TextBlock Classes="Label" Text="Volume" />
+        </DockPanel>
+        <Slider x:Name="VolumeSlider" Margin="0,-6,0,-12" Value="{Binding VolumeDb}" SmallChange="0.5" LargeChange="3" TickFrequency="0.5" IsSnapToTickEnabled="True"
+                Minimum="{x:Static editor:SoundEditorViewModel.MinVolumeDb}" Maximum="{x:Static editor:SoundEditorViewModel.MaxVolumeDb}"
+                AutomationProperties.Name="Volume in decibels" />
+      </StackPanel>
+      <StackPanel Grid.Column="1">
+        <TextBlock Classes="Label" Text="Even out loudness" />
+        <ComboBox x:Name="NormalizeBox" SelectedIndex="{Binding NormalizeIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="Even out loudness">
+          <ComboBoxItem Content="{Binding FollowSettingText}" />
+          <ComboBoxItem Content="On" />
+          <ComboBoxItem Content="Off" />
+        </ComboBox>
+      </StackPanel>
+    </Grid>
+
+    <StackPanel IsVisible="{Binding HasBoards}">
+      <TextBlock Classes="Label" Text="On these boards" />
+      <ItemsControl x:Name="BoardList" ItemsSource="{Binding Boards}" AutomationProperties.Name="Boards">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel ItemSpacing="20" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="editor:EditorBoard">
+            <CheckBox IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Name}">
+              <TextBlock Text="{Binding Name}" MaxWidth="200" MaxLines="2" TextTrimming="CharacterEllipsis" />
+            </CheckBox>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="0,14,0,0">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock x:Name="FileNameText" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FileName}" />
+          <TextBlock x:Name="FileDetailsText" Classes="Hint" Text="{Binding FileDetails}" />
+        </StackPanel>
+        <Button x:Name="DeleteButton" Grid.Column="1" Classes="Stop" Content="Delete sound..." Click="OnDelete" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+  </StackPanel>
+
+</UserControl>

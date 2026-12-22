@@ -224,6 +224,28 @@ SoundNation.Lab audio-soak --minutes 10 --buffer-ms 30 --verify
     --mic "Microphone (Steam Streaming Microphone)" --mic-feed "Speakers (Steam Streaming Microphone)" --mic-feed-dbfs -60
 ```
 
+### cable-test
+
+```
+SoundNation.Lab cable-test --others <device> [--end <recording device>] [--guard <recording device>]...
+```
+
+The test the app offers in its setup and on the Devices page (`CableRouteTest`): a tone of one second at -30 dBFS
+to others only, and whether it arrives at the other end. It takes about three seconds, opens no microphone and
+plays nothing at me. Without `--end` it records only from the one recording end of a known virtual cable; for any
+other device, such as a headset, it opens nothing and says `OtherEndNotFound`. `--end` stands for the user's own
+choice, so never name a real microphone there.
+
+It guards the recording ends of the same device, `--end` and each `--guard`, as above. It takes no `--unguarded`.
+
+| Command | Expected |
+|---|---|
+| `cable-test --others "CABLE Input (VB-Audio Virtual Cable)"` | `Heard`, exit code 0 |
+| `cable-test --others "CABLE Input (VB-Audio Virtual Cable)" --end "Microphone (Steam Streaming Microphone)"` | `Silent`, exit code 1: the wrong end |
+| `cable-test --others "Speakers (Steam Streaming Microphone)"` | `OtherEndNotFound`, exit code 1: looks like a headset, nothing is opened |
+
+Exit codes: 0 heard, 1 any other result, 2 bad command line, 3 the guard refused or stopped.
+
 ## Hotkey checks
 
 `SoundNation.Lab hotkeys`: prints every key and mouse-button event the global hotkey listener

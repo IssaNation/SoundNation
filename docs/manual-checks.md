@@ -1,4 +1,4 @@
-# Hand checks for milestones M0 and M1
+# Hand checks for milestones M0 to M2
 
 The automated tests and the agents' own runs covered what a program can check by itself, on virtual devices and with simulated clicks. The checks below need a person, your real headset and microphone, and a real game. Each one says why it matters, what to run, what to do and what counts as a pass. If a check fails, copy the console text (or take a screenshot) and send it in.
 
@@ -78,7 +78,7 @@ The `heard at me` count comes from a recording of everything the Lab plays, the 
 
 ### 1c. Devices with different sample rates
 
-**Why:** every device the engine was measured on ran at 48 kHz. Many headsets and microphones run at 44.1 or 96 kHz or, over Bluetooth, at 16 kHz. Windows then converts the sound, and the engine must stay clean all the same. **Milestone M1 is not accepted until this check has passed.**
+**Why:** every device the engine was measured on ran at 48 kHz. Many headsets and microphones run at 44.1 or 96 kHz or, over Bluetooth, at 16 kHz. Windows then converts the sound, and the engine must stay clean all the same. **This is the one check of milestone M1 that is still open.**
 
 1. Run `.\artifacts\lab\SoundNation.Lab.exe devices` and look at the `format` lines of your headset and microphone. If one of them is not at 48000 Hz, go to step 3.
 2. Otherwise change one: Windows **Settings > System > Sound**, click the headset, and under **Output settings > Format** pick a 44100 or 96000 Hz entry. Note the old one, to put it back afterwards.
@@ -159,19 +159,39 @@ These checks use the app you built at the start. Start it with:
 .\artifacts\app\SoundNation.exe
 ```
 
-It is the real app, so it saves its settings in `%APPDATA%\SoundNation`. To quit it, right-click its tray icon and choose **Quit SoundNation**.
+It is the real app, so it saves its settings in `%APPDATA%\SoundNation`. At its first start it uses no audio device; choose **Skip for now** to keep it that way for these checks. To quit it, right-click its tray icon and choose **Quit SoundNation**.
 
 **Why:** these were checked by a program sending messages to the window, not by a real mouse, keyboard or screen reader. They are about the app feeling like a proper Windows 11 app.
 
 | Check | What to do | Pass |
 |---|---|---|
-| Tray icon | Click the arrow at the right of the taskbar that shows hidden icons. Left-click the SoundNation icon. Then right-click it and choose **Quit SoundNation**. | Left-click opens the window or brings it to the front. The right-click menu has only **Open SoundNation** and **Quit SoundNation**. Quit closes the app. |
+| Tray icon | Click the arrow at the right of the taskbar that shows hidden icons. Left-click the SoundNation icon. Then right-click it and choose **Quit SoundNation**. | Left-click opens the window or brings it to the front. The right-click menu has **Open SoundNation**, **Mute microphone**, **Stop all sounds** and **Quit SoundNation**. While the microphone is off, **Mute microphone** is grey. Quit closes the app within five seconds. |
 | Close to tray | Open **Settings** in the app and turn on **Keep running in the notification area when the window is closed**. Close the window with its X button. Then open it again from the tray and close it with Alt+F4. | Both times the window disappears and the tray icon stays. Left-click on the tray icon brings the window back. With the switch off, X closes the app. |
 | Signing out | With that switch on and the app running, sign out of Windows and sign back in. | Signing out is not held up by SoundNation, and the app is no longer running afterwards. |
 | Snap and drag | Hover the maximize button. Drag the window by its title bar. Double-click the title bar twice. | The snap layout panel appears on hover. Dragging moves the window. Double-click maximizes, and the second one restores it. |
-| Light, dark and accent | While the app runs, change Windows **Settings > Personalization > Colors**: switch between light and dark, and pick another accent colour. Put them back afterwards. | The window follows each change straight away, without restarting. |
+| Light and dark | While the app runs, change Windows **Settings > Personalization > Colors**: switch between light and dark, and pick another accent colour. Put them back afterwards. | The window follows light and dark straight away, without restarting. It keeps its own blue accent whatever Windows' accent is. |
+| Contrast theme | Press Left Alt+Left Shift+Print Screen and confirm. Look at every page. Press the same keys again to go back. | All text, sliders and switches are easy to see in the contrast theme's colours, and the old look comes back afterwards. |
+| Window size | Make the window smaller, quit and start the app again. Maximize it, quit and start it again, then restore it. | It opens in the middle of the screen with the size it had, then maximized, and restoring gives the size from before. |
+| Muting from the tray | Do this in no call. On the **Devices** page choose your microphone, then turn it on and unmute it on the **Microphone** page. Mute it from the tray menu, quit straight away and start the app again. Turn the microphone off afterwards. | The page shows the mute at once, and after the restart the microphone is still muted. Once it is off, Windows' microphone symbol in the taskbar goes away. |
 | Keyboard | Click the window, then press Tab until the left-hand list is focused. Use Up and Down, then Enter or Space. Press Tab again to reach **Settings** at the bottom, then Enter. | Up and Down move through the pages, Enter or Space opens one, and Tab reaches Settings. |
 | Narrator | Turn on Narrator with Ctrl+Win+Enter. Move through the left-hand list with Up and Down, and press Enter on an item. Turn Narrator off the same way. | Narrator reads each page's name, and Enter switches to that page. Note anything read twice (a known suspect: the minimize, maximize and close buttons). |
 | Low-impact mode | In **Settings**, turn on **Low-impact mode**. Quit from the tray and start the app again. Turn it off afterwards. | After the restart the window background is solid, without the see-through Mica tint. Everything else looks and works the same. |
 
 If you have a Windows 10 PC, start the app there once: its background should be solid, as Windows 10 has no Mica.
+
+## 4. The soundboard
+
+**Why:** the pages were tested by a program, with simulated clicks and drops, and once in the real window through Windows' accessibility interface. Real drags, the Windows emoji panel and a real headset, microphone and call need a person.
+
+Run the setup for real first: start the app and go through its four steps (or press **Run setup again** on the **Devices** page). The test tone in step 4 goes into the cable, so people in a call hear it.
+
+| Check | What to do | Pass |
+|---|---|---|
+| Setup | Go through all four steps with your headset, microphone and cable. In step 2 press **Turn on and test** and speak. In step 4 press **Play the test tone**. | You hear the test sound in step 1. The meter moves when you speak. The tone is reported as heard. Nobody hears your voice before you finish the last step. |
+| A real call | Choose **CABLE Output** as the microphone in Discord, join a call with a friend, speak and play sounds. | Your friend hears both, without echo or clicks. Note whether the texts of step 4 match the names in Discord's settings. |
+| Headset off | While a sound plays, turn off or unplug the headset, wait 10 seconds and turn it on again. | The player says what is wrong, and you hear the sounds again by themselves within a few seconds. |
+| Drop files | Drag a few sound files, then a folder, then a text file from File Explorer onto the board. | The sounds are added. The text file is named with a reason why it was not. |
+| Reorder | On a board of your own, drag a tile to another place, also past the edge of the visible part. Drag a tile onto another board's tab. | The other tiles make room, the board scrolls, and the order is still there after a restart. |
+| Editor | Right-click a sound, choose to edit it, and change its name, colour and volume. Pick an emoji with Win+period, then a picture, then paste a picture from the clipboard. Press **Save**. | The preview shows each change, and the tile shows them after **Save**. |
+| Two screens | If you have screens with different scaling, drag the window from one to the other. | Text and tiles stay sharp and in proportion. |
+| Narrator | With Narrator on, move through the tiles, play one, and open the editor. | Each tile is read with its name and whether it plays. Every button in the editor has a name. |

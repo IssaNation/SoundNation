@@ -72,12 +72,13 @@ internal static class LibraryRepair
     }
 
     /// <summary>
-    /// Gets whether the repair left out something that could name a media file. The files may still be
-    /// there, so the document as it was read is worth keeping.
+    /// Gets whether the repair left out something that could name a sound file or a picture. The files may
+    /// still be there, so the document as it was read is worth keeping.
     /// </summary>
-    public static bool LostMedia(LibraryDocument read, LibraryDocument repaired) =>
+    public static bool LostFiles(LibraryDocument read, LibraryDocument repaired) =>
         read.Sounds.IsDefault
-        || read.Sounds.Count(sound => sound?.Media is not null) > repaired.Sounds.Count(sound => sound.Media is not null);
+        || read.Sounds.Count(sound => sound?.Media is not null) > repaired.Sounds.Count(sound => sound.Media is not null)
+        || read.Sounds.Count(sound => sound?.Image is not null) > repaired.Sounds.Count(sound => sound.Image is not null);
 
     /// <summary>
     /// Gets measurements that can be stored and used, or <see langword="null"/> if these cannot, so the
@@ -104,6 +105,8 @@ internal static class LibraryRepair
         Media = Repair(sound.Media),
         Analysis = Repair(sound.Analysis),
         VolumeDb = RepairVolume(sound.VolumeDb),
+        Emoji = LibraryNames.ForEmoji(sound.Emoji),
+        Image = Repair(sound.Image),
     };
 
     // Windows does not tell names apart by case, so neither does a hand edit have to.
@@ -115,6 +118,12 @@ internal static class LibraryRepair
             Extension = media.Extension?.ToLowerInvariant()!,
             OriginalFileName = LibraryNames.ForFile(media.OriginalFileName),
         };
+        return repaired is { IsValid: true } ? repaired : null;
+    }
+
+    private static SoundImage? Repair(SoundImage? image)
+    {
+        var repaired = image is null ? null : image with { Sha256 = image.Sha256?.ToLowerInvariant()! };
         return repaired is { IsValid: true } ? repaired : null;
     }
 
