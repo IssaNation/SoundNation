@@ -28,7 +28,7 @@
                 <ui:FASymbolIcon Symbol="Microphone" FontSize="24" IsVisible="{Binding !IsHeard}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
               </Panel>
               <TextBlock x:Name="OthersHearText" Grid.Column="1" Classes="SectionTitle" Text="{Binding OthersHear}" TextWrapping="Wrap"
-                         VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                         VerticalAlignment="Center" controls:LiveText.IsOn="True" />
             </Grid>
             <Button x:Name="OpenDevicesButton" Content="{x:Static texts:Texts.Microphone_OpenDevices}" Command="{Binding OpenDevicesPageCommand}" IsVisible="{Binding NeedsOthers}" />
             <ToggleButton x:Name="MuteButton" IsChecked="{Binding IsMuted}" IsEnabled="{Binding IsOn}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"

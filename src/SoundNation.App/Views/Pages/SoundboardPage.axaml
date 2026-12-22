@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:controls="using:SoundNation.App.Controls"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              xmlns:pages="using:SoundNation.App.Views.Pages"
@@ -111,7 +112,7 @@
           </soundboard:TabRow>
 
           <TextBlock x:Name="SearchResultText" Grid.Column="1" Text="{Binding SearchResult}" Classes="Secondary" VerticalAlignment="Center"
-                     AutomationProperties.LiveSetting="Polite" IsVisible="{Binding IsSearching}" />
+                     controls:LiveText.IsOn="True" IsVisible="{Binding IsSearching}" />
 
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12">
             <PathIcon Data="{StaticResource SoundboardIcon}" Width="13" Height="13" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -164,18 +165,20 @@
         </soundboard:UnanchoredArea>
       </ScrollViewer>
 
-      <!-- What there is to say instead of sounds. -->
-      <StackPanel Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" Spacing="8">
-        <PathIcon Data="{StaticResource SoundboardIcon}" Width="40" Height="40" Margin="0,0,0,8" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                  IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <TextBlock x:Name="MessageText" Text="{Binding Message}" Classes="SectionTitle" TextWrapping="Wrap" TextAlignment="Center"
-                   AutomationProperties.LiveSetting="Polite"
-                   IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <TextBlock x:Name="HintText" Text="{Binding Hint}" Classes="Secondary" TextAlignment="Center"
-                   IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <Button x:Name="MessageAction" Content="{Binding ActionText}" Command="{Binding ActCommand}" HorizontalAlignment="Center" Margin="0,8,0,0"
-                IsVisible="{Binding ActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      </StackPanel>
+      <!-- What there is to say instead of sounds. In a low window it scrolls. Only the content is hidden: what a scroll
+           viewer holds is not there before it shows, and LiveText needs to know it by then. -->
+      <ScrollViewer Grid.Row="3" VerticalAlignment="Center" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel HorizontalAlignment="Center" MaxWidth="460" Spacing="8"
+                    IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <PathIcon Data="{StaticResource SoundboardIcon}" Width="40" Height="40" Margin="0,0,0,8" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                    AutomationProperties.AccessibilityView="Raw" />
+          <TextBlock x:Name="MessageText" Text="{Binding Message}" Classes="SectionTitle" TextAlignment="Center" controls:LiveText.IsOn="True" />
+          <TextBlock x:Name="HintText" Text="{Binding Hint}" Classes="Secondary" TextAlignment="Center"
+                     IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Button x:Name="MessageAction" Content="{Binding ActionText}" Command="{Binding ActCommand}" Click="OnMessageActionClick" HorizontalAlignment="Center" Margin="0,8,0,0"
+                  IsVisible="{Binding ActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </ScrollViewer>
 
       <!-- The slot of the player bar, which is a control of its own. -->
       <pages:PlayerBar x:Name="PlayerBar" Grid.Row="4" DataContext="{Binding PlayerBar}" />

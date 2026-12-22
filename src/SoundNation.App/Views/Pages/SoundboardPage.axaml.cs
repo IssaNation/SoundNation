@@ -133,6 +133,15 @@ internal sealed partial class SoundboardPage : UserControl
         SearchBox.Focus();
     }
 
+    // Before the command runs, which clears the search.
+    private void OnMessageActionClick(object? sender, RoutedEventArgs e)
+    {
+        if (_page is { IsSearching: true })
+        {
+            SearchBox.Focus();
+        }
+    }
+
     private void OnTilesKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Handled || _page is null || e.Source is not SoundTile { DataContext: TileViewModel tile })

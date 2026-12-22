@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:controls="using:SoundNation.App.Controls"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              xmlns:setup="using:SoundNation.App.Setup"
@@ -26,7 +27,7 @@
             </StackPanel>
             <setup:DeviceChooserView x:Name="MeChooser" DataContext="{Binding Me}" />
             <Button x:Name="ChimeButton" Content="{x:Static texts:Texts.Common_PlayChime}" Command="{Binding PlayChimeCommand}" />
-            <TextBlock Text="{Binding ChimeText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+            <TextBlock Text="{Binding ChimeText}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                        IsVisible="{Binding ChimeText, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
         </Border>

@@ -16,6 +16,9 @@ internal sealed partial class Notices : ObservableObject
 
     public Notices() => _timer.Tick += (_, _) => Dismiss();
 
+    /// <summary>Raised with what only a screen reader says.</summary>
+    public event EventHandler<string>? Said;
+
     /// <summary>Gets the message, or <see langword="null"/>.</summary>
     [ObservableProperty]
     public partial string? Text { get; private set; }
@@ -23,6 +26,24 @@ internal sealed partial class Notices : ObservableObject
     /// <summary>Gets the words on the message's button, or <see langword="null"/> for no button.</summary>
     [ObservableProperty]
     public partial string? ActionText { get; private set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the message stays, because the user is in it with the keyboard.
+    /// Afterwards it has its whole time again.
+    /// </summary>
+    public bool IsHeld
+    {
+        get;
+        set
+        {
+            field = value;
+            _timer.Stop();
+            if (!value && Text is not null)
+            {
+                _timer.Start();
+            }
+        }
+    }
 
     /// <summary>
     /// Shows a message in place of the one before it.
@@ -41,7 +62,20 @@ internal sealed partial class Notices : ObservableObject
 
         // Long enough to read it, and to reach the button with the keyboard.
         _timer.Interval = TimeSpan.FromSeconds(action is null ? 6 : 12);
-        _timer.Start();
+        if (!IsHeld)
+        {
+            _timer.Start();
+        }
+    }
+
+    /// <summary>
+    /// Tells only those who use a screen reader, for what everybody else sees on the page by itself.
+    /// </summary>
+    /// <param name="text">One sentence.</param>
+    public void Say(string text)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        Said?.Invoke(this, text);
     }
 
     /// <summary>

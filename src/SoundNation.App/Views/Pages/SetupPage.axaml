@@ -45,12 +45,12 @@
                 <ComboBox x:Name="MeBox" ItemsSource="{Binding Me.Choices}" SelectedItem="{Binding Me.Chosen}" HorizontalAlignment="Stretch"
                           PlaceholderText="{x:Static texts:Texts.Setup_ChooseHeadphones}"
                           DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{x:Static texts:Texts.Setup_Headphones}" />
-                <TextBlock x:Name="MeNote" Text="{Binding MeNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                <TextBlock x:Name="MeNote" Text="{Binding MeNote}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                            IsVisible="{Binding MeNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="Secondary"
                            Text="{x:Static texts:Texts.Setup_HeadphonesHint}" />
                 <Button x:Name="ChimeButton" Content="{x:Static texts:Texts.Common_PlayChime}" Command="{Binding PlayChimeCommand}" />
-                <TextBlock x:Name="ChimeText" Text="{Binding ChimeText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                <TextBlock x:Name="ChimeText" Text="{Binding ChimeText}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                            IsVisible="{Binding ChimeText, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
             </Border>
@@ -88,7 +88,7 @@
                            Text="{x:Static texts:Texts.Setup_Bluetooth}" />
                 <Button x:Name="MicrophoneTestButton" Content="{Binding MicrophoneTestText}" Command="{Binding TestMicrophoneCommand}" />
                 <controls:PeakBar Peak="{Binding MicrophonePeak}" Height="6" IsVisible="{Binding IsTestingMicrophone}" />
-                <TextBlock x:Name="MicrophoneText" Text="{Binding MicrophoneText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                <TextBlock x:Name="MicrophoneText" Text="{Binding MicrophoneText}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                            IsVisible="{Binding MicrophoneText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <Button Content="{Binding MicrophoneActionText}" Command="{Binding ActOnMicrophoneCommand}"
                         IsVisible="{Binding MicrophoneActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -143,7 +143,7 @@
                           ToolTip.Tip="{x:Static texts:Texts.Common_OpenMakerTip}" />
                   <Button x:Name="CheckAgainButton" Content="{x:Static texts:Texts.Setup_CheckAgain}" Command="{Binding CheckAgainCommand}" />
                 </StackPanel>
-                <TextBlock x:Name="CableText" Text="{Binding CableText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                <TextBlock x:Name="CableText" Text="{Binding CableText}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                            IsVisible="{Binding CableText, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
             </Border>
@@ -159,9 +159,9 @@
                           DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{x:Static texts:Texts.Setup_OthersDevice}" />
                 <Border x:Name="OthersProblem" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" CornerRadius="5" Padding="12,10"
                         IsVisible="{Binding OthersProblem, Converter={x:Static ObjectConverters.IsNotNull}}">
-                  <TextBlock Text="{Binding OthersProblem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                  <TextBlock Text="{Binding OthersProblem}" TextWrapping="Wrap" controls:LiveText.IsOn="True" />
                 </Border>
-                <TextBlock Text="{Binding OthersNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                <TextBlock Text="{Binding OthersNote}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                            IsVisible="{Binding OthersNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
             </Border>
@@ -222,15 +222,17 @@
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" MaxWidth="720" />
         </Grid.ColumnDefinitions>
-        <Grid ColumnDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="Auto,*">
           <Button x:Name="BackButton" Content="{x:Static texts:Texts.Setup_Back}" Command="{Binding BackCommand}" />
-          <Button x:Name="SkipButton" Grid.Column="1" HorizontalAlignment="Right" Margin="12,0" Content="{Binding SkipText}" Command="{Binding SkipCommand}" />
-          <Panel Grid.Column="2">
-            <Button x:Name="NextButton" Content="{x:Static texts:Texts.Setup_Next}" Classes="accent" MinWidth="96" HorizontalContentAlignment="Center"
-                    Command="{Binding NextCommand}" IsVisible="{Binding !IsFinishStep}" />
-            <Button x:Name="FinishButton" Content="{Binding FinishText}" Classes="accent" MinWidth="96" HorizontalContentAlignment="Center"
-                    Command="{Binding FinishCommand}" IsVisible="{Binding IsFinishStep}" />
-          </Panel>
+          <WrapPanel Grid.Column="1" Margin="12,0,0,0" ItemsAlignment="End" ItemSpacing="12" LineSpacing="8">
+            <Button x:Name="SkipButton" Content="{Binding SkipText}" Command="{Binding SkipCommand}" />
+            <Panel>
+              <Button x:Name="NextButton" Content="{x:Static texts:Texts.Setup_Next}" Classes="accent" MinWidth="96" HorizontalContentAlignment="Center"
+                      Command="{Binding NextCommand}" IsVisible="{Binding !IsFinishStep}" />
+              <Button x:Name="FinishButton" Content="{Binding FinishText}" Classes="accent" MinWidth="96" HorizontalContentAlignment="Center"
+                      Command="{Binding FinishCommand}" IsVisible="{Binding IsFinishStep}" />
+            </Panel>
+          </WrapPanel>
         </Grid>
       </Grid>
     </Border>

@@ -1,10 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:controls="using:SoundNation.App.Controls"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              x:Class="SoundNation.App.Views.Pages.UpdatesCard"
              x:ClassModifier="internal"
-             x:DataType="vm:UpdatesCardViewModel">
+             x:DataType="vm:UpdatesCardViewModel"
+             AutomationProperties.AccessibilityView="Raw">
 
   <!-- The style of the lines comes from the Settings page. -->
   <Border Classes="Card">
@@ -28,7 +30,7 @@
         </Grid>
         <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
           <StackPanel>
-            <TextBlock x:Name="UpdateCheckText" Text="{Binding CheckText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+            <TextBlock x:Name="UpdateCheckText" Text="{Binding CheckText}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                        IsVisible="{Binding CheckText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock x:Name="UpdateLastCheckText" Classes="Secondary" Text="{Binding LastCheckText}"
                        IsVisible="{Binding LastCheckText, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -38,7 +40,7 @@
         <Grid Classes="Setting" ColumnDefinitions="*,Auto"
               IsVisible="{Binding UpdateLine, Converter={x:Static ObjectConverters.IsNotNull}}">
           <StackPanel>
-            <TextBlock x:Name="UpdateLine" Text="{Binding UpdateLine}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="UpdateLine" Text="{Binding UpdateLine}" TextWrapping="Wrap" controls:LiveText.IsOn="True" />
             <ProgressBar x:Name="UpdateDownloadBar" Value="{Binding DownloadPercent}" IsVisible="{Binding IsDownloading}" Margin="0,6,0,0"
                          AutomationProperties.Name="{x:Static texts:Texts.Updates_Download}" />
           </StackPanel>

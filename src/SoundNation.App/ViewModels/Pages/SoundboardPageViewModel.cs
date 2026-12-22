@@ -826,6 +826,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         if (SelectedTab == tab)
         {
             Open();
+            _services.Notices.Say(Texts.Soundboard_BoardAdded.With(board.Name));
         }
         else
         {

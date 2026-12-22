@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:controls="using:SoundNation.App.Controls"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              xmlns:pages="using:SoundNation.App.Views.Pages"
              x:Class="SoundNation.App.Views.Pages.SettingsPage"
@@ -48,7 +49,7 @@
                 <ToggleSwitch x:Name="StartWithWindowsSwitch" IsChecked="{Binding Startup.IsOn}" IsEnabled="{Binding Startup.CanChange}"
                               AutomationProperties.Name="{x:Static texts:Texts.Settings_StartWithWindows}" AutomationProperties.HelpText="{Binding Startup.Note}" />
               </Grid>
-              <TextBlock x:Name="StartupNote" Text="{Binding Startup.Note}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+              <TextBlock x:Name="StartupNote" Text="{Binding Startup.Note}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                          Foreground="{DynamicResource SystemFillColorCautionBrush}"
                          IsVisible="{Binding Startup.Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
               <Button x:Name="WindowsStartupButton" Content="{x:Static texts:Texts.Settings_OpenStartupApps}" Command="{Binding Startup.OpenWindowsSettingsCommand}"

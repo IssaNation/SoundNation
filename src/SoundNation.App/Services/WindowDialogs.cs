@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using FluentAvalonia.UI.Controls;
+using SoundNation.App.Controls;
 using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Services;
@@ -67,6 +68,14 @@ internal sealed class WindowDialogs(Func<Window?> window) : IDialogs
         }
 
         await WaitUntilVisibleAsync(owner);
+
+        // The focus is on a button or a field, and a screen reader says no more than that by itself.
+        dialog.Opened += (_, _) =>
+        {
+            IEnumerable<object?> parts = dialog.Content is Panel panel ? panel.Children : [dialog.Content];
+            var texts = parts.OfType<TextBlock>().Where(block => block.IsVisible).Select(block => block.Text);
+            LiveText.Say(dialog, string.Join(' ', texts.Prepend(dialog.Title as string)));
+        };
 
         // Named, so that it never lands on whichever window happens to be active.
         return await dialog.ShowAsync(owner);

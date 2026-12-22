@@ -103,6 +103,11 @@ internal sealed class HotkeyService : IDisposable
     }
 
     /// <summary>
+    /// Gets or sets what tells whether the user writes in a text box of the app. A key that types only does that then.
+    /// </summary>
+    public Func<bool> IsTyping { get; set; } = () => false;
+
+    /// <summary>
     /// Gets a value indicating whether anything has a hotkey, whether or not it works now.
     /// </summary>
     public bool HasAny => All().Any(hotkey => !hotkey.Setting.Chord.IsEmpty);
@@ -386,6 +391,12 @@ internal sealed class HotkeyService : IDisposable
     {
         // It may have been on its way while hotkeys were turned off, changed, or began to be chosen.
         if (_capture is not null || !_bindings.Contains(binding))
+        {
+            return;
+        }
+
+        // Whoever writes a name with a K in it does not mean the hotkey K.
+        if (binding.Chord.Risk is ChordRisk.CommonKey or ChordRisk.AltGrCharacter && IsTyping())
         {
             return;
         }

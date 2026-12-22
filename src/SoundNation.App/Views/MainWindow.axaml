@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:texts="using:SoundNation.Core.Localization"
+        xmlns:controls="using:SoundNation.App.Controls"
         xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:ui="using:FluentAvalonia.UI.Controls"
         xmlns:primitives="using:FluentAvalonia.UI.Controls.Primitives"
@@ -62,7 +63,7 @@
           <ui:FASymbolIcon Symbol="Alert" IsVisible="{Binding !IsWarning}" />
         </Panel>
         <TextBlock x:Name="StatusText" Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center"
-                   AutomationProperties.LiveSetting="Polite" />
+                   controls:LiveText.IsOn="True" />
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
           <Button x:Name="StatusAction" Content="{Binding ActionText}" Command="{Binding ActCommand}"
                   IsVisible="{Binding ActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -122,7 +123,7 @@
             HorizontalAlignment="Center" VerticalAlignment="Bottom">
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
         <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center"
-                   AutomationProperties.LiveSetting="Polite" />
+                   controls:LiveText.IsOn="True" />
         <Button x:Name="NoticeAction" Grid.Column="1" Content="{Binding ActionText}" Command="{Binding ActCommand}"
                 IsVisible="{Binding ActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <Button Grid.Column="2" Command="{Binding DismissCommand}" Classes="Subtle"

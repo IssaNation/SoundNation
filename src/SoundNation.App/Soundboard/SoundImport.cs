@@ -145,6 +145,7 @@ internal sealed partial class SoundImport : ViewModelBase
             return;
         }
 
+        var added = results.Count(result => result.Outcome == SoundImportOutcome.Added);
         var known = results.Count(result => result.Outcome == SoundImportOutcome.AlreadyInLibrary);
         if (results.Count == 0)
         {
@@ -156,6 +157,10 @@ internal sealed partial class SoundImport : ViewModelBase
                 known < results.Count
                     ? TextFormat.Count(known, Texts.Import_SomeKnownOne, Texts.Import_SomeKnownOther)
                     : TextFormat.Count(known, Texts.Import_AllKnownOne, Texts.Import_AllKnownOther));
+        }
+        else if (added > 0)
+        {
+            _services.Notices.Say(TextFormat.Count(added, Texts.Import_AddedOne, Texts.Import_AddedOther));
         }
     }
 

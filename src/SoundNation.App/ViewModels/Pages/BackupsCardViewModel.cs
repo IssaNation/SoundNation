@@ -135,5 +135,9 @@ internal sealed partial class BackupsCardViewModel : ViewModelBase
         }
 
         await RefreshAsync();
+        if (Message is { } message)
+        {
+            _services.Notices.Say(message);
+        }
     }
 }

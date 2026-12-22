@@ -1,17 +1,19 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:controls="using:SoundNation.App.Controls"
              xmlns:hotkeys="using:SoundNation.App.Hotkeys"
              x:Class="SoundNation.App.Hotkeys.HotkeyBox"
              x:ClassModifier="internal"
-             x:DataType="hotkeys:HotkeyBoxViewModel">
+             x:DataType="hotkeys:HotkeyBoxViewModel"
+             AutomationProperties.AccessibilityView="Raw">
 
   <UserControl.Styles>
     <Style Selector="TextBlock.Line">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
-      <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+      <Setter Property="controls:LiveText.IsOn" Value="True" />
     </Style>
 
     <!-- Looks like a field that cannot be typed in, and lights up while it listens. -->
@@ -36,7 +38,7 @@
   <StackPanel Spacing="4">
     <Grid ColumnDefinitions="*,Auto,Auto">
       <Border x:Name="Field" Classes.Capturing="{Binding IsCapturing}" Classes.Empty="{Binding !HasHotkey}">
-        <TextBlock x:Name="ChordText" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="ChordText" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" controls:LiveText.IsOn="True" />
       </Border>
       <Button x:Name="SetButton" Grid.Column="1" Content="{Binding SetText}" Click="OnSetClick" IsEnabled="{Binding CanEdit}" VerticalAlignment="Top"
               Margin="8,0,0,0" MinWidth="76" AutomationProperties.Name="{Binding SetName}" AutomationProperties.HelpText="{Binding Obstacle}"
@@ -51,7 +53,7 @@
         <CheckBox x:Name="ReservedBox" Content="{x:Static texts:Texts.Hotkey_Keep}" IsChecked="{Binding IsReserved}" IsEnabled="{Binding CanSetReserved}"
                   AutomationProperties.Name="{Binding ReservedName}" AutomationProperties.HelpText="{Binding ReserveHint}" />
       </Panel>
-      <TextBlock x:Name="ReserveHintText" Classes="Line" Text="{Binding ReserveHint}" IsVisible="{Binding IsDraft}" AutomationProperties.LiveSetting="Off" />
+      <TextBlock x:Name="ReserveHintText" Classes="Line" Text="{Binding ReserveHint}" IsVisible="{Binding IsDraft}" controls:LiveText.IsOn="False" />
     </StackPanel>
 
     <TextBlock x:Name="NoteText" Classes="Line" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />

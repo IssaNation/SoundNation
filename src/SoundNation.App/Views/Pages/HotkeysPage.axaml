@@ -45,8 +45,8 @@
                             AutomationProperties.Name="{x:Static texts:Texts.Page_Hotkeys}" />
             </Grid>
             <TextBlock x:Name="FailureText" Text="{Binding Failure}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                       AutomationProperties.LiveSetting="Polite" IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <TextBlock x:Name="BlockedText" Text="{Binding BlockedText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       controls:LiveText.IsOn="True" IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock x:Name="BlockedText" Text="{Binding BlockedText}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                        IsVisible="{Binding BlockedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Classes="Secondary"
                        Text="{x:Static texts:Texts.Hotkeys_KeepHint}" />
@@ -116,7 +116,7 @@
                   <Grid ColumnDefinitions="40,*,320" ColumnSpacing="12" Margin="0,8">
                     <controls:SoundArt Sound="{Binding Sound}" Pictures="{Binding Pictures}" Width="40" Height="40" VerticalAlignment="Top" />
                     <TextBlock Grid.Column="1" Text="{Binding Sound.Name}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
-                               Margin="0,5,8,0" />
+                               ToolTip.Tip="{Binding Sound.Name}" Margin="0,5,8,0" />
                     <hotkeys:HotkeyBox Grid.Column="2" DataContext="{Binding Hotkey}" />
                   </Grid>
                 </DataTemplate>

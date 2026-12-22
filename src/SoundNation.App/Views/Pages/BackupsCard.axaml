@@ -5,7 +5,8 @@
              xmlns:backups="using:SoundNation.App.Backups"
              x:Class="SoundNation.App.Views.Pages.BackupsCard"
              x:ClassModifier="internal"
-             x:DataType="vm:BackupsCardViewModel">
+             x:DataType="vm:BackupsCardViewModel"
+             AutomationProperties.AccessibilityView="Raw">
 
   <StackPanel Spacing="16">
     <TextBlock Text="{x:Static texts:Texts.Backups_Title}" Classes="SectionTitle" />

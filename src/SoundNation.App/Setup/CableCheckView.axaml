@@ -1,11 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:controls="using:SoundNation.App.Controls"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:setup="using:SoundNation.App.Setup"
              x:Class="SoundNation.App.Setup.CableCheckView"
              x:ClassModifier="internal"
-             x:DataType="setup:CableCheckViewModel">
+             x:DataType="setup:CableCheckViewModel"
+             AutomationProperties.AccessibilityView="Raw">
 
   <StackPanel Spacing="12">
     <!-- Only for a device that is no known cable: it may be a headset, whose other end is a real microphone. -->
@@ -30,7 +32,7 @@
         <ui:FASymbolIcon Symbol="Checkmark" FontSize="18" IsVisible="{Binding IsHeard}" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
         <ui:FASymbolIcon Symbol="Important" FontSize="18" IsVisible="{Binding IsFailed}" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
       </Panel>
-      <TextBlock x:Name="CheckText" Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="CheckText" Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" controls:LiveText.IsOn="True" />
     </Grid>
     <Button Content="{x:Static texts:Texts.Device_OpenPrivacy}" Command="{Binding OpenPrivacySettingsCommand}" IsVisible="{Binding IsAccessDenied}" />
   </StackPanel>
