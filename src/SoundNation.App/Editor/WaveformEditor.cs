@@ -76,9 +76,12 @@ internal sealed class WaveformEditor : Control
 
     private Rect Area => new Rect(Bounds.Size).Deflate(new Thickness(Side, Gap));
 
-    /// <summary>Gets a brush of the theme that a control has now.</summary>
+    /// <summary>
+    /// Gets a brush of the theme that a control has now. As a copy, because one from the contrast theme takes its colour
+    /// from another resource, and drawing with it directly can show the colour it had before.
+    /// </summary>
     internal static IBrush FindBrush(Control control, string key) =>
-        control.TryFindResource(key, control.ActualThemeVariant, out var brush) && brush is IBrush found ? found : Brushes.Transparent;
+        control.TryFindResource(key, control.ActualThemeVariant, out var brush) && brush is IBrush found ? found.ToImmutable() : Brushes.Transparent;
 
     /// <summary>
     /// Gets where the pointer takes something, for tests.
