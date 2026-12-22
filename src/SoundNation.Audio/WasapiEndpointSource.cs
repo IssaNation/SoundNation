@@ -1,6 +1,6 @@
-using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
+using SoundNation.Audio.Wasapi;
 
 namespace SoundNation.Audio;
 
@@ -10,19 +10,14 @@ namespace SoundNation.Audio;
 /// </summary>
 internal sealed class WasapiEndpointSource : IAudioEndpointSource
 {
-    // WAVEFORMATEX starts with wFormatTag (2 bytes), nChannels (2) and nSamplesPerSec (4).
-    private const int ChannelsOffset = 2;
-    private const int SampleRateOffset = 4;
-    private const int FormatHeaderLength = 8;
-
     private readonly MMDeviceEnumerator _enumerator = new();
     private MMDeviceNotificationClient? _notifications;
 
     public IReadOnlyList<AudioDeviceInfo> GetActiveEndpoints()
     {
         var endpoints = new List<AudioDeviceInfo>();
-        AddActiveEndpoints(DataFlow.Render, AudioDeviceDirection.Render, endpoints);
-        AddActiveEndpoints(DataFlow.Capture, AudioDeviceDirection.Capture, endpoints);
+        AddActiveEndpoints(DataFlow.Render, endpoints);
+        AddActiveEndpoints(DataFlow.Capture, endpoints);
         return endpoints;
     }
 
@@ -37,10 +32,7 @@ internal sealed class WasapiEndpointSource : IAudioEndpointSource
         notifications.DefaultDeviceChanged += (_, _) => onChanged();
         notifications.PropertyValueChanged += (_, e) =>
         {
-            // Volume changes also raise this event, many times a second while a slider moves;
-            // only a new name or a new shared-mode format changes what the catalog reports.
-            if (IsSameKey(e.PropertyKey, PropertyKeys.PKEY_Device_FriendlyName)
-                || IsSameKey(e.PropertyKey, PropertyKeys.PKEY_AudioEngine_DeviceFormat))
+            if (EndpointReader.IsDescribedBy(e.PropertyKey))
             {
                 onChanged();
             }
@@ -54,14 +46,14 @@ internal sealed class WasapiEndpointSource : IAudioEndpointSource
         _enumerator.Dispose();
     }
 
-    private void AddActiveEndpoints(DataFlow flow, AudioDeviceDirection direction, List<AudioDeviceInfo> endpoints)
+    private void AddActiveEndpoints(DataFlow flow, List<AudioDeviceInfo> endpoints)
     {
         using var devices = _enumerator.EnumerateAudioEndPoints(flow, DeviceState.Active);
         foreach (var device in devices)
         {
             using (device)
             {
-                if (TryDescribe(device, direction) is { } endpoint)
+                if (TryDescribe(device) is { } endpoint)
                 {
                     endpoints.Add(endpoint);
                 }
@@ -69,12 +61,11 @@ internal sealed class WasapiEndpointSource : IAudioEndpointSource
         }
     }
 
-    private static AudioDeviceInfo? TryDescribe(MMDevice device, AudioDeviceDirection direction)
+    private static AudioDeviceInfo? TryDescribe(MMDevice device)
     {
         try
         {
-            var (sampleRate, channelCount) = ReadSharedModeFormat(device.Properties);
-            return new AudioDeviceInfo(device.ID, device.FriendlyName, direction, sampleRate, channelCount);
+            return EndpointReader.Describe(device).Device;
         }
         catch (COMException)
         {
@@ -83,23 +74,4 @@ internal sealed class WasapiEndpointSource : IAudioEndpointSource
             return null;
         }
     }
-
-    private static (int SampleRate, int ChannelCount) ReadSharedModeFormat(PropertyStore properties)
-    {
-        // The shared-mode format lives in the endpoint's property store, so it can be read
-        // without activating an IAudioClient on the device.
-        if (properties.TryGetValue<object>(PropertyKeys.PKEY_AudioEngine_DeviceFormat, out var value)
-            && value is byte[] format
-            && format.Length >= FormatHeaderLength)
-        {
-            int channelCount = BinaryPrimitives.ReadUInt16LittleEndian(format.AsSpan(ChannelsOffset));
-            var sampleRate = BinaryPrimitives.ReadInt32LittleEndian(format.AsSpan(SampleRateOffset));
-            return (sampleRate, channelCount);
-        }
-
-        return (0, 0);
-    }
-
-    private static bool IsSameKey(PropertyKey left, PropertyKey right) =>
-        left.formatId == right.formatId && left.propertyId == right.propertyId;
 }

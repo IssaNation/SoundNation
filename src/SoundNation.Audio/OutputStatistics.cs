@@ -4,16 +4,18 @@ namespace SoundNation.Audio;
 /// Counters and timings for one output device, for diagnostics and the glitch count.
 /// </summary>
 /// <remarks>
-/// Minimum and maximum values cover the time since the engine started or since the last
-/// <see cref="IAudioEngine.ResetMinMaxStatistics"/>. Milliseconds are NaN until measured.
+/// Counters cover the time since the engine started or since <see cref="IAudioEngine.ResetStatistics"/>,
+/// however often the device was reopened. The other values describe the current stream; its minimum and
+/// maximum values start again at <see cref="IAudioEngine.ResetMinMaxStatistics"/>. Milliseconds are NaN
+/// until measured, and while the device is closed.
 /// </remarks>
 public readonly record struct OutputStatistics
 {
     /// <summary>Gets a value indicating whether the device stream is running.</summary>
     public bool IsPlaying { get; init; }
 
-    /// <summary>Gets why the stream stopped on its own, such as a device that was unplugged, or <see langword="null"/>.</summary>
-    public string? Error { get; init; }
+    /// <summary>Gets the device's state, and how often it was opened and lost.</summary>
+    public EndpointStatistics Endpoint { get; init; }
 
     /// <summary>Gets the size of the device buffer Windows granted, in milliseconds: the main part of the output latency.</summary>
     public double BufferMilliseconds { get; init; }
@@ -62,12 +64,6 @@ public readonly record struct OutputStatistics
     /// <summary>Gets the number of sounds playing on this output.</summary>
     public int ActiveVoices { get; init; }
 
-    /// <summary>Gets the number of sounds not started because every voice was busy.</summary>
-    public long VoicesRejected { get; init; }
-
-    /// <summary>Gets the number of commands lost because the output's command queue was full.</summary>
-    public long CommandsDropped { get; init; }
-
     /// <summary>Gets the limiter's gain on the last sample: 1 when it is not limiting.</summary>
     public float LimiterGain { get; init; }
 
@@ -85,4 +81,29 @@ public readonly record struct OutputStatistics
 
     /// <summary>Gets the state of the microphone queue feeding this output.</summary>
     public MicrophoneQueueStatistics MicrophoneQueue { get; init; }
+
+    /// <summary>The statistics of an output without a stream.</summary>
+    internal static readonly OutputStatistics Closed = new()
+    {
+        BufferMilliseconds = double.NaN,
+        PeriodMilliseconds = double.NaN,
+        MaxCallbackIntervalMilliseconds = double.NaN,
+        MinHeadroomMilliseconds = double.NaN,
+        LatencyMilliseconds = double.NaN,
+        MinLatencyMilliseconds = double.NaN,
+        MaxLatencyMilliseconds = double.NaN,
+        LimiterGain = 1f,
+        AudioThreadPriority = int.MinValue,
+    };
+
+    /// <summary>Adds the counters of <paramref name="other"/>; everything else stays.</summary>
+    internal OutputStatistics Add(in OutputStatistics other, int sign = 1) => this with
+    {
+        Endpoint = Endpoint.Add(other.Endpoint, sign),
+        Callbacks = Callbacks + (sign * other.Callbacks),
+        Underruns = Underruns + (sign * other.Underruns),
+        LateCallbacks = LateCallbacks + (sign * other.LateCallbacks),
+        AudioThreadAllocatedBytes = AudioThreadAllocatedBytes + (sign * other.AudioThreadAllocatedBytes),
+        MicrophoneQueue = MicrophoneQueue.Add(other.MicrophoneQueue, sign),
+    };
 }

@@ -17,19 +17,22 @@ public readonly record struct AudioEngineStatistics
     /// <summary>Gets the counters for the microphone capture.</summary>
     public MicrophoneStatistics Microphone { get; init; }
 
+    /// <summary>Gets the counters for the voice bus.</summary>
+    public VoiceBusStatistics VoiceBus { get; init; }
+
     /// <summary>
     /// Gets the total number of audible glitches: output underruns, microphone queue underruns and
-    /// resyncs, capture overruns and capture discontinuities.
+    /// resyncs, capture overruns and discontinuities, and gaps in an external voice source.
     /// </summary>
     /// <remarks>
-    /// A microphone queue fault counts only while its output is playing: underruns and resyncs happen
-    /// only when the output reads the queue, and once an output has stopped its queue is skipped by
-    /// the capture thread, so it cannot overrun. A lost device is reported once, by
-    /// <see cref="OutputStatistics.IsPlaying"/> and <see cref="OutputStatistics.Error"/>.
+    /// A gap counts when the audio goes on after it. A device that went away, or a voice changer that
+    /// stalled, is a state and not a glitch: see <see cref="EndpointStatistics"/> and
+    /// <see cref="VoiceBusStatistics.Stalls"/>.
     /// </remarks>
     public long GlitchCount =>
         Me.Underruns + Others.Underruns
         + Me.MicrophoneQueue.Underruns + Others.MicrophoneQueue.Underruns
         + Me.MicrophoneQueue.Resyncs + Others.MicrophoneQueue.Resyncs
-        + Microphone.Overruns + Microphone.Discontinuities;
+        + Microphone.Overruns + Microphone.Discontinuities
+        + VoiceBus.Gaps;
 }

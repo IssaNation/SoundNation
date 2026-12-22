@@ -9,6 +9,9 @@ Build it like the app, ideally as Native AOT so the measurements match what user
 dotnet publish tools/SoundNation.Lab -c Release -r win-x64
 ```
 
+`devices` lists the active audio endpoints. Endpoints with the same `device:` line belong together,
+such as the two ends of a virtual cable; the engine refuses to use such a pair as others and microphone.
+
 ## Sound files
 
 `decoders` lists the audio decoders Windows has, and whether MP3, AAC, ALAC and FLAC files can be read.
@@ -54,6 +57,10 @@ None of them opens an audio device.
 default device: every device it plays to or records from is on the command line, by ID (from
 `SoundNation.Lab devices`), exact name, or a part of the name that matches only one device.
 Every test tone is -30 dBFS or quieter.
+
+Both print each device's changes as they happen, with the time and the device's own sample rate, and
+at the end how often it was opened and lost. The engine itself goes on without a device that does not open; the Lab needs all
+of them and stops (exit code 1).
 
 Use devices nobody listens to. A good set-up on a machine with VB-Audio Virtual Cable and Steam:
 
@@ -111,10 +118,23 @@ after the tones start (the start-up itself is covered by the engine's own counte
   default, so feed it with `--mic-feed-dbfs -60`. A microphone without `--mic-feed` is muted from
   the start; its queues are checked, its sound is not.
 
-Then it times five short pulses from `PlaySound` to their first sample at each device. By default
+While the others tone goes on and is still checked, it then
+
+- pauses the me tone, which must be silent, and resumes it, which must arrive whole;
+- closes and reopens the me device, which must play whole afterwards. The tone at others must not
+  have a single gap, and the engine must not count a glitch.
+
+After that it offers the others device's own recording end ("CABLE Output" for "CABLE Input") as the
+microphone. The engine must refuse it, and then open the real one again. The first two are left out when
+me and others are the same device, the last when others has no recording end.
+
+Finally it times five short pulses from `PlaySound` to their first sample at each device. By default
 the outputs are recorded by loopback; `--others-capture "CABLE Output"` records the far end of the
 cable instead (and guards it), which is what a call app would get (loopback times of VB-Cable include its internal
-buffer and read about 100 ms later than the cable's output). Loopback records every program's
+buffer and read about 100 ms later than the cable's output). The device's own loopback is then recorded
+too. A gap made by the engine is in both recordings; one that is in only one of them is the cable's own.
+VB-Cable drops a little now and then: in 16 checks here, 3 had a gap at the far end only and one a gap in
+the loopback only. A gap at the far end fails the check either way, on its own line. Loopback records every program's
 sound on the device, so run `audio-check` on devices nothing else plays to.
 
 Exit codes: 0 all checks passed, 1 a check failed, 2 bad command line, 3 the guard refused or stopped.
@@ -125,7 +145,7 @@ Exit codes: 0 all checks passed, 1 a check failed, 2 bad command line, 3 the gua
 SoundNation.Lab audio-soak --minutes N --me <device> --others <device> --mic <device|none>
     [--mic-feed <device>] [--mic-feed-dbfs N] [--pass-mic] [--others-capture <recording device>]
     [--guard <recording device>]... [--unguarded] [--buffer-ms N] [--mic-queue-ms N]
-    [--verify] [--stress-cpu] [--stress-gc] [--interval-seconds N]
+    [--verify] [--expect-reconnect] [--expect-mixed-rates] [--stress-cpu] [--stress-gc] [--interval-seconds N]
 ```
 
 Runs the engine for N minutes with a quiet repeating test clip on both outputs and prints a line
@@ -144,17 +164,28 @@ it through live instead; it cannot be combined with `--verify`, whose checks nee
   flag, or only a microphone that counts its position at its own rate;
 - `gc`: collections per generation in the interval and the longest pause seen;
 - with `--verify`, the outputs are also recorded and checked for glitches as in `audio-check`
-  (`heard glitches`), and a fed microphone is checked at its source. The me side records only the
+  (`heard glitches`), and a fed microphone is checked at its source. With `--others-capture`, the Lab also
+  records what Windows sends into the cable (`sent to it`): a glitch that is in only one of the two
+  recordings is the cable's own. At the far end it fails the soak all the same. The me side records only the
   Lab's own sound (Windows' process loopback, Windows 10 version 2004 or later), so a game or a
   call playing to the same headset is not counted. That recording holds everything the Lab plays,
   on both outputs, so it is checked for both tones, and a gap in the others output is heard at me
   too. With `--mic-feed` it would hold three tones, more than the check can follow, so me is then
   recorded by loopback of the me device, as in `audio-check`, which hears every program on it.
 
+A device that goes away during the soak is an outage: it is listed after the summary, with how long it
+was away and how soon it ran again. It is not a glitch, but it fails the soak. With
+`--expect-reconnect` it does not, if the device runs again within 10 s of coming back; the me side is
+then not checked by `--verify`, because its tone is interrupted. Unplug and replug a device by hand
+to test it.
+
+`--expect-mixed-rates` fails the soak at the start if every device runs at 48 kHz, so that a run
+meant to test other sample rates cannot pass without one.
+
 `--stress-cpu` runs busy threads on half the logical processors and `--stress-gc` allocates 256 MB/s
 and forces a full blocking collection every 2 s, both at below-normal priority; with either, a soak
 is limited to 5 minutes. Ctrl+C ends a soak early with its summary. The exit code is 0 when nothing
-glitched and 1 otherwise.
+glitched and no outage counted as failed, and 1 otherwise.
 
 `--buffer-ms` (10 to 500, default 40) and `--mic-queue-ms` (25 to 200, default 50) set the
 engine's sizes in both commands. The microphone queue must be longer than the output's device

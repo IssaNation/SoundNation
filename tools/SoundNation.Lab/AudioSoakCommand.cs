@@ -14,8 +14,11 @@ namespace SoundNation.Lab;
 internal static class AudioSoakCommand
 {
     private static readonly string[] ValueOptions = [.. AudioRig.ValueOptions, "--minutes", "--interval-seconds"];
-    private static readonly string[] FlagOptions = [.. AudioRig.FlagOptions, "--verify", "--stress-cpu", "--stress-gc", "--pass-mic"];
+    private static readonly string[] FlagOptions = [.. AudioRig.FlagOptions, "--verify", "--expect-reconnect", "--expect-mixed-rates", "--stress-cpu", "--stress-gc", "--pass-mic"];
     private static readonly TimeSpan LastWaitSlack = TimeSpan.FromMilliseconds(20);
+
+    // Longer than the microphone takes to reach the recording of others.
+    private static readonly TimeSpan MicrophoneLead = TimeSpan.FromMilliseconds(500);
 
     public static async Task<int> RunAsync(IEnumerable<string> args, TextWriter output, TextWriter error)
     {
@@ -42,25 +45,36 @@ internal static class AudioSoakCommand
             throw new LabUsageException("--pass-mic puts a live microphone on others, which --verify cannot check; use one or the other.");
         }
 
+        var expectReconnect = arguments.HasFlag("--expect-reconnect");
+
         await using var rig = AudioRig.Create(arguments);
         rig.Describe(output);
         // The me side records only the Lab's own sound, so that a game or a call playing to the same
         // headset is not counted as a glitch. With a fed microphone that sound holds three tones,
         // more than the analyzer follows, so me is then recorded at its device (a virtual rig).
         var recordOwnSoundAtMe = rig.MicrophoneFeedDevice is null;
-        if (await rig.StartAsync(monitorOutputs: verify, recordOwnSoundAtMe, CancellationToken.None) is { } refusal)
+        if (await rig.StartAsync(monitorOutputs: verify, recordOwnSoundAtMe, output) is { } refusal)
         {
             error.WriteLine($"Refused: {refusal}. Nothing was played.");
             return AudioCommands.Refused;
         }
 
         var engine = rig.Engine;
+        if (arguments.HasFlag("--expect-mixed-rates") && AllAtEngineRate(engine))
+        {
+            error.WriteLine($"Failed: every device runs at {AudioEngineFormat.SampleRate} Hz, so this would not test mixed sample rates. " +
+                "Choose a device with another rate in the Windows sound settings.");
+            return AudioCommands.Failed;
+        }
+
+        var endpoints = rig.Endpoints!;
         var stop = rig.GuardTripped;
         using var gc = new GcMonitor();
         SyntheticLoad? load = null;
         var summary = new SoakSummary();
         ToneAnalyzer? meAnalyzer = null;
         ToneAnalyzer? othersAnalyzer = null;
+        ToneAnalyzer? othersSentAnalyzer = null;
         ToneAnalyzer? microphoneSourceAnalyzer = null;
         try
         {
@@ -69,17 +83,29 @@ internal static class AudioSoakCommand
                 await AudioCheckCommand.WaitForMicrophoneQueuesAsync(engine, stop);
             }
 
-            engine.PlaySound(ToneGenerator.CreateLoopingTone(AudioCheckCommand.MeToneHz, AudioRig.TestToneDbfs, TimeSpan.FromSeconds(1)), AudioOutputs.Me, repeat: true);
-            engine.PlaySound(ToneGenerator.CreateLoopingTone(AudioCheckCommand.OthersToneHz, AudioRig.TestToneDbfs, TimeSpan.FromSeconds(1)), AudioOutputs.Others, repeat: true);
+            PlayTone(rig, EndpointRole.Me);
+            PlayTone(rig, EndpointRole.Others);
+
+            // A tone ends with its device; it starts again when the device is back.
+            endpoints.Recovered += role => PlayTone(rig, role);
+            endpoints.TrackOutages();
             if (verify)
             {
-                // Checked from the steady state on, as in audio-check.
-                await Task.Delay(AudioRig.SettleTime, stop);
-                (meAnalyzer, othersAnalyzer) = StartVerifying(rig);
+                // Checked from the steady state on, as in audio-check. The microphone's source is checked
+                // a little longer, so that whatever is on its way to others was seen there too.
+                await Task.Delay(AudioRig.SettleTime - MicrophoneLead, stop);
                 if (rig.MicrophoneMonitor is not null)
                 {
                     microphoneSourceAnalyzer = new ToneAnalyzer([AudioRig.MicrophoneToneHz]);
                     rig.MicrophoneMonitor.Analyze(microphoneSourceAnalyzer);
+                }
+
+                await Task.Delay(MicrophoneLead, stop);
+                (meAnalyzer, othersAnalyzer) = StartVerifying(rig, expectReconnect);
+                if (rig.OthersSentMonitor is not null)
+                {
+                    othersSentAnalyzer = new ToneAnalyzer(othersAnalyzer!.Frequencies);
+                    rig.OthersSentMonitor.Analyze(othersSentAnalyzer);
                 }
             }
 
@@ -114,7 +140,7 @@ internal static class AudioSoakCommand
                 lastGc = counts;
                 var windowMaxPause = gc.TakeWindowMaxPause();
                 summary.Add(statistics);
-                WriteRow(output, started.Elapsed, statistics, gcWindow, windowMaxPause, meAnalyzer, othersAnalyzer, microphoneSourceAnalyzer);
+                WriteRow(output, started.Elapsed, statistics, gcWindow, windowMaxPause, meAnalyzer, othersAnalyzer, othersSentAnalyzer, microphoneSourceAnalyzer);
             }
 
             var final = engine.GetStatistics();
@@ -122,7 +148,9 @@ internal static class AudioSoakCommand
             load = null;
             rig.MeMonitor?.Analyze(null);
             rig.OthersMonitor?.Analyze(null);
+            rig.OthersSentMonitor?.Analyze(null);
             rig.MicrophoneMonitor?.Analyze(null);
+            endpoints.StopTracking();
             await engine.StopAsync();
 
             output.WriteLine();
@@ -138,11 +166,19 @@ internal static class AudioSoakCommand
                 AudioReport.WriteSignal(output, "at others", rig.OthersMonitor, othersAnalyzer);
             }
 
+            if (othersSentAnalyzer is not null && rig.OthersSentMonitor is not null)
+            {
+                AudioReport.WriteSignal(output, "sent there", rig.OthersSentMonitor, othersSentAnalyzer);
+            }
+
             if (microphoneSourceAnalyzer is not null && rig.MicrophoneMonitor is not null)
             {
                 // Glitches in the source are the feed's, not the engine's; they show up at others too.
                 AudioReport.WriteSignal(output, "at mic", rig.MicrophoneMonitor, microphoneSourceAnalyzer);
             }
+
+            var (outages, notRecovered) = endpoints.WriteOutages(output);
+            var badOutages = expectReconnect ? notRecovered : outages;
 
             // A gap already in the fed microphone reaches others too; it is the feed's, not the engine's.
             var sourceGlitches = microphoneSourceAnalyzer?.Glitches ?? 0;
@@ -150,8 +186,9 @@ internal static class AudioSoakCommand
             var glitches = final.GlitchCount + (meAnalyzer?.Glitches ?? 0) + othersGlitches;
             output.WriteLine(
                 $"audio-soak: {(glitches == 0 ? "no glitches" : $"{glitches} glitches")} (engine {final.GlitchCount}, heard at me {Count(meAnalyzer)}, " +
-                $"at others {Count(othersAnalyzer)}{(microphoneSourceAnalyzer is null ? string.Empty : $", already in the microphone source {sourceGlitches}")}).");
-            return glitches == 0 && sourceGlitches == 0 ? LabCommandLine.Success : AudioCommands.Failed;
+                $"at others {Count(othersAnalyzer)}{(othersSentAnalyzer is null ? string.Empty : $" with {othersSentAnalyzer.Glitches} already in what was sent to the cable")}{(microphoneSourceAnalyzer is null ? string.Empty : $", already in the microphone source {sourceGlitches}")}); " +
+                $"{outages} outage{(outages == 1 ? string.Empty : "s")}{(outages == 0 ? string.Empty : $", {badOutages} counted as failed")}.");
+            return glitches == 0 && sourceGlitches == 0 && badOutages == 0 ? LabCommandLine.Success : AudioCommands.Failed;
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -164,7 +201,19 @@ internal static class AudioSoakCommand
         }
     }
 
-    private static (ToneAnalyzer? Me, ToneAnalyzer? Others) StartVerifying(AudioRig rig)
+    private static void PlayTone(AudioRig rig, EndpointRole role)
+    {
+        if (role != EndpointRole.Microphone)
+        {
+            rig.PlayTone(role == EndpointRole.Me ? AudioCheckCommand.MeToneHz : AudioCheckCommand.OthersToneHz, role);
+        }
+    }
+
+    private static bool AllAtEngineRate(AudioEngine engine) => Enum.GetValues<EndpointRole>()
+        .Select(engine.GetEndpointStatus)
+        .All(status => status.State != EndpointState.Running || status.DeviceSampleRate == AudioEngineFormat.SampleRate);
+
+    private static (ToneAnalyzer? Me, ToneAnalyzer? Others) StartVerifying(AudioRig rig, bool expectReconnect)
     {
         // A microphone without a --mic-feed tone has been muted since before the engine started.
         List<double> othersTones = [AudioCheckCommand.OthersToneHz];
@@ -177,7 +226,9 @@ internal static class AudioSoakCommand
         List<double> meTones = rig.MeRecordsOwnSound || rig.OutputsRecordedTogether
             ? [AudioCheckCommand.MeToneHz, .. othersTones]
             : [AudioCheckCommand.MeToneHz];
-        var me = meTones.Count <= 2 ? new ToneAnalyzer(meTones) : null;
+
+        // Unplugging me interrupts its tone and its recording, so only others is checked then.
+        var me = meTones.Count <= 2 && !expectReconnect ? new ToneAnalyzer(meTones) : null;
         var others = rig.OthersMonitor is null ? null : new ToneAnalyzer(othersTones);
 
         rig.MeMonitor?.Analyze(me);
@@ -193,6 +244,7 @@ internal static class AudioSoakCommand
         TimeSpan maxPause,
         ToneAnalyzer? meAnalyzer,
         ToneAnalyzer? othersAnalyzer,
+        ToneAnalyzer? othersSentAnalyzer,
         ToneAnalyzer? microphoneSourceAnalyzer)
     {
         var row = $"[{AudioReport.Time(elapsed)}] glitches {statistics.GlitchCount}"
@@ -207,6 +259,11 @@ internal static class AudioSoakCommand
         if (meAnalyzer is not null || othersAnalyzer is not null)
         {
             row += $" | heard glitches me {Count(meAnalyzer)} others {Count(othersAnalyzer)}";
+            if (othersSentAnalyzer is not null)
+            {
+                row += $" (sent to it {Count(othersSentAnalyzer)})";
+            }
+
             if (microphoneSourceAnalyzer is not null)
             {
                 row += $" (mic source {Count(microphoneSourceAnalyzer)})";

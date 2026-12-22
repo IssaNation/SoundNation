@@ -1,5 +1,5 @@
 using NAudio.CoreAudioApi;
-using SoundNation.Audio.Wasapi;
+using SoundNation.Audio.Endpoints;
 
 namespace SoundNation.Audio.Tests;
 

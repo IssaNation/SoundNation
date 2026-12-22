@@ -2,7 +2,7 @@
 
 This page explains how SoundNation is put together. It summarizes sections 3 and 5 of the [plan](PLAN.md), which has the reasons behind each choice.
 
-**Much of this is planned, not built.** Milestone M0 built the first slices: a prototype of the audio engine, the hotkey listener, the updater, the data folders, and the window with its tray icon. They are tested on their own, and the window does not use the audio engine or the hotkeys yet. The mixer, the change journal and the voice changer do not exist yet. Each section says which parts are built.
+**Much of this is planned, not built.** Milestones M0 and M1 built the first slices: the audio engine, the hotkey listener, the updater, the data folders, and the window with its tray icon. They are tested on their own, and the window does not use the audio engine or the hotkeys yet. The mixer, the change journal and the voice changer do not exist yet. Each section says which parts are built.
 
 ## Projects and layers
 
@@ -11,7 +11,7 @@ Built: the projects and the references between them.
 | Project | Purpose | May depend on |
 |---|---|---|
 | `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), and the update policy (`Updates`). Planned: the sound-pack format. | No other SoundNation project |
-| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine prototype (two outputs, mixing, limiter, drift correction, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library and keeping them in memory (`Library`). Planned: device reconnect. | Core |
+| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library and keeping them in memory (`Library`). | Core |
 | `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`) and a check for Windows shutting down. Planned: start with Windows and the per-app volume (session) mixer. | Core |
 | `src/SoundNation.App` | The Avalonia user interface: views and view models, the tray icon, settings, and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
 | `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks, sound files and libraries, and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
@@ -35,7 +35,7 @@ The rules:
 
 ## Audio signal flow
 
-Partly built. The M0 prototype in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Importing sounds and keeping them decoded in memory are built too, but not connected to the engine or the app yet. Planned for M1: the voice bus with a swappable source, device reconnect, and showing the glitch count in Settings. The app does not run the engine yet; the Lab does.
+Mostly built. The engine in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction, device reconnect, the voice bus with a swappable source and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Importing sounds, measuring their loudness and keeping them decoded in memory are built too. Planned: showing the glitch count in Settings. The app does not run the engine yet; the Lab does.
 
 ```text
 Hotkey thread (Raw Input) ─┐
@@ -56,12 +56,14 @@ UI (Avalonia) ─────────────┼─ commands ─► audi
 - Each output device runs on its own clock and its own audio thread. Audio that passes from one device to another, such as microphone to cable, goes through a short bounded queue per output with drift correction. Two devices that run at slightly different speeds then never build up delay or drop out.
 - The device buffer is set explicitly: 40 ms by default, with a 50 ms microphone queue. Both are provisional. They come from M0 runs on virtual devices only, and stay provisional until the hand check with a real headset, microphone and game ([manual-checks.md](manual-checks.md), check 1a) has been run.
 - The engine opens only the devices it is given. It never falls back to a default device and never changes a device's volume or mute, or Windows' default devices.
-- Devices are remembered by ID and reopened when they come back, for example when a wireless headset is turned off and on again (planned; the prototype stops a stream whose device goes away and records the error).
-- The engine counts audio glitches (underruns, microphone queue problems, capture overruns and gaps). Showing the count in Settings is planned.
+- Each device opens, closes and recovers on its own. Devices are remembered by ID and reopened when they come back, for example when a wireless headset is turned off and on again; the other devices play on meanwhile. An outage is shown as the device's state and is not counted as a glitch.
+- The cable's far end is refused as the microphone, because others would hear themselves in a loop. The check compares the names of the two Windows devices, so it is a heuristic, and one pair can be allowed.
+- The voice bus source can be an external one, which Stage 2's voice changer will use. Its audio comes in numbered sessions: a mute, unmute or switch begins a new one, and everything from an older one is dropped.
+- The engine counts audio glitches (underruns, microphone queue problems, capture overruns and gaps, and gaps in an external voice). Showing the count in Settings is planned.
 
 ## Channels with sends
 
-Engine channels partly built: the microphone and sounds channels exist in the M0 prototype. The changed voice comes in Stage 2, and app channels in M6.
+Engine channels partly built: the microphone and sounds channels exist. The changed voice comes in Stage 2, and app channels in M6.
 
 The whole app uses one model: everything is a channel with a fader, a mute and a level meter.
 
@@ -70,14 +72,16 @@ The whole app uses one model: everything is a channel with a fader, a mute and a
 
 ## Real-time rules for audio threads
 
-Built into the engine prototype. These rules apply to all audio code from the first line written. The engine's [README](../src/SoundNation.Audio/README.md) explains how each one is met, and the unit tests check that the audio-thread code allocates nothing.
+Built into the engine. These rules apply to all audio code from the first line written. The engine's [README](../src/SoundNation.Audio/README.md) explains how each one is met, and the unit tests check that the audio-thread code allocates nothing.
 
 The threads that fill audio buffers must never wait. If a buffer is late, you hear a click or a gap. .NET briefly pauses threads during garbage collection, so the engine is built to avoid causing one and uses a buffer of about 40 to 50 ms. Code that runs on an audio thread:
 
 - **does not allocate memory.** Buffers are created in advance and reused. No new class instances, boxing, LINQ, closures, string formatting or growing collections on the audio path.
-- **takes no locks.** The UI and the hotkey thread send commands through lock-free queues, and levels through plain fields that the audio thread ramps to. The audio thread publishes its meters and counters the same way.
+- **takes no locks.** What the UI and the hotkey thread want, such as playing or pausing a sound or a new level, is written to plain fields that the audio thread reads at its next block and ramps to. Audio between threads goes through lock-free queues. The audio thread publishes its meters and counters the same way.
 - **does not log.** It updates counters, such as the glitch counter, and another thread reads and logs them.
 - **does not await or block.** No `async`, no file or network access, and no waiting on other threads.
+
+The rules cover our own code. NAudio, which calls it, may once grow a buffer on the capture thread; that is accepted.
 
 ## Changes to Windows audio are journaled and reversible
 

@@ -29,4 +29,11 @@ public readonly record struct MicrophoneQueueStatistics
 
     /// <summary>Gets the number of times the queue had grown so far past its target that the excess was dropped.</summary>
     public long Resyncs { get; init; }
+
+    /// <summary>Adds the counters of <paramref name="other"/>; everything else stays.</summary>
+    internal MicrophoneQueueStatistics Add(in MicrophoneQueueStatistics other, int sign = 1) => this with
+    {
+        Underruns = Underruns + (sign * other.Underruns),
+        Resyncs = Resyncs + (sign * other.Resyncs),
+    };
 }

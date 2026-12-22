@@ -1,6 +1,6 @@
 using NAudio.CoreAudioApi;
 
-namespace SoundNation.Audio.Wasapi;
+namespace SoundNation.Audio.Endpoints;
 
 /// <summary>
 /// Watches the packets of a capture stream for gaps. Written by the capture thread only, read by any

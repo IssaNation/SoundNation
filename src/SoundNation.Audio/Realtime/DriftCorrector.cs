@@ -14,9 +14,14 @@ namespace SoundNation.Audio.Realtime;
 /// that ratio.
 /// </para>
 /// <para>
-/// When the queue runs dry, the output is silence and the corrector waits until the queue is back at
-/// its target (one underrun is counted per episode). When the queue grows far past the target, for
+/// When the queue runs dry, the output fades to silence and the corrector waits until the queue is back
+/// at its target. That counts as one underrun once audio flows again, and not before: a microphone that
+/// went away for good is a lost device, not a glitch. When the queue grows far past the target, for
 /// example after the output stalled, it drops the excess at once and counts a resync.
+/// </para>
+/// <para>
+/// When a new <see cref="VoiceSession"/> begins, everything on its way is dropped, the frames kept for
+/// interpolation included, and the queue fills again. That is not a glitch.
 /// </para>
 /// <para>Reader thread only, except the read-only properties and <see cref="Close"/>. Never allocates after construction.</para>
 /// </remarks>
@@ -38,7 +43,11 @@ internal sealed class DriftCorrector
     // period each, which makes the instantaneous level jump by a period.
     private const double SmoothingSeconds = 1.0;
 
+    // Fades where audio starts and where it stops short, so that neither clicks.
+    private const int FadeFrames = AudioEngineFormat.SampleRate * 5 / 1000;
+
     private readonly AudioRingBuffer _ring;
+    private readonly VoiceSession _session;
     private readonly int _sampleRate;
     private readonly int _targetFrames;
     private readonly int _resyncFrames;
@@ -50,20 +59,37 @@ internal sealed class DriftCorrector
     private int _inputFrames;
     private double _position;
 
+    private int _enteredSession;
+    private bool _inSession;
+    private bool _retired;
+
+    // The last frame played, faded out when audio stops short; and what is left of the fades.
+    private float _lastLeft;
+    private float _lastRight;
+    private int _fadeOutRemaining;
+    private int _fadeInRemaining;
+
     private bool _running;
+    private bool _ranDry;
     private double _smoothedLevel;
     private double _integral;
     private double _ratio = 1;
     private long _underruns;
     private long _resyncs;
 
-    public DriftCorrector(AudioRingBuffer ring, int targetFrames, int maxBlockFrames, int sampleRate = AudioEngineFormat.SampleRate)
+    public DriftCorrector(
+        AudioRingBuffer ring,
+        int targetFrames,
+        int maxBlockFrames,
+        int sampleRate = AudioEngineFormat.SampleRate,
+        VoiceSession? session = null)
     {
         ArgumentNullException.ThrowIfNull(ring);
         ArgumentOutOfRangeException.ThrowIfLessThan(targetFrames, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxBlockFrames, 1);
 
         _ring = ring;
+        _session = session ?? new VoiceSession();
         _sampleRate = sampleRate;
         _targetFrames = targetFrames;
         _maxBlockFrames = maxBlockFrames;
@@ -90,7 +116,7 @@ internal sealed class DriftCorrector
     /// <summary>Gets the current playback ratio: above 1 drains the queue, below 1 lets it fill.</summary>
     public double Ratio => Volatile.Read(ref _ratio);
 
-    /// <summary>Gets the number of times the queue ran dry while audio was flowing.</summary>
+    /// <summary>Gets the number of times the queue ran dry while audio was flowing, and audio then resumed.</summary>
     public long Underruns => Volatile.Read(ref _underruns);
 
     /// <summary>Gets the number of times excess audio was dropped to get back to the target.</summary>
@@ -106,10 +132,24 @@ internal sealed class DriftCorrector
     public void Close() => _ring.CloseReader();
 
     /// <summary>
+    /// Ends this queue for good, because another one takes its place: from now on it only fades out.
+    /// </summary>
+    public void Retire() => _retired = true;
+
+    /// <summary>Gets a value indicating whether the last audio played has faded out completely.</summary>
+    public bool HasFadedOut => !_running && _fadeOutRemaining == 0;
+
+    /// <summary>
     /// Fills <paramref name="destination"/> with interleaved stereo frames from the queue, or with
     /// silence while the queue is filling up.
     /// </summary>
-    public void Read(Span<float> destination)
+    /// <param name="destination">The block to fill.</param>
+    /// <param name="audible">
+    /// Whether the block will be heard. If not, the queue advances all the same, so that it keeps its
+    /// level, but the interpolation is skipped and the block is silence.
+    /// </param>
+    /// <returns><see langword="false"/> when the block holds nothing but silence.</returns>
+    public bool Read(Span<float> destination, bool audible = true)
     {
         var frames = destination.Length / Channels;
         if (frames > _maxBlockFrames)
@@ -117,10 +157,14 @@ internal sealed class DriftCorrector
             throw new ArgumentException("The block is larger than the corrector was sized for.", nameof(destination));
         }
 
-        if (!_running && !TryStart(frames))
+        if (frames == 0)
         {
-            destination.Clear();
-            return;
+            return false;
+        }
+
+        if (!EnterCurrentSession() || (!_running && !TryStart(frames)))
+        {
+            return FadeOut(destination);
         }
 
         var level = _ring.AvailableToRead + (_inputFrames - _position);
@@ -145,16 +189,52 @@ internal sealed class DriftCorrector
             _inputFrames += got;
             if (got < missing)
             {
-                // Ran dry. Silence, then wait for the queue to refill to the target.
-                destination.Clear();
+                // Ran dry. Fade out, then wait for the queue to refill to the target.
                 Volatile.Write(ref _running, false);
-                Volatile.Write(ref _underruns, _underruns + 1);
-                return;
+                _ranDry = true;
+                return FadeOut(destination);
             }
         }
 
-        Interpolate(destination, frames);
+        if (audible)
+        {
+            Interpolate(destination, frames);
+            FadeIn(destination, frames);
+            _lastLeft = destination[(frames - 1) * Channels];
+            _lastRight = destination[((frames - 1) * Channels) + 1];
+            _fadeOutRemaining = FadeFrames;
+        }
+        else
+        {
+            destination.Clear();
+            _position += frames * _ratio;
+            _fadeOutRemaining = 0;
+        }
+
         Compact();
+        return audible;
+    }
+
+    // Follows the voice session. A new one drops everything queued here, even while the writer has not
+    // noticed the change yet.
+    private bool EnterCurrentSession()
+    {
+        if (_retired)
+        {
+            Volatile.Write(ref _running, false);
+            return false;
+        }
+
+        var session = _session.Id;
+        if (session != _enteredSession)
+        {
+            _enteredSession = session;
+            _inSession = false;
+            _ranDry = false;
+            Volatile.Write(ref _running, false);
+        }
+
+        return _inSession || (_inSession = _ring.TryEnterSession(session));
     }
 
     private bool TryStart(int frames)
@@ -175,8 +255,46 @@ internal sealed class DriftCorrector
         _input.AsSpan(0, Channels).Clear();
         _inputFrames = 1;
         _position = 1;
+        _fadeInRemaining = FadeFrames;
         Volatile.Write(ref _smoothedLevel, _ring.AvailableToRead);
         Volatile.Write(ref _running, true);
+        if (_ranDry)
+        {
+            _ranDry = false;
+            Volatile.Write(ref _underruns, _underruns + 1);
+        }
+
+        return true;
+    }
+
+    private void FadeIn(Span<float> destination, int frames)
+    {
+        for (var frame = 0; frame < frames && _fadeInRemaining > 0; frame++, _fadeInRemaining--)
+        {
+            var gain = 1f - ((float)_fadeInRemaining / FadeFrames);
+            destination[frame * Channels] *= gain;
+            destination[(frame * Channels) + 1] *= gain;
+        }
+    }
+
+    // Lets the last frame played die away instead of cutting it off. It needs no further audio from the
+    // queue, so nothing that must no longer be heard is played. Returns false when all is silent.
+    private bool FadeOut(Span<float> destination)
+    {
+        destination.Clear();
+        if (_fadeOutRemaining == 0)
+        {
+            return false;
+        }
+
+        for (var at = 0; at < destination.Length && _fadeOutRemaining > 0; at += Channels)
+        {
+            _fadeOutRemaining--;
+            var gain = (float)_fadeOutRemaining / FadeFrames;
+            destination[at] = _lastLeft * gain;
+            destination[at + 1] = _lastRight * gain;
+        }
+
         return true;
     }
 
