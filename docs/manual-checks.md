@@ -1,4 +1,4 @@
-# Hand checks for milestones M0 to M4
+# Hand checks for milestones M0 to M6
 
 The automated tests and the agents' own runs covered what a program can check by itself, on virtual devices and with simulated clicks. The checks below need a person, your real headset and microphone, and a real game. Each one says why it matters, what to run, what to do and what counts as a pass. If a check fails, copy the console text (or take a screenshot) and send it in.
 
@@ -253,7 +253,26 @@ The app uses your real sounds and settings here. The checks take nothing away, b
 | Restore | Quit SoundNation and start it again tomorrow, or on the day after a change, so that there is a backup. Delete a sound, then open **Settings**, select the newest backup under **Backups** and press **Restore...**. Keep **Sounds, boards and settings** and press **Restore and start again**. | SoundNation closes and is back within a few seconds, in front of the other windows. The sound is there again and plays. The line at the top says that the microphone is off, and it is. |
 | Going back | In **Backups**, restore the newest backup, which is called **Made before a backup was restored**, with **Only sounds and boards**. | The library is as it was before the check above. The line at the top says nothing about the microphone. |
 
-## 9. Keyboard and Narrator
+## 9. The mixer and your own apps
+
+**Why:** the automated checks change the volume of a silent program of their own, never of yours. Real apps set their own volume, start helpers and close in their own ways.
+
+Open Windows' volume mixer beside SoundNation (Windows' settings, **System > Sound > Volume mixer**) to see what Windows has. Note the volumes before you start.
+
+| Check | What to do | Pass |
+|---|---|---|
+| Nothing by itself | Start SoundNation with music, a browser and a voice chat open. Move nothing. | No volume in Windows' mixer has changed. |
+| Levels | Move the fader of a channel, then of one app, and put both back to 100 %. | You hear it at once and without clicks. At the end Windows shows the volumes from before. |
+| Meters | Play music and turn its app down to 20 %. | Note whether its meter gets smaller with the sound, and about as much. The tests could not measure that. |
+| Your change wins | Turn an app down in SoundNation. Then change the same app in Windows' mixer. | It stays where you put it in Windows, until you move something here that affects it. |
+| A game | Start a game that is not in a folder of Steam or another store, in full screen, with sound. | It is under Game, at that channel's level. |
+| A device that goes | Turn an app down and unplug the headset it plays to. Plug it in again. | The app has the same level on the other device and again on the headset. |
+| Quit | Turn three apps down, close one of them, and quit SoundNation. Open the closed app after ten seconds. | Windows shows all volumes from before, also for the app you opened again. |
+| A crash | Turn an app down and end SoundNation in Task Manager. Start it again, then quit. | After the quit the app has its volume from before. |
+| Signing out | Turn an app down and sign out of Windows without quitting. Sign in and look at the app in Windows' mixer. | It has its volume from before. |
+| Uninstall | With the test build of section 7, turn an app down, end the test build in Task Manager, and uninstall it. Leave the app running. | The app has its volume from before. |
+
+## 10. Keyboard and Narrator
 
 **Why:** the tests press Tab through every page and dialog and check that everything has a name. What Narrator makes of it can only be heard.
 

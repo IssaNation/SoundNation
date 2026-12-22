@@ -2,7 +2,7 @@
 
 This page explains how SoundNation is put together. It summarizes sections 3 and 5 of the [plan](PLAN.md), which has the reasons behind each choice.
 
-**Much of this is planned, not built.** Milestones M0 to M3 built the audio engine, the sound library, hotkeys and play modes, the updater, the data folders, and the app window with its soundboard, microphone, device, hotkey, settings and setup pages. The mixer, the change journal and the voice changer do not exist yet. Each section says which parts are built.
+**Much of this is planned, not built.** Milestones M0 to M3 built the audio engine, the sound library, hotkeys and play modes, the updater, the data folders, and the app window with its soundboard, microphone, device, hotkey, settings and setup pages. Milestone M6 adds the mixer for other apps with its change journal. The voice changer does not exist yet. Each section says which parts are built.
 
 ## Projects and layers
 
@@ -10,11 +10,11 @@ Built: the projects and the references between them.
 
 | Project | Purpose | May depend on |
 |---|---|---|
-| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), sound packs (`Packs`), backups (`Backups`), the update policy (`Updates`) and the log file (`Diagnostics`). | No other SoundNation project |
-| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`). | Core |
-| `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`), start with Windows (`Startup`), the fenced-in process that decodes files (`Workers`) and a check for Windows shutting down. Planned: the per-app volume (session) mixer. | Core |
+| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), sound packs (`Packs`), backups (`Backups`), what the mixer writes and its journal (`Mixer`), the update policy (`Updates`) and the log file (`Diagnostics`). | No other SoundNation project |
+| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`), and the volume of other apps in Windows (`Sessions`). | Core |
+| `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`), start with Windows (`Startup`), the fenced-in process that decodes files (`Workers`), whether the window in front covers its screen, and a check for Windows shutting down. | Core |
 | `src/SoundNation.App` | The Avalonia user interface: views and view models, the services that run the engine and the library (`Services`), the tray icon, settings, the log and the diagnostics (`Diagnostics`), and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
-| `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks, sound files and libraries, and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
+| `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks, sound files and libraries, the mixer, and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
 | `tests/*` | Automated tests. | Not used by any project in `src` |
 
 ```text
@@ -79,12 +79,12 @@ Built. The app never decodes a sound file or a picture itself. It starts its own
 
 ## Channels with sends
 
-Engine channels partly built: the microphone and sounds channels exist. The changed voice comes in Stage 2, and app channels in M6.
+Built, except for the changed voice, which comes in Stage 2, and an output device for each app.
 
 The whole app uses one model: everything is a channel with a fader, a mute and a level meter.
 
 - **Engine channels** carry audio through SoundNation's own engine: the microphone, the sounds and, in Stage 2, the changed voice. Each engine channel has its own level and two sends: one to what you hear ("me") and one to what others hear ("others"). Each send has its own level.
-- **App channels** (Game, Chat, Media, Other) are groups of apps in the mixer. Their audio does not pass through SoundNation's engine. SoundNation sets each app's volume, mute and output device through Windows' per-app audio sessions, and each app keeps playing straight to your device, so there is no added delay.
+- **App channels** (Game, Chat, Media, Other) are groups of apps in the mixer. Their audio does not pass through SoundNation's engine. SoundNation sets each app's volume and mute through Windows' per-app audio sessions, and each app keeps playing straight to your device, so there is no added delay. See [Mixer](#mixer).
 
 ## Real-time rules for audio threads
 
@@ -101,16 +101,48 @@ The rules cover our own code. NAudio, which calls it, may once grow a buffer on 
 
 ## Changes to Windows audio are journaled and reversible
 
-Planned (milestone M6).
+Built for the volume and mute of apps, the only things SoundNation changes in Windows. What comes later, such as an app's output device or the default device, has to keep the same rules.
 
 SoundNation must never leave the PC silent or on the wrong device.
 
-- Every change SoundNation makes to Windows' own audio state is written to a journal before it is made. That covers an app's volume, an app's output device, the default device and any mute.
-- The journal is replayed to put things back on quit, on the next start after a crash, and on uninstall. A value is put back only if it is still the one SoundNation wrote, so changes you made yourself are kept.
-- A "Restore Windows audio" button does this on demand, and a "What SoundNation changed" view shows the journal.
+- Every change SoundNation makes to Windows' own audio state is written to a journal before it is made.
+- Things are put back on quit, on the next start after a crash, on uninstall, and when the user asks for it (`IMixer.RestoreAsync`). A value is put back only if it is still the one SoundNation wrote, so changes you made yourself are kept.
 - A muted microphone is never unmuted automatically.
 - Anything that moves audio, such as switching the default device or sending an app to another device, happens only when you ask for it.
 - Each recovery path is tested by killing the app, not assumed to work.
+
+## Mixer
+
+Built. It sets the volume and mute that Windows keeps for each program on each device (an audio session). Nothing is routed, and no device's own volume is touched.
+
+- **`SessionMixer`** (Core) decides what to write. It knows no Windows, thread or timer, so its tests can stop it at every step.
+- **`MixerThread`** (Core) is the one thread that runs it and owns every COM object. Windows' callbacks and the UI only leave work for it.
+- **`WindowsSessions`** (Audio) finds the sessions of all playback devices, with its own COM interfaces: NAudio hides who made a change.
+- **`MixerControl`** (App) is the `IMixer` that pages, tray and hotkeys use. It saves the faders and sorts games by the window in front.
+
+What Windows gets is the original volume times the levels of the app, its channel and the balance. The original is what was there without SoundNation. Volume and mute are separate values with these rules:
+
+- A value is written only after the user moved something here that affects it, or when its session appears and the saved levels ask for it. With all faders at 100 % nothing is ever written.
+- A change by anybody else becomes the new original, and the value is left alone until the user moves something here again that affects it. Only in the first second of a session is a change the program's own, setting the volume it has saved. The levels then apply to that.
+- An app with "leave alone" is never written, also by "Mute everything".
+- Left out are SoundNation's own processes, recording sessions, and the playback devices that feed a microphone (`KnownCables`, and the device chosen for others). What plays there is what other people hear.
+
+**The journal**, `mixer-journal.json`, has for each session and value the original and the range of what SoundNation wrote. The range is on the disk before Windows gets a value outside it, and shrinks to the last value 6 seconds after the last change. If a session appears with a note and its value is in the range, the original is taken from the note; if not, somebody changed it, and the value stays. So a start after a crash needs no repair of its own. While the journal cannot be read or written, nothing is changed in Windows.
+
+Windows makes this harder in two ways, both measured:
+
+- It remembers a session's values about 5 seconds after the last change, or when the program ends. So a note stays for 6 seconds after its value was put back, also past a quit, where it stays in the file with the time. A later start drops it.
+- An ended program can only be reached through an object that is still held. So its values are put back at once when it ends. If another process of the same program still runs, the values of that one are written again last, because Windows remembers only one.
+
+**Quitting** puts everything back in a step of its own that needs no UI thread. **Uninstalling** does so from the journal (`MixerRecovery`), for at most five seconds, and never stops the uninstall.
+
+What cannot be put right:
+
+- A program that ended after SoundNation crashed keeps the changed volume until both run again. If SoundNation is uninstalled before that, it stays, and is set in Windows' volume mixer.
+- A program that starts within 5 seconds after SoundNation quit can get the changed volume, because Windows has not stored the original yet. The same goes for a power cut in these seconds. SoundNation puts it right only if it starts again within 6 seconds.
+- A volume that the user sets after a crash and that lies within the noted range looks like SoundNation's own.
+
+`SOUNDNATION_MIXER_ONLY`, a list of program file names with `;` between them, limits the mixer to these programs. Set it when you try a build, so that your own programs are left alone. `SoundNation.Lab mixer try` checks all of this in Windows on a silent process of its own.
 
 ## Where user data lives
 
@@ -121,6 +153,7 @@ Built: the folders (`Core/Paths`), the settings file (`Core/Settings`) and the l
 | Settings | `%APPDATA%\SoundNation\settings.json` |
 | Sound library and boards | `%LOCALAPPDATA%\SoundNation\Library` |
 | Backups of the settings file and the library file | `%LOCALAPPDATA%\SoundNation\Backups` |
+| What the mixer changed in Windows | `%LOCALAPPDATA%\SoundNation\mixer-journal.json`, never in a backup |
 | Logs | `%LOCALAPPDATA%\SoundNation\Logs` |
 | Everything, in the portable copy | a `data` folder beside `SoundNation.exe` |
 
@@ -175,6 +208,7 @@ Built. `App.axaml.cs` is the only place that chooses implementations. It makes o
 - **`SoundEditor`** is the dialog that changes one sound. Nothing reaches the library before Save, and then only what was changed. Its tab "Trim" loads the sound when it is first shown and draws it from peaks that are measured on the thread pool and not stored. "Listen" plays the sound as it is in the dialog, for the user alone, and ends with the dialog.
 - **`HotkeyService`** keeps the hotkey listener in step with the settings and the library, and does what a hotkey is for. See [Hotkeys](#hotkeys).
 - **`AudioControl`** is the only code that changes the engine's devices, voice source, levels and mutes. It follows the settings. While a sound plays that asks for it, it keeps the microphone silent without changing the user's own mute. Sliders reach the engine at once and are saved half a second after they rest.
+- **`MixerControl`** changes the volume of other apps. See [Mixer](#mixer).
 - **`LivePoll`** is the one timer behind progress and meters. It stops while the window is hidden or minimised, and when nothing can move.
 - **`DeviceLists`**, **`SoundPictures`**, **`Notices`** and **`IDialogs`** are what the pages share besides.
 
@@ -190,7 +224,7 @@ The microphone has rules without exceptions, each with a test:
 
 **The test of the cable** (`CableRouteTest`, shown by `CableCheckViewModel` in the setup and on the Devices page) records by itself only from known virtual cables. A headset looks to Windows like a cable, and its other end is a real microphone. See [SoundNation.Audio](../src/SoundNation.Audio/README.md).
 
-Quitting takes at most five seconds, plus two for an update that waits, and needs no UI thread, which is blocked meanwhile. Sounds stop, imports and exports are cancelled, and the processes that decode files are ended; then the library is saved and closed while the engine closes its devices and the settings are saved. A step that hangs is left behind and noted in the log.
+Quitting takes at most five seconds, plus two for an update that waits, and needs no UI thread, which is blocked meanwhile. Sounds stop, imports and exports are cancelled, the processes that decode files are ended, and the other apps get their volume back; then the library is saved and closed while the engine closes its devices and the settings are saved. A step that hangs is left behind and noted in the log.
 
 ## Texts and languages
 
