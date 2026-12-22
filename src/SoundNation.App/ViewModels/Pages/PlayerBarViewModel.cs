@@ -73,7 +73,11 @@ internal sealed partial class PlayerBarViewModel : ViewModelBase
 
     /// <summary>Gets who does not hear the sound although a device for them is chosen, or <see langword="null"/>.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShortNote))]
     public partial string? Note { get; private set; }
+
+    /// <summary>Gets <see cref="Note"/> without the reason, for a narrow window. The status strip names the device too.</summary>
+    public string? ShortNote => Note?.Split(':')[0].TrimEnd('.');
 
     /// <summary>Gets how far the sound is, from 0 to 1.</summary>
     public double Progress { get; private set; }

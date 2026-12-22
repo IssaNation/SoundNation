@@ -148,6 +148,7 @@ public sealed class PlayerBarTests
         app.Services.Poll.Tick();
         Assert.Equal(note, bar.Note);
         Assert.Equal(note, Find<TextBlock>(window, "NoteText").Text);
+        Assert.Equal(note.Split(':')[0], Find<TextBlock>(window, "ShortNoteText").Text);
 
         app.Services.Playback.StopAll();
         app.Services.Poll.Tick();

@@ -85,8 +85,12 @@
           <TextBox x:Name="NameBox" Text="{Binding Name}" PlaceholderText="{Binding NamePlaceholder}" MaxLength="200" AutomationProperties.Name="Name" />
         </StackPanel>
         <StackPanel>
-          <TextBlock Classes="Label" Text="Colour" />
-          <ListBox x:Name="ColorList" SelectedIndex="{Binding ColorIndex}" AutomationProperties.Name="Colour"
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="Label" Text="Color" />
+            <TextBlock x:Name="ColorNameText" Classes="Label" Text="{Binding ColorName}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                       AutomationProperties.AccessibilityView="Raw" />
+          </StackPanel>
+          <ListBox x:Name="ColorList" SelectedIndex="{Binding ColorIndex}" AutomationProperties.Name="Color"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
             <ListBox.ItemsPanel>
               <ItemsPanelTemplate>

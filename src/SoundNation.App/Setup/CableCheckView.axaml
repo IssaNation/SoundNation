@@ -18,7 +18,7 @@
     </StackPanel>
 
     <TextBlock Classes="Secondary"
-               Text="SoundNation plays a short, quiet tone into the cable and listens for it at the other end. If you are in a call, people hear the tone. You do not." />
+               Text="{Binding ToneText}" />
     <StackPanel Orientation="Horizontal" Spacing="12">
       <Button x:Name="StartCheckButton" Content="Play the test tone" Command="{Binding StartCommand}" />
       <Button x:Name="CancelCheckButton" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsRunning}" />

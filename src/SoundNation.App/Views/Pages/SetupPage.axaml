@@ -64,7 +64,7 @@
                              AutomationProperties.Name="Yes, people should hear me">
                   <StackPanel Spacing="2">
                     <TextBlock Text="Yes, people should hear me" />
-                    <TextBlock Classes="Secondary" Text="Your microphone turns on when you finish the setup, not before." />
+                    <TextBlock Classes="Secondary" Text="People hear you only after you finish the setup. Until then, your microphone opens only when you test it." />
                   </StackPanel>
                 </RadioButton>
                 <RadioButton x:Name="VoiceNo" Classes="Answer" IsChecked="{Binding IsVoiceUnwanted}"
@@ -134,7 +134,7 @@
                              Text="Extract the ZIP file. Right-click VBCABLE_Setup_x64, choose Run as administrator, then Install Driver." />
                   <TextBlock Grid.Row="2" Text="3." />
                   <TextBlock Grid.Row="2" Grid.Column="1" TextWrapping="Wrap"
-                             Text="Come back here: SoundNation finds the cable by itself. If you have to restart your PC first, this setup starts again afterwards." />
+                             Text="Come back here: SoundNation finds the cable by itself. The maker asks for a restart of the PC after installing. This setup starts again afterwards." />
                 </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="12">
                   <Button x:Name="MakerPageButton" Classes="accent" Content="Open the maker's page" Command="{Binding OpenMakerPageCommand}"

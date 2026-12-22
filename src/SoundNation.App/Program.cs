@@ -16,7 +16,7 @@ internal static class Program
     private static readonly TimeSpan ActivationTimeout = TimeSpan.FromSeconds(3);
 
     // A copy that is quitting holds the slot for at most this long, and a moment to end the process.
-    private static readonly TimeSpan SlotTimeout = App.QuitTimeout + TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan SlotTimeout = App.QuitTimeout + Updater.StopTimeout + TimeSpan.FromSeconds(1);
 
     [STAThread]
     public static int Main(string[] args)

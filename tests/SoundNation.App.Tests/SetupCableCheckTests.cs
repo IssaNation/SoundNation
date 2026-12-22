@@ -26,9 +26,13 @@ public sealed class SetupCableCheckTests
         Assert.Null(check.EndName);
 
         check.End.Chosen = check.End.Choices.Single(choice => choice.Id == SetupBench.CableOutput.Id);
-        Assert.Equal(SetupBench.CableOutput.Name, check.EndName);
+        Assert.Contains(SetupBench.HeadsetOut.Name, check.ToneText, StringComparison.Ordinal);
         check.StartCommand.Execute(null);
         Assert.Equal(SetupBench.CableOutput, bench.Checks[0].ChosenEnd);
+
+        // It is not recommended for Discord before anybody knows that it is a cable, and not a real microphone.
+        Assert.Null(check.EndName);
+        Assert.Equal($"The recording end of {SetupBench.HeadsetOut.Name}", check.EndNameOrDescription);
 
         // The pick was for that device only.
         check.Refresh(SetupBench.Speakers);

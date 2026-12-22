@@ -74,9 +74,15 @@
 
       <Grid x:Name="Middle" VerticalAlignment="Center">
         <pages:PlayerBarProgress x:Name="ProgressLine" Grid.Row="1" />
-        <TextBlock x:Name="NoteText" Classes="Small" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="{Binding Note}"
-                   TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Bottom" TextAlignment="Center"
-                   Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.LiveSetting="Polite" />
+        <!-- Narrow, there is no room for the reason. -->
+        <Panel x:Name="Notes" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Bottom">
+          <TextBlock x:Name="NoteText" Classes="Small" Text="{Binding Note}" ToolTip.Tip="{Binding Note}"
+                     TextWrapping="Wrap" MaxLines="2" TextAlignment="Center"
+                     Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock x:Name="ShortNoteText" Classes="Small" Text="{Binding ShortNote}" ToolTip.Tip="{Binding Note}" IsVisible="False"
+                     TextTrimming="CharacterEllipsis"
+                     Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.LiveSetting="Polite" />
+        </Panel>
         <TextBlock x:Name="TimeText" Classes="Small" Text="{Binding TimeText}" IsVisible="{Binding TimeText, Converter={x:Static ObjectConverters.IsNotNull}}"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
       </Grid>

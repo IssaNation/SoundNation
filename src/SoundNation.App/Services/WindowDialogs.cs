@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using FluentAvalonia.UI.Controls;
 
@@ -38,8 +39,34 @@ internal sealed class WindowDialogs(Func<Window?> window) : IDialogs
     private async Task<FAContentDialogResult> ShowAfterAsync(Task previous, FAContentDialog dialog)
     {
         await Task.WhenAny(previous);
+        if (window() is not { } owner)
+        {
+            return FAContentDialogResult.None;
+        }
+
+        await WaitUntilVisibleAsync(owner);
 
         // Named, so that it never lands on whichever window happens to be active.
-        return window() is { IsVisible: true } owner ? await dialog.ShowAsync(owner) : FAContentDialogResult.None;
+        return await dialog.ShowAsync(owner);
+    }
+
+    // What an import that ended behind a hidden window has to say is still there when the window comes back.
+    private static async Task WaitUntilVisibleAsync(Window owner)
+    {
+        while (!owner.IsVisible)
+        {
+            var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            owner.PropertyChanged += OnChanged;
+            await shown.Task;
+            owner.PropertyChanged -= OnChanged;
+
+            void OnChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+            {
+                if (e.Property == Visual.IsVisibleProperty)
+                {
+                    shown.TrySetResult();
+                }
+            }
+        }
     }
 }

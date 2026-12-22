@@ -18,7 +18,8 @@ internal interface IDialogs
     Task<bool> ConfirmAsync(string title, string text, string confirmText);
 
     /// <summary>
-    /// Shows a dialog of the caller's own over the main window. One is shown at a time; a second one waits.
+    /// Shows a dialog of the caller's own over the main window. One is shown at a time; a second one waits. While
+    /// the window is hidden, it waits for the window.
     /// </summary>
     /// <param name="dialog">The dialog.</param>
     /// <returns>The button that closed it.</returns>

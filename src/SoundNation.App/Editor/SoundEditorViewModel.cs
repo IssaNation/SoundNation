@@ -85,8 +85,11 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
 
     /// <summary>Gets or sets the colour: 0 for automatic, then the names of <see cref="SoundPalette"/>.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Preview))]
+    [NotifyPropertyChangedFor(nameof(Preview), nameof(ColorName))]
     public partial int ColorIndex { get; set; }
+
+    /// <summary>Gets the name of the chosen colour. In a contrast theme all colours look the same.</summary>
+    public string ColorName => ColorIndex <= 0 ? "Automatic" : NameOfColor(SoundPalette.Names[ColorIndex - 1]);
 
     /// <summary>
     /// Gets or sets the text of the emoji field. It is never corrected while the user types, because an emoji
@@ -159,7 +162,13 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     /// Reads a picture and shows it in the preview. A newer call takes the place of one that still reads.
     /// </summary>
     /// <param name="open">Opens the picture's file. Called on the thread pool.</param>
-    public async Task UsePictureAsync(Func<Task<Stream>> open)
+    public Task UsePictureAsync(Func<Task<Stream>> open) => UsePictureAsync(Task.FromResult(open));
+
+    /// <summary>
+    /// The same for a picture that still has to be found, for example on a slow clipboard. Until then nothing can be saved.
+    /// </summary>
+    /// <param name="finding">Finds what opens the picture, or fails with a <see cref="PictureException"/>.</param>
+    public async Task UsePictureAsync(Task<Func<Task<Stream>>> finding)
     {
         CancelReading();
         PictureProblem = null;
@@ -174,6 +183,7 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
         IsReadingPicture = true;
         try
         {
+            var open = await finding.WaitAsync(reading.Token);
             var png = await PictureMaker.MakeAsync(open, reading.Token);
             var stored = await images.StoreAsync(png, reading.Token);
             if (reading != _reading)
@@ -262,6 +272,9 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
         _stored?.Dispose();
         _stored = null;
     }
+
+    /// <summary>Gets a colour of <see cref="SoundPalette"/> as a word to show.</summary>
+    internal static string NameOfColor(string name) => char.ToUpperInvariant(name[0]) + name[1..];
 
     private static string DescribeFile(Sound sound, MediaState state)
     {

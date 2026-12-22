@@ -131,7 +131,7 @@
       </Border>
 
       <!-- The scroll bar is in the margin beside the tiles. -->
-      <ScrollViewer x:Name="TileScroller" Grid.Row="3" Margin="0,20,-20,20" HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer x:Name="TileScroller" Grid.Row="3" Margin="0,20,-20,16" HorizontalScrollBarVisibility="Disabled">
         <soundboard:UnanchoredArea>
           <soundboard:TileGrid x:Name="Tiles" Margin="0,0,20,0" ItemsSource="{Binding Tiles}" TileSize="{Binding TileSize}"
                                AutomationProperties.Name="Sounds" KeyDown="OnTilesKeyDown" ContextRequested="OnTileContextRequested">

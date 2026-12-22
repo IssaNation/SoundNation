@@ -377,6 +377,49 @@ public sealed class SoundEditorTests
     }
 
     [AvaloniaFact]
+    public async Task NothingIsSavedWhileTheClipboardStillLooksForThePicture()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        using var editor = NewEditor(app, (await app.AddSoundsAsync("Airhorn"))[0]);
+        var finding = new TaskCompletionSource<Func<Task<Stream>>>();
+
+        var pasting = editor.UsePictureAsync(finding.Task);
+        Assert.True(editor.IsReadingPicture);
+        Assert.False(editor.TrySave());
+
+        finding.SetResult(PictureMakerTests.Open(PictureMakerTests.Encode(300, 300, SKEncodedImageFormat.Png)));
+        await pasting;
+        Assert.True(editor.TrySave());
+        Assert.NotNull(editor.Image);
+    }
+
+    [AvaloniaFact]
+    public async Task ADialogForAHiddenWindowWaitsUntilItIsBack()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var window = app.ShowWindow();
+        var dialog = new FAContentDialog { Title = "1 file was not added", CloseButtonText = "Close" };
+        window.Hide();
+
+        var showing = new WindowDialogs(() => window).ShowAsync(dialog);
+        Settle();
+        Assert.False(showing.IsCompleted);
+        Assert.Empty(window.GetVisualDescendants().OfType<FAContentDialog>());
+
+        window.Show();
+        await TestApp.WaitUntilAsync(() =>
+        {
+            Settle();
+            return window.GetVisualDescendants().OfType<FAContentDialog>().Any();
+        });
+        dialog.Hide();
+        await FinishAsync(showing);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task APictureCanBePasted()
     {
         // The headless window has a clipboard of its own; the user's is not touched.

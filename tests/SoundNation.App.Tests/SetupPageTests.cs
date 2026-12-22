@@ -228,7 +228,6 @@ public sealed class SetupPageTests
     [AvaloniaTheory]
     [InlineData("skip")]
     [InlineData("another page")]
-    [InlineData("hidden")]
     public async Task ASetupThatIsRunAgainRestsTheDevicesAndGivesThemBack(string ending)
     {
         using var bench = new SetupBench(SetupBench.Done);
@@ -246,15 +245,32 @@ public sealed class SetupPageTests
             case "another page":
                 bench.App.Services.NavigateTo(AppPage.Devices);
                 break;
-            case "hidden":
-                bench.Window.Hide();
-                break;
         }
 
         Assert.Equal(SetupBench.Done.Audio, bench.App.Settings.Current.Audio);
         Assert.Null(bench.App.Services.Audio.Trial);
         Assert.True(bench.App.Engine.IsMicrophoneHeard);
         Assert.NotEqual(AppPage.Setup, ((MainWindowViewModel)bench.Window.DataContext!).Page);
+    }
+
+    [AvaloniaFact]
+    public async Task ASetupThatIsRunAgainGoesOnRestingTheDevicesBehindAHiddenWindow()
+    {
+        using var bench = new SetupBench(SetupBench.Done);
+        await bench.ShowAsync(AppPage.Setup);
+        bench.Press("NextButton");
+        bench.Answer("VoiceNo");
+
+        bench.Window.Hide();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(bench.App.Engine.IsMicrophoneOpen);
+
+        bench.Window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(SetupStep.Microphone, bench.Setup.Step);
+        Assert.False(bench.App.Engine.IsMicrophoneOpen);
+        bench.Press("SkipButton");
+        Assert.True(bench.App.Engine.IsMicrophoneHeard);
     }
 
     [AvaloniaFact]

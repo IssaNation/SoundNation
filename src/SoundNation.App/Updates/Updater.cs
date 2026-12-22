@@ -18,7 +18,8 @@ internal sealed class Updater : IDisposable
     /// </summary>
     public const string LogFileName = "updates.log";
 
-    private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(2);
+    /// <summary>The longest <see cref="StopAndApplyOnExit"/> takes.</summary>
+    internal static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(2);
 
     private readonly UpdateCoordinator? _coordinator;
     private readonly CancellationTokenSource _stop = new();
@@ -90,10 +91,12 @@ internal sealed class Updater : IDisposable
 
     /// <summary>
     /// Stops the background checks (a download in progress is abandoned) and installs a downloaded
-    /// update after this process exits, without starting the program again.
+    /// update after this process exits, without starting the program again. If that takes too long, for
+    /// example because the settings cannot be read, the update is installed at the next start instead.
     /// </summary>
     public void StopAndApplyOnExit()
     {
+        var started = TimeProvider.System.GetTimestamp();
         _stop.Cancel();
         try
         {
@@ -106,7 +109,9 @@ internal sealed class Updater : IDisposable
 
         if (_coordinator is not null)
         {
-            _ = _coordinator.ApplyPendingUpdateOnExitAsync(WindowsSession.IsEnding).GetAwaiter().GetResult();
+            var left = StopTimeout - TimeProvider.System.GetElapsedTime(started);
+            var isSessionEnding = WindowsSession.IsEnding;
+            Task.Run(() => _coordinator.ApplyPendingUpdateOnExitAsync(isSessionEnding)).Wait(left > TimeSpan.Zero ? left : TimeSpan.Zero);
         }
     }
 

@@ -42,11 +42,8 @@ internal sealed partial class SetupPage : UserControl
 
     private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == IsVisibleProperty && _window is { IsVisible: false })
-        {
-            _viewModel?.OnWindowHidden();
-        }
-        else if (e.Property == Window.WindowStateProperty && _window is { WindowState: WindowState.Minimized })
+        if ((e.Property == IsVisibleProperty && _window is { IsVisible: false })
+            || (e.Property == Window.WindowStateProperty && _window is { WindowState: WindowState.Minimized }))
         {
             _viewModel?.StopTests();
         }

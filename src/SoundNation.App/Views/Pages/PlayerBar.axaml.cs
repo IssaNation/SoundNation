@@ -123,10 +123,11 @@ internal sealed partial class PlayerBar : UserControl
         Middle.RowDefinitions = new(isNarrow ? "0,Auto,16" : "34,Auto,34");
         Middle.ColumnDefinitions = new(isNarrow ? "*,Auto" : "*");
         Grid.SetColumnSpan(ProgressLine, isNarrow ? 2 : 1);
-        Grid.SetRow(NoteText, isNarrow ? 2 : 0);
-        NoteText.HorizontalAlignment = isNarrow ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-        NoteText.MaxLines = isNarrow ? 1 : 2;
-        NoteText.Margin = new(0, 0, isNarrow ? 12 : 0, 0);
+        Grid.SetRow(Notes, isNarrow ? 2 : 0);
+        Notes.HorizontalAlignment = isNarrow ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        Notes.Margin = new(0, 0, isNarrow ? 12 : 0, 0);
+        NoteText.IsVisible = !isNarrow;
+        ShortNoteText.IsVisible = isNarrow;
         Grid.SetRow(TimeText, 2);
         Grid.SetColumn(TimeText, isNarrow ? 1 : 0);
         TimeText.HorizontalAlignment = isNarrow ? HorizontalAlignment.Right : HorizontalAlignment.Center;

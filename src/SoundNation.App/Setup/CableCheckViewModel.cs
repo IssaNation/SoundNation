@@ -41,24 +41,32 @@ internal sealed partial class CableCheckViewModel : ViewModelBase
 
     /// <summary>Gets the device others hear, or <see langword="null"/> when there is nothing to test.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsEnd), nameof(EndName), nameof(EndNameOrDescription))]
+    [NotifyPropertyChangedFor(nameof(NeedsEnd), nameof(EndNameOrDescription), nameof(ToneText))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     public partial AudioDeviceInfo? Others { get; private set; }
 
     /// <summary>Gets the other end of a known cable.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsEnd), nameof(EndName), nameof(EndNameOrDescription))]
+    [NotifyPropertyChangedFor(nameof(NeedsEnd), nameof(EndName), nameof(EndNameOrDescription), nameof(ToneText))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     public partial AudioDeviceInfo? KnownEnd { get; private set; }
 
     /// <summary>Gets a value indicating whether the user has to pick the other end.</summary>
     public bool NeedsEnd => Others is not null && KnownEnd is null;
 
-    /// <summary>Gets the name of the other end, which is the microphone to choose in Discord or a game.</summary>
-    public string? EndName => KnownEnd?.Name ?? (NeedsEnd ? End.Name : null);
+    /// <summary>
+    /// Gets the name of a known cable's other end, which is the microphone to choose in Discord or a game. Not one that
+    /// the user picked for the test: it may be a real microphone, which SoundNation could not mute there.
+    /// </summary>
+    public string? EndName => KnownEnd?.Name;
 
     /// <summary>Gets <see cref="EndName"/>, or what to look for while it is not known.</summary>
     public string? EndNameOrDescription => EndName ?? (Others is null ? null : $"The recording end of {Others.Name}");
+
+    /// <summary>Gets what the test does, before it is run.</summary>
+    public string ToneText => NeedsEnd
+        ? $"SoundNation plays a short, quiet tone on {Others!.Name} and listens for it at the other end. Anyone listening there hears the tone."
+        : "SoundNation plays a short, quiet tone into the cable and listens for it at the other end. If you are in a call, people hear the tone. You do not.";
 
     /// <summary>Gets a value indicating whether the test runs.</summary>
     [ObservableProperty]
@@ -135,7 +143,7 @@ internal sealed partial class CableCheckViewModel : ViewModelBase
         }
 
         var chosenEnd = KnownEnd is null ? End.Device : null;
-        var endName = EndName ?? "the other end";
+        var endName = (KnownEnd ?? chosenEnd)?.Name ?? "the other end";
         using var running = new CancellationTokenSource();
         _running = running;
         Show("Playing a quiet tone and listening for it...");
@@ -171,6 +179,8 @@ internal sealed partial class CableCheckViewModel : ViewModelBase
 
     private static string Describe(CableRouteResult result, AudioDeviceInfo others, string end, bool isChosenEnd) => result.Outcome switch
     {
+        CableRouteOutcome.Heard when isChosenEnd =>
+            $"The tone came out at {end}. If that is your virtual cable and not a real microphone, choose it in Discord or your game.",
         CableRouteOutcome.Heard => "It works. The tone came out at the other end.",
         CableRouteOutcome.Silent when isChosenEnd => $"The tone did not arrive. {end} is probably not the other end of {others.Name}. Choose another one and try again.",
         CableRouteOutcome.Silent => $"The tone did not arrive. In Windows' sound settings, check that {others.Name} and {end} are not muted or turned down, then try again.",
@@ -212,8 +222,6 @@ internal sealed partial class CableCheckViewModel : ViewModelBase
             Cancel();
         }
 
-        OnPropertyChanged(nameof(EndName));
-        OnPropertyChanged(nameof(EndNameOrDescription));
         StartCommand.NotifyCanExecuteChanged();
     }
 }

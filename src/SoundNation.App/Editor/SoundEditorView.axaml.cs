@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
@@ -83,7 +84,7 @@ internal sealed partial class SoundEditorView : UserControl
         ColorList.Items.Add(NewColor("Automatic", "TextFillColorSecondaryBrush", "A"));
         foreach (var name in SoundPalette.Names)
         {
-            var words = char.ToUpperInvariant(name[0]) + name[1..];
+            var words = SoundEditorViewModel.NameOfColor(name);
             ColorList.Items.Add(NewColor(words, $"Sound{words}Brush", null));
         }
 
@@ -147,13 +148,11 @@ internal sealed partial class SoundEditorView : UserControl
 
     private void OnPastePicture(object? sender, RoutedEventArgs e) => _ = PasteAsync();
 
-    private async Task PasteAsync()
-    {
-        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
-        {
-            return;
-        }
+    private Task PasteAsync() =>
+        TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard ? _viewModel.UsePictureAsync(FindAsync(clipboard)) : Task.CompletedTask;
 
+    private static async Task<Func<Task<Stream>>> FindAsync(IClipboard clipboard)
+    {
         Func<Task<Stream>>? open;
         try
         {
@@ -162,17 +161,10 @@ internal sealed partial class SoundEditorView : UserControl
         }
         catch (Exception exception) when (exception is COMException or TimeoutException or InvalidOperationException or ArgumentException or IOException)
         {
-            _viewModel.PictureProblem = "The clipboard could not be read. Try again.";
-            return;
+            throw new PictureException("The clipboard could not be read. Try again.", exception);
         }
 
-        if (open is null)
-        {
-            _viewModel.PictureProblem = "There is no picture on the clipboard. Copy one first.";
-            return;
-        }
-
-        await _viewModel.UsePictureAsync(open);
+        return open ?? throw new PictureException("There is no picture on the clipboard. Copy one first.");
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)

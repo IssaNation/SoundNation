@@ -93,6 +93,14 @@ public sealed class SetupRelatedPageTests
         Assert.Equal($"Others hear you now, through {SetupBench.CableInput.Name}.", page.OthersHear);
         Assert.True(page.IsHeard);
 
+        var checkedStatus = bench.App.Services.Audio.GetStatus(EndpointRole.Microphone);
+        bench.App.Engine.SetStatus(checkedStatus with { Problem = EndpointProblem.FeedbackUnchecked });
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Others do not hear you yet: your microphone is still being checked.", page.OthersHear);
+        Assert.False(page.IsHeard);
+        bench.App.Engine.SetStatus(checkedStatus);
+        Dispatcher.UIThread.RunJobs();
+
         page.Level = 0;
         Assert.Equal("Others do not hear you: the level is at 0%.", page.OthersHear);
         page.Level = 1;

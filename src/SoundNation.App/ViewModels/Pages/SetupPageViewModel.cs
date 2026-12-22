@@ -222,7 +222,9 @@ internal sealed partial class SetupPageViewModel : PageViewModel
     }
 
     /// <summary>
-    /// Closes every device that is open for a test. The view calls it too, when the window is minimised.
+    /// Closes every device that is open for a test. The view calls it too, when the window is minimised or hidden. A
+    /// setup that is run again stays where it is then: the saved devices, a live microphone among them, must not come
+    /// back while nobody sees it.
     /// </summary>
     public void StopTests()
     {
@@ -232,19 +234,6 @@ internal sealed partial class SetupPageViewModel : PageViewModel
         StopMicrophone();
         Check.Cancel();
         UpdateTrial();
-    }
-
-    /// <summary>
-    /// Told by the view that the window was closed, also when the app goes on in the notification area.
-    /// </summary>
-    public void OnWindowHidden()
-    {
-        StopTests();
-        if (_isShown && IsRunAgain)
-        {
-            // The app must not stay silent behind a window that nobody sees.
-            _services.NavigateTo(AppPage.Soundboard);
-        }
     }
 
     private bool CanGoBack() => Step != SetupStep.Me;

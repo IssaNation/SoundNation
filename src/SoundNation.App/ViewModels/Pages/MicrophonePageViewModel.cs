@@ -137,7 +137,8 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
             return ("Others do not hear you: your microphone is off.", false, false);
         }
 
-        if (_services.Audio.GetStatus(EndpointRole.Microphone).State != EndpointState.Running)
+        var microphone = _services.Audio.GetStatus(EndpointRole.Microphone);
+        if (microphone.State != EndpointState.Running)
         {
             return ("Others do not hear you: your microphone is not running.", false, false);
         }
@@ -160,6 +161,12 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
                     : $"Others do not hear you: {others.DeviceName ?? "the device they hear"} is not running.",
                 false,
                 true);
+        }
+
+        if (microphone.Problem != EndpointProblem.None)
+        {
+            // It is open, but the engine keeps it from others. The device's own line says why.
+            return ("Others do not hear you yet: your microphone is still being checked.", false, false);
         }
 
         return ($"Others hear you now, through {others.DeviceName}.", true, false);
