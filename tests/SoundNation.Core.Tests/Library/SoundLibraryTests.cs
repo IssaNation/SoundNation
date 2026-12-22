@@ -594,6 +594,99 @@ public sealed class SoundLibraryTests : IDisposable
         Assert.True(File.Exists(orphan));
     }
 
+    [Theory]
+    [InlineData("\"extension\": \".mp3\"", "\"extension\": \".MP3\"", true)]
+    [InlineData("$hash", "$HASH", true)]
+    [InlineData("\"extension\": \".mp3\"", "\"extension\": \".wav\"", false)] // possible, but not this file's
+    [InlineData("\"extension\": \".mp3\"", "\"extension\": \".mp\"", false)]
+    [InlineData("\"media\"", "\"meda\"", false)]
+    [InlineData("\"sounds\"", "\"Sounds\"", false)]
+    [InlineData("\"boards\": []", "\"sounds\": [], \"boards\": []", false)] // a second list
+    public async Task AHandEditNeverCostsAFileAtALaterOpen(string text, string edited, bool plays)
+    {
+        var sound = await CreateWithSoundAsync("horn");
+        var file = MediaPath(sound.Media!.FileName);
+        var json = await File.ReadAllTextAsync(_path, _cancellationToken);
+        var changed = json.Replace(
+            text.Replace("$hash", sound.Media.Sha256, StringComparison.Ordinal),
+            edited.Replace("$HASH", sound.Media.Sha256.ToUpperInvariant(), StringComparison.Ordinal),
+            StringComparison.Ordinal);
+        Assert.NotEqual(json, changed);
+        await File.WriteAllTextAsync(_path, changed, _cancellationToken);
+
+        // Every open but the first is a normal one, and each ends in a save, so nothing on disk but a copy
+        // kept aside can still name the file after a few.
+        for (var i = 0; i < 4; i++)
+        {
+            await using var library = await OpenAsync();
+            Assert.True(File.Exists(file), $"Deleted by open {i + 1}.");
+            Assert.Equal(plays, library.GetMediaState(sound.Id) == MediaState.Available);
+            library.AddBoard();
+        }
+    }
+
+    [Fact]
+    public async Task ADocumentWhoseMediaWasDroppedIsKeptAside()
+    {
+        await CreateWithSoundAsync("horn");
+        var edited = (await File.ReadAllTextAsync(_path, _cancellationToken)).Replace("\".mp3\"", "\".mp\"", StringComparison.Ordinal);
+        await File.WriteAllTextAsync(_path, edited, _cancellationToken);
+
+        await using (var library = await OpenAsync())
+        {
+            Assert.Equal((DocumentLoadOutcome.Loaded, 1), (library.OpenReport.Outcome, library.OpenReport.Repairs));
+            Assert.Equal(edited, await File.ReadAllTextAsync(library.OpenReport.KeptAs!, _cancellationToken));
+        }
+
+        // Once, not at every open.
+        await using var reopened = await OpenAsync();
+        Assert.Null(reopened.OpenReport.KeptAs);
+        Assert.Single(Directory.GetFiles(_folder, "*.unreadable-*"));
+    }
+
+    [Fact]
+    public async Task SoundsLostWithTheLastSaveKeepTheirFiles()
+    {
+        await CreateWithSoundAsync("horn");
+        Sound last;
+        await using (var library = await OpenAsync())
+        {
+            last = await AddAsync(library, "drum");
+        }
+
+        // As after a crash between the two renames of a save, or when another program removed the file.
+        File.Delete(_path);
+        for (var i = 0; i < 4; i++)
+        {
+            await using var library = await OpenAsync();
+            Assert.Equal("horn", Assert.Single(library.Snapshot.Sounds).Name);
+            Assert.True(File.Exists(MediaPath(last.Media!.FileName)), $"Deleted by open {i + 1}.");
+            library.AddBoard();
+        }
+    }
+
+    [Theory]
+    [InlineData("5")]
+    [InlineData("null")]
+    [InlineData("\"bad\"")]
+    [InlineData("{ \"a\": [ 1, 2 ] }")]
+    public async Task AnInvalidIdInALargeLibraryChangesOnlyItself(string id)
+    {
+        // Far more than is read at once, with the invalid ID at the start, in the middle and at the end.
+        const int Count = 600;
+        Directory.CreateDirectory(_folder);
+        var sounds = Enumerable.Range(0, Count)
+            .Select(i => $$"""{ "id": {{(i % 299 == 0 ? id : $"\"{Guid.NewGuid()}\"")}}, "name": "{{i}}" }""");
+        var json = $$"""{ "schemaVersion": 1, "sounds": [ {{string.Join(",\n", sounds)}} ], "boards": [] }""";
+        Assert.True(json.Length > 32_000);
+        await File.WriteAllTextAsync(_path, json, _cancellationToken);
+
+        await using var library = await OpenAsync();
+
+        Assert.Equal((DocumentLoadOutcome.Loaded, 3), (library.OpenReport.Outcome, library.OpenReport.Repairs));
+        Assert.Equal(Count, library.Snapshot.Sounds.Length);
+    }
+
     [Fact]
     public async Task RepairsAreSavedSoNewIdsStay()
     {
@@ -696,6 +789,21 @@ public sealed class SoundLibraryTests : IDisposable
         Assert.Equal(("horn", -6.0), (replaced.Name, replaced.VolumeDb));
         Assert.Equal(MediaState.Available, library.CheckMedia(sound.Id));
         Assert.Equal(RelinkOutcome.UnknownSound, await library.RelinkFromFileAsync(SoundId.New(), other, cancellationToken: _cancellationToken));
+    }
+
+    [Fact]
+    public async Task ContentAnotherSoundHasBringsItsMeasurements()
+    {
+        await using var library = await OpenAsync();
+        var horn = await AddAsync(library, "horn", Measured(-10));
+        var drum = await AddAsync(library, "drum", Measured(-20));
+
+        await library.RelinkFromFileAsync(drum.Id, Source("other.wav", "horn"), acceptDifferentContent: true, _cancellationToken);
+        var added = await AddAsync(library, "horn");
+
+        library.Snapshot.TryGetSound(drum.Id, out var relinked);
+        Assert.Equal(horn.Analysis, relinked!.Analysis);
+        Assert.Equal(horn.Analysis, added.Analysis);
     }
 
     [Fact]

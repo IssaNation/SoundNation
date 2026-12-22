@@ -169,6 +169,13 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         }
     }
 
+    /// <summary>
+    /// Keeps a copy of the document as it is on disk, under the name an unreadable one would get. Call it
+    /// after a load that lost something, before the next save.
+    /// </summary>
+    /// <returns>The full path of the copy.</returns>
+    public string KeepCopyAside() => KeepAside(File.Exists(FilePath) ? FilePath : _previousCopyPath, File.Copy);
+
     public void Dispose() => _gate.Dispose();
 
     private void ReportKept(string? keptAs)
@@ -215,8 +222,8 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         {
             // The previous copy goes first. It would otherwise be overwritten by a later save, and if
             // moving the main file then fails, the next load finds the same situation again.
-            keptAs = previousStatus == ReadStatus.Unreadable ? KeepAside(_previousCopyPath) : null;
-            keptAs = status == ReadStatus.Unreadable ? KeepAside(FilePath) : keptAs;
+            keptAs = previousStatus == ReadStatus.Unreadable ? KeepAside(_previousCopyPath, File.Move) : null;
+            keptAs = status == ReadStatus.Unreadable ? KeepAside(FilePath, File.Move) : keptAs;
             _unreadableCopyPath = keptAs ?? _unreadableCopyPath;
         }
 
@@ -255,7 +262,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         }
     }
 
-    private static string KeepAside(string path)
+    private static string KeepAside(string path, Action<string, string, bool> moveOrCopy)
     {
         var keptAt = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
         var baseName = $"{path}{UnreadableSuffix}-{keptAt}";
@@ -270,7 +277,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
 
             try
             {
-                File.Move(path, copyPath, overwrite: false);
+                moveOrCopy(path, copyPath, false);
                 return copyPath;
             }
             catch (IOException) when (File.Exists(copyPath))

@@ -151,7 +151,8 @@ public sealed class SoundLibrary : IAsyncDisposable
     /// Adds a sound.
     /// </summary>
     /// <param name="stored">The sound's file, just stored in <see cref="Media"/> and not disposed yet.</param>
-    /// <param name="analysis">What was measured when decoding it, if it was.</param>
+    /// <param name="analysis">What was measured when decoding it, if it was. If not, the measurements of a
+    /// sound with the same content are taken over.</param>
     /// <param name="name">The name; the file's name if not given.</param>
     /// <param name="board">A board to put the sound at the end of. Ignored if there is no such board.</param>
     /// <returns>The sound.</returns>
@@ -164,12 +165,12 @@ public sealed class SoundLibrary : IAsyncDisposable
             Id = SoundId.New(),
             Name = LibraryNames.ForSound(name, stored.Media),
             Media = stored.Media,
-            Analysis = LibraryRepair.Repair(analysis),
             AddedUtc = _clock.GetUtcNow(),
         };
         Edit(snapshot =>
         {
             stored.Keep();
+            sound = sound with { Analysis = LibraryRepair.Repair(analysis) ?? KnownAnalysis(snapshot, stored.Media) };
             var document = snapshot.Document with { Sounds = snapshot.Sounds.Add(sound) };
             var boardIndex = IndexOf(snapshot, board);
             if (boardIndex < 0)
@@ -190,16 +191,17 @@ public sealed class SoundLibrary : IAsyncDisposable
     /// </summary>
     /// <param name="id">The sound.</param>
     /// <param name="stored">The new file, just stored in <see cref="Media"/> and not disposed yet.</param>
-    /// <param name="analysis">What was measured when decoding it, if it was.</param>
+    /// <param name="analysis">What was measured when decoding it, if it was. If not, the measurements of a
+    /// sound with the same content are taken over.</param>
     /// <returns>Whether the library has the sound.</returns>
     public bool ReplaceMedia(SoundId id, StoredMedia stored, SoundAnalysis? analysis = null)
     {
         ArgumentNullException.ThrowIfNull(stored);
 
-        var found = EditSound(id, LibraryChangeKind.MediaReplaced, sound =>
+        var found = EditSound(id, LibraryChangeKind.MediaReplaced, (snapshot, sound) =>
         {
             stored.Keep();
-            return sound with { Media = stored.Media, Analysis = LibraryRepair.Repair(analysis) };
+            return sound with { Media = stored.Media, Analysis = LibraryRepair.Repair(analysis) ?? KnownAnalysis(snapshot, stored.Media) };
         });
         if (found)
         {
@@ -240,7 +242,7 @@ public sealed class SoundLibrary : IAsyncDisposable
     /// <param name="name">The new name.</param>
     /// <returns>Whether the library has the sound.</returns>
     public bool RenameSound(SoundId id, string? name) =>
-        EditSound(id, LibraryChangeKind.SoundsEdited, sound => sound with { Name = LibraryNames.ForSound(name, sound.Media) });
+        EditSound(id, LibraryChangeKind.SoundsEdited, (_, sound) => sound with { Name = LibraryNames.ForSound(name, sound.Media) });
 
     /// <summary>
     /// Sets a sound's own volume.
@@ -249,7 +251,7 @@ public sealed class SoundLibrary : IAsyncDisposable
     /// <param name="volumeDb">The volume in dB, brought into the range of <see cref="Sound.VolumeDb"/>.</param>
     /// <returns>Whether the library has the sound.</returns>
     public bool SetSoundVolume(SoundId id, double volumeDb) =>
-        EditSound(id, LibraryChangeKind.SoundsEdited, sound => sound with { VolumeDb = LibraryRepair.RepairVolume(volumeDb) });
+        EditSound(id, LibraryChangeKind.SoundsEdited, (_, sound) => sound with { VolumeDb = LibraryRepair.RepairVolume(volumeDb) });
 
     /// <summary>
     /// Sets whether to even out a sound's loudness.
@@ -258,7 +260,7 @@ public sealed class SoundLibrary : IAsyncDisposable
     /// <param name="normalize">The choice, or <see langword="null"/> to follow the settings.</param>
     /// <returns>Whether the library has the sound.</returns>
     public bool SetSoundNormalize(SoundId id, bool? normalize) =>
-        EditSound(id, LibraryChangeKind.SoundsEdited, sound => sound with { Normalize = normalize });
+        EditSound(id, LibraryChangeKind.SoundsEdited, (_, sound) => sound with { Normalize = normalize });
 
     /// <summary>
     /// Removes sounds, also from every board. Their files stay until a later open; see the remarks on
@@ -473,7 +475,7 @@ public sealed class SoundLibrary : IAsyncDisposable
     /// <summary>
     /// Gives a sound its file back from a file the user picked. A file with the content the sound had
     /// restores every sound that uses it. A file with different content is only taken after the user
-    /// confirmed it; the sound then has no analysis until it is decoded.
+    /// confirmed it; the sound then has no analysis until it is decoded, unless another sound has that content.
     /// </summary>
     /// <param name="id">The sound.</param>
     /// <param name="path">The file.</param>
@@ -585,20 +587,31 @@ public sealed class SoundLibrary : IAsyncDisposable
             var library = new SoundLibrary(directory, store, lockFile, clock, log, document, reason);
 
             var deleted = 0;
+            var keptAs = load.KeptAs;
             if (reason == LibraryReadOnlyReason.None)
             {
+                // Sounds were lost, but their files may still be wanted. The next load is a normal one again,
+                // so only this copy keeps it from deleting them. Without library.json, what the last save
+                // added is lost too.
+                if (LibraryRepair.LostMedia(load.Document, document)
+                    || (load.Outcome == DocumentLoadOutcome.RecoveredFromPreviousCopy && keptAs is null))
+                {
+                    var copy = store.KeepCopyAside();
+                    keptAs ??= copy;
+                }
+
                 store.DeleteAbandonedTempFiles();
                 var isClean = load.Outcome == DocumentLoadOutcome.Loaded && repairs == 0;
                 var used = isClean ? await FindUsedMediaAsync(document, store, cancellationToken).ConfigureAwait(false) : null;
-                deleted = library.Media.Sweep(used is null ? null : media => used.Contains(media.FileName));
+                deleted = library.Media.Sweep(used is null ? null : media => used.Contains(media.Sha256));
             }
 
-            library.OpenReport = new(load.Outcome, load.KeptAs, reason, repairs, deleted);
+            library.OpenReport = new(load.Outcome, keptAs, reason, repairs, deleted);
             library.Start(needsSave: load.NeedsSave || repairs > 0);
             if (load.Outcome is not (DocumentLoadOutcome.Loaded or DocumentLoadOutcome.NothingSaved)
                 || reason != LibraryReadOnlyReason.None || repairs > 0 || deleted > 0)
             {
-                log($"Library opened: {load.Outcome}, read-only: {reason}, repairs: {repairs}, media files deleted: {deleted}, kept as: {Path.GetFileName(load.KeptAs) ?? "-"}.");
+                log($"Library opened: {load.Outcome}, read-only: {reason}, repairs: {repairs}, media files deleted: {deleted}, kept as: {Path.GetFileName(keptAs) ?? "-"}.");
             }
 
             return library;
@@ -634,7 +647,7 @@ public sealed class SoundLibrary : IAsyncDisposable
         }
     }
 
-    // The names of the files that must stay, or null when this cannot be known for certain and
+    // The hashes of the files that must stay, or null when this cannot be known for certain and
     // everything must stay.
     private static async Task<HashSet<string>?> FindUsedMediaAsync(
         LibraryDocument document,
@@ -664,12 +677,21 @@ public sealed class SoundLibrary : IAsyncDisposable
             return null;
         }
 
-        // Windows does not tell file names apart by case.
-        return document.Sounds.Concat(previous?.Sounds ?? [])
-            .Select(sound => sound.Media?.FileName)
-            .OfType<string>()
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // The program never makes a sound without a file, so one of the stored files may belong to it, as
+        // after a hand edit that misspelled a key.
+        var sounds = document.Sounds.Concat(previous?.Sounds ?? []).ToList();
+        if (sounds.Exists(sound => sound.Media is null))
+        {
+            return null;
+        }
+
+        // By content alone, so that a wrong extension in the document costs no file.
+        return sounds.Select(sound => sound.Media!.Sha256).ToHashSet(StringComparer.Ordinal);
     }
+
+    // Sounds with the same content share their measurements, because the content is decoded only once.
+    private static SoundAnalysis? KnownAnalysis(LibrarySnapshot snapshot, SoundMedia media) =>
+        snapshot.SoundsWithContent(media.Sha256).Select(sound => sound.Analysis).FirstOrDefault(analysis => analysis?.IsCurrent == true);
 
     private static int IndexOf(LibrarySnapshot snapshot, BoardId? id)
     {
@@ -792,7 +814,7 @@ public sealed class SoundLibrary : IAsyncDisposable
         }
     }
 
-    private bool EditSound(SoundId id, LibraryChangeKind kind, Func<Sound, Sound> edit) => Edit(snapshot =>
+    private bool EditSound(SoundId id, LibraryChangeKind kind, Func<LibrarySnapshot, Sound, Sound> edit) => Edit(snapshot =>
     {
         var index = snapshot.IndexOf(id);
         if (index < 0)
@@ -801,7 +823,7 @@ public sealed class SoundLibrary : IAsyncDisposable
         }
 
         var sound = snapshot.Sounds[index];
-        var edited = edit(sound);
+        var edited = edit(snapshot, sound);
         var document = edited == sound ? snapshot.Document : snapshot.Document with { Sounds = snapshot.Sounds.SetItem(index, edited) };
         return (document, new(kind, [id], []));
     });

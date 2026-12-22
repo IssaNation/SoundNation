@@ -12,7 +12,7 @@ The library folder is `%LOCALAPPDATA%\SoundNation\Library`, or `data\Library` be
 |---|---|
 | `library.json` | The sounds and boards |
 | `library.json.bak` | The save before the last one. Used when `library.json` is missing or unreadable |
-| `library.json.unreadable-<UTC time>` | A file that could not be read, kept for you to repair. An unreadable `.bak` is kept the same way |
+| `library.json.unreadable-<UTC time>` | A file that could not be read, kept for you to repair. An unreadable `.bak` is kept the same way, and so is a copy of a file that could be read but lost sounds or their files |
 | `library.json.<id>.tmp` | A save in progress. One left by a save that was killed is deleted when the library is next opened |
 | `library.lock` | Exists while SoundNation has the library open, so that a second copy only reads it |
 | `Media\<sha256><extension>` | The imported sound files, each named by the SHA-256 of its content |
@@ -78,8 +78,9 @@ Whether a file is missing or damaged is worked out while the program runs and is
 ## Reading
 
 - Comments, trailing commas and numbers in quotes are accepted. Keys SoundNation does not know are kept at every level.
-- Values that break the rules are repaired, and the repaired library is saved: an ID that is missing, invalid or used twice gets a new one; a board loses sounds that do not exist and repeats; names lose control characters and are limited to 200 characters; volumes are brought into range; a `media` entry that names no possible library file is dropped, and the sound then shows as missing.
-- A file that is not valid JSON is moved aside, and `.bak` takes its place. If that is unreadable too, it is also kept and the library starts empty.
+- Values that break the rules are repaired, and the repaired library is saved: an ID that is missing, invalid or used twice gets a new one; a board loses sounds that do not exist and repeats; names lose control characters and are limited to 200 characters; volumes are brought into range; the hash and extension of a `media` entry become lower case, and an entry that then names no possible library file is dropped, so the sound shows as missing.
+- When a repair drops a `media` entry or finds no `sounds` list, a copy of the file as it was is kept as `.unreadable-`. The same happens when `library.json` was missing and `.bak` took its place, because the sounds of the last save are then lost.
+- A file that is not valid JSON, or has the same key twice in one object, is moved aside, and `.bak` takes its place. If that is unreadable too, it is also kept and the library starts empty.
 - A file that only newer versions may change, or one over 64 MB, is never moved, replaced or saved.
 
 The library opens read-only, with sounds playable where it could be read, when a newer version wrote it, another copy has it open, its folder cannot be written to, or it is too large.
@@ -90,11 +91,12 @@ A save writes a temporary file, flushes it to the disk, renames `library.json` t
 
 ## When media files are deleted
 
-Removing a sound changes only `library.json`. The files in `Media` are looked at once, each time the library is opened. A file is deleted when neither `library.json` nor `library.json.bak` uses it, and only if all of this is true:
+Removing a sound changes only `library.json`. The files in `Media` are looked at once, each time the library is opened. A file is deleted when neither `library.json` nor `library.json.bak` names its hash, whatever the extension, and only if all of this is true:
 
 - `library.json` was read normally and nothing in it had to be repaired
 - this version knows the schema version, and the library is not read-only
 - `library.json.bak` is absent, or could be read without repairs
+- every sound in both files has a `media` entry, because a sound without one may belong to one of the stored files
 - no `.unreadable-` file is in the library folder, because repairing it by hand would need its sounds
 
 Only files with a name SoundNation gives are ever deleted. If you delete both `library.json` and its `.bak` to start over, the files of the old library are deleted at a later start.

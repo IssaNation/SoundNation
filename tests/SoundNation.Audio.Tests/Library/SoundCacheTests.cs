@@ -192,6 +192,23 @@ public sealed class SoundCacheTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task ASoundRelinkedToContentInMemoryIsMeasured()
+    {
+        var horn = await AddAsync("horn");
+        var drum = await AddAsync("drum");
+        await Cache.LoadNowAsync(horn.Id, Cancellation);
+        await Cache.LoadNowAsync(drum.Id, Cancellation);
+
+        await Library.RelinkFromFileAsync(drum.Id, Source("horn"), acceptDifferentContent: true, Cancellation);
+
+        // Nothing is decoded again, so nothing else would measure it.
+        Assert.Equal(SoundLoadOutcome.Loaded, (await Cache.LoadNowAsync(drum.Id, Cancellation)).Outcome);
+        Assert.Equal(2, Decoder.Started.Count);
+        Library.Snapshot.TryGetSound(drum.Id, out var relinked);
+        Assert.NotNull(relinked!.Analysis);
+    }
+
+    [Fact]
     public async Task ASoundRemovedWhileItIsDecodedIsNotKept()
     {
         Decoder.Hold("horn");

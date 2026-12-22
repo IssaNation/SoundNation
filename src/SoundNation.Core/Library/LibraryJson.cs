@@ -27,6 +27,9 @@ internal static class LibraryJson
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         MaxDepth = 32,
+
+        // Of two lists of sounds the second would silently win, and the files of the first be deleted later.
+        AllowDuplicateProperties = false,
     });
 
     public static JsonDocumentStore<LibraryDocument> CreateStore(string filePath, bool readOnly) =>

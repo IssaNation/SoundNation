@@ -72,6 +72,14 @@ internal static class LibraryRepair
     }
 
     /// <summary>
+    /// Gets whether the repair left out something that could name a media file. The files may still be
+    /// there, so the document as it was read is worth keeping.
+    /// </summary>
+    public static bool LostMedia(LibraryDocument read, LibraryDocument repaired) =>
+        read.Sounds.IsDefault
+        || read.Sounds.Count(sound => sound?.Media is not null) > repaired.Sounds.Count(sound => sound.Media is not null);
+
+    /// <summary>
     /// Gets measurements that can be stored and used, or <see langword="null"/> if these cannot, so the
     /// sound is measured again.
     /// </summary>
@@ -93,12 +101,22 @@ internal static class LibraryRepair
     private static Sound Repair(Sound sound) => sound with
     {
         Name = LibraryNames.ForSound(sound.Name, sound.Media),
-        Media = sound.Media is { IsValid: true } media
-            ? media with { OriginalFileName = LibraryNames.ForFile(media.OriginalFileName) }
-            : null,
+        Media = Repair(sound.Media),
         Analysis = Repair(sound.Analysis),
         VolumeDb = RepairVolume(sound.VolumeDb),
     };
+
+    // Windows does not tell names apart by case, so neither does a hand edit have to.
+    private static SoundMedia? Repair(SoundMedia? media)
+    {
+        var repaired = media is null ? null : media with
+        {
+            Sha256 = media.Sha256?.ToLowerInvariant()!,
+            Extension = media.Extension?.ToLowerInvariant()!,
+            OriginalFileName = LibraryNames.ForFile(media.OriginalFileName),
+        };
+        return repaired is { IsValid: true } ? repaired : null;
+    }
 
     // The same array when nothing had to go, so the board compares equal to the one read.
     private static ImmutableArray<BoardItem> KeepValidItems(ImmutableArray<BoardItem> items, HashSet<SoundId> known)

@@ -128,6 +128,27 @@ public sealed class JsonSettingsStoreTests : IDisposable
         Assert.True(loaded.LowImpactMode);
     }
 
+    [Theory]
+    [InlineData("5")]
+    [InlineData("{ \"name\": \"Off\", \"nested\": [ 1, 2 ] }")]
+    public async Task AnInvalidValueInALargeDocumentChangesOnlyItself(string mode)
+    {
+        // More than is read at once, on both sides of the value.
+        var path = _directory.Combine("settings.json");
+        var filler = new string('x', 100_000);
+        await File.WriteAllTextAsync(
+            path,
+            $$"""{ "schemaVersion": 1, "before": "{{filler}}", "updates": { "mode": {{mode}} }, "lowImpactMode": true, "after": "{{filler}}" }""",
+            _cancellationToken);
+        using var store = new JsonSettingsStore(path);
+
+        var loaded = await store.LoadAsync(_cancellationToken);
+
+        Assert.True(loaded.LowImpactMode);
+        Assert.Equal(default, loaded.Updates.Mode);
+        Assert.Empty(UnreadableCopies());
+    }
+
     [Fact]
     public async Task AnUnreadableDocumentIsKeptAsideAndTheSettingsAreReset()
     {
