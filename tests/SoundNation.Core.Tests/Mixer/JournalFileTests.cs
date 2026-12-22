@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using SoundNation.Core.Mixer;
 
 namespace SoundNation.Core.Tests.Mixer;
@@ -30,6 +31,32 @@ public sealed class JournalFileTests : IDisposable
 
         using var next = new JournalFile(JournalPath);
         Assert.Equal(Entry, Assert.Single(next.Load().Entries));
+    }
+
+    [Fact]
+    public void WhatEachProcessHadIsReadAgain()
+    {
+        using var file = new JournalFile(JournalPath);
+        file.Save(new() { Entries = [Entry with { Processes = ImmutableDictionary<string, ProcessValues>.Empty.Add("a|1", new(0.25f, IsMuted: true)).Add("a|2", new(7, IsMuted: false)) }] });
+
+        var processes = Assert.Single(file.Load().Entries).Processes;
+        Assert.Equal([new("a|1", new(0.25f, IsMuted: true))], processes!);
+    }
+
+    [Fact]
+    public void OnceEverythingWentBackNoProgramIsNamedAnyMore()
+    {
+        using var file = new JournalFile(JournalPath);
+        var abandoned = $"{JournalPath}.{Guid.NewGuid():N}.tmp";
+        File.WriteAllText(abandoned, "a.exe");
+        Assert.Empty(file.Load().Entries);
+        Assert.False(File.Exists(abandoned));
+
+        file.Save(new() { Entries = [Entry] });
+        file.Save(new() { Entries = [Entry] });
+        Assert.True(File.Exists(JournalPath + ".bak"));
+        file.Save(new());
+        Assert.Equal([JournalPath], Directory.GetFiles(_directory.Path));
     }
 
     [Theory]

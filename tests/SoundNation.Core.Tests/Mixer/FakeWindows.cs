@@ -17,6 +17,7 @@ internal sealed class FakeWindows(TimeProvider time)
     private readonly List<FakeSession> _unstored = [];
     private ISessionSink? _sink;
     private int _changeCount;
+    private int _sessionCount;
 
     /// <summary>Gets or sets what is called when SoundNation sets a value: before it and after it.</summary>
     public Action<FakeSession, bool> OnSet { get; set; } = (_, _) => { };
@@ -26,6 +27,9 @@ internal sealed class FakeWindows(TimeProvider time)
 
     /// <summary>Gets or sets a value indicating whether somebody else's changes are reported.</summary>
     public bool IsReporting { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether setting something fails, although the session is there.</summary>
+    public bool IsRefusing { get; set; }
 
     /// <summary>Gets how often SoundNation set a value.</summary>
     public int SetCount { get; private set; }
@@ -93,6 +97,15 @@ internal sealed class FakeWindows(TimeProvider time)
         }
     }
 
+    /// <summary>Reports a change of somebody else that was not reported before.</summary>
+    public void Report(FakeSession session)
+    {
+        lock (_lock)
+        {
+            Report(sink => sink.Touched(session));
+        }
+    }
+
     /// <summary>It begins or stops to play.</summary>
     public void SetActive(FakeSession session, bool isActive)
     {
@@ -149,7 +162,7 @@ internal sealed class FakeWindows(TimeProvider time)
         OnSet(session, false);
         lock (_lock)
         {
-            if (!session.IsReachable)
+            if (!session.IsReachable || IsRefusing)
             {
                 return false;
             }
@@ -190,7 +203,7 @@ internal sealed class FakeWindows(TimeProvider time)
     {
         if (_sink is { } sink)
         {
-            sink.Post(() => what(sink));
+            sink.TryPost(() => what(sink));
         }
     }
 
@@ -224,6 +237,8 @@ internal sealed class FakeWindows(TimeProvider time)
     internal sealed class FakeSession(FakeWindows windows, string program, string device, string path) : IAppSession
     {
         public string Id { get; } = $"{device}|{path}";
+
+        public string InstanceId { get; } = $"{device}|{path}|{++windows._sessionCount}";
 
         public string Key { get; } = program.ToLowerInvariant();
 

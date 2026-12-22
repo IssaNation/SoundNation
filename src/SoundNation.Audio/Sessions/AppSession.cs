@@ -39,10 +39,9 @@ internal sealed unsafe partial class AppSession : IAppSession
         _events = new(this, onEvent);
     }
 
-    /// <summary>Gets what tells it from the other sessions of the same program.</summary>
-    public string InstanceId { get; }
-
     public string Id { get; }
+
+    public string InstanceId { get; }
 
     public required string Key { get; init; }
 

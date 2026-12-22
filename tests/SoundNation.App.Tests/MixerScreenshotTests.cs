@@ -43,7 +43,7 @@ public sealed class MixerScreenshotTests
             SoundboardDriver.Settle();
             await TestApp.WaitUntilAsync(() => Page(window).Channels.SelectMany(strip => strip.Apps).All(shown => shown.App.ExecutablePath is null || shown.Icon is not null));
             await OpenAsync(app, window, state);
-            app.Mixer.ShowMeters([.. app.Mixer.State.Apps.Select((shown, index) => (shown.Key, shown.IsActive ? 0.9f / (1 + (index % 5 * 4)) : 0))]);
+            app.Mixer.ShowMeters([.. app.Mixer.State.Apps.Select((shown, index) => (shown.Key, shown.IsActive && !(shown.Mix.IsMuted || app.Mixer.State.IsAllMuted || app.Mixer.State[shown.Channel].IsMuted) ? 0.9f / (1 + (index % 5 * 4)) : 0))]);
             app.Engine.Meters.Microphone.Update(0.2f, 480);
             app.Services.Poll.Tick();
 
@@ -115,6 +115,7 @@ public sealed class MixerScreenshotTests
                 break;
             case "muted":
                 app.Mixer.SetAllMuted(true);
+                app.Services.Audio.SetMuted(EngineChannel.Microphone, true);
                 app.Services.Audio.SetMuted(EngineChannel.Microphone, true);
                 break;
             case "marks":

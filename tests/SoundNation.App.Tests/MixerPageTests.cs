@@ -105,13 +105,26 @@ public sealed class MixerPageTests
     {
         using var app = Create(Game);
         app.Mixer.SetChannel(MixerChannel.Game, new(40, false));
+        app.Services.Audio.SetMuted(EngineChannel.Microphone, true);
         using var driver = new MixerDriver(app);
 
         driver.Click(driver.Find<ToggleButton>("MuteAllButton"));
 
         Assert.True(app.Mixer.State.IsAllMuted);
         Assert.True(driver.Find<Border>("AllMutedStrip").IsEffectivelyVisible);
-        Assert.Contains("your microphone stays muted", driver.Find<TextBlock>("AllMutedText").Text, StringComparison.Ordinal);
+        var text = driver.Find<TextBlock>("AllMutedText");
+        Assert.Contains("your microphone stays muted", text.Text, StringComparison.Ordinal);
+
+        // It never says more than what is true.
+        app.Services.Audio.SetMuted(EngineChannel.Microphone, false);
+        app.Mixer.SetLeftAlone(Game.Key, true);
+        SoundboardDriver.Settle();
+        Assert.Equal("Your apps and your sounds are muted. Your microphone is on. Apps that SoundNation leaves alone are not muted.", text.Text);
+        app.Mixer.State = app.Mixer.State with { Problem = MixerProblem.NoAccess };
+        SoundboardDriver.Settle();
+        Assert.Equal("Your sounds are muted, but your apps are not: SoundNation cannot change them now. Your microphone is on.", text.Text);
+        app.Mixer.State = app.Mixer.State with { Problem = MixerProblem.None };
+        SoundboardDriver.Settle();
         Assert.All(["Game", "Chat", "Media", "Other", "Sounds"], strip => Assert.True(driver.In<LevelSlider>(strip, "Fader").IsMuted));
 
         // The mutes of the strips are their own.
@@ -319,10 +332,15 @@ public sealed class MixerPageTests
         using var driver = new MixerDriver(app);
         Assert.Equal(1, app.Mixer.Watchers);
 
-        app.Mixer.SetApp(Player.Key, new(100, true));
         app.Mixer.ShowMeters((Game.Key, 0.5f), (Browser.Key, 0.25f), (Player.Key, 0.125f));
         Assert.Equal([0.5, 0, 0.25, 0], driver.Page.Channels.Select(strip => strip.Peak));
-        Assert.Equal([0.25, 0], driver.Page.Channels[(int)MixerChannel.Media].Apps.Select(shown => shown.Peak));
+        Assert.Equal([0.25, 0.125], driver.Page.Channels[(int)MixerChannel.Media].Apps.Select(shown => shown.Peak));
+
+        // One that goes on although its channel is muted, such as an app that is left alone, is seen.
+        app.Mixer.SetChannel(MixerChannel.Media, new(100, true));
+        app.Mixer.ShowMeters((Browser.Key, 0.25f));
+        SoundboardDriver.Settle();
+        Assert.Equal(0.25, driver.In<LevelSlider>("Media", "Fader").MeterPeak);
 
         app.Services.Poll.IsWindowVisible = false;
         Assert.Equal(0, app.Mixer.Watchers);

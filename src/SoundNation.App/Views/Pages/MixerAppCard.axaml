@@ -35,7 +35,7 @@
 
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
       <controls:LevelSlider x:Name="AppLevel" Header="{x:Static texts:Texts.Mixer_Level}" Level="{Binding Level}" Peak="{Binding Peak}" IsMuted="{Binding IsMuted}"
-                            IsEnabled="{Binding CanChange}" />
+                            IsPeakHeard="True" IsEnabled="{Binding CanChange}" />
       <ToggleButton x:Name="AppMute" Grid.Column="1" Classes="Mute" IsChecked="{Binding IsMuted}" IsEnabled="{Binding CanChange}" Padding="8" VerticalAlignment="Center"
                     AutomationProperties.Name="{Binding MuteName}" ToolTip.Tip="{Binding MuteName}">
         <ui:FASymbolIcon Symbol="SpeakerMute" FontSize="16" />

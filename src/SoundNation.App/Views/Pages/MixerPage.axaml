@@ -162,7 +162,7 @@
                            ToolTip.Tip="{Binding Name}" />
               </Grid>
               <controls:LevelSlider x:Name="Fader" Grid.Row="1" Theme="{StaticResource LevelFaderTheme}" Margin="0,12,0,9" Header="{Binding Name}"
-                                    Maximum="{Binding Maximum}" Level="{Binding Level}" Peak="{Binding Peak}" HasMeter="{Binding HasMeter}"
+                                    Maximum="{Binding Maximum}" Level="{Binding Level}" Peak="{Binding Peak}" HasMeter="{Binding HasMeter}" IsPeakHeard="{Binding IsChannel}"
                                     IsMuted="{Binding IsSilent}" IsEnabled="{Binding CanChange}" Foreground="{Binding #Hue.BorderBrush}" />
               <ToggleButton x:Name="MuteButton" Grid.Row="2" Classes="Mute" IsChecked="{Binding IsMuted}" IsEnabled="{Binding CanMute}" Margin="14,0,14,14"
                             HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding MuteName}">
@@ -229,7 +229,7 @@
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource IconTemplate}" Focusable="False" VerticalAlignment="Center" />
                 <controls:LevelSlider x:Name="Fader" Grid.Column="1" Header="{Binding Name}" HeaderWidth="92" Maximum="{Binding Maximum}" Level="{Binding Level}"
-                                      Peak="{Binding Peak}" HasMeter="{Binding HasMeter}" IsMuted="{Binding IsSilent}" IsEnabled="{Binding CanChange}" />
+                                      Peak="{Binding Peak}" HasMeter="{Binding HasMeter}" IsPeakHeard="{Binding IsChannel}" IsMuted="{Binding IsSilent}" IsEnabled="{Binding CanChange}" />
                 <ToggleButton x:Name="MuteButton" Grid.Column="2" Classes="Mute" IsChecked="{Binding IsMuted}" IsEnabled="{Binding CanMute}" Padding="8" VerticalAlignment="Center"
                               AutomationProperties.Name="{Binding MuteName}" ToolTip.Tip="{Binding MuteName}">
                   <ui:FASymbolIcon Symbol="SpeakerMute" FontSize="16" />

@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using SoundNation.Audio.Sessions;
+using SoundNation.Core.Mixer;
 
 namespace SoundNation.Audio.Tests;
 
@@ -29,10 +31,71 @@ public sealed class WindowsSessionsTests
     }
 
     [Fact]
+    public void WithoutTheAudioServiceItIsTriedAgainUntilItIsThere()
+    {
+        var sink = new Sink();
+        var catalog = new Catalog();
+        List<string> log = [];
+        using var sessions = new WindowsSessions(sink, catalog, (_, _) => false, log.Add) { RetryTime = TimeSpan.FromMilliseconds(1) };
+        sessions.Start();
+        Assert.False(sink.HasAccess);
+
+        // It says so once.
+        sink.RunNext();
+        sink.RunNext();
+        Assert.False(sink.HasAccess);
+        Assert.Single(log);
+
+        catalog.Devices = [];
+        sink.RunNext();
+        Assert.True(sink.HasAccess);
+    }
+
+    [Fact]
     public void WithoutAJournalThereIsNothingToRecover()
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "mixer-journal.json");
         Assert.True(MixerRecovery.Run(path, (_, _) => throw new InvalidOperationException(), TimeSpan.Zero, _ => { }));
         Assert.False(Directory.Exists(Path.GetDirectoryName(path)));
+    }
+
+    private sealed class Catalog : IAudioDeviceCatalog
+    {
+        public event EventHandler? DevicesChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public IReadOnlyList<AudioDeviceInfo>? Devices { get; set; }
+
+        public IReadOnlyList<AudioDeviceInfo> Enumerate() => Devices ?? [];
+
+        public IReadOnlyList<AudioDeviceInfo>? TryEnumerate() => Devices;
+    }
+
+    private sealed class Sink : ISessionSink
+    {
+        private readonly BlockingCollection<Action> _work = [];
+
+        public bool? HasAccess { get; private set; }
+
+        public void RunNext()
+        {
+            Assert.True(_work.TryTake(out var action, TimeSpan.FromSeconds(30)));
+            action();
+        }
+
+        public bool TryPost(Action action) => _work.TryAdd(action);
+
+        public void Appeared(IAppSession session) => Assert.Fail();
+
+        public void Touched(IAppSession session) => Assert.Fail();
+
+        public void ActivityChanged(IAppSession session) => Assert.Fail();
+
+        public void Ended(IAppSession session) => Assert.Fail();
+
+        public void SetAccess(bool hasAccess) => HasAccess = hasAccess;
     }
 }

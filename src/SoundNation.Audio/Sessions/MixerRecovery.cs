@@ -24,16 +24,30 @@ public static class MixerRecovery
             return true;
         }
 
-        var started = Environment.TickCount64;
+        // On a thread of its own, with all that belongs to it: Windows can take its time at every step, also when it is let go of.
+        var isDone = false;
+        var thread = new Thread(() => isDone = Run(journalPath, accepts, log)) { IsBackground = true, Name = "Mixer recovery" };
+        thread.Start();
+        return thread.Join(limit) && isDone;
+    }
+
+    private static bool Run(string journalPath, Func<uint, string?, bool> accepts, Action<string> log)
+    {
         using var catalog = new AudioDeviceCatalog();
         using var isThrough = new ManualResetEventSlim();
 
         // Faders that change nothing: whatever is SoundNation's goes back as soon as it is seen.
         var mixer = new MixerThread(journalPath, sink => new WindowsSessions(sink, catalog, accepts, log), new(), log);
-        mixer.Changed += _ => isThrough.Set();
+        mixer.Changed += snapshot =>
+        {
+            // With a problem nothing was put back yet. It is tried again.
+            if (snapshot.Problem == MixerProblem.None)
+            {
+                isThrough.Set();
+            }
+        };
         mixer.Start();
-        var isDone = isThrough.Wait(limit);
-        var left = limit - TimeSpan.FromMilliseconds(Environment.TickCount64 - started);
-        return mixer.Stop(left > TimeSpan.Zero ? left : TimeSpan.Zero) && isDone;
+        isThrough.Wait();
+        return mixer.Stop(Timeout.InfiniteTimeSpan);
     }
 }

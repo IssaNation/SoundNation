@@ -18,7 +18,8 @@ public interface ISessionSink
 {
     /// <summary>Runs something on the mixer's thread, soon. For any thread; the rest is for the mixer's thread only.</summary>
     /// <param name="action">What to run.</param>
-    void Post(Action action);
+    /// <returns>Whether it will be run. After the end nothing is.</returns>
+    bool TryPost(Action action);
 
     /// <summary>A session is there, or one that had ended goes on.</summary>
     /// <param name="session">The session. The sink releases it.</param>

@@ -194,6 +194,99 @@ public class SessionMixerTests
         Assert.Equal((0.6f, false), Windows.Remembered(again.Id));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EachOfTwoProcessesGetsItsOwnValuesBackAfterACrash(bool isMutedFirst)
+    {
+        var first = _world.Open();
+        var second = _world.Open();
+        _world.SetOutside(isMutedFirst ? first : second, volume: 0.9f, isMuted: true);
+        _world.SetOutside(isMutedFirst ? second : first, volume: 0.3f, isMuted: false);
+        _world.Start(Level(50) with { IsAllMuted = true });
+        _world.Settle();
+        Assert.Equal((true, true), (first.IsMuted, second.IsMuted));
+
+        // One that the user sets while everything runs.
+        _world.SetOutside(second, volume: 0.35f);
+        _world.Settle();
+        _world.Crash();
+        _world.Settle();
+        _world.Start(new());
+        _world.Settle();
+        _world.AssertUntouched();
+        Assert.Empty(_world.Journal.OnDisk.Entries);
+    }
+
+    [Fact]
+    public void AProgramWhoseProcessesDifferIsNotWrittenWithoutAWish()
+    {
+        var first = _world.Open();
+        var second = _world.Open();
+        _world.SetOutside(first, volume: 0.9f, isMuted: true);
+        _world.SetOutside(second, volume: 0.3f);
+        _world.Start(new());
+        _world.Settle();
+        _world.Close(first);
+        var third = _world.Open();
+        _world.SetOutside(third, volume: 0.4f);
+        _world.Settle();
+        _world.Close(second);
+        _world.SetOutside(third, volume: 0.45f);
+        _world.Settle();
+        _world.Quit();
+        Assert.Equal(0, Windows.SetCount);
+    }
+
+    [Fact]
+    public void AChangeElsewhereThatIsReportedLateIsNotOverwritten()
+    {
+        var app = _world.Open();
+        _world.Start(Level(50));
+        _world.Wait(2);
+        _world.Move(Level(40));
+        _world.Move(Level(30));
+
+        // The next write comes upon it before the report about it is there.
+        Windows.IsReporting = false;
+        _world.SetOutside(app, volume: 0.8f, isAtOnce: false);
+        _world.Wait(0.06);
+        Windows.Report(app);
+        _world.Wait(1);
+        Assert.Equal(0.8f, app.Volume);
+    }
+
+    [Fact]
+    public void WhatWindowsRefusesIsTriedAgain()
+    {
+        var app = _world.Open();
+        _world.Start(new() { IsAllMuted = true });
+        _world.Wait(2);
+        Assert.True(app.IsMuted);
+
+        Windows.IsRefusing = true;
+        _world.Move(new());
+        _world.Wait(3);
+        Assert.True(app.IsMuted);
+        Assert.NotEmpty(_world.Snapshot.Changes);
+
+        Windows.IsRefusing = false;
+        _world.Settle();
+        Assert.False(app.IsMuted);
+        Assert.Empty(_world.Journal.OnDisk.Entries);
+    }
+
+    [Fact]
+    public void AllProcessesOfAnAppAreInTheChannelThatIsShown()
+    {
+        var game = Windows.Open("play.exe", path: @"C:\Steam\steamapps\common\Game\play.exe");
+        var other = Windows.Open("play.exe", path: @"C:\Tools\play.exe");
+        _world.Start(new() { Settings = new MixerSettings().With(MixerChannel.Game, new(50, IsMuted: false)).With(MixerChannel.Other, new(20, IsMuted: false)) });
+        _world.Settle();
+        Assert.Equal(MixerChannel.Game, Assert.Single(_world.Snapshot.Apps).Channel);
+        Assert.Equal((0.5f, 0.5f), (game.Volume, other.Volume));
+    }
+
     [Fact]
     public void AChangeElsewhereWhileTheJournalIsSavedIsNotOverwritten()
     {
@@ -480,17 +573,11 @@ public class SessionMixerTests
                             break;
                         case 6 when session is not null:
                             outside += 0.001f;
-                            foreach (var process in sessions.Where(other => other.Key == session.Key))
-                            {
-                                world.SetOutside(process, volume: outside, isAtOnce: isAtOnce);
-                            }
+                            world.SetOutside(session, volume: outside, isAtOnce: isAtOnce);
 
                             break;
                         case 7 when session is not null && world.Wish.For(session.Key, session.ProgramPath).IsMuted:
-                            foreach (var process in sessions.Where(other => other.Key == session.Key))
-                            {
-                                world.SetOutside(process, isMuted: false, isAtOnce: isAtOnce);
-                            }
+                            world.SetOutside(session, isMuted: false, isAtOnce: isAtOnce);
 
                             break;
                         case 8:

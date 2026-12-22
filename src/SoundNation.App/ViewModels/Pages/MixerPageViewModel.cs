@@ -91,7 +91,31 @@ internal sealed partial class MixerPageViewModel : PageViewModel
     }
 
     /// <summary>Gets what it means that everything is muted, or <see langword="null"/> while it is not.</summary>
-    public string? AllMutedText => IsAllMuted ? Texts.Mixer_AllMuted : null;
+    public string? AllMutedText
+    {
+        get
+        {
+            if (!IsAllMuted)
+            {
+                return null;
+            }
+
+            // Not everything can be, and the microphone has a mute of its own. Nobody may think that they are not heard when they are.
+            var isMicrophoneOn = _services.Audio is { IsMicrophoneOn: true, Microphone.Muted: false };
+            List<string> sentences = [!CanMix ? Texts.Mixer_AllMutedNotApps : isMicrophoneOn ? Texts.Mixer_AllMutedNotMicrophone : Texts.Mixer_AllMuted];
+            if (isMicrophoneOn)
+            {
+                sentences.Add(Texts.Mixer_AllMutedMicrophoneOn);
+            }
+
+            if (CanMix && _mixer.State.Apps.Any(app => app.IsLeftAlone))
+            {
+                sentences.Add(Texts.Mixer_AllMutedLeftAlone);
+            }
+
+            return string.Join(' ', sentences);
+        }
+    }
 
     /// <summary>Gets why apps cannot be changed, or <see langword="null"/>.</summary>
     public string? ProblemText => _mixer.State.Problem switch
@@ -256,7 +280,7 @@ internal sealed partial class MixerPageViewModel : PageViewModel
             strip.Peak = meters.Channels[(int)strip.Channel!];
             foreach (var app in strip.Apps)
             {
-                app.Peak = strip.IsSilent || app.HasMuteMark ? 0 : meters.Apps.GetValueOrDefault(app.App.Key);
+                app.Peak = meters.Apps.GetValueOrDefault(app.App.Key);
             }
         }
     }

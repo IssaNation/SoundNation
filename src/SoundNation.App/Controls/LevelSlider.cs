@@ -35,6 +35,8 @@ internal sealed class LevelSlider : TemplatedControl
 
     public static readonly StyledProperty<bool> IsMutedProperty = AvaloniaProperty.Register<LevelSlider, bool>(nameof(IsMuted));
 
+    public static readonly StyledProperty<bool> IsPeakHeardProperty = AvaloniaProperty.Register<LevelSlider, bool>(nameof(IsPeakHeard));
+
     public static readonly DirectProperty<LevelSlider, string> LevelTextProperty =
         AvaloniaProperty.RegisterDirect<LevelSlider, string>(nameof(LevelText), slider => slider.LevelText);
 
@@ -100,6 +102,16 @@ internal sealed class LevelSlider : TemplatedControl
         set => SetValue(IsMutedProperty, value);
     }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether <see cref="Peak"/> is what is heard in the end. Then the meter shows it also while this is
+    /// muted, since something can go on all the same.
+    /// </summary>
+    public bool IsPeakHeard
+    {
+        get => GetValue(IsPeakHeardProperty);
+        set => SetValue(IsPeakHeardProperty, value);
+    }
+
     /// <summary>Gets the level in words.</summary>
     public string LevelText
     {
@@ -107,7 +119,7 @@ internal sealed class LevelSlider : TemplatedControl
         private set => SetAndRaise(LevelTextProperty, ref field, value);
     } = Texts.Level_Percent.With(100);
 
-    /// <summary>Gets what the meter shows: nothing while this is muted.</summary>
+    /// <summary>Gets what the meter shows: nothing while this is muted, unless <see cref="IsPeakHeard"/>.</summary>
     public double MeterPeak
     {
         get;
@@ -137,9 +149,9 @@ internal sealed class LevelSlider : TemplatedControl
             ShowLevel();
         }
 
-        if (change.Property == PeakProperty || change.Property == IsMutedProperty)
+        if (change.Property == PeakProperty || change.Property == IsMutedProperty || change.Property == IsPeakHeardProperty)
         {
-            MeterPeak = IsMuted ? 0 : Peak;
+            MeterPeak = IsMuted && !IsPeakHeard ? 0 : Peak;
         }
     }
 

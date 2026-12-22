@@ -12,6 +12,9 @@ public interface IAppSession
     /// </summary>
     string Id { get; }
 
+    /// <summary>Gets what tells it from all other sessions, as long as it goes on.</summary>
+    string InstanceId { get; }
+
     /// <summary>Gets the key of its app; see <see cref="MixerApp.Key"/>.</summary>
     string Key { get; }
 

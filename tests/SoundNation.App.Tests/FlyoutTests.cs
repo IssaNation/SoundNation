@@ -104,6 +104,10 @@ public sealed class FlyoutTests
         Assert.True(app.Services.Audio.Microphone.Muted);
         Assert.Equal("Game +30", flyout.BalanceText.Text);
         Assert.True(flyout.MicrophoneStaysText.IsVisible);
+        Assert.Equal("Your microphone stays muted afterwards.", flyout.MicrophoneStaysText.Text);
+        app.Services.Audio.SetMuted(EngineChannel.Microphone, false);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Your microphone is on.", flyout.MicrophoneStaysText.Text);
 
         app.Mixer.State = MixerState.Empty with { Channels = [new(20, true), MixLevel.Neutral, MixLevel.Neutral, MixLevel.Neutral], Balance = 10 };
         app.Services.Audio.SetMuted(EngineChannel.Microphone, false);

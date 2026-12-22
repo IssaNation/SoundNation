@@ -115,9 +115,7 @@ internal static class MixerCommand
     {
         public List<IAppSession> Sessions { get; } = [];
 
-        public void Post(Action action)
-        {
-        }
+        public bool TryPost(Action action) => false;
 
         public void Appeared(IAppSession session) => Sessions.Add(session);
 

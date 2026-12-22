@@ -54,7 +54,7 @@ public sealed class MixerThread : ISessionSink, IDisposable
 
     /// <summary>Takes a new wish of the user.</summary>
     /// <param name="wish">The wish.</param>
-    public void SetWish(MixerWish wish) => Post(() => _mixer!.SetWish(wish));
+    public void SetWish(MixerWish wish) => TryPost(() => _mixer!.SetWish(wish));
 
     /// <summary>
     /// Puts everything back at once.
@@ -92,7 +92,7 @@ public sealed class MixerThread : ISessionSink, IDisposable
     /// Asks for the meters, or ends that.
     /// </summary>
     /// <param name="receive">Called on the mixer's thread, or <see langword="null"/>.</param>
-    public void WatchMeters(Action<MixerMeters>? receive) => Post(() => _meters = receive);
+    public void WatchMeters(Action<MixerMeters>? receive) => TryPost(() => _meters = receive);
 
     /// <summary>
     /// Puts everything back and ends the thread. Waits for it, but not longer than the limit.
@@ -110,9 +110,6 @@ public sealed class MixerThread : ISessionSink, IDisposable
     public void Dispose() => Stop(TimeSpan.FromSeconds(5));
 
     /// <inheritdoc/>
-    public void Post(Action action) => TryPost(action);
-
-    /// <inheritdoc/>
     void ISessionSink.Appeared(IAppSession session) => _mixer!.Appeared(session);
 
     /// <inheritdoc/>
@@ -127,7 +124,8 @@ public sealed class MixerThread : ISessionSink, IDisposable
     /// <inheritdoc/>
     void ISessionSink.SetAccess(bool hasAccess) => _mixer!.SetAccess(hasAccess);
 
-    private bool TryPost(Action action)
+    /// <inheritdoc/>
+    public bool TryPost(Action action)
     {
         try
         {

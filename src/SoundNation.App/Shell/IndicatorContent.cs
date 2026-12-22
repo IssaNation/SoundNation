@@ -40,7 +40,8 @@ internal sealed record IndicatorContent(string Name, string Value, double From =
             HotkeyAction.HearYourself => new(Texts.Common_HearYourself, audio.Microphone.Me > 0 ? Texts.Common_On : Texts.Common_Off),
             HotkeyAction.MuteEverything => new(
                 Texts.Mixer_MuteAll,
-                services.Mixer.State.IsAllMuted ? Texts.Common_On
+                services.Mixer.State is { IsAllMuted: true, Problem: not MixerProblem.None } ? Texts.Indicator_AllOnNotApps
+                    : services.Mixer.State.IsAllMuted ? Texts.Common_On
                     : audio is { IsMicrophoneOn: true, Microphone.Muted: true } ? Texts.Indicator_AllOffMicrophoneMuted
                     : Texts.Common_Off),
             HotkeyAction.GameLouder or HotkeyAction.GameQuieter => ForChannel(MixerChannel.Game, services.Mixer.State),

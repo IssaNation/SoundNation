@@ -3043,6 +3043,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Chat +{0}</value>
     <comment>The balance favors voice chat. {0}: a number from 1 to 100.</comment>
   </data>
+  <data name="Indicator_AllOnNotApps" xml:space="preserve">
+    <value>On, but not for apps</value>
+    <comment>Beside "Mute everything", while the mixer does not work.</comment>
+  </data>
   <data name="Indicator_AllOffMicrophoneMuted" xml:space="preserve">
     <value>Off, microphone still muted</value>
     <comment>Beside "Mute everything".</comment>
@@ -3110,6 +3114,22 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   <data name="Mixer_AllMuted" xml:space="preserve">
     <value>Everything is muted: your apps, your sounds and your microphone. When you turn this off, your microphone stays muted until you unmute it yourself.</value>
     <comment>While "Mute everything" is on.</comment>
+  </data>
+  <data name="Mixer_AllMutedNotMicrophone" xml:space="preserve">
+    <value>Your apps and your sounds are muted.</value>
+    <comment>While "Mute everything" is on, but the microphone is not muted. A whole sentence; others follow.</comment>
+  </data>
+  <data name="Mixer_AllMutedNotApps" xml:space="preserve">
+    <value>Your sounds are muted, but your apps are not: SoundNation cannot change them now.</value>
+    <comment>While "Mute everything" is on, but the mixer does not work. A whole sentence; another one can follow.</comment>
+  </data>
+  <data name="Mixer_AllMutedMicrophoneOn" xml:space="preserve">
+    <value>Your microphone is on.</value>
+    <comment>While "Mute everything" is on, but the user unmuted the microphone. A whole sentence.</comment>
+  </data>
+  <data name="Mixer_AllMutedLeftAlone" xml:space="preserve">
+    <value>Apps that SoundNation leaves alone are not muted.</value>
+    <comment>While "Mute everything" is on. A whole sentence.</comment>
   </data>
   <data name="Mixer_Balance" xml:space="preserve">
     <value>Balance between game and chat</value>

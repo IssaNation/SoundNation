@@ -72,6 +72,9 @@ public sealed class IndicatorTests
         app.Mixer.SetChannel(MixerChannel.Chat, new(35, IsMuted: false));
         app.Mixer.SetAllMuted(true);
         Assert.Equal(muted, IndicatorContent.For(HotkeyAction.ChatLouder, app.Services));
+        Assert.Equal("On", IndicatorContent.For(HotkeyAction.MuteEverything, app.Services)!.Value);
+        app.Mixer.State = app.Mixer.State with { Problem = MixerProblem.NoJournal };
+        Assert.Equal("On, but not for apps", IndicatorContent.For(HotkeyAction.MuteEverything, app.Services)!.Value);
     }
 
     [AvaloniaTheory]

@@ -95,6 +95,12 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Gets what is true of the microphone while everything is muted, or <see langword="null"/>.</summary>
+    public string? MicrophoneNote => !IsAllMuted ? null
+        : IsMicrophoneMuted ? Texts.Flyout_MicrophoneStays
+        : _services.Audio.IsMicrophoneOn ? Texts.Mixer_AllMutedMicrophoneOn
+        : null;
+
     public string OpenAppText => Texts.Tray_Open.With(_services.Info.ProductName);
 
     /// <summary>

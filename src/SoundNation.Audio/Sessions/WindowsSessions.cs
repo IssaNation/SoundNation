@@ -19,9 +19,11 @@ public sealed partial class WindowsSessions : ISessionSource
     /// </summary>
     public const string OnlyVariable = "SOUNDNATION_MIXER_ONLY";
 
+    // AUDCLNT_E_SERVICE_NOT_RUNNING
+    private const int ServiceNotRunning = unchecked((int)0x88890010);
+
     // Plugging in a device causes a burst of changes.
     private static readonly TimeSpan QuietTime = TimeSpan.FromMilliseconds(300);
-    private static readonly TimeSpan RetryTime = TimeSpan.FromSeconds(5);
 
     private readonly ISessionSink _sink;
     private readonly IAudioDeviceCatalog _catalog;
@@ -30,6 +32,7 @@ public sealed partial class WindowsSessions : ISessionSource
     private readonly Dictionary<string, Device> _devices = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _names = [];
     private readonly Timer _refresh;
+    private int _failure;
     private bool _isDisposed;
 
     /// <param name="sink">Where to report to.</param>
@@ -47,8 +50,11 @@ public sealed partial class WindowsSessions : ISessionSource
         _catalog = catalog;
         _accepts = accepts;
         _log = log;
-        _refresh = new(_ => sink.Post(Refresh));
+        _refresh = new(_ => sink.TryPost(Refresh));
     }
+
+    /// <summary>Gets the time until it is tried again to list or open the devices after that did not work.</summary>
+    internal TimeSpan RetryTime { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Tells which processes the app may see and change: all but its own program, or only those that an environment variable names.
@@ -110,7 +116,9 @@ public sealed partial class WindowsSessions : ISessionSource
             return;
         }
 
-        var present = _catalog.Enumerate().Where(device => device.Direction == AudioDeviceDirection.Render).ToDictionary(device => device.Id, StringComparer.OrdinalIgnoreCase);
+        // While the audio service is not there, nobody tells when it is back.
+        var devices = _catalog.TryEnumerate();
+        var present = (devices ?? []).Where(device => device.Direction == AudioDeviceDirection.Render).ToDictionary(device => device.Id, StringComparer.OrdinalIgnoreCase);
         foreach (var (id, device) in _devices.Where(device => device.Value.IsStale || !present.ContainsKey(device.Key)).ToList())
         {
             _devices.Remove(id);
@@ -122,7 +130,7 @@ public sealed partial class WindowsSessions : ISessionSource
             device.Close();
         }
 
-        var failure = 0;
+        var failure = devices is null ? ServiceNotRunning : 0;
         foreach (var (id, info) in present.Where(device => !_devices.ContainsKey(device.Key)))
         {
             Device? device = null;
@@ -141,9 +149,14 @@ public sealed partial class WindowsSessions : ISessionSource
 
         if (failure != 0)
         {
-            _log($"The mixer could not open a device: 0x{failure:X8}.");
             RefreshIn(RetryTime);
+            if (failure != _failure)
+            {
+                _log($"The mixer could not open a device: 0x{failure:X8}.");
+            }
         }
+
+        _failure = failure;
 
         _sink.SetAccess(failure == 0 || _devices.Count > 0);
     }
@@ -162,10 +175,10 @@ public sealed partial class WindowsSessions : ISessionSource
             }
 
             session = new(control, device.Info, OnEvent) { Key = app.Key, Name = app.Name, ProgramPath = app.Path };
-            if (!device.Sessions.ContainsKey(session.InstanceId) && session.Watch())
+            if (device.Sessions.GetValueOrDefault(session.InstanceId) is null or { IsReleased: true } && session.Watch())
             {
                 isKept = true;
-                device.Sessions.Add(session.InstanceId, session);
+                device.Sessions[session.InstanceId] = session;
                 _sink.Appeared(session);
             }
         }
@@ -189,12 +202,12 @@ public sealed partial class WindowsSessions : ISessionSource
         }
 
         // On a thread of Windows.
-        void OnEvent(AppSession from, SessionEvent what) => _sink.Post(() => Handle(device, from, what));
+        void OnEvent(AppSession from, SessionEvent what) => _sink.TryPost(() => Handle(device, from, what));
     }
 
     private void Handle(Device device, AppSession session, SessionEvent what)
     {
-        var isKnown = device.Sessions.GetValueOrDefault(session.InstanceId) == session;
+        var isKnown = device.Sessions.GetValueOrDefault(session.InstanceId) == session && !session.IsReleased;
         switch (what)
         {
             case SessionEvent.Touched when isKnown:
@@ -291,7 +304,7 @@ public sealed partial class WindowsSessions : ISessionSource
             _manager = SessionInterop.GetSessionManager(info.Id);
 
             // First the notification, then the list, which also makes the notification work. A session that comes in between is in both.
-            var notification = new Notification(control => owner._sink.Post(() => owner.Add(this, control)));
+            var notification = new Notification(control => owner._sink.TryPost(() => owner.Add(this, control)));
             SessionInterop.Check(_manager.RegisterSessionNotification(notification));
             _notification = notification;
             SessionInterop.Check(_manager.GetSessionEnumerator(out var pointer));
@@ -333,13 +346,17 @@ public sealed partial class WindowsSessions : ISessionSource
 
     /// <summary>What Windows calls for a new session.</summary>
     [GeneratedComClass]
-    internal sealed partial class Notification(Action<nint> onCreated) : IAudioSessionNotification
+    internal sealed partial class Notification(Func<nint, bool> onCreated) : IAudioSessionNotification
     {
         public int OnSessionCreated(nint control)
         {
-            // For the mixer's thread, which gives it back.
+            // For the mixer's thread, which gives it back. If that has ended, nobody else does.
             Marshal.AddRef(control);
-            onCreated(control);
+            if (!onCreated(control))
+            {
+                Marshal.Release(control);
+            }
+
             return 0;
         }
     }

@@ -41,6 +41,9 @@ internal sealed class SessionMixer : IDisposable
     /// </summary>
     public static readonly TimeSpan RememberTime = TimeSpan.FromSeconds(6);
 
+    /// <summary>The time until something is tried again that Windows refused.</summary>
+    public static readonly TimeSpan RefusedTime = TimeSpan.FromSeconds(1);
+
     /// <summary>The time between two tries to use a journal that cannot be read or written.</summary>
     public static readonly TimeSpan RetryTime = TimeSpan.FromSeconds(5);
 
@@ -55,6 +58,9 @@ internal sealed class SessionMixer : IDisposable
 
     // When Windows has stored the last change of a value, so that its note can be reduced to what is still needed.
     private readonly Dictionary<JournalKey, TimeSpan> _settling = [];
+
+    // Where the program of each app is. The first one counts for all sessions of the app, so that they are in one channel.
+    private readonly Dictionary<string, string> _programs = [];
 
     private MixerWish _wish;
     private TimeSpan _nextWrite;
@@ -124,6 +130,12 @@ internal sealed class SessionMixer : IDisposable
         }
 
         var added = new Session(native) { AppearedAt = Now };
+        if (native.ProgramPath is { } program && _programs.TryAdd(native.Key, program) && _sessions.Exists(session => session.Native.Key == native.Key))
+        {
+            // Until now it was not known where that app is.
+            SetWish(_wish);
+        }
+
         _sessions.Add(added);
         foreach (var value in added.Values)
         {
@@ -210,6 +222,10 @@ internal sealed class SessionMixer : IDisposable
         {
             _sessions.Remove(session);
             session.Native.Release();
+            if (!_sessions.Exists(other => other.Native.Key == session.Native.Key))
+            {
+                _programs.Remove(session.Native.Key);
+            }
         }
 
         foreach (var (key, _) in _settling.Where(due => due.Value <= Now).ToList())
@@ -292,7 +308,7 @@ internal sealed class SessionMixer : IDisposable
             .Select(app =>
             {
                 var first = app.First().Native;
-                var path = app.Select(session => session.Native.ProgramPath).FirstOrDefault(path => path is not null);
+                var path = PathOf(app.Key);
                 var choice = _wish.Settings.App(app.Key);
                 return new MixerApp(
                     app.Key,
@@ -325,7 +341,7 @@ internal sealed class SessionMixer : IDisposable
             }
 
             apps[native.Key] = Math.Max(apps.GetValueOrDefault(native.Key), peak);
-            ref var channel = ref channels[(int)_wish.ChannelOf(native.Key, native.ProgramPath)];
+            ref var channel = ref channels[(int)_wish.ChannelOf(native.Key, PathOf(native.Key))];
             channel = Math.Max(channel, peak);
         }
 
@@ -341,13 +357,15 @@ internal sealed class SessionMixer : IDisposable
 
     private Session? Find(IAppSession native) => _sessions.Find(session => session.Native == native && !session.IsEnded);
 
+    private string? PathOf(string key) => _programs.GetValueOrDefault(key);
+
     // What is played there is what others hear of somebody.
     private bool IsVoice(IAppSession native) =>
         native.FeedsMicrophone || string.Equals(native.DeviceId, _wish.OthersDeviceId, StringComparison.OrdinalIgnoreCase);
 
     private float WantFor(Session session, Value value)
     {
-        var (gain, isMuted) = IsVoice(session.Native) ? (1, false) : _wish.For(session.Native.Key, session.Native.ProgramPath);
+        var (gain, isMuted) = IsVoice(session.Native) ? (1, false) : _wish.For(session.Native.Key, PathOf(session.Native.Key));
         return value.IsMute ? (isMuted ? 1 : 0) : gain;
     }
 
@@ -387,8 +405,35 @@ internal sealed class SessionMixer : IDisposable
         return _journal.IsLoaded;
     }
 
+    // Two processes of a program share the notes, but can have had different values before.
+    private void NoteProcesses()
+    {
+        foreach (var entry in _journal.Entries.ToList())
+        {
+            NoteProcesses(entry, entry.Processes);
+        }
+    }
+
+    // Adds those that run to the ones that are noted, unless the notes are right for all of them.
+    private void NoteProcesses(JournalEntry entry, ImmutableDictionary<string, ProcessValues>? processes)
+    {
+        var running = _sessions.Where(session => !session.IsEnded && session.Native.Id == entry.Id).ToList();
+        if (processes is not null || running.Exists(session => session.Values.Any(value => entry.Note(value.IsMute) is { } note && !IsSame(note.Before, value.Original))))
+        {
+            processes ??= ImmutableDictionary<string, ProcessValues>.Empty;
+            processes = running.Aggregate(processes, (all, session) => all.SetItem(session.Native.InstanceId, new(session.Volume.Original, session.Mute.Original != 0)));
+        }
+
+        _journal.SetProcesses(entry.Id, processes);
+    }
+
     private void SaveJournal()
     {
+        if (_journal.IsLoaded)
+        {
+            NoteProcesses();
+        }
+
         if (_journal is { IsLoaded: true, IsDirty: true } && Now >= _nextJournalTry)
         {
             TrySaveJournal();
@@ -412,6 +457,7 @@ internal sealed class SessionMixer : IDisposable
     // Finds out whether the values of a session that is new here are SoundNation's, from a run that crashed or a moment ago.
     private void Adopt(Session session)
     {
+        var own = _journal.FindProcess(session.Native);
         foreach (var value in session.Values)
         {
             var key = session.KeyOf(value);
@@ -419,7 +465,7 @@ internal sealed class SessionMixer : IDisposable
             {
                 if (note.Covers(value.Known))
                 {
-                    value.Original = note.Before;
+                    value.Original = own is null ? note.Before : value.In((own.Volume, own.IsMuted));
                     value.IsPending = true;
                 }
                 else
@@ -479,8 +525,9 @@ internal sealed class SessionMixer : IDisposable
             }
             else
             {
-                // It may have come after all, if the report about it is still on its way.
+                // It may have come after all, if the report about it is still on its way. That has a moment to arrive.
                 value.IsUnreported = true;
+                session.IsStillAt = Now + StillTime;
             }
 
             var key = session.KeyOf(value);
@@ -502,11 +549,14 @@ internal sealed class SessionMixer : IDisposable
         return true;
     }
 
+    // Tells whether Windows has, or still has to store, something of SoundNation for this session. With what others did alone it gets on by itself.
+    private bool IsOurs(Session session) => session.Values.Any(value => value.IsOwned || _journal.Find(session.KeyOf(value)) is not null);
+
     // If the app also ended a moment ago, Windows still has to store what was put back then, and that would replace what was chosen since.
     // Setting one value has it store both.
     private void PassOn(Session session)
     {
-        foreach (var ended in _sessions.Where(other => _journal.IsLoaded && other != session && other.IsEnded && other.Native.Id == session.Native.Id))
+        foreach (var ended in _sessions.Where(other => _journal.IsLoaded && other != session && other.IsEnded && other.Native.Id == session.Native.Id && IsOurs(other)))
         {
             foreach (var (from, to) in session.Values.Zip(ended.Values))
             {
@@ -541,6 +591,8 @@ internal sealed class SessionMixer : IDisposable
             End(session);
         }
 
+        // Where a change was found just now, it is not clear yet who came last.
+        sessions.RemoveAll(session => session.IsStillAt is not null);
         var isWriting = false;
         foreach (var (session, value) in Pending(sessions))
         {
@@ -567,6 +619,7 @@ internal sealed class SessionMixer : IDisposable
         }
 
         _nextWrite = Now + WriteInterval;
+        NoteProcesses();
         var hadToSave = _journal.IsDirty;
         var isSaved = TrySaveJournal();
         foreach (var session in sessions)
@@ -584,8 +637,15 @@ internal sealed class SessionMixer : IDisposable
                 // The way back needs no note. Everything else does.
                 if (session.TouchedAt == touchedAt && (isSaved || IsSame(value.Target, value.Original)))
                 {
-                    WriteOne(session, value, value.Target);
-                    Finish(value);
+                    if (WriteOne(session, value, value.Target))
+                    {
+                        Finish(value);
+                    }
+                    else
+                    {
+                        // It stays due.
+                        session.IsStillAt = Now + RefusedTime;
+                    }
                 }
             }
         }
@@ -627,6 +687,11 @@ internal sealed class SessionMixer : IDisposable
     private void PutBack(Session session, bool isQuitting)
     {
         var canRead = Observe(session);
+        if (!IsOurs(session))
+        {
+            return;
+        }
+
         if (_journal.IsLoaded && !isQuitting && _sessions.Find(other => other != session && !other.IsEnded && other.Native.Id == session.Native.Id && Observe(other)) is { } twin)
         {
             // Another process of the program goes on. Windows remembers one value for both, and what was chosen there last is right.
@@ -678,6 +743,11 @@ internal sealed class SessionMixer : IDisposable
             Low = owned.Min(value => value.Known),
             High = owned.Max(value => value.Known),
         });
+        if (_journal.Entries.FirstOrDefault(entry => entry.Id == key.Id) is { } entry)
+        {
+            NoteProcesses(entry, processes: null);
+        }
+
         IsChanged = true;
     }
 

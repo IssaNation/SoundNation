@@ -127,7 +127,7 @@ What Windows gets is the original volume times the levels of the app, its channe
 - An app with "leave alone" is never written, also by "Mute everything".
 - Left out are SoundNation's own processes, recording sessions, and the playback devices that feed a microphone (`KnownCables`, and the device chosen for others). What plays there is what other people hear.
 
-**The journal**, `mixer-journal.json`, has for each session and value the original and the range of what SoundNation wrote. The range is on the disk before Windows gets a value outside it, and shrinks to the last value 6 seconds after the last change. If a session appears with a note and its value is in the range, the original is taken from the note; if not, somebody changed it, and the value stays. So a start after a crash needs no repair of its own. While the journal cannot be read or written, nothing is changed in Windows.
+**The journal**, `mixer-journal.json`, has for each session and value the original and the range of what SoundNation wrote. The range is on the disk before Windows gets a value outside it, and shrinks to the last value 6 seconds after the last change. If the processes of one program that run at the same time had different values, it has the original of each. If a session appears with a note and its value is in the range, the original is taken from the note; if not, somebody changed it, and the value stays. So a start after a crash needs no repair of its own. While the journal cannot be read or written, nothing is changed in Windows. A write that Windows refuses is tried again each second.
 
 Windows makes this harder in two ways, both measured:
 

@@ -19,6 +19,9 @@ internal sealed class MixerWorld
     private readonly Dictionary<string, List<float>> _volumes = [];
     private readonly Dictionary<string, List<float>> _mutes = [];
     private readonly HashSet<(FakeWindows.FakeSession, bool IsMute)> _leftToUser = [];
+
+    // What the user chose in a process that still runs. It has to stay with that one, whatever was chosen in another one of the program.
+    private readonly Dictionary<(FakeWindows.FakeSession, bool IsMute), float> _own = [];
     private DateTimeOffset _startedAt;
     private Run? _run;
     private int _points;
@@ -122,6 +125,7 @@ internal sealed class MixerWorld
         if (volume is { } newVolume)
         {
             Choices(session.Id, isMute: false).Add(newVolume);
+            _own[(session, false)] = newVolume;
             if (isLate)
             {
                 _leftToUser.Add((session, false));
@@ -131,6 +135,7 @@ internal sealed class MixerWorld
         if (isMuted is { } newMute)
         {
             Choices(session.Id, isMute: true).Add(newMute ? 1 : 0);
+            _own[(session, true)] = newMute ? 1 : 0;
             if (isLate && newMute != session.IsMuted)
             {
                 _leftToUser.Add((session, true));
@@ -217,6 +222,12 @@ internal sealed class MixerWorld
         foreach (var session in Windows.Sessions)
         {
             Check(session.Id, (session.Volume, session.IsMuted));
+            foreach (var (isMute, now) in new[] { (false, session.Volume), (true, session.IsMuted ? 1 : 0) })
+            {
+                Assert.True(
+                    !_own.TryGetValue((session, isMute), out var own) || Math.Abs(own - now) < SessionMixer.Precision,
+                    $"{session.InstanceId} was left at {now} and not at its own {own}.");
+            }
         }
 
         foreach (var id in _volumes.Keys.Union(_mutes.Keys))
@@ -383,7 +394,11 @@ internal sealed class MixerWorld
             }
         }
 
-        public void Post(Action action) => _work.Enqueue(action);
+        public bool TryPost(Action action)
+        {
+            _work.Enqueue(action);
+            return true;
+        }
 
         public void Appeared(IAppSession session) => Mixer.Appeared(session);
 

@@ -71,7 +71,7 @@
             <TextBlock Text="{x:Static texts:Texts.Mixer_MuteAll}" TextWrapping="Wrap" TextAlignment="Center" />
           </ToggleButton>
         </Grid>
-        <TextBlock x:Name="MicrophoneStaysText" Classes="Secondary" Text="{x:Static texts:Texts.Flyout_MicrophoneStays}" IsVisible="{Binding IsAllMuted}" />
+        <TextBlock x:Name="MicrophoneStaysText" Classes="Secondary" Text="{Binding MicrophoneNote}" IsVisible="{Binding MicrophoneNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
         <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
