@@ -75,7 +75,7 @@ dotnet format SoundNation.slnx
 dotnet format SoundNation.slnx --verify-no-changes
 ```
 
-Code that runs on an audio thread has extra rules: no memory allocation, no locks, no logging and no awaiting. [docs/architecture.md](docs/architecture.md) explains why. Any change to Windows audio state, such as an app's volume or the default device, must go through the change journal so it can be undone.
+Code that runs on an audio thread has extra rules: no memory allocation, no locks, no logging and no awaiting. [docs/architecture.md](docs/architecture.md) explains why. Any change to Windows audio state, such as an app's volume, must go through the change journal so it can be undone. Only Windows' default device stays as the user chose it.
 
 ## Texts and languages
 

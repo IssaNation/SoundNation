@@ -2,7 +2,7 @@
 
 This page explains how SoundNation is put together. It summarizes sections 3 and 5 of the [plan](PLAN.md), which has the reasons behind each choice.
 
-**Much of this is planned, not built.** Milestones M0 to M3 built the audio engine, the sound library, hotkeys and play modes, the updater, the data folders, and the app window with its soundboard, microphone, device, hotkey, settings and setup pages. Milestone M6 added the mixer for other apps: its page, the small one at the tray icon, its hotkeys and its change journal. The voice changer does not exist yet. Each section says which parts are built.
+**Much of this is planned, not built.** Milestones M0 to M3 built the audio engine, the sound library, hotkeys and play modes, the updater, the data folders, and the app window with its soundboard, microphone, device, hotkey, settings and setup pages. Milestone M6 added the mixer for other apps: its page, the small one at the tray icon, its hotkeys and its change journal. Of milestone M7, switching the output device, following an order of devices, and the user's own names for devices are built. The voice changer does not exist yet. Each section says which parts are built.
 
 ## Projects and layers
 
@@ -10,11 +10,11 @@ Built: the projects and the references between them.
 
 | Project | Purpose | May depend on |
 |---|---|---|
-| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), sound packs (`Packs`), backups (`Backups`), what the mixer writes and its journal (`Mixer`), the update policy (`Updates`) and the log file (`Diagnostics`). | No other SoundNation project |
-| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`), and the volume of other apps in Windows (`Sessions`). | Core |
+| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), sound packs (`Packs`), backups (`Backups`), what the mixer writes and its journal (`Mixer`), when to switch the output device (`Outputs`), the update policy (`Updates`) and the log file (`Diagnostics`). | No other SoundNation project |
+| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`), the volume of other apps in Windows (`Sessions`), and Windows' default output device (`Outputs`). | Core |
 | `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`), start with Windows (`Startup`), the fenced-in process that decodes files (`Workers`), the icons of programs (`Shell`), whether the window in front covers its screen, and a check for Windows shutting down. | Core |
 | `src/SoundNation.App` | The Avalonia user interface: views and view models, the services that run the engine and the library (`Services`), the tray icon, settings, the log and the diagnostics (`Diagnostics`), and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
-| `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks, sound files and libraries, the mixer, and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
+| `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks, sound files and libraries, the mixer, the default output device, and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
 | `tests/*` | Automated tests. | Not used by any project in `src` |
 
 ```text
@@ -101,14 +101,14 @@ The rules cover our own code. NAudio, which calls it, may once grow a buffer on 
 
 ## Changes to Windows audio are journaled and reversible
 
-Built for the volume and mute of apps, the only things SoundNation changes in Windows. What comes later, such as an app's output device or the default device, has to keep the same rules.
+Built for the volume and mute of apps. Windows' default device is the exception: it is the user's own choice, as if made in Windows' settings, so it stays when SoundNation quits and is not in the journal. See [The output device](#the-output-device).
 
 SoundNation must never leave the PC silent or on the wrong device.
 
-- Every change SoundNation makes to Windows' own audio state is written to a journal before it is made.
+- Every other change SoundNation makes to Windows' own audio state is written to a journal before it is made.
 - Things are put back on quit, on the next start after a crash, on uninstall, and when the user asks for it (`IMixer.RestoreAsync`). A value is put back only if it is still the one SoundNation wrote, so changes you made yourself are kept.
 - A muted microphone is never unmuted automatically.
-- Anything that moves audio, such as switching the default device or sending an app to another device, happens only when you ask for it.
+- Anything that moves audio, such as switching the default device or sending an app to another device, happens only when you ask for it, or have turned on that it follows your order.
 - Each recovery path is tested by killing the app, not assumed to work.
 
 ## Mixer
@@ -201,6 +201,22 @@ The window asks Windows for the Mica backdrop and uses a solid background where 
 
 The look is called Harbor. `Themes/Harbor.axaml` has the accent and the app's own brushes for dark, light and Windows' contrast themes, and `Themes/FluentColors.axaml` the colours that FluentAvalonia's controls are drawn with. Pages use brushes from there and never a colour, so a contrast theme shows the user's own colours everywhere.
 
+## The output device
+
+Built. The user has an order of devices, the favorite first, and switches between them on the Devices page, at the tray icon or with a hotkey.
+
+**Windows owns the truth.** It keeps its default device, also after SoundNation has ended. SoundNation keeps no copy that it would enforce: it shows what Windows has, and changes it only when the user asks, or has turned on "Follow this order". It never sets it again because somebody else changed it.
+
+- **`OutputSwitch`** and **`OutputFollower`** (Core) decide what to switch and when. They know no Windows and no timer, so each case is a small test.
+- **`WindowsOutput`** (Audio) reads the defaults and changes them through `IPolicyConfig`. Windows does not document it, but its own settings and many programs use it. If it is missing or refuses, the user is told once and the rest works. With `SOUNDNATION_MIXER_ONLY` set, whatever its value, it changes nothing.
+- **`OutputControl`** (App) does it: in the background, one switch at a time, and a newer wish takes the place of one that waits. It reads back what Windows has, and does not try twice.
+
+A switch moves the default for console and multimedia. Two things go along only if they were on the device that is left: Windows' default for calls, and "You hear". If "You hear" moves while the user hears their own microphone, that is turned off, because on speakers it would howl. A device that others hear, such as a virtual cable, is never switched to.
+
+**Following the order** compares the devices once they have been quiet for two seconds. If the device in use goes, the first connected one of the order is next. If one comes that is higher up, it is next, unless the user has chosen a device outside of the order. Anything else, a switch by hand too, stays as it is until a device comes or goes again. The first look after the start only remembers.
+
+**The user's names for devices** (`DeviceNames`) are only for showing. Everything that recognizes a device uses its ID or Windows' name. Windows' name is also shown where the user has to find the device in another program: in the setup, in the cable check and as the microphone to choose in Discord.
+
 ## The app around the engine
 
 Built. `App.axaml.cs` is the only place that chooses implementations. It makes one `AppServices`, which every page's view model gets; there is no container and no message bus. The services belong to the UI thread, and none of them waits there.
@@ -211,6 +227,7 @@ Built. `App.axaml.cs` is the only place that chooses implementations. It makes o
 - **`HotkeyService`** keeps the hotkey listener in step with the settings and the library, and does what a hotkey is for. See [Hotkeys](#hotkeys).
 - **`AudioControl`** is the only code that changes the engine's devices, voice source, levels and mutes. It follows the settings. While a sound plays that asks for it, it keeps the microphone silent without changing the user's own mute. Sliders reach the engine at once and are saved half a second after they rest.
 - **`MixerControl`** changes the volume of other apps. See [Mixer](#mixer).
+- **`OutputControl`** switches Windows' default device and what the user hears SoundNation on. See [The output device](#the-output-device).
 - **`LivePoll`** is the one timer behind progress and meters. It stops while the window is hidden or minimised, and when nothing can move.
 - **`DeviceLists`**, **`SoundPictures`**, **`Notices`** and **`IDialogs`** are what the pages share besides.
 
@@ -262,12 +279,12 @@ Built. The listener is in Core and Platform.Windows, and can be tried out with `
 - Only modifier keys and keys bound to an action are tracked. Nothing records or logs other keys.
 - A held hotkey is released if its key-up may have been lost (a focus change, the lock screen, a device change), after checking the real key state.
 - A hotkey can optionally be reserved through Windows (`RegisterHotKey`), so the game does not also get it. Windows reports a reserved press only by its virtual key, so only keys whose virtual key is their own in every layout can be reserved: F1 to F24, the keypad keys other than Enter, Pause, and the media and volume keys. Any other hotkey is watched only.
-- A sound's hotkey is stored with the sound, and those of the program (stop all, mute, hear yourself, hotkeys off or on, and those of the mixer) in the settings. A hotkey belongs to one thing: giving it to another takes it from the first. If a file has one twice, the program's own wins, then the sound that was added first.
+- A sound's hotkey is stored with the sound, and those of the program (stop all, mute, hear yourself, hotkeys off or on, switch output, and those of the mixer) in the settings. A hotkey belongs to one thing: giving it to another takes it from the first. If a file has one twice, the program's own wins, then the sound that was added first.
 - The keyboard is not listened to before there is a hotkey, or the user is choosing one. Turned off, only the hotkey that turns them on again works.
 - To choose a hotkey, the user presses it. The listener reports it, and no hotkey works meanwhile. `HotkeyBox` takes the keys and extra mouse buttons from the window for that time, and until the last one is let go, so that they do nothing else. It stops waiting when the user turns to anything else: a click, another window, minimising, another page.
 - Windows hides keys from SoundNation while a program that runs as administrator is in front. The Hotkeys page names that program. Reserved hotkeys work there too.
 - The mixer's hotkeys change a channel or the balance by 5. While one is held, a timer in `HotkeyService` goes on with it. It stops when the key is let go, when hotkeys change or are turned off, while one is chosen, and as soon as a program is in front whose keys are hidden. It does not start for a reserved hotkey there, because its release would not arrive. Mutes never repeat.
-- After a hotkey that changes a volume, the balance or a mute, `Indicator` shows a small bar for a moment on the screen with the window in front. The bar never takes the focus and lets clicks through, also to other programs; `PassiveWindow` has the window styles for that. Nothing is drawn into the game, so a game in exclusive full screen hides it.
+- After a hotkey that changes a volume, the balance, a mute or the output, `Indicator` shows a small bar for a moment on the screen with the window in front. The bar never takes the focus and lets clicks through, also to other programs; `PassiveWindow` has the window styles for that. Nothing is drawn into the game, so a game in exclusive full screen hides it.
 
 ## Updates
 
