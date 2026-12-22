@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json;
 using NAudio.CoreAudioApi;
 using SoundNation.Audio;
 using SoundNation.Audio.Sessions;
@@ -468,8 +469,16 @@ internal static class MixerCommand
         // Apart from what a quit put back a moment ago.
         private bool IsJournalEmpty()
         {
-            var text = File.Exists(Journal) ? File.ReadAllText(Journal) : "";
-            return text.Split("\"id\"").Length == text.Split("\"putBack\"").Length;
+            if (!File.Exists(Journal))
+            {
+                return true;
+            }
+
+            using var journal = JsonDocument.Parse(File.ReadAllText(Journal));
+            return journal.RootElement.GetProperty("entries").EnumerateArray().All(entry => IsBack(entry, "volume") && IsBack(entry, "mute"));
+
+            static bool IsBack(JsonElement entry, string name) =>
+                !entry.TryGetProperty(name, out var note) || note.ValueKind == JsonValueKind.Null || (note.TryGetProperty("putBack", out var time) && time.ValueKind != JsonValueKind.Null);
         }
 
         private static bool IsNear((float Volume, bool IsMuted) now, float volume, bool isMuted) => Math.Abs(now.Volume - volume) < 1e-4 && now.IsMuted == isMuted;
