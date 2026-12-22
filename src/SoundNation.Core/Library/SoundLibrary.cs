@@ -686,7 +686,15 @@ public sealed class SoundLibrary : IAsyncDisposable
         }
 
         // By content alone, so that a wrong extension in the document costs no file.
-        return sounds.Select(sound => sound.Media!.Sha256).ToHashSet(StringComparer.Ordinal);
+        var used = sounds.Select(sound => sound.Media!.Sha256).ToHashSet(StringComparer.Ordinal);
+
+        // While a sound's file is missing, a stored file nobody names may be the one it should name, as
+        // after a hand edit that changed a hash.
+        var folder = Path.Combine(Path.GetDirectoryName(store.FilePath)!, MediaFolderName);
+        var present = Directory.Exists(folder)
+            ? Directory.EnumerateFiles(folder).Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : [];
+        return used.All(present.Contains) ? used : null;
     }
 
     // Sounds with the same content share their measurements, because the content is decoded only once.

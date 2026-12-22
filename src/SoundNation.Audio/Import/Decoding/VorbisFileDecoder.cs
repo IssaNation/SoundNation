@@ -32,15 +32,12 @@ internal sealed class VorbisFileDecoder : ISoundDecoder
         // decoders, and normalization turns it down.
         _decoder = new StreamDecoder(_packets) { ClipSamples = false };
         var channels = _decoder.Channels;
-        if (channels is 0 or > 8)
-        {
-            throw DecodeMessages.UnsupportedChannels(channels);
-        }
 
-        // NVorbis 0.10.5 and 1.0.0-rc.2 decode 6-channel streams wrongly, with peaks far above full scale.
-        if (channels == 6)
+        // NVorbis 0.10.5 and 1.0.0-rc.2 decode 6-channel streams wrongly, and other layouts whenever one
+        // channel is silent. What comes out is noise far above full scale, so none of them is played.
+        if (channels is not (1 or 2))
         {
-            throw DecodeMessages.SixChannelVorbis();
+            throw DecodeMessages.SurroundVorbis(channels);
         }
 
         Speakers = SpeakerLayout.Vorbis(channels);

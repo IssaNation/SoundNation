@@ -51,7 +51,7 @@ public sealed class CorpusTests
     [Theory]
     [InlineData("aiff.aiff", "AIFF")]
     [InlineData("flac-in-ogg.oga", "Convert it")]
-    [InlineData("vorbis-51.ogg", "5.1")]
+    [InlineData("vorbis-51.ogg", "6 channels")]
     public void RefusedFilesSayWhatToDo(string name, string expectedInMessage)
     {
         var exception = Assert.Throws<SoundDecodeException>(() => CorpusFiles.Decode(CorpusFiles.ReadRefused(name), name));

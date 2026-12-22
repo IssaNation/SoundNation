@@ -151,7 +151,7 @@ takes, so never call it on the UI thread or an audio thread.
 - `SoundFormatDetector` goes by the contents. A wrong file name extension only gives a warning.
 - WAV: our own reader. 8, 16, 24 and 32-bit PCM, 32 and 64-bit float.
 - Opus: our own Ogg reader and Concentus. Vorbis: the same Ogg reader and NVorbis, whose own Ogg
-  reader can loop forever on a damaged file. 5.1 Vorbis is refused: NVorbis decodes it wrongly.
+  reader can loop forever on a damaged file. Vorbis with more than two channels is refused: NVorbis can turn it into noise.
   `VorbisSetupHeader` refuses headers that would make NVorbis use gigabytes or loop forever, with
   limits at least ten times what ffmpeg's encoders need. Behind it, NVorbis is stopped when it has
   allocated 256 MB for the headers or reads on long after the end of a packet.

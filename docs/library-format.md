@@ -97,6 +97,7 @@ Removing a sound changes only `library.json`. The files in `Media` are looked at
 - this version knows the schema version, and the library is not read-only
 - `library.json.bak` is absent, or could be read without repairs
 - every sound in both files has a `media` entry, because a sound without one may belong to one of the stored files
+- the file of every sound in both files is there, because a sound whose file is missing may have the wrong hash
 - no `.unreadable-` file is in the library folder, because repairing it by hand would need its sounds
 
 Only files with a name SoundNation gives are ever deleted. If you delete both `library.json` and its `.bak` to start over, the files of the old library are deleted at a later start.

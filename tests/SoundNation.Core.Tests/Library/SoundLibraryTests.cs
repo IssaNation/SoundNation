@@ -600,6 +600,7 @@ public sealed class SoundLibraryTests : IDisposable
     [InlineData("\"extension\": \".mp3\"", "\"extension\": \".wav\"", false)] // possible, but not this file's
     [InlineData("\"extension\": \".mp3\"", "\"extension\": \".mp\"", false)]
     [InlineData("\"media\"", "\"meda\"", false)]
+    [InlineData("$hash", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", false)] // valid, but wrong
     [InlineData("\"sounds\"", "\"Sounds\"", false)]
     [InlineData("\"boards\": []", "\"sounds\": [], \"boards\": []", false)] // a second list
     public async Task AHandEditNeverCostsAFileAtALaterOpen(string text, string edited, bool plays)

@@ -44,4 +44,4 @@ rights to the sound files in this folder: they are released under
 | `Supported/vorbis-44k.ogg` | - | 6245 | `6b728efadfe98cd48e6b504995e9bbe90069d32254932afe062ced8950e26b39` |
 | `Refused/aiff.aiff` | the first 4 KB | 4096 | `0da689628bc4c99622ea7549aebea47b1902312ec396b36b582fbe0cc69c0765` |
 | `Refused/flac-in-ogg.oga` | the first 4 KB | 4096 | `1080ef15db77b4da749e1772cf11905bd16cfcc28b4bb6e927028b1d156020b5` |
-| `Refused/vorbis-51.ogg` | 5.1, which NVorbis decodes wrongly | 13483 | `eb97bce67467ca921db045608bd798e0f8868724db46c02c8abed56b2ae34ae0` |
+| `Refused/vorbis-51.ogg` | 5.1, refused because NVorbis can turn more than two channels into noise | 13483 | `eb97bce67467ca921db045608bd798e0f8868724db46c02c8abed56b2ae34ae0` |

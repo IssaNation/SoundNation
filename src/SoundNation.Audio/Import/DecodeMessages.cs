@@ -73,8 +73,10 @@ internal static class DecodeMessages
     public static SoundDecodeException UnsupportedChannels(int channels) =>
         Unsupported(string.Create(CultureInfo.InvariantCulture, $"This sound has {channels} channels. SoundNation reads 1 to 8."));
 
-    public static SoundDecodeException SixChannelVorbis() =>
-        Unsupported("SoundNation cannot read Ogg Vorbis files with 6 channels (5.1). Convert it to stereo, FLAC or Opus.", "NVorbis 0.10.5 decodes 6-channel streams wrongly.");
+    public static SoundDecodeException SurroundVorbis(int channels) =>
+        Unsupported(
+            string.Create(CultureInfo.InvariantCulture, $"This Ogg Vorbis file has {channels} channels. SoundNation reads mono and stereo ones. Convert it to stereo, FLAC or Opus."),
+            "NVorbis 0.10.5 can decode more than two channels wrongly.");
 
     public static SoundDecodeException DecoderUnavailable(string name, string detail, Exception? inner = null) =>
         new(
