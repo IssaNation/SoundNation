@@ -69,8 +69,12 @@ public sealed class AudioDeviceCatalog : IAudioDeviceCatalog, IDisposable
         }
         finally
         {
-            // Outside the lock, for the same reason as in Dispose.
-            dropped?.Dispose();
+            // On another thread: unregistering waits for a notification that is being delivered, and
+            // this call may come from the handler of that very notification.
+            if (dropped is not null)
+            {
+                _ = Task.Run(dropped.Dispose);
+            }
         }
     }
 

@@ -6,15 +6,16 @@ namespace SoundNation.Audio.Tests;
 internal sealed class FakeEndpointSource : IAudioEndpointSource
 {
     private Action? _onChanged;
+    private volatile bool _isDisposed;
 
     public Func<IReadOnlyList<AudioDeviceInfo>> GetEndpoints { get; set; } = static () => [];
 
     /// <summary>
-    /// Runs while the source is being disposed, as a notification that is still in delivery would.
+    /// Runs first when the source is disposed, for example to wait as unregistering from Windows can.
     /// </summary>
     public Action? Disposing { get; set; }
 
-    public bool IsDisposed { get; private set; }
+    public bool IsDisposed => _isDisposed;
 
     public bool IsWatching => _onChanged is not null;
 
@@ -27,6 +28,6 @@ internal sealed class FakeEndpointSource : IAudioEndpointSource
     public void Dispose()
     {
         Disposing?.Invoke();
-        IsDisposed = true;
+        _isDisposed = true;
     }
 }
