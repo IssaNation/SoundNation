@@ -79,8 +79,12 @@ internal sealed class TestApp : IDisposable
             StartWithWindows = WindowsStartup.Create(TestViewModels.Info, AppLayout.Installed, programFolder, Registry),
             IsElevated = isElevated,
             BackupReport = backupReport ?? new(),
+            Mixer = Mixer,
         };
     }
+
+    /// <summary>Gets the mixer.</summary>
+    public FakeMixer Mixer { get; } = new();
 
     /// <summary>
     /// Gets the settings of a user who has done the setup: all devices chosen, the microphone on and not muted.

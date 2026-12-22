@@ -6,6 +6,7 @@ using SoundNation.App.ViewModels;
 using SoundNation.Audio;
 using SoundNation.Core;
 using SoundNation.Core.Backups;
+using SoundNation.Core.Mixer;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Updates;
 using SoundNation.Platform.Windows.Input;
@@ -104,6 +105,9 @@ internal sealed class AppServices
 
     /// <summary>Gets the devices, levels and mutes.</summary>
     public AudioControl Audio { get; }
+
+    /// <summary>Gets the volume of other apps.</summary>
+    public IMixer Mixer { get; init; } = new NoMixer();
 
     /// <summary>Gets the lists of devices.</summary>
     public DeviceLists Devices { get; }
