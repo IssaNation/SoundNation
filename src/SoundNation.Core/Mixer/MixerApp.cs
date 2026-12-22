@@ -84,6 +84,9 @@ public enum MixerDeviceProblem
     /// <summary>The device is not connected any more.</summary>
     NotConnected,
 
+    /// <summary>Others hear what plays on it, so no app is sent there.</summary>
+    ForOthers,
+
     /// <summary>Windows did not take it, or not for all of the app.</summary>
     Refused,
 

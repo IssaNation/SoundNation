@@ -45,9 +45,7 @@ internal sealed class NoMixer : IMixer
 
     public Task LookAtDeviceAsync(string? key) => Task.CompletedTask;
 
-    public void KeepDevice(string program)
-    {
-    }
+    public Task<bool> KeepDeviceAsync(string program) => Task.FromResult(true);
 
     public Task<bool> RestoreAsync() => Task.FromResult(true);
 

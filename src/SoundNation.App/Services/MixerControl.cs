@@ -131,12 +131,20 @@ internal sealed class MixerControl : IMixer, IDisposable
     }
 
     /// <inheritdoc/>
-    public void KeepDevice(string program) => _thread.KeepDevice(program);
+    public async Task<bool> KeepDeviceAsync(string program)
+    {
+        var isDone = await _thread.KeepDeviceAsync(program);
+        OnSnapshot();
+        return isDone;
+    }
 
     /// <inheritdoc/>
     public async Task<bool> RestoreAsync()
     {
-        // The faders first, and on the disk: after a crash in between, the next start must not apply them again.
+        // At once, so that it does not undo a device that is chosen from now on.
+        var devices = _thread.RestoreDevicesAsync();
+
+        // The faders before the volumes, and on the disk: after a crash in between, the next start must not apply them again.
         _saveTimer.Stop();
         _audio.AreSoundsSilenced = false;
         _wish = _wish with { Settings = _wish.Settings.Neutral(), IsAllMuted = false };
@@ -144,9 +152,11 @@ internal sealed class MixerControl : IMixer, IDisposable
 
         // If they cannot be saved the status strip says so. The apps still get their volume back.
         await Task.WhenAny(SaveAsync());
-        var isDone = await _thread.RestoreAsync(_wish);
+
+        // With what was moved since.
+        var areVolumesDone = await _thread.RestoreVolumesAsync(_wish);
         OnSnapshot();
-        return isDone;
+        return await devices && areVolumesDone;
     }
 
     /// <inheritdoc/>
@@ -310,6 +320,7 @@ internal sealed class MixerControl : IMixer, IDisposable
             Changes = snapshot.Changes,
             DeviceChanges = snapshot.DeviceChanges,
             CanChooseDevice = snapshot.CanChooseDevice,
+            AreDeviceNotesSaved = snapshot.AreDeviceNotesSaved,
             Problem = snapshot.Problem,
         };
     }

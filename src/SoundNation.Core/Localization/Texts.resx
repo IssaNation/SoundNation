@@ -3475,6 +3475,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>This device is not connected any more.</value>
     <comment>After a device was chosen.</comment>
   </data>
+  <data name="MixerDevice_ForOthers" xml:space="preserve">
+    <value>Others hear what plays on this device, so SoundNation sends no app there.</value>
+    <comment>After a device was chosen.</comment>
+  </data>
   <data name="MixerDevice_Refused" xml:space="preserve">
     <value>Windows did not take this. Try again, or choose the device in Windows' volume mixer.</value>
     <comment>After a device was chosen.</comment>
@@ -3515,9 +3519,17 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Let {0} keep the device it has now</value>
     <comment>The same for a screen reader and as a tooltip. {0}: an app.</comment>
   </data>
+  <data name="MixerDevice_NotKept" xml:space="preserve">
+    <value>SoundNation could not save this, so nothing has changed for {0}. Try again later.</value>
+    <comment>After the button "Keep" was pressed. {0}: an app.</comment>
+  </data>
   <data name="MixerDevice_RestoreLater" xml:space="preserve">
     <value>An app that has no sound now gets its device back when it next plays.</value>
     <comment>Added to the question before restoring.</comment>
+  </data>
+  <data name="MixerDevice_NotSaved" xml:space="preserve">
+    <value>SoundNation could not save which apps still get their device back, so it may forget that when it closes.</value>
+    <comment>Shown after restoring. A whole sentence; another one follows.</comment>
   </data>
   <data name="MixerDevice_RestoredLater" xml:space="preserve">
     <value>Some apps get their device back later. "What SoundNation changed" shows which ones.</value>

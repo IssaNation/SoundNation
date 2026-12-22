@@ -154,10 +154,12 @@ Windows keeps a device for each program file and each of its three kinds of soun
 
 **The notes**, `mixer-devices.json`, have for each program the device from before SoundNation's first change and the one it chose. These are the rules:
 
-- All three values are read before the first is written. If one cannot be read, nothing is written and no note is touched.
+- Per program, all three values are read before the first is written. If one cannot be read, nothing is written for that program and its note is not touched. So an app of several programs can be changed in part, and its card then says that Windows did not take the choice.
 - The note is on the disk before Windows is told. Afterwards Windows is asked what it has; only that is shown.
-- The first original stays through any number of choices. A note goes when Windows has the original again, when it has a device that SoundNation did not choose, when the user keeps the device, or when the program is gone from the PC.
-- **Restore** gives each program its original. If that cannot be done now, because the program has no sound or the old device is not connected, the note is marked and it is done as soon as it can be.
+- The first original stays through any number of choices. A note goes when Windows has the original again, when it has a device that SoundNation did not choose, when the user keeps the device, or when the program is gone from the PC. Keeping counts only once that is on the disk; if it cannot be saved, everything stays as it was and the user is told.
+- **Restore** gives each program its original. If that cannot be done now, because the program has no sound or the old device is not connected, the note is marked and it is done as soon as it can be. A newer choice ends that, but not one of which Windows took nothing. If the mark cannot be saved, the user is told that it may be forgotten.
+- What is asked for after Restore happens after it. So the devices go back at once, and only the volumes wait until the faders are saved.
+- If the file is damaged, the save before it is used. The user may have decided otherwise since, so nothing in it is put back by itself. It is only listed, and Restore can be pressed again. A file with entries of which none makes sense is damaged too, also for the volumes.
 - An uninstall does the same for programs that have sound at that moment. For the others the chosen device stays.
 
 Measured, and the reason for some of the code:
@@ -167,7 +169,7 @@ Measured, and the reason for some of the code:
 - While the device that a program has is not connected, the interface says that it has the default, and Windows goes back to the device later. So "the default" is believed only if Windows has nothing stored for the program in the registry, which is only read.
 - A stream that follows the default moves within a second. An app that chooses its device itself stays, which is found by looking two seconds later.
 
-A device that feeds a microphone is never offered. A program that is updated into another folder is a new program for Windows and for the notes.
+A device that feeds a microphone is never offered, and neither is the one that others hear. Both are checked again on the mixer's thread, because the list on the screen can be old. A program that is updated into another folder is a new program for Windows and for the notes.
 
 ## Where user data lives
 

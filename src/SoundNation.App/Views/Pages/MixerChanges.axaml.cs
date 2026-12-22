@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
 using SoundNation.App.ViewModels.Pages;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Views.Pages;
 
@@ -19,12 +20,12 @@ internal sealed partial class MixerChanges : UserControl
 
     private readonly bool _hasVolumes;
     private readonly ObservableCollection<MixerDeviceRow> _devices;
-    private readonly Action<string> _keep;
+    private readonly Func<string, Task<bool>> _keep;
 
     /// <param name="rows">The volumes.</param>
     /// <param name="devices">The programs that play on another device.</param>
-    /// <param name="keep">Lets a program keep its device.</param>
-    public MixerChanges(IReadOnlyList<MixerChangeRow> rows, IReadOnlyList<MixerDeviceRow> devices, Action<string> keep)
+    /// <param name="keep">Lets a program keep its device, and tells whether that is written down.</param>
+    public MixerChanges(IReadOnlyList<MixerChangeRow> rows, IReadOnlyList<MixerDeviceRow> devices, Func<string, Task<bool>> keep)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(devices);
@@ -52,12 +53,20 @@ internal sealed partial class MixerChanges : UserControl
         NoneText.IsVisible = !_hasVolumes && _devices.Count == 0;
     }
 
-    private void OnKeepClick(object? sender, RoutedEventArgs e)
+    private async void OnKeepClick(object? sender, RoutedEventArgs e)
     {
         var button = (Button)sender!;
         var row = (MixerDeviceRow)button.DataContext!;
+        var isKept = await _keep(row.Program);
+        NotKeptText.Text = isKept ? null : Texts.MixerDevice_NotKept.With(row.App);
+        NotKeptText.IsVisible = !isKept;
         var place = _devices.IndexOf(row);
-        _keep(row.Program);
+        if (!isKept || place < 0)
+        {
+            // Pressed twice, the second time has nothing left to do.
+            return;
+        }
+
         _devices.Remove(row);
         ShowParts();
 

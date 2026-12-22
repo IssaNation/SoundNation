@@ -31,6 +31,12 @@ public sealed record MixerState
     /// <summary>Gets a value indicating whether the device of apps can be chosen. The part of Windows for that is not documented, and may be missing.</summary>
     public bool CanChooseDevice { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether <see cref="DeviceChanges"/> are on the disk as they are here. If not, a SoundNation that ends now forgets what
+    /// the user decided about them last.
+    /// </summary>
+    public bool AreDeviceNotesSaved { get; init; } = true;
+
     /// <summary>Gets why the mixer does not work, if it does not.</summary>
     public MixerProblem Problem { get; init; }
 

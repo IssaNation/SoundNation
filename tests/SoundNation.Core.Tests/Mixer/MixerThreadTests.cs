@@ -64,7 +64,7 @@ public sealed class MixerThreadTests : IDisposable
         _windows.Devices.SetOutside(program, AppDeviceRole.Console, "Monitor");
         Assert.True(await mixer.LookAtDeviceAsync(null));
         Next(snapshot => snapshot.Apps[0].Device?.Kind == MixerDeviceKind.Mixed);
-        mixer.KeepDevice(program);
+        Assert.True(await mixer.KeepDeviceAsync(program));
         Next(snapshot => snapshot.DeviceChanges.IsEmpty);
 
         mixer.SetDevice(App, null);

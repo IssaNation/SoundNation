@@ -97,11 +97,16 @@ internal sealed class DeviceWorld
         return isDone;
     }
 
-    public void Keep(string program) => Guard("the user keeps it", () =>
+    public bool Keep(string program)
     {
-        _run!.Devices.Forget(program);
-        _run.Pump();
-    });
+        var isDone = false;
+        Guard("the user keeps it", () =>
+        {
+            isDone = _run!.Devices.Forget(program);
+            _run.Pump();
+        });
+        return isDone;
+    }
 
     public void Look() => Guard("the card opens", () =>
     {

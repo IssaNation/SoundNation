@@ -100,19 +100,19 @@ public class DeviceMixerTests
     {
         _world.Open();
         _world.Start();
-        _world.Devices.IsSilent = () => true;
+        _world.Devices.IsSilent = (_, _) => true;
         _world.Choose("Headset");
         Assert.Equal((0, MixerDeviceKind.Unknown, MixerDeviceProblem.Refused), (_world.Devices.SetCount, _world.TheApp.Device!.Kind, _world.TheApp.DeviceProblem));
         Assert.Empty(_world.Journal.OnDisk.Programs);
 
         // Not saying anything does not mean that somebody else changed it.
-        _world.Devices.IsSilent = () => false;
+        _world.Devices.IsSilent = (_, _) => false;
         _world.Choose("Headset");
-        _world.Devices.IsSilent = () => true;
+        _world.Devices.IsSilent = (_, _) => true;
         _world.Look();
         Assert.Single(_world.Journal.OnDisk.Programs);
         Assert.False(_world.Restore());
-        _world.Devices.IsSilent = () => false;
+        _world.Devices.IsSilent = (_, _) => false;
         _world.Look();
         _world.AssertUntouched();
     }
@@ -142,6 +142,45 @@ public class DeviceMixerTests
         _world.Choose("Headset");
         Assert.Equal((0, MixerDeviceProblem.NotConnected), (_world.Devices.SetCount, _world.TheApp.DeviceProblem));
         Assert.Equal(0, _world.Journal.SaveCount);
+    }
+
+    [Fact]
+    public void TheDeviceThatOthersHearIsNotChosen()
+    {
+        _world.Wish = new() { OthersDeviceId = "HEADSET" };
+        _world.Open();
+        _world.Start();
+        _world.Choose("Headset");
+        Assert.Equal((0, MixerDeviceProblem.ForOthers), (_world.Devices.SetCount, _world.TheApp.DeviceProblem));
+        Assert.Equal(0, _world.Journal.SaveCount);
+    }
+
+    [Fact]
+    public void AProgramStaysAsItIsWhileWindowsDoesNotSayAllThreeValues()
+    {
+        _world.Open();
+        _world.Open(HelperFile, 2);
+        _world.Start();
+        _world.Choose("Headset");
+        var noted = _world.Journal.OnDisk.Programs.Single(entry => entry.Program == AppFile);
+        _world.SetOutside(AppFile, "Monitor", AppDeviceRole.Console);
+        _world.Devices.IsSilent = (program, role) => program == AppFile && role == AppDeviceRole.Communications;
+        _world.Look();
+        Assert.Equal(noted, _world.Journal.OnDisk.Programs.Single(entry => entry.Program == AppFile));
+
+        // The other program of the app is changed all the same.
+        _world.Choose("Speakers");
+        Assert.Equal(["Monitor", "Headset", "Headset"], _world.Devices[AppFile]);
+        Assert.Equal(["Speakers", "Speakers", "Speakers"], _world.Devices[HelperFile]);
+        Assert.Equal(MixerDeviceProblem.Refused, _world.Snapshot.Apps[0].DeviceProblem);
+
+        Assert.False(_world.Restore());
+        Assert.Equal(["Monitor", "Headset", "Headset"], _world.Devices[AppFile]);
+        Assert.Equal(noted with { IsToPutBack = true }, Assert.Single(_world.Journal.OnDisk.Programs));
+
+        _world.Devices.IsSilent = (_, _) => false;
+        _world.Look();
+        _world.AssertUntouched();
     }
 
     [Fact]
@@ -242,6 +281,56 @@ public class DeviceMixerTests
     }
 
     [Fact]
+    public void AChoiceThatWindowsRefusesLeavesTheWishToPutBack()
+    {
+        _world.Open();
+        _world.Start();
+        _world.Choose("Headset");
+        _world.Devices.Refuses = _ => true;
+        Assert.False(_world.Restore());
+        _world.Choose("Monitor");
+        Assert.Equal(MixerDeviceProblem.Refused, _world.TheApp.DeviceProblem);
+        Assert.True(Assert.Single(_world.Journal.OnDisk.Programs).IsToPutBack);
+
+        // Taken in part, it is the user's newer choice.
+        _world.Devices.Refuses = role => role == AppDeviceRole.Communications;
+        _world.Choose("Monitor");
+        Assert.False(Assert.Single(_world.Journal.OnDisk.Programs).IsToPutBack);
+    }
+
+    [Fact]
+    public void ARefusedChoiceDoesNotKeepTheOldDeviceFromComingBack()
+    {
+        _world.Open();
+        _world.Start();
+        _world.Choose("Headset");
+        _world.Devices.Refuses = _ => true;
+        Assert.False(_world.Restore());
+        _world.Choose("Monitor");
+        _world.Devices.Refuses = _ => false;
+        _world.Close(1);
+        _world.Open();
+        _world.AssertUntouched();
+    }
+
+    [Fact]
+    public void ItIsKnownWhetherWhatIsLeftForLaterIsOnTheDisk()
+    {
+        _world.Open();
+        _world.Start();
+        _world.Choose("Headset");
+        _world.Close(1);
+        Assert.True(_world.Snapshot.AreDeviceNotesSaved);
+        _world.Journal.CanSave = false;
+        Assert.False(_world.Restore());
+        Assert.True(Assert.Single(_world.Snapshot.DeviceChanges).IsToPutBack);
+        Assert.False(_world.Snapshot.AreDeviceNotesSaved);
+        _world.Journal.CanSave = true;
+        _world.Wait(6);
+        Assert.True(_world.Snapshot.AreDeviceNotesSaved);
+    }
+
+    [Fact]
     public void BeforeUninstallingNothingIsPlannedForLater()
     {
         _world.Open();
@@ -262,9 +351,31 @@ public class DeviceMixerTests
         _world.Open();
         _world.Start();
         _world.Choose("Headset");
-        _world.Keep(AppFile);
+        Assert.True(_world.Keep(AppFile));
         Assert.Empty(_world.Journal.OnDisk.Programs);
         Assert.True(_world.Restore());
+        Assert.Equal(["Headset", "Headset", "Headset"], _world.Devices[AppFile]);
+    }
+
+    [Fact]
+    public void WhatCannotBeNotedAsKeptIsNotKept()
+    {
+        _world.Open();
+        _world.Start();
+        _world.Choose("Headset");
+        _world.Close(1);
+        Assert.False(_world.Restore());
+        _world.Journal.CanSave = false;
+        Assert.False(_world.Keep(AppFile));
+        Assert.True(Assert.Single(_world.Snapshot.DeviceChanges).IsToPutBack);
+
+        // So what is shown is also what the next start does.
+        _world.Crash();
+        _world.Journal.CanSave = true;
+        _world.Start();
+        Assert.True(Assert.Single(_world.Snapshot.DeviceChanges).IsToPutBack);
+        Assert.True(_world.Keep(AppFile));
+        _world.Open();
         Assert.Equal(["Headset", "Headset", "Headset"], _world.Devices[AppFile]);
     }
 
@@ -333,6 +444,20 @@ public class DeviceMixerTests
         _world.Choose("Headset", "call.exe");
         Assert.Null(_world.TheApp.Device);
         Assert.Equal(0, _world.Devices.SetCount);
+    }
+
+    [Fact]
+    public void AChoiceIsForgottenWithItsProgramIfNothingIsNoted()
+    {
+        _world.Open();
+        _world.Start();
+        _world.Devices.Refuses = _ => true;
+        _world.Choose("Headset");
+        _world.Wait(3);
+        Assert.Equal(MixerDeviceProblem.Refused, _world.TheApp.DeviceProblem);
+        _world.Close(1);
+        _world.Open();
+        Assert.Equal((MixerDeviceKind.Default, MixerDeviceProblem.None), (_world.TheApp.Device!.Kind, _world.TheApp.DeviceProblem));
     }
 
     [Fact]
@@ -454,7 +579,7 @@ public class DeviceMixerTests
                         case 11:
                             // Now and then Windows refuses, or does not say what it has.
                             var (isSilent, isRefusing) = (random.Next(3) == 0, random.Next(3) == 0);
-                            world.Devices.IsSilent = () => isSilent && random.Next(3) == 0;
+                            world.Devices.IsSilent = (_, _) => isSilent && random.Next(3) == 0;
                             world.Devices.Refuses = _ => isRefusing && random.Next(3) == 0;
                             break;
                         case 12:
@@ -475,7 +600,7 @@ public class DeviceMixerTests
 
                 world.CrashSoon(int.MaxValue);
                 world.Journal.CanLoad = world.Journal.CanSave = true;
-                world.Devices.IsSilent = () => false;
+                world.Devices.IsSilent = (_, _) => false;
                 world.Devices.Refuses = _ => false;
                 if (random.Next(2) == 0)
                 {

@@ -96,7 +96,8 @@ internal static class MixerHelper
     public static List<string> FindDevices(MMDeviceEnumerator enumerator, uint processId, bool isActive = true)
     {
         List<string> found = [];
-        foreach (var device in enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
+        using var devices = enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
+        foreach (var device in devices)
         {
             using (device)
             {

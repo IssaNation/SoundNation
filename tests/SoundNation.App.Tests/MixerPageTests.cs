@@ -497,6 +497,7 @@ public sealed class MixerPageTests
 
     [AvaloniaTheory]
     [InlineData(MixerDeviceProblem.NotConnected, "This device is not connected any more.")]
+    [InlineData(MixerDeviceProblem.ForOthers, "Others hear what plays on this device, so SoundNation sends no app there.")]
     [InlineData(MixerDeviceProblem.Refused, "Windows did not take this. Try again, or choose the device in Windows' volume mixer.")]
     [InlineData(MixerDeviceProblem.NoJournal, "SoundNation could not write down which device Elden Ring had before, so it changed nothing.")]
     public void ADeviceThatIsNotTakenIsToldAbout(MixerDeviceProblem problem, string expected)
@@ -511,6 +512,25 @@ public sealed class MixerPageTests
 
         // The list shows what Windows has.
         Assert.Equal((0, expected), (box.SelectedIndex, driver.Find<TextBlock>("DeviceNote").Text));
+    }
+
+    [AvaloniaFact]
+    public void TheCardOfADroppedAppSaysWhatWentWrong()
+    {
+        using var app = Create(Game);
+        app.Catalog.Devices = [.. app.Catalog.Devices, Speakers];
+        app.Mixer.DeviceProblem = MixerDeviceProblem.NotConnected;
+        using var driver = new MixerDriver(app);
+        driver.Drag("Elden Ring", MixerChannel.Other);
+        var target = driver.Find<Border>("DeviceBar").GetVisualDescendants().OfType<Border>()
+            .Single(border => border.DataContext is MixerDropDevice { Name: "Speakers" } && border.Classes.Contains("DropDevice"));
+        driver.Drop(driver.PointOn(target));
+        Assert.Equal("This device is not connected any more.", driver.Find<TextBlock>("DeviceNote").Text);
+
+        // It is told about once.
+        driver.Press(Key.Escape);
+        driver.Open("Elden Ring");
+        Assert.False(driver.Find<TextBlock>("DeviceNote").IsVisible);
     }
 
     [AvaloniaFact]
@@ -628,9 +648,19 @@ public sealed class MixerPageTests
             Rows());
         Assert.False(driver.Find<StackPanel>("Table").IsVisible);
 
+        // What cannot be written down stays in the list.
+        app.Mixer.CanKeep = false;
+        Press("Let Steam keep the device it has now");
+        Assert.Equal(4, Rows().Count());
+        var note = driver.Find<TextBlock>("NotKeptText");
+        Assert.Equal((true, "SoundNation could not save this, so nothing has changed for Steam. Try again later."), (note.IsEffectivelyVisible, note.Text));
+        Assert.Equal("Let Steam keep the device it has now", AutomationProperties.GetName(driver.Focused!));
+        app.Mixer.CanKeep = true;
+
         Press("Let Discord keep the device it has now");
         Assert.Equal(["b", "c", "d"], app.Mixer.State.DeviceChanges.Select(change => change.Program));
         Assert.Equal("Let Spotify keep the device it has now", AutomationProperties.GetName(driver.Focused!));
+        Assert.False(note.IsVisible);
 
         Press("Let Spotify keep the device it has now");
         Press("Let Steam keep the device it has now");
@@ -662,6 +692,13 @@ public sealed class MixerPageTests
         app.Dialogs.Confirms = true;
         await driver.Page.RestoreCommand.ExecuteAsync(null);
         Assert.Equal("Some apps get their device back later. \"What SoundNation changed\" shows which ones.", app.Services.Notices.Text);
+
+        // A promise that is not on the disk may not be kept.
+        app.Mixer.State = app.Mixer.State with { AreDeviceNotesSaved = false };
+        await driver.Page.RestoreCommand.ExecuteAsync(null);
+        Assert.Equal(
+            "SoundNation could not save which apps still get their device back, so it may forget that when it closes. Some apps get their device back later. \"What SoundNation changed\" shows which ones.",
+            app.Services.Notices.Text);
     }
 
     private static TestApp Create(params MixerApp[] apps)
