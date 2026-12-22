@@ -21,18 +21,29 @@ public sealed record OutputSwitch(string Target, bool ChangesMain, bool ChangesC
     /// <param name="now">What Windows plays to now.</param>
     /// <param name="hearing">The ID of the device the user hears SoundNation on, or <see langword="null"/> for none.</param>
     /// <param name="left">What Windows played to until a device came or went, or <see langword="null"/> if none did.</param>
-    public static OutputSwitch Plan(string target, OutputDefaults now, string? hearing, OutputDefaults? left = null)
+    /// <param name="areCallsAway">Whether calls have a device of their own that is not connected now; see <see cref="OutputWatch"/>.</param>
+    public static OutputSwitch Plan(string target, OutputDefaults now, string? hearing, OutputDefaults? left = null, bool areCallsAway = false)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(now);
 
         left ??= now;
-        var areCallsTogether = IsSame(left.Communications, left.Main) && (IsSame(now.Communications, now.Main) || IsSame(now.Communications, left.Main));
+        var areCallsTogether = !areCallsAway && IsSame(left.Communications, left.Main) && (IsSame(now.Communications, now.Main) || IsSame(now.Communications, left.Main));
         return new(
             target,
             ChangesMain: !IsSame(now.Main, target),
             ChangesCommunications: areCallsTogether && !IsSame(now.Communications, target),
             ChangesHearing: hearing is not null && !IsSame(hearing, target) && (IsSame(hearing, now.Main) || IsSame(hearing, left.Main)));
+    }
+
+    /// <summary>
+    /// Tells whether Windows did all it was asked to. It changes its three defaults one after another, and can stop between them.
+    /// </summary>
+    /// <param name="now">What Windows plays to now.</param>
+    public bool IsDone(OutputDefaults now)
+    {
+        ArgumentNullException.ThrowIfNull(now);
+        return (!ChangesMain || (IsSame(now.Main, Target) && IsSame(now.Console, Target))) && (!ChangesCommunications || IsSame(now.Communications, Target));
     }
 
     /// <summary>
@@ -60,6 +71,9 @@ public sealed record OutputSwitch(string Target, bool ChangesMain, bool ChangesC
     public static bool IsSame(string? first, string? second) => string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
 
     internal static bool Contains(IEnumerable<string> ids, string id) => ids.Contains(id, StringComparer.OrdinalIgnoreCase);
+
+    internal static bool AreSame(IEnumerable<string> first, IEnumerable<string> second) =>
+        first.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(second);
 
     internal static int IndexOf(IReadOnlyList<string> order, string? id)
     {

@@ -57,11 +57,15 @@ internal enum OutputReason
 /// Switches where Windows and SoundNation play, between the devices of the user's order.
 /// </summary>
 /// <remarks>
-/// <para>On the UI thread only. Windows is asked in the background, one switch at a time; a newer wish takes the place of one that waits.</para>
+/// <para>On the UI thread only. Windows is asked in the background, one switch at a time; a newer wish takes the place of one that waits. While
+/// the user's own wish waits or runs, the order has none.</para>
 /// <para>Windows keeps the choice. SoundNation reads it back, tells the user if Windows did not take it, and never tries a second time.</para>
 /// </remarks>
 internal sealed class OutputControl : IDisposable
 {
+    // How often a list that could not be read is read again while the order is followed, with a longer wait each time.
+    private const int MaxRereads = 5;
+
     private readonly DeviceLists _devices;
     private readonly DeviceNames _names;
     private readonly AudioControl _audio;
@@ -69,16 +73,18 @@ internal sealed class OutputControl : IDisposable
     private readonly Notices _notices;
     private readonly Func<IWindowsOutput?> _windows;
     private readonly DispatcherTimer _quiet = new();
+    private readonly OutputWatch _watch = new();
 
     private Wish? _running;
     private Wish? _waiting;
 
+    // Presses of the hotkey that have not become a wish yet.
+    private int _presses;
+
     // Only while the user wants their order to be followed.
     private OutputFollower? _follower;
     private bool _hasLooked;
-
-    // The user has switched since the devices began to change, and that counts more.
-    private bool _isOverruled;
+    private int _rereads;
     private bool _disposed;
 
     /// <param name="devices">The PC's devices.</param>
@@ -127,8 +133,18 @@ internal sealed class OutputControl : IDisposable
     /// <summary>Gets a value indicating whether a change of the devices waits for them to be quiet.</summary>
     internal bool IsWaitingForQuiet => _quiet.IsEnabled;
 
-    /// <summary>Gets a value indicating whether a switch runs.</summary>
-    internal bool IsSwitching => _running is not null;
+    /// <summary>Gets how long the wait is.</summary>
+    internal TimeSpan Pause => _quiet.Interval;
+
+    /// <summary>Gets a value indicating whether a switch runs, or is found for the hotkey.</summary>
+    internal bool IsSwitching => _running is not null || _presses > 0;
+
+    // Whether the user wants a switch that is not done yet.
+    private bool IsByHand => _presses > 0 || _running is { Reason: not OutputReason.Order } || _waiting is { Reason: not OutputReason.Order };
+
+    private OutputDefaults Defaults => new(CurrentId, _devices.Playback.FirstOrDefault(device => device.IsDefaultForCalls)?.Id);
+
+    private List<string> Connected => [.. _devices.Playback.Select(device => device.Id)];
 
     private IEnumerable<AudioDeviceChoice> Order => _settings.Current.Outputs.Order
         .Where(choice => !string.IsNullOrEmpty(choice.DeviceId))
@@ -218,26 +234,37 @@ internal sealed class OutputControl : IDisposable
     /// </summary>
     public async Task SwitchToNextAsync()
     {
-        // The first press may come before any page has needed the devices.
-        if (!_devices.IsLoaded)
+        if (!Order.Any())
         {
-            await _devices.Load();
+            Answered?.Invoke(this, Texts.Outputs_NoOrder);
+            return;
         }
 
-        if (_disposed)
+        // The first press does also those that come while it asks.
+        if (_presses++ > 0)
         {
             return;
         }
 
-        var order = Order.Select(choice => choice.DeviceId!).ToList();
-        var connected = _devices.Outputs.Select(device => device.Id).ToList();
-        if (OutputSwitch.FindNext(order, connected, (_waiting ?? _running)?.Target ?? CurrentId) is { } next)
+        try
         {
-            Ask(new(next, OutputReason.Elsewhere));
+            // The first press may come before any page has needed the devices, or Windows did not give them at the last look.
+            if (!_devices.IsRead)
+            {
+                await _devices.Load();
+            }
+
+            // Somebody may have switched in Windows a moment ago.
+            var windows = _waiting is null && _running is null ? _windows() : null;
+            var now = windows is null ? null : await Task.Run(windows.Read);
+            if (!_disposed)
+            {
+                SwitchToNext(now is null ? CurrentId : now.Main);
+            }
         }
-        else
+        finally
         {
-            Answered?.Invoke(this, order.Count == 0 ? Texts.Outputs_NoOrder : Texts.Outputs_NoOther);
+            _presses = 0;
         }
     }
 
@@ -257,26 +284,33 @@ internal sealed class OutputControl : IDisposable
     internal void Look()
     {
         _quiet.Stop();
-        if (_follower is null || !_devices.IsRead)
+
+        // After the user's own wish, the quiet time begins again.
+        if (_follower is null || IsByHand)
         {
             return;
         }
 
-        var connected = _devices.Playback.Select(device => device.Id).ToList();
+        if (!_devices.IsRead)
+        {
+            _rereads++;
+            _ = _devices.Load();
+            return;
+        }
+
+        var connected = Connected;
         var outputs = _devices.Outputs.Select(device => device.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // What others hear is connected, but it is not for the user.
         var order = Order.Select(choice => choice.DeviceId!)
             .Where(id => outputs.Contains(id) || !connected.Contains(id, StringComparer.OrdinalIgnoreCase))
             .ToList();
-        var step = _follower.Look(order, connected, new(CurrentId, _devices.Playback.FirstOrDefault(device => device.IsDefaultForCalls)?.Id));
+        var step = _follower.Look(order, connected, Defaults);
         _hasLooked = true;
-        if (step is not null && !_isOverruled)
+        if (step is not null)
         {
-            Ask(new(step.Target, OutputReason.Order, step.Left));
+            Ask(new(step.Target, OutputReason.Order) { Left = step.Left });
         }
-
-        _isOverruled = false;
     }
 
     private void ChangeOrder(Func<ImmutableArray<AudioDeviceChoice>, ImmutableArray<AudioDeviceChoice>> change) =>
@@ -284,12 +318,22 @@ internal sealed class OutputControl : IDisposable
 
     private void OnDevicesChanged(object? sender, EventArgs e)
     {
+        var before = CurrentId;
         CurrentId = _devices.Playback.FirstOrDefault(device => device.IsDefault)?.Id;
-        if (_follower is not null && _hasLooked)
+        if (_devices.IsRead)
         {
-            _quiet.Stop();
-            _quiet.Interval = QuietTime;
-            _quiet.Start();
+            _rereads = 0;
+
+            // What SoundNation itself has just switched to is known already.
+            if (_watch.See(Connected, Defaults) && !OutputSwitch.IsSame(before, CurrentId))
+            {
+                _follower?.OnChosen(Defaults, Connected);
+            }
+        }
+
+        if (_hasLooked || !_devices.IsRead)
+        {
+            AwaitQuiet();
         }
         else
         {
@@ -313,8 +357,8 @@ internal sealed class OutputControl : IDisposable
         }
 
         _quiet.Stop();
-        _isOverruled = false;
         _hasLooked = false;
+        _rereads = 0;
         _follower = _follower is null ? new() : null;
         if (_devices.IsLoaded)
         {
@@ -326,8 +370,46 @@ internal sealed class OutputControl : IDisposable
         }
     }
 
+    // Begins the time after which the order is followed, or in which Windows may be able to give the devices again.
+    private void AwaitQuiet()
+    {
+        _quiet.Stop();
+        if (!_disposed && _follower is not null && (_devices.IsRead || _rereads < MaxRereads))
+        {
+            _quiet.Interval = _devices.IsRead ? QuietTime : QuietTime * (2 << _rereads);
+            _quiet.Start();
+        }
+    }
+
+    // Goes on from the device that is on its way, or else from the one in use, by one for each press.
+    private void SwitchToNext(string? current)
+    {
+        var order = Order.Select(choice => choice.DeviceId!).ToList();
+        var connected = _devices.Outputs.Select(device => device.Id).ToList();
+        current = (_waiting ?? _running)?.Target ?? current;
+        string? next = null;
+        for (; _presses > 0; _presses--)
+        {
+            next = OutputSwitch.FindNext(order, connected, next ?? current);
+        }
+
+        if (next is not null)
+        {
+            Ask(new(next, OutputReason.Elsewhere));
+            return;
+        }
+
+        Answered?.Invoke(this, _devices.IsRead ? Texts.Outputs_NoOther : Texts.Outputs_NotSwitchedShort);
+        AwaitQuiet();
+    }
+
     private void Ask(Wish wish)
     {
+        if (wish.Reason != OutputReason.Order && _devices.IsRead)
+        {
+            wish = wish with { Connected = Connected };
+        }
+
         _waiting = wish;
         if (_running is null)
         {
@@ -342,19 +424,25 @@ internal sealed class OutputControl : IDisposable
             (_running, _waiting) = (wish, null);
             await SwitchAsync(wish);
             _running = null;
+            if (wish.Reason != OutputReason.Order)
+            {
+                // The order may have been due meanwhile. After a refusal it has its say about everything that happened.
+                AwaitQuiet();
+            }
         }
     }
 
     private async Task SwitchAsync(Wish wish)
     {
-        var target = _devices.Outputs.FirstOrDefault(device => OutputSwitch.IsSame(device.Id, wish.Target));
         var windows = _windows();
-        var before = target is null || windows is null ? null : await Task.Run(windows.Read);
+        var before = FindOutput(wish.Target) is null || windows is null ? null : await Task.Run(windows.Read);
         if (_disposed)
         {
             return;
         }
 
+        // Only now: it may have gone meanwhile, or become the device others hear.
+        var target = FindOutput(wish.Target);
         if (target is null || windows is null || before is null)
         {
             Refuse(wish);
@@ -363,7 +451,7 @@ internal sealed class OutputControl : IDisposable
 
         // Before the setup is done, and while it tries devices, it has the say about where the user hears SoundNation.
         var hearing = _settings.Current.Setup.Completed && _audio.Trial is null ? _settings.Current.Audio.Me?.DeviceId : null;
-        var plan = OutputSwitch.Plan(target.Id, before, hearing, wish.Left);
+        var plan = OutputSwitch.Plan(target.Id, before, hearing, wish.Left, _watch.AreCallsAway);
         var after = before;
         if (plan.ChangesMain || plan.ChangesCommunications)
         {
@@ -381,17 +469,21 @@ internal sealed class OutputControl : IDisposable
 
         if (after is null || !OutputSwitch.IsSame(after.Main, target.Id))
         {
-            Refuse(wish);
+            Refuse(wish, hasBegun: after is not null && (OutputSwitch.IsSame(after.Console, target.Id) || (plan.ChangesCommunications && OutputSwitch.IsSame(after.Communications, target.Id))));
             return;
         }
 
         CurrentId = target.Id;
-        _follower?.OnSwitched(after);
-        _isOverruled |= _quiet.IsEnabled && wish.Reason != OutputReason.Order;
+        _follower?.OnSwitched(after, wish.Connected);
+
+        // The same once more: others may hear it since Windows was told.
+        plan = plan with { ChangesHearing = plan.ChangesHearing && FindOutput(target.Id) is not null };
         var isMicrophoneLeftOut = plan.ChangesHearing && MoveHearing(target, hearing);
         Changed?.Invoke(this, EventArgs.Empty);
-        Tell(wish, plan, _names.Of(target.Id, target.Name), isMicrophoneLeftOut);
+        Tell(wish, plan, _names.Of(target.Id, target.Name), isMicrophoneLeftOut, plan.IsDone(after));
     }
+
+    private AudioDeviceInfo? FindOutput(string id) => _devices.Outputs.FirstOrDefault(device => OutputSwitch.IsSame(device.Id, id));
 
     // Returns whether the user no longer hears their own microphone.
     private bool MoveHearing(AudioDeviceInfo target, string? from)
@@ -402,18 +494,17 @@ internal sealed class OutputControl : IDisposable
             return false;
         }
 
-        // Before the device changes: on speakers it would howl.
-        var isHeard = _audio is { IsMicrophoneOn: true, Microphone.Me: > 0 };
-        if (isHeard)
+        if (_audio is { IsMicrophoneOn: true, Microphone.Me: > 0 })
         {
-            _audio.SetSend(EngineChannel.Microphone, AudioOutputs.Me, 0);
+            _audio.SelectHearingWithoutMicrophone(target);
+            return true;
         }
 
         _audio.SelectDevice(EndpointRole.Me, target);
-        return isHeard;
+        return false;
     }
 
-    private void Tell(Wish wish, OutputSwitch plan, string name, bool isMicrophoneLeftOut)
+    private void Tell(Wish wish, OutputSwitch plan, string name, bool isMicrophoneLeftOut, bool isDone)
     {
         if (wish.Reason == OutputReason.Elsewhere)
         {
@@ -422,7 +513,13 @@ internal sealed class OutputControl : IDisposable
 
         if (isMicrophoneLeftOut)
         {
-            _notices.Show(Texts.Outputs_HearYourselfOff.With(name));
+            // Two whole messages, because one takes the place of the other.
+            var text = Texts.Outputs_HearYourselfOff.With(name);
+            _notices.Show(isDone ? text : $"{text} {Texts.Outputs_PartlySwitched.With(name)}");
+        }
+        else if (!isDone)
+        {
+            _notices.Show(Texts.Outputs_PartlySwitched.With(name));
         }
         else if (wish.Reason == OutputReason.Order && (plan.ChangesMain || plan.ChangesHearing))
         {
@@ -434,19 +531,26 @@ internal sealed class OutputControl : IDisposable
         }
     }
 
-    private void Refuse(Wish wish)
+    // It has begun if Windows moved some of the sound, but not what counts as the output.
+    private void Refuse(Wish wish, bool hasBegun = false)
     {
         var name = GetOrder().FirstOrDefault(entry => OutputSwitch.IsSame(entry.Id, wish.Target))?.Name ?? Texts.Device_Unnamed;
-        _notices.Show(Texts.Outputs_NotSwitched.With(name));
+        _notices.Show((hasBegun ? Texts.Outputs_PartlySwitched : Texts.Outputs_NotSwitched).With(name));
         if (wish.Reason == OutputReason.Elsewhere)
         {
-            Answered?.Invoke(this, Texts.Outputs_NotSwitchedShort);
+            Answered?.Invoke(this, hasBegun ? Texts.Outputs_PartlySwitchedShort : Texts.Outputs_NotSwitchedShort);
         }
 
         // Whoever shows the choice goes back to what is so.
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    // What to switch to, and what Windows played to before a device came or went.
-    private sealed record Wish(string Target, OutputReason Reason, OutputDefaults? Left = null);
+    private sealed record Wish(string Target, OutputReason Reason)
+    {
+        /// <summary>Gets what Windows played to before a device came or went, for a wish of the order.</summary>
+        public OutputDefaults? Left { get; init; }
+
+        /// <summary>Gets the devices that were connected when the user asked, for a wish by hand.</summary>
+        public IReadOnlyCollection<string>? Connected { get; init; }
+    }
 }

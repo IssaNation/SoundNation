@@ -230,13 +230,24 @@ Built. The user has an order of devices, the favorite first, and switches betwee
 
 **Windows owns the truth.** It keeps its default device, also after SoundNation has ended. SoundNation keeps no copy that it would enforce: it shows what Windows has, and changes it only when the user asks, or has turned on "Follow this order". It never sets it again because somebody else changed it.
 
-- **`OutputSwitch`** and **`OutputFollower`** (Core) decide what to switch and when. They know no Windows and no timer, so each case is a small test.
+- **`OutputSwitch`**, **`OutputFollower`** and **`OutputWatch`** (Core) decide what to switch and when, and tell what somebody chose in Windows from what Windows did by itself. They know no Windows and no timer, so each case is a small test.
 - **`WindowsOutput`** (Audio) reads the defaults and changes them through `IPolicyConfig`. Windows does not document it, but its own settings and many programs use it. If it is missing or refuses, the user is told once and the rest works. With `SOUNDNATION_MIXER_ONLY` set, whatever its value, it changes nothing.
-- **`OutputControl`** (App) does it: in the background, one switch at a time, and a newer wish takes the place of one that waits. It reads back what Windows has, and does not try twice.
+- **`OutputControl`** (App) does it: in the background, one switch at a time, and a newer wish takes the place of one that waits. It reads back what Windows has, and does not try twice. Windows has three defaults and can move only some of them. If the main one, for multimedia, moved, it is a switch, and either way the user is told that not all sound moved.
 
-A switch moves the default for console and multimedia. Two things go along only if they were on the device that is left: Windows' default for calls, and "You hear". If "You hear" moves while the user hears their own microphone, that is turned off, because on speakers it would howl. A device that others hear, such as a virtual cable, is never switched to.
+A switch moves the default for console and multimedia. Two things go along only if they were on the device that is left: Windows' default for calls, and "You hear". If "You hear" moves while the user hears their own microphone, that is turned off, because on speakers it would howl. One save has both, so a crash cannot bring it back on the speakers. A device that others hear, such as a virtual cable, is never switched to. That is looked at again right before Windows is told, and before "You hear" moves.
+
+If calls have a device of their own and it goes, Windows uses the main one for them until it is back. A switch then leaves the device for calls alone, until it is back or somebody chooses another one. SoundNation knows this only from what it saw itself, and stores nothing of it.
+
+The hotkey goes on from the default that Windows has at that moment.
 
 **Following the order** compares the devices once they have been quiet for two seconds. If the device in use goes, the first connected one of the order is next. If one comes that is higher up, it is next, unless the user has chosen a device outside of the order. Anything else, a switch by hand too, stays as it is until a device comes or goes again. The first look after the start only remembers.
+
+What the user does counts more than the order:
+
+- A switch by hand counts from the moment it is asked for. While it waits or runs the order does nothing, and what came or went before it is settled. If Windows refuses it, the order has its say again after another two seconds.
+- A choice made in Windows during the two seconds stays. It is told from what Windows does by itself: the connected devices are the same as before, and the device that is left is still connected. If the order wants the same device, the switch is made all the same, because "You hear" has to go along.
+
+If Windows does not give the list of devices, for example while its audio service starts again, nothing is known to have gone. The list is read again at the next press of the hotkey, when a page that shows devices or the small mixer is opened, and, while the order is followed, up to five times with a longer pause each time.
 
 **The user's names for devices** (`DeviceNames`) are only for showing. Everything that recognizes a device uses its ID or Windows' name. Windows' name is also shown where the user has to find the device in another program: in the setup, in the cable check and as the microphone to choose in Discord.
 

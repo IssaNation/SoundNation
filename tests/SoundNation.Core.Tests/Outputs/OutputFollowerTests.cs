@@ -190,6 +190,76 @@ public sealed class OutputFollowerTests
         Assert.Equal("a>c", Show(follower.Look(Ids("cba"), Ids("bc"), On("b"))));
     }
 
+    // What is connected and used, then what is connected and what somebody chose.
+    [Theory]
+
+    // The device in use goes, and Windows moves on by itself.
+    [InlineData("abcx", "a", "bcx", "x", null)]
+    [InlineData("abcx", "a", "bcx", "c", null)]
+
+    // The order wants the same, and "You hear" is still where it was.
+    [InlineData("abcx", "a", "bcx", "b", "a>b")]
+
+    // One comes. Whether Windows went there or somebody chose it cannot be told, and it makes no difference.
+    [InlineData("bc", "b", "abc", "a", "b>a")]
+    [InlineData("bc", "b", "abc", "c", null)]
+
+    // The choice comes first, and then nothing else does.
+    [InlineData("abx", "a", "abx", "x", null)]
+    public void AChoiceInWindowsBeforeTheNextLook(string before, string used, string after, string chosen, string? expected)
+    {
+        var follower = Start(before, used);
+
+        follower.OnChosen(On(chosen), Ids(after));
+        Assert.Equal(expected, Show(follower.Look(Ids(Order), Ids(after), On(chosen))));
+
+        // It counts once.
+        Assert.Null(follower.Look(Ids(Order), Ids(after), On(chosen)));
+    }
+
+    [Fact]
+    public void AChoiceThatWindowsHadToLeaveAgainIsNone()
+    {
+        var follower = Start("abcx", "a");
+
+        follower.OnChosen(On("x"), Ids("bcx"));
+
+        Assert.Equal("a>b", Show(follower.Look(Ids(Order), Ids("bc"), On("c"))));
+    }
+
+    [Fact]
+    public void WhatComesAfterAChoiceCounts()
+    {
+        var follower = Start("bcx", "b");
+
+        follower.OnChosen(On("c"), Ids("bcx"));
+
+        Assert.Equal("c>a", Show(follower.Look(Ids(Order), Ids("abcx"), On("c"))));
+    }
+
+    [Fact]
+    public void ADeviceThatWasLeftBeforeItWentIsNoLoss()
+    {
+        var follower = Start("abx", "a");
+
+        follower.OnChosen(On("x"), Ids("abx"));
+
+        Assert.Null(follower.Look(Ids(Order), Ids("bx"), On("x")));
+    }
+
+    [Fact]
+    public void AWishByHandCountsMoreThanWhatCameBeforeItAndLessThanWhatCameAfter()
+    {
+        var follower = Start("c", "c");
+
+        // b came before the wish, and a after it.
+        follower.OnSwitched(On("c"), Ids("bc"));
+        Assert.Null(follower.Look(Ids(Order), Ids("bc"), On("c")));
+
+        follower.OnSwitched(On("c"), Ids("bc"));
+        Assert.Equal("c>a", Show(follower.Look(Ids(Order), Ids("abc"), On("c"))));
+    }
+
     [Fact]
     public void WhatWindowsPlayedCallsToBeforeIsPassedOn()
     {

@@ -41,7 +41,7 @@ public sealed class WindowsOutput : IWindowsOutput
         try
         {
             using var enumerator = new MMDeviceEnumerator();
-            return new(Find(enumerator, Role.Multimedia), Find(enumerator, Role.Communications));
+            return new(Find(enumerator, Role.Multimedia), Find(enumerator, Role.Communications)) { Console = Find(enumerator, Role.Console) };
         }
         catch (Exception exception)
         {
@@ -51,9 +51,20 @@ public sealed class WindowsOutput : IWindowsOutput
     }
 
     /// <inheritdoc/>
-    public void Change(string id, bool main, bool communications)
+    public void Change(string id, bool main, bool communications) =>
+
+        // Windows' settings also change the first two together.
+        Change(id, [.. main ? [Role.Console, Role.Multimedia] : (Role[])[], .. communications ? [Role.Communications] : (Role[])[]]);
+
+    /// <summary>
+    /// Asks Windows to play to a device, for each of its defaults on its own. It stops at the first that it refuses.
+    /// </summary>
+    /// <param name="id">The device's ID.</param>
+    /// <param name="roles">Which defaults to change.</param>
+    public void Change(string id, params IReadOnlyList<Role> roles)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);
+        ArgumentNullException.ThrowIfNull(roles);
 
         if (_isReadOnly)
         {
@@ -67,8 +78,7 @@ public sealed class WindowsOutput : IWindowsOutput
 
         try
         {
-            // Windows' settings also change the first two together.
-            _setDefault(id, [.. main ? [PolicyConfig.Console, PolicyConfig.Multimedia] : (int[])[], .. communications ? [PolicyConfig.Communications] : (int[])[]]);
+            _setDefault(id, [.. roles.Select(role => (int)role)]);
         }
         catch (Exception exception)
         {

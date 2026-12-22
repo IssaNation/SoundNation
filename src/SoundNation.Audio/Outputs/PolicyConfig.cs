@@ -10,11 +10,6 @@ namespace SoundNation.Audio.Outputs;
 /// </summary>
 internal static partial class PolicyConfig
 {
-    /// <summary>The numbers of Windows for what a default device is for.</summary>
-    public const int Console = 0;
-    public const int Multimedia = 1;
-    public const int Communications = 2;
-
     private const uint InProcess = 1;
 
     private static readonly Guid Client = new("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9");
@@ -23,7 +18,7 @@ internal static partial class PolicyConfig
     /// Makes a device Windows' default for all programs, at once.
     /// </summary>
     /// <param name="deviceId">The ID of a playback device.</param>
-    /// <param name="roles">What for.</param>
+    /// <param name="roles">What for, as the numbers of <see cref="NAudio.CoreAudioApi.Role"/>.</param>
     /// <exception cref="SessionException">Windows refused.</exception>
     public static void SetDefault(string deviceId, params ReadOnlySpan<int> roles)
     {

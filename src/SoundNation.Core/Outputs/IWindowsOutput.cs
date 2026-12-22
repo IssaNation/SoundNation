@@ -13,7 +13,7 @@ public interface IWindowsOutput
     OutputDefaults? Read();
 
     /// <summary>
-    /// Asks Windows to play to a device. Only <see cref="Read"/> tells whether it does.
+    /// Asks Windows to play to a device. Only <see cref="Read"/> tells whether it does, or does in part.
     /// </summary>
     /// <param name="id">The device's ID.</param>
     /// <param name="main">Whether to change the device for everything but calls.</param>

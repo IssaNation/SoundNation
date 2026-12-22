@@ -136,7 +136,7 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
             _services.Settings.Changed += OnChanged;
             _services.Outputs.Changed += OnChanged;
             OnChanged(this, EventArgs.Empty);
-            if (HasOutputs && !_services.Devices.IsLoaded)
+            if (HasOutputs && !_services.Devices.IsRead)
             {
                 _ = _services.Devices.Load();
             }

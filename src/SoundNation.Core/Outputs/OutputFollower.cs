@@ -24,6 +24,9 @@ public sealed class OutputFollower
     // Whether that default is only what Windows chose because one of the order went. The user has not asked for it.
     private bool _isForced;
 
+    // What somebody chose in Windows after a device came or went, and before the next look.
+    private string? _chosen;
+
     /// <summary>
     /// Compares the devices with those of the last look. The first look only remembers them.
     /// </summary>
@@ -43,7 +46,9 @@ public sealed class OutputFollower
         _defaults = defaults;
         var isLost = left is not null && before is not null && !OutputSwitch.Contains(connected, left);
         var wasOurs = _isForced || OutputSwitch.IndexOf(order, left) >= 0;
-        _isForced = (isLost && wasOurs) || (_isForced && (left is null || OutputSwitch.IsSame(current, left)));
+        var isChosen = _chosen is not null && OutputSwitch.IsSame(_chosen, current);
+        _chosen = null;
+        _isForced = !isChosen && ((isLost && wasOurs) || (_isForced && (left is null || OutputSwitch.IsSame(current, left))));
         if (before is null)
         {
             return null;
@@ -52,6 +57,13 @@ public sealed class OutputFollower
         var target = isLost && wasOurs
             ? order.FirstOrDefault(id => OutputSwitch.Contains(connected, id))
             : FindBetter(order, connected.Where(id => !OutputSwitch.Contains(before, id)), current, left, wasOurs);
+
+        // Not if it is what the order wants too: Windows may have moved there by itself, and "You hear" has to go with it.
+        if (isChosen && !OutputSwitch.IsSame(target, current))
+        {
+            return null;
+        }
+
         return target is null || (OutputSwitch.IsSame(target, current) && OutputSwitch.IsSame(target, left)) ? null : new(target, last);
     }
 
@@ -59,11 +71,38 @@ public sealed class OutputFollower
     /// Remembers that SoundNation has just switched. What the user or this order chose is not forced on them.
     /// </summary>
     /// <param name="defaults">What Windows plays to now.</param>
-    public void OnSwitched(OutputDefaults defaults)
+    /// <param name="connected">The IDs of the devices that were connected when the user asked for it: what came or went before counts less
+    /// than their wish. <see langword="null"/> if it was this order that asked.</param>
+    public void OnSwitched(OutputDefaults defaults, IReadOnlyCollection<string>? connected = null)
     {
         ArgumentNullException.ThrowIfNull(defaults);
         _defaults = defaults;
         _isForced = false;
+        _chosen = null;
+        if (_connected is not null && connected is not null)
+        {
+            _connected = connected;
+        }
+    }
+
+    /// <summary>
+    /// Remembers that somebody chose a device in Windows. What came or went before it changes nothing any more.
+    /// </summary>
+    /// <param name="defaults">What Windows plays to now.</param>
+    /// <param name="connected">The IDs of the connected devices.</param>
+    public void OnChosen(OutputDefaults defaults, IReadOnlyCollection<string> connected)
+    {
+        ArgumentNullException.ThrowIfNull(defaults);
+        ArgumentNullException.ThrowIfNull(connected);
+        if (_connected is null || OutputSwitch.AreSame(_connected, connected))
+        {
+            // Nothing did, so this is where the next event starts from.
+            OnSwitched(defaults);
+        }
+        else
+        {
+            _chosen = defaults.Main;
+        }
     }
 
     // Of the devices that came, the one that stands higher in the order than what is used.
