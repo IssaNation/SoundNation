@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             xmlns:pages="using:SoundNation.App.Views.Pages"
              xmlns:controls="using:SoundNation.App.Controls"
              x:Class="SoundNation.App.Views.Pages.PlayerBar"
              x:ClassModifier="internal"
@@ -8,15 +10,87 @@
              AutomationProperties.Name="Player"
              AutomationProperties.LandmarkType="Region">
 
-  <Border Classes="Card" MinHeight="120">
-    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="24">
-      <StackPanel VerticalAlignment="Center" Spacing="4">
-        <TextBlock Text="Now playing" Classes="Secondary" />
+  <UserControl.Styles>
+    <Style Selector="Button#PauseButton">
+      <Setter Property="Width" Value="40" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="20" />
+    </Style>
+    <Style Selector="Button#StopAllButton">
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}" />
+    </Style>
+    <Style Selector="TextBlock.Small">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <!-- With little room, the progress goes under the name and Stop all shows only its icon; see PlayerBar.axaml.cs. -->
+    <Style Selector="Border.Narrow TextBlock#StopAllLabel">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- The same height whether something plays or not, so that the page does not jump. -->
+  <Border x:Name="Card" Classes="Card" Height="122" Padding="18,0">
+    <Grid x:Name="Layout" VerticalAlignment="Center">
+
+      <Border x:Name="Art" CornerRadius="8" Background="{DynamicResource ControlFillColorDefaultBrush}">
+        <Panel>
+          <ui:FASymbolIcon Symbol="Speaker2" FontSize="22" IsVisible="{Binding Sound, Converter={x:Static ObjectConverters.IsNull}}"
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+          <controls:SoundArt Sound="{Binding Sound}" Pictures="{Binding Pictures}" />
+        </Panel>
+      </Border>
+
+      <StackPanel x:Name="Texts" VerticalAlignment="Center" Spacing="3">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock x:Name="StateText" Classes="Small" FontSize="13" Text="{Binding StateText}"
+                     Classes.Resting="{Binding !IsPlaying}">
+            <TextBlock.Styles>
+              <Style Selector="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+              </Style>
+              <Style Selector="TextBlock.Resting">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+              </Style>
+            </TextBlock.Styles>
+          </TextBlock>
+          <TextBlock x:Name="MoreText" Classes="Small" FontSize="13" Text="{Binding MoreText}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
         <TextBlock x:Name="NowPlayingText" Text="{Binding NowPlaying, TargetNullValue='Nothing'}" FontSize="16" FontWeight="Medium"
-                   TextTrimming="CharacterEllipsis" />
+                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding NowPlaying}" />
       </StackPanel>
-      <Button x:Name="StopAllButton" Grid.Column="1" Content="Stop all" Classes="Stop" VerticalAlignment="Center" Command="{Binding StopAllCommand}" />
-      <StackPanel Grid.Column="2" Width="264" VerticalAlignment="Center"
+
+      <Button x:Name="PauseButton" Classes="accent" Command="{Binding PauseOrResumeCommand}" VerticalAlignment="Center"
+              AutomationProperties.Name="{Binding PauseText}" ToolTip.Tip="{Binding PauseText}">
+        <Panel>
+          <ui:FASymbolIcon Symbol="PauseFilled" FontSize="18" IsVisible="{Binding !IsPaused}" />
+          <ui:FASymbolIcon Symbol="PlayFilled" FontSize="18" IsVisible="{Binding IsPaused}" />
+        </Panel>
+      </Button>
+
+      <Grid x:Name="Middle" VerticalAlignment="Center">
+        <pages:PlayerBarProgress x:Name="ProgressLine" Grid.Row="1" />
+        <TextBlock x:Name="NoteText" Classes="Small" Text="{Binding Note}" ToolTip.Tip="{Binding Note}"
+                   TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Bottom" TextAlignment="Center"
+                   Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="TimeText" Classes="Small" Text="{Binding TimeText}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+      </Grid>
+
+      <!-- Never disabled: it also stops a sound that is still being loaded. -->
+      <Button x:Name="StopAllButton" Classes="Stop" VerticalAlignment="Center" Command="{Binding StopAllCommand}"
+              AutomationProperties.Name="Stop all" ToolTip.Tip="Stop all sounds">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <ui:FASymbolIcon Symbol="StopFilled" FontSize="16" />
+          <TextBlock x:Name="StopAllLabel" Text="Stop all" />
+        </StackPanel>
+      </Button>
+
+      <Border x:Name="Divider" Width="1" Height="84" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+
+      <StackPanel x:Name="Sliders" VerticalAlignment="Center" Spacing="6"
                   ToolTip.Tip="How loud you and others hear your sounds. The meters show everything on the way there, your microphone too.">
         <controls:LevelSlider x:Name="MeSlider" Header="Me" Level="{Binding MeLevel}" Peak="{Binding MePeak}" />
         <controls:LevelSlider x:Name="OthersSlider" Header="Others" Level="{Binding OthersLevel}" Peak="{Binding OthersPeak}" />
