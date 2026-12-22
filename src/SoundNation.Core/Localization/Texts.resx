@@ -2229,6 +2229,14 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Not switched</value>
     <comment>Shown on the screen for a moment after the hotkey, if Windows refused. In a few words.</comment>
   </data>
+  <data name="Outputs_PartlySwitchedShort" xml:space="preserve">
+    <value>Only partly switched</value>
+    <comment>Shown on the screen for a moment after the hotkey, if Windows moved some sounds and not the others. In a few words.</comment>
+  </data>
+  <data name="Outputs_PartlySwitched" xml:space="preserve">
+    <value>Windows did not move all sound to {0}. You can choose the output in the sound settings of Windows.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
   <data name="Outputs_NotSwitched" xml:space="preserve">
     <value>Windows did not switch to {0}. You can choose the output in the sound settings of Windows.</value>
     <comment>{0}: a device's name.</comment>

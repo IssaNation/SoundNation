@@ -56,6 +56,20 @@ public sealed class OutputSwitchTests
     public void CallsMoveWithADeviceThatCameOrWentOnlyIfTheyWereTogether(string leftMain, string leftCommunications, string main, string communications, bool movesCommunications) =>
         Assert.Equal(movesCommunications, OutputSwitch.Plan("b", new(main, communications), hearing: null, new(leftMain, leftCommunications)).ChangesCommunications);
 
+    [Fact]
+    public void CallsStayWhileTheirOwnDeviceIsAway() =>
+        Assert.Equal(new("b", true, false, true), OutputSwitch.Plan("b", new("a", "a"), hearing: "a", areCallsAway: true));
+
+    [Theory]
+    [InlineData("b", "b", "b", true, true, true)]
+    [InlineData("b", "a", "b", true, true, false)]
+    [InlineData("a", "b", "b", true, true, false)]
+    [InlineData("b", "b", "a", true, true, false)]
+    [InlineData("b", "b", "a", true, false, true)]
+    [InlineData("a", "a", "B", false, true, true)]
+    public void ASwitchIsDoneWhenAllThatHadToMoveDid(string main, string console, string communications, bool movesMain, bool movesCommunications, bool expected) =>
+        Assert.Equal(expected, new OutputSwitch("b", movesMain, movesCommunications, false).IsDone(new(main, communications) { Console = console }));
+
     [Theory]
     [InlineData("abc", "abc", "a", "b")]
     [InlineData("abc", "abc", "c", "a")]

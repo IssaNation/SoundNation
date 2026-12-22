@@ -45,6 +45,21 @@ public sealed class FlyoutTests
     }
 
     [AvaloniaFact]
+    public async Task ItReadsTheDevicesAgainIfTheyCouldNotBeRead()
+    {
+        using var app = new TestApp(TestApp.SetUp with { Outputs = new() { Order = [TestApp.Choose(TestApp.Headphones)] } });
+        app.Catalog.IsUnavailable = true;
+        await app.Services.Devices.Load();
+        app.Catalog.IsUnavailable = false;
+        var flyout = Create(app);
+
+        Click(flyout);
+
+        await TestApp.WaitUntilAsync(() => app.Services.Devices.IsRead);
+        flyout.Close();
+    }
+
+    [AvaloniaFact]
     public void EscapeClosesIt()
     {
         using var app = new TestApp();

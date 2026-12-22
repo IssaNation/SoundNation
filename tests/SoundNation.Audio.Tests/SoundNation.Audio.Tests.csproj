@@ -14,6 +14,11 @@
     <ProjectReference Include="..\..\src\SoundNation.Audio\SoundNation.Audio.csproj" />
   </ItemGroup>
 
+  <!-- The part of the Lab that puts the output back. It has to be right before anybody runs it on a real PC. -->
+  <ItemGroup>
+    <Compile Include="..\..\tools\SoundNation.Lab\OutputTrial.cs" Link="Outputs\OutputTrial.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Update="Corpus\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

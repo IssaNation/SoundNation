@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
+using SoundNation.Audio;
 using SoundNation.Audio.Outputs;
 using SoundNation.Audio.Sessions;
-using SoundNation.Core.Outputs;
 
 namespace SoundNation.Lab;
 
@@ -12,7 +12,8 @@ namespace SoundNation.Lab;
 /// </summary>
 /// <remarks>
 /// <c>show</c> only reads. <c>try</c> moves the sound of every program on the PC for two seconds, so it needs a flag that says so,
-/// and puts everything back whatever happens: at the end, after a failure, with Ctrl+C and when its window is closed.
+/// and puts everything back whatever happens: at the end, after a failure, with Ctrl+C and when its window is closed. <see cref="OutputTrial"/>
+/// has the rules for that.
 /// </remarks>
 internal static class OutputCommand
 {
@@ -46,7 +47,7 @@ internal static class OutputCommand
     {
         foreach (var role in new[] { Role.Multimedia, Role.Console, Role.Communications })
         {
-            output.WriteLine($"  {role,-15} {Find(enumerator, role).Name}");
+            output.WriteLine($"  {role,-15} {FindName(enumerator, role)}");
         }
     }
 
@@ -56,90 +57,58 @@ internal static class OutputCommand
         using var target = LabDevices.Find(enumerator, query, DataFlow.Render);
         output.WriteLine("Now:");
         Show(enumerator, output);
-        var main = Find(enumerator, Role.Multimedia).Id;
-        var before = new OutputDefaults(main, Find(enumerator, Role.Communications).Id);
-        if (main is null || main != Find(enumerator, Role.Console).Id)
-        {
-            output.WriteLine("Refused: the devices for multimedia and console differ, or there is none, and SoundNation could not put that back. Nothing was changed.");
-            return AudioCommands.Refused;
-        }
-
-        if (OutputSwitch.IsSame(main, target.ID))
-        {
-            output.WriteLine("Refused: this device is the default already. Nothing was changed.");
-            return AudioCommands.Refused;
-        }
-
         var only = Environment.GetEnvironmentVariable(WindowsSessions.OnlyVariable);
-        if (only is not null)
+        var windows = new WindowsOutput(only, output.WriteLine);
+        var before = windows.Read();
+        using var catalog = new AudioDeviceCatalog();
+        var refusal = only is not null ? $"{WindowsSessions.OnlyVariable} is set." : OutputTrial.FindRefusal(target.ID, catalog.Enumerate(), before);
+        if (refusal is not null)
         {
-            output.WriteLine($"Refused: {WindowsSessions.OnlyVariable} is set. Nothing was changed.");
+            output.WriteLine($"Refused: {refusal} Nothing was changed.");
             return AudioCommands.Refused;
         }
 
-        var windows = new WindowsOutput(only, output.WriteLine);
-        var plan = OutputSwitch.Plan(target.ID, before, hearing: null);
+        var trial = new OutputTrial(target.ID, before!, windows.Read, windows.Change);
         using var cancel = new ConsoleCancel();
-        var restoring = new Lock();
-        var isMoved = false;
-        var isRestored = false;
 
         // The window is closed, or the user signs out: Windows waits for these before it ends the process.
-        using var closed = PosixSignalRegistration.Create(PosixSignal.SIGHUP, _ => Restore());
-        using var ended = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ => Restore());
-        bool isTaken;
+        using var closed = PosixSignalRegistration.Create(PosixSignal.SIGHUP, _ => trial.Restore());
+        using var ended = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ => trial.Restore());
         try
         {
             var start = Stopwatch.GetTimestamp();
-            lock (restoring)
-            {
-                isMoved = true;
-                windows.Change(plan.Target, plan.ChangesMain, plan.ChangesCommunications);
-            }
-
+            trial.Move();
             var called = Stopwatch.GetElapsedTime(start);
-            var now = windows.Read();
-            isTaken = now is not null
-                && OutputSwitch.IsSame(now.Main, target.ID)
-                && OutputSwitch.IsSame(now.Communications, plan.ChangesCommunications ? target.ID : before.Communications);
-            output.WriteLine($"The call took {called.TotalMilliseconds:0} ms. Read back at once, Windows {(isTaken ? "has" : "does NOT have")} the new device:");
+            output.WriteLine($"That took {called.TotalMilliseconds:0} ms. Read back at once, Windows {(trial.IsTaken ? "has" : "does NOT have")} the new device for all that had to move:");
             Show(enumerator, output);
             await cancel.DelayAsync(Moved, CancellationToken.None);
         }
         finally
         {
-            Restore();
+            trial.Restore();
         }
 
         output.WriteLine("Put back:");
         Show(enumerator, output);
-        output.WriteLine(isRestored ? "Everything is as it was." : "NOT everything is as it was. Choose the devices above again in the sound settings of Windows.");
-        return isTaken && isRestored ? 0 : AudioCommands.Failed;
-
-        void Restore()
+        foreach (var role in trial.ChangedByOthers)
         {
-            lock (restoring)
-            {
-                if (isMoved)
-                {
-                    isMoved = false;
-                    windows.Change(main, main: true, communications: plan.ChangesCommunications);
-                    isRestored = windows.Read() == before;
-                }
-            }
+            output.WriteLine($"Somebody else changed the device for {role} meanwhile, so that was left alone.");
         }
+
+        output.WriteLine(trial.IsRestored ? "Everything is as it was." : "NOT everything is as it was. Look at the devices above, and choose them again in the sound settings of Windows if they are wrong.");
+        return trial is { IsTaken: true, IsRestored: true } ? 0 : AudioCommands.Failed;
     }
 
-    private static (string? Id, string Name) Find(MMDeviceEnumerator enumerator, Role role)
+    private static string FindName(MMDeviceEnumerator enumerator, Role role)
     {
         if (!enumerator.TryGetDefaultAudioEndpoint(DataFlow.Render, role, out var device))
         {
-            return (null, "none");
+            return "none";
         }
 
         using (device)
         {
-            return (device.ID, device.FriendlyName);
+            return device.FriendlyName;
         }
     }
 }

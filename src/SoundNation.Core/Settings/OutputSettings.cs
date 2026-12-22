@@ -12,8 +12,10 @@ public sealed record OutputSettings
     /// <summary>Gets the devices in the user's order, the favourite first.</summary>
     public ImmutableArray<AudioDeviceChoice> Order
     {
-        get => field.IsDefault ? [] : field;
-        init;
+        get;
+
+        // A file that was edited by hand can have an empty place.
+        init => field = value.IsDefault ? [] : value.RemoveAll(choice => choice is null);
     } = [];
 
     /// <summary>Gets whether to switch by this order when a device comes or goes.</summary>

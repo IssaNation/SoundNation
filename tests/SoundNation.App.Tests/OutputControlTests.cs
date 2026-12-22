@@ -15,6 +15,9 @@ public sealed class OutputControlTests
     private static readonly AudioDeviceInfo Headphones = TestApp.Headphones;
     private static readonly AudioDeviceInfo Speakers = Render("Speakers");
     private static readonly AudioDeviceInfo Headset = Render("Headset");
+    private static readonly AudioDeviceInfo Monitor = Render("Monitor");
+
+    private const string NotAll = "Windows did not move all sound to Speakers. You can choose the output in the sound settings of Windows.";
 
     [AvaloniaFact]
     public async Task ASwitchTakesCallsAndHearingAlong()
@@ -307,6 +310,335 @@ public sealed class OutputControlTests
         Assert.False(app.Services.Outputs.IsWaitingForQuiet);
         await LookAsync(app);
         Assert.Empty(app.WindowsOutput.Changes);
+    }
+
+    [AvaloniaFact]
+    public async Task ADeviceThatOthersHearByNowIsNotSwitchedTo()
+    {
+        using var app = await StartAsync();
+
+        // Windows is still being asked what it uses.
+        app.Services.Outputs.SwitchTo(Speakers.Id, OutputReason.Page);
+        app.Services.Audio.SelectDevice(EndpointRole.Others, Speakers);
+        await SettleAsync(app);
+
+        Assert.Empty(app.WindowsOutput.Changes);
+        Assert.Equal(Headphones.Id, app.Settings.Current.Audio.Me!.DeviceId);
+        Assert.Equal("Windows did not switch to Speakers. You can choose the output in the sound settings of Windows.", app.Services.Notices.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task WhatTheUserHearsDoesNotGoToADeviceThatOthersHearByNow()
+    {
+        using var app = await StartAsync();
+        var hold = app.WindowsOutput.Hold = new();
+
+        app.Services.Outputs.SwitchTo(Speakers.Id, OutputReason.Page);
+        await TestApp.WaitUntilAsync(() => app.WindowsOutput.Changes.Count == 1);
+        app.Services.Audio.SelectDevice(EndpointRole.Others, Speakers);
+        hold.SetResult();
+        await SettleAsync(app);
+
+        Assert.Equal(Headphones.Id, app.Settings.Current.Audio.Me!.DeviceId);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HearingOneselfIsOffInTheVerySaveThatHasTheNewDevice(bool isSliderMoving)
+    {
+        using var app = await StartAsync();
+        app.Services.Audio.SetSend(EngineChannel.Microphone, AudioOutputs.Me, 1);
+        if (!isSliderMoving)
+        {
+            app.Services.Audio.SaveSliders();
+        }
+
+        app.Services.Outputs.SwitchTo(Speakers.Id, OutputReason.Page);
+        await SettleAsync(app);
+        await app.Settings.FlushAsync();
+
+        Assert.Equal(0, app.Store.Saved.First(saved => saved.Audio.Me!.DeviceId == Speakers.Id).Audio.MicrophoneMix.Me);
+        app.Services.Audio.SaveSliders();
+        await app.Settings.FlushAsync();
+        Assert.Equal(0, app.Store.Stored.Audio.MicrophoneMix.Me);
+
+        // The engine silences it before the device changes.
+        var calls = app.Engine.Calls.ToList();
+        Assert.True(calls.IndexOf("Send Microphone Me 0") < calls.FindLastIndex(call => call.StartsWith("Configure", StringComparison.Ordinal)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HalfASwitchIsASwitchAndTheUserIsTold(bool isPageShown)
+    {
+        using var app = await StartAsync();
+        string? answer = null;
+        app.Services.Outputs.Answered += (_, text) => answer = text;
+        app.WindowsOutput.AfterChange = now => now with { Communications = Headphones.Id };
+
+        app.Services.Outputs.SwitchTo(Speakers.Id, isPageShown ? OutputReason.Page : OutputReason.Elsewhere);
+        await SettleAsync(app);
+
+        Assert.Single(app.WindowsOutput.Changes);
+        Assert.Equal(Speakers.Id, app.Services.Outputs.CurrentId);
+        Assert.Equal(Speakers.Id, app.Settings.Current.Audio.Me!.DeviceId);
+        Assert.Equal(NotAll, app.Services.Notices.Text);
+        Assert.Equal(isPageShown ? null : "Speakers", answer);
+    }
+
+    [AvaloniaFact]
+    public async Task HalfASwitchDoesNotHideThatHearingOneselfIsOff()
+    {
+        using var app = await StartAsync();
+        app.Services.Audio.SetSend(EngineChannel.Microphone, AudioOutputs.Me, 1);
+        app.WindowsOutput.AfterChange = now => now with { Console = Headphones.Id };
+
+        app.Services.Outputs.SwitchTo(Speakers.Id, OutputReason.Page);
+        await SettleAsync(app);
+
+        Assert.StartsWith("Your output is Speakers now. \"Hear yourself\" is off", app.Services.Notices.Text, StringComparison.Ordinal);
+        Assert.EndsWith(NotAll, app.Services.Notices.Text, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task ASwitchThatOnlyBeganIsNoneButItIsNotSaidThatNothingChanged()
+    {
+        using var app = await StartAsync();
+        string? answer = null;
+        app.Services.Outputs.Answered += (_, text) => answer = text;
+        app.WindowsOutput.Refuses = true;
+        app.WindowsOutput.AfterChange = now => now with { Console = Speakers.Id };
+
+        app.Services.Outputs.SwitchTo(Speakers.Id, OutputReason.Elsewhere);
+        await SettleAsync(app);
+
+        Assert.Equal(Headphones.Id, app.Services.Outputs.CurrentId);
+        Assert.Equal(Headphones.Id, app.Settings.Current.Audio.Me!.DeviceId);
+        Assert.Equal(NotAll, app.Services.Notices.Text);
+        Assert.Equal("Only partly switched", answer);
+    }
+
+    [AvaloniaFact]
+    public async Task TheHotkeyGoesOnFromWhatWindowsHasNow()
+    {
+        using var app = await StartAsync();
+
+        // Somebody chose the speakers in Windows, and the app has not seen it yet.
+        app.Catalog.Devices = [.. app.Catalog.Devices.Select(device => device with { IsDefault = device.Id == Speakers.Id, IsDefaultForCalls = device.Id == Speakers.Id })];
+        await app.Services.Outputs.SwitchToNextAsync();
+        await SettleAsync(app);
+
+        Assert.Equal(Headset.Id, app.Services.Outputs.CurrentId);
+    }
+
+    [AvaloniaFact]
+    public async Task EachPressCountsAlsoWhileWindowsIsAsked()
+    {
+        using var app = await StartAsync();
+        var answers = new List<string>();
+        app.Services.Outputs.Answered += (_, text) => answers.Add(text);
+        app.Services.Hotkeys.Set(HotkeyAction.SwitchOutput, HotkeySetting.For(Chord.Parse("F8")));
+        var hold = app.WindowsOutput.HoldRead = new();
+
+        Press(app, "F8");
+        Press(app, "F8");
+        hold.SetResult();
+        await SettleAsync(app);
+
+        Assert.Equal(Headset.Id, app.WindowsOutput.Main);
+        Assert.Equal("Headset", answers[^1]);
+    }
+
+    [AvaloniaFact]
+    public async Task APressReadsAListAgainThatCouldNotBeRead()
+    {
+        using var app = Create();
+        await app.StartAsync();
+        app.Catalog.IsUnavailable = true;
+        string? answer = null;
+        app.Services.Outputs.Answered += (_, text) => answer = text;
+
+        await app.Services.Outputs.SwitchToNextAsync();
+        Assert.Equal("Not switched", answer);
+
+        app.Catalog.IsUnavailable = false;
+        await app.Services.Outputs.SwitchToNextAsync();
+        await SettleAsync(app);
+
+        Assert.Equal("Speakers", answer);
+        Assert.Equal(Speakers.Id, app.Services.Outputs.CurrentId);
+    }
+
+    [AvaloniaFact]
+    public async Task WhileTheOrderIsFollowedAListThatCouldNotBeReadIsReadAgainAFewTimes()
+    {
+        using var app = await StartAsync(isFollowed: true);
+        app.Catalog.IsUnavailable = true;
+        app.Catalog.RaiseDevicesChanged();
+        await TestApp.WaitUntilAsync(() => !app.Services.Devices.IsRead);
+
+        var pauses = new List<TimeSpan>();
+        while (app.Services.Outputs.IsWaitingForQuiet)
+        {
+            pauses.Add(app.Services.Outputs.Pause);
+            Assert.InRange(pauses.Count, 1, 10);
+            await RereadAsync();
+        }
+
+        Assert.InRange(pauses.Count, 3, 10);
+        Assert.Equal(pauses.Distinct().Order(), pauses);
+
+        // Somebody looked at the page, and Windows is back. A headset has gone meanwhile.
+        app.Catalog.IsUnavailable = false;
+        await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Headset with { IsDefault = true });
+        await app.Services.Devices.Load();
+        Assert.Equal(app.Services.Outputs.QuietTime, app.Services.Outputs.Pause);
+        await LookAsync(app);
+        Assert.Equal(Speakers.Id, app.Services.Outputs.CurrentId);
+
+        async Task RereadAsync()
+        {
+            var calls = app.Catalog.EnumerateCalls;
+            app.Services.Outputs.Look();
+            await TestApp.WaitUntilAsync(() => app.Catalog.EnumerateCalls > calls);
+            await app.Services.Devices.Load();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ADeviceForCallsThatIsGoneIsStillTheUsersChoice()
+    {
+        using var app = await StartAsync();
+        await ChangeDevicesAsync(app, Headphones, Speakers, TestApp.Cable, Headset with { IsDefaultForCalls = true });
+        await ChangeDevicesAsync(app, Headphones, Speakers, TestApp.Cable);
+
+        app.Services.Outputs.SwitchTo(Speakers.Id, OutputReason.Page);
+        await SettleAsync(app);
+        Assert.Equal((Speakers.Id, true, false), app.WindowsOutput.Changes[^1]);
+
+        // It came back, and then the user wants calls with everything else.
+        await ChangeDevicesAsync(app, Headphones with { IsDefault = false }, Speakers with { IsDefault = true }, TestApp.Cable, Headset with { IsDefaultForCalls = true });
+        await ChangeDevicesAsync(app, Headphones with { IsDefault = false }, Speakers with { IsDefault = true }, TestApp.Cable, Headset);
+        app.Services.Outputs.SwitchTo(Headphones.Id, OutputReason.Page);
+        await SettleAsync(app);
+        Assert.Equal((Headphones.Id, true, true), app.WindowsOutput.Changes[^1]);
+    }
+
+    [AvaloniaFact]
+    public async Task ADeviceForCallsThatIsGoneIsKeptWhenTheOrderSwitchesToo()
+    {
+        using var app = await StartAsync(isFollowed: true);
+        await ChangeDevicesAsync(app, Headphones, Speakers, TestApp.Cable, Headset with { IsDefaultForCalls = true });
+        await LookAsync(app);
+        await ChangeDevicesAsync(app, Headphones, Speakers, TestApp.Cable, Monitor);
+        await LookAsync(app);
+
+        await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Monitor with { IsDefault = true });
+        await LookAsync(app);
+
+        Assert.Equal([(Speakers.Id, true, false)], app.WindowsOutput.Changes);
+    }
+
+    [AvaloniaFact]
+    public async Task AChoiceInWindowsDuringTheQuietTimeStays()
+    {
+        using var app = await StartAsync(isFollowed: true);
+
+        await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Headset, Monitor);
+        await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Headset with { IsDefault = true }, Monitor);
+        await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Headset, Monitor with { IsDefault = true });
+        await LookAsync(app);
+
+        Assert.Empty(app.WindowsOutput.Changes);
+        Assert.Equal(Monitor.Id, app.Services.Outputs.CurrentId);
+    }
+
+    [AvaloniaFact]
+    public async Task ASwitchByHandCountsWhileItRuns()
+    {
+        using var app = await StartAsync(isFollowed: true);
+        app.Services.Outputs.SwitchTo(Headset.Id, OutputReason.Page);
+        await SettleAsync(app);
+        await LookAsync(app);
+        await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Headset with { IsDefault = true });
+        await LookAsync(app);
+
+        // The order wants the headphones.
+        await ChangeDevicesAsync(app, Headphones with { IsDefault = false }, Speakers, TestApp.Cable, Headset with { IsDefault = true });
+        var hold = app.WindowsOutput.Hold = new();
+        app.Services.Outputs.SwitchTo(Speakers.Id, OutputReason.Elsewhere);
+        app.Services.Outputs.Look();
+        hold.SetResult();
+        await SettleAsync(app);
+        await LookAsync(app);
+
+        Assert.Equal([Headset.Id, Speakers.Id], app.WindowsOutput.Changes.Select(change => change.Id));
+    }
+
+    [AvaloniaFact]
+    public async Task APressCountsFromTheMomentItIsMade()
+    {
+        using var app = await StartAsync(isFollowed: true);
+        await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Headset with { IsDefault = true });
+        var hold = app.WindowsOutput.HoldRead = new();
+
+        // The next one after the headset, which is the last, is the first one that is connected.
+        app.Settings.Save(settings => settings with
+        {
+            Outputs = settings.Outputs with { Order = [TestApp.Choose(Headphones), TestApp.Choose(Speakers), TestApp.Choose(Headset), TestApp.Choose(Monitor)] },
+        });
+        await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Headset with { IsDefault = true }, Monitor);
+        var pressed = app.Services.Outputs.SwitchToNextAsync();
+        app.Services.Outputs.Look();
+        hold.SetResult();
+        await pressed;
+        await SettleAsync(app);
+        await LookAsync(app);
+
+        Assert.Equal([Monitor.Id], app.WindowsOutput.Changes.Select(change => change.Id));
+    }
+
+    [AvaloniaFact]
+    public async Task TheOrderDoesNotTakeThePlaceOfAWishByHand()
+    {
+        using var app = await StartAsync(isFollowed: true);
+        await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Headset, Monitor with { IsDefault = true });
+        var hold = app.WindowsOutput.Hold = new();
+        app.Services.Outputs.Look();
+        app.Services.Outputs.SwitchTo(Headset.Id, OutputReason.Page);
+
+        // This comes after the wish, so it counts again, but only when that is done.
+        await ChangeDevicesAsync(app, Headphones with { IsDefault = false }, Speakers, TestApp.Cable, Headset, Monitor with { IsDefault = true });
+        app.Services.Outputs.Look();
+        hold.SetResult();
+        await SettleAsync(app);
+        Assert.Equal([Speakers.Id, Headset.Id], app.WindowsOutput.Changes.Select(change => change.Id));
+        await LookAsync(app);
+
+        Assert.Equal([Speakers.Id, Headset.Id, Headphones.Id], app.WindowsOutput.Changes.Select(change => change.Id));
+    }
+
+    [AvaloniaFact]
+    public async Task AfterARefusalByHandTheOrderHasItsSayAgain()
+    {
+        using var app = await StartAsync(isFollowed: true);
+        await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Headset, Monitor with { IsDefault = true });
+        var hold = app.WindowsOutput.HoldRead = new();
+        app.WindowsOutput.Refuses = true;
+
+        app.Services.Outputs.SwitchTo(Headset.Id, OutputReason.Page);
+        app.Services.Outputs.Look();
+        Assert.False(app.Services.Outputs.IsWaitingForQuiet);
+        hold.SetResult();
+        await SettleAsync(app);
+
+        Assert.Equal([Headset.Id], app.WindowsOutput.Changes.Select(change => change.Id));
+        Assert.True(app.Services.Outputs.IsWaitingForQuiet);
+        app.WindowsOutput.Refuses = false;
+        await LookAsync(app);
+        Assert.Equal(Speakers.Id, app.Services.Outputs.CurrentId);
     }
 
     private static AudioDeviceInfo Render(string name) => new($"{{0.0.0.00000000}}.{{{name}}}", name, AudioDeviceDirection.Render, 48000, 2);

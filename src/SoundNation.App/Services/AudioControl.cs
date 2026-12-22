@@ -224,6 +224,22 @@ internal sealed class AudioControl : IDisposable
     }
 
     /// <summary>
+    /// Chooses the device the user hears, as <see cref="SelectDevice"/> does, and ends that they hear their own microphone: on speakers it
+    /// would howl. One save has both, so that it cannot come back there after a crash.
+    /// </summary>
+    public void SelectHearingWithoutMicrophone(AudioDeviceInfo device)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+
+        // Before the device changes. A slider that still moves counts no more.
+        _engine.SetSendLevel(EngineChannel.Microphone, AudioOutputs.Me, 0);
+        _moved.Remove(new(EngineChannel.Microphone, AudioOutputs.Me));
+        SaveAudio(
+            audio => With(With(audio, EndpointRole.Me, new() { DeviceId = device.Id, Name = device.Name }), EngineChannel.Microphone, microphone => microphone with { Me = 0 }),
+            completesSetup: true);
+    }
+
+    /// <summary>
     /// Allows the chosen microphone together with the device others hear, although it looks as if it records
     /// what others hear. Ask the user first. It holds for exactly this pair.
     /// </summary>
