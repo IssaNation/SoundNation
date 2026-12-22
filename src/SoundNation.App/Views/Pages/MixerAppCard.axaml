@@ -50,7 +50,7 @@
     <StackPanel Spacing="8" IsVisible="{Binding HasDevices}">
       <TextBlock Text="{x:Static texts:Texts.MixerDevice_PlaysOn}" />
       <ComboBox x:Name="DeviceBox" ItemsSource="{Binding Devices}" SelectedItem="{Binding Device}" IsEnabled="{Binding CanChange}" HorizontalAlignment="Stretch"
-                DropDownClosed="OnDevicesClosed" PlaceholderText="{Binding DevicePlaceholder}" DisplayMemberBinding="{Binding Name}" ToolTip.Tip="{Binding Device.Name}"
+                DropDownClosed="OnDevicesClosed" PlaceholderText="{Binding DevicePlaceholder}" DisplayMemberBinding="{Binding Name}" TextBlock.TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Device.Name}"
                 AutomationProperties.Name="{x:Static texts:Texts.MixerDevice_PlaysOn}" />
       <TextBlock x:Name="DeviceNote" Text="{Binding DeviceNote}" FontSize="13" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                  IsVisible="{Binding DeviceNote, Converter={x:Static ObjectConverters.IsNotNull}}" />

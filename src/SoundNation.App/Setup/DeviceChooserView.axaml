@@ -13,7 +13,7 @@
   <StackPanel Spacing="8">
     <Grid ColumnDefinitions="*,Auto">
       <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Chosen}" HorizontalAlignment="Stretch"
-                DisplayMemberBinding="{Binding Name}" ToolTip.Tip="{Binding Chosen.Name}" AutomationProperties.Name="{Binding Title}" />
+                DisplayMemberBinding="{Binding Name}" TextBlock.TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Chosen.Name}" AutomationProperties.Name="{Binding Title}" />
       <Button x:Name="RenameButton" Grid.Column="1" Margin="8,0,0,0" Content="{x:Static texts:Texts.DeviceName_Rename}" Command="{Binding RenameCommand}"
               IsVisible="{Binding CanRename}" AutomationProperties.Name="{Binding RenameName}" />
     </Grid>

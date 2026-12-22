@@ -83,11 +83,6 @@
     <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
   </Style>
 
-  <!-- A device can have a long name. The lists of devices have a tooltip with all of it. -->
-  <Style Selector="ComboBox">
-    <Setter Property="TextBlock.TextTrimming" Value="CharacterEllipsis" />
-  </Style>
-
   <!-- The state of a switch is said with it. Its two words are both there, one of them invisible. -->
   <Style Selector="ToggleSwitch TextBlock">
     <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
