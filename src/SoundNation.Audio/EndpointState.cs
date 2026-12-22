@@ -11,7 +11,7 @@ public enum EndpointState
     /// <summary>Being opened.</summary>
     Opening,
 
-    /// <summary>Open, with audio flowing.</summary>
+    /// <summary>Open, with audio flowing. See <see cref="EndpointStatus.Problem"/> for a microphone that others cannot hear yet.</summary>
     Running,
 
     /// <summary>The device is not there. It opens by itself when it comes back.</summary>

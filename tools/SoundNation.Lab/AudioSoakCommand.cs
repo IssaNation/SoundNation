@@ -110,7 +110,7 @@ internal static class AudioSoakCommand
                 (meAnalyzer, othersAnalyzer) = StartVerifying(rig, expectReconnect);
                 if (rig.OthersSentMonitor is not null)
                 {
-                    othersSentAnalyzer = new ToneAnalyzer(othersAnalyzer!.Frequencies);
+                    othersSentAnalyzer = new ToneAnalyzer(othersAnalyzer.Frequencies);
                     rig.OthersSentMonitor.Analyze(othersSentAnalyzer);
                 }
             }
@@ -226,7 +226,7 @@ internal static class AudioSoakCommand
         .Select(engine.GetEndpointStatus)
         .All(status => status.State != EndpointState.Running || status.DeviceSampleRate == AudioEngineFormat.SampleRate);
 
-    private static (ToneAnalyzer? Me, ToneAnalyzer? Others) StartVerifying(AudioRig rig, bool expectReconnect)
+    private static (ToneAnalyzer? Me, ToneAnalyzer Others) StartVerifying(AudioRig rig, bool expectReconnect)
     {
         // A microphone without a --mic-feed tone has been muted since before the engine started.
         List<double> othersTones = [AudioCheckCommand.OthersToneHz];
@@ -236,16 +236,16 @@ internal static class AudioSoakCommand
         }
 
         // The Lab's own sound, recorded at me, holds both outputs' tones.
-        List<double> meTones = rig.MeRecordsOwnSound || rig.OutputsRecordedTogether
+        List<double> meTones = rig.MeRecordsOwnSound
             ? [AudioCheckCommand.MeToneHz, .. othersTones]
             : [AudioCheckCommand.MeToneHz];
 
         // Unplugging me interrupts its tone and its recording, so only others is checked then.
         var me = meTones.Count <= 2 && !expectReconnect ? new ToneAnalyzer(meTones) : null;
-        var others = rig.OthersMonitor is null ? null : new ToneAnalyzer(othersTones);
+        var others = new ToneAnalyzer(othersTones);
 
-        rig.MeMonitor?.Analyze(me);
-        rig.OthersMonitor?.Analyze(others);
+        rig.MeMonitor!.Analyze(me);
+        rig.OthersMonitor!.Analyze(others);
         return (me, others);
     }
 

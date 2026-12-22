@@ -21,9 +21,6 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
     /// <summary>The highest accepted linear gain, level or send: 16, which is +24 dB.</summary>
     public const float MaxGain = 16f;
 
-    private const int MaxExternalChunkFrames = VoiceBlockFormat.SampleRate / 2;
-    private static readonly TimeSpan MaxExternalLatency = TimeSpan.FromSeconds(1);
-
     private static readonly TimeSpan MinFade = TimeSpan.FromMilliseconds(1);
     private static readonly TimeSpan MaxFade = TimeSpan.FromSeconds(2);
 
@@ -40,8 +37,8 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
 
     private readonly IEndpointSystem _system;
     private readonly TimeProvider _time;
-    private readonly MixerParameters _parameters = new();
     private readonly VoiceRouting _routing = new();
+    private readonly MixerParameters _parameters;
     private readonly ExternalVoiceHost _externalVoice;
     private readonly EndpointController _meController;
     private readonly EndpointController _othersController;
@@ -63,10 +60,15 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
     private bool _running;
     private bool _disposed;
 
-    // The streams in use, and the microphone stream that each output's voice queue comes from.
+    // Goes up whenever a capture thread had to be given up; see ExternalVoiceLink.Epoch.
+    private int _captureEpoch;
+
+    // The streams in use, the microphone that feeds the voice bus, and the one that each output's voice queue
+    // comes from.
     private OutputStream? _me;
     private OutputStream? _others;
     private MicrophoneStream? _microphone;
+    private MicrophoneStream? _voice;
     private MicrophoneStream? _meVoice;
     private MicrophoneStream? _othersVoice;
 
@@ -87,6 +89,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
     {
         _system = system;
         _time = time;
+        _parameters = new MixerParameters(_routing.Session, time);
         _externalVoice = new ExternalVoiceHost(_routing, time);
         _meController = new EndpointController(EndpointRole.Me, system, this, time);
         _othersController = new EndpointController(EndpointRole.Others, system, this, time);
@@ -228,26 +231,6 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
     /// <inheritdoc/>
     public void SetExternalVoiceTransport(IExternalVoiceTransport? transport)
     {
-        if (transport is not null)
-        {
-            var chunk = transport.ChunkFrames;
-            if (chunk is < VoiceBlockFormat.FrameCount or > MaxExternalChunkFrames || chunk % VoiceBlockFormat.FrameCount != 0)
-            {
-                throw new ArgumentException(
-                    $"The chunk must be a multiple of {VoiceBlockFormat.FrameCount} samples, up to {MaxExternalChunkFrames}.", nameof(transport));
-            }
-
-            if (transport.MaxLatency <= TimeSpan.Zero || transport.MaxLatency > MaxExternalLatency)
-            {
-                throw new ArgumentException("The latency must be above zero and at most one second.", nameof(transport));
-            }
-
-            if (transport.MaxLatency < AudioEngineFormat.ToDuration(chunk))
-            {
-                throw new ArgumentException("The latency includes collecting a chunk, so it cannot be shorter than one.", nameof(transport));
-            }
-        }
-
         lock (_gate)
         {
             _transport = transport;
@@ -366,12 +349,6 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         ValidateGain(level);
         lock (_gate)
         {
-            if (channel == EngineChannel.Microphone && _parameters.GetLevel(channel) == 0f && level > 0f)
-            {
-                // Coming up from zero is an unmute: see SetChannelMuted.
-                ResetVoiceBus();
-            }
-
             _parameters.SetLevel(channel, level);
         }
     }
@@ -382,24 +359,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         ValidateChannel(channel);
         lock (_gate)
         {
-            if (_parameters.IsMuted(channel) == muted)
-            {
-                return;
-            }
-
-            // Both a mute and an unmute drop the voice that is on its way to the outputs, so that nothing
-            // said before the unmute is heard after it. The new session comes before the unmute, so that
-            // no output can lift the mute while it still plays the old one.
-            if (channel == EngineChannel.Microphone && !muted)
-            {
-                ResetVoiceBus();
-            }
-
             _parameters.SetMuted(channel, muted);
-            if (channel == EngineChannel.Microphone && muted)
-            {
-                ResetVoiceBus();
-            }
         }
     }
 
@@ -411,15 +371,6 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         ValidateGain(level);
         lock (_gate)
         {
-            if (channel == EngineChannel.Microphone
-                && outputs.HasFlag(AudioOutputs.Others)
-                && _parameters.GetSend(channel, AudioOutputs.Others) == 0f
-                && level > 0f)
-            {
-                // For others this is an unmute: see SetChannelMuted.
-                ResetVoiceBus();
-            }
-
             _parameters.SetSend(channel, outputs, level);
         }
     }
@@ -495,14 +446,20 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         var deviceId = description.Device.Id;
         if (role == EndpointRole.Microphone)
         {
-            var bus = new VoiceBus(_routing, _parameters, Meters.Voice, _time, target.Buffer + CaptureDelay);
+            int epoch;
+            lock (_gate)
+            {
+                epoch = _captureEpoch;
+            }
+
+            var bus = new VoiceBus(_routing, _parameters, Meters.Voice, _time, epoch, target.Buffer, CaptureDelay);
             var microphone = new MicrophoneStream(
                 description, _system.OpenCapture(deviceId, target.Buffer), bus, Meters.Microphone, onStopped, _time);
             return Start(microphone, microphone.Start);
         }
 
         var output = OutputOf(role);
-        var mixer = new OutputMixer(output, _parameters, Meters.For(output), RenderMonitor.WarmUpCallbacks);
+        var mixer = new OutputMixer(output, _parameters, Meters.For(output), _time, RenderMonitor.WarmUpCallbacks);
         var stream = new OutputStream(description, _system.OpenRender(deviceId, target.Buffer), mixer, onStopped, _time);
         return Start(stream, stream.Start);
     }
@@ -525,14 +482,17 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
             if (role == EndpointRole.Microphone)
             {
                 _microphone = (MicrophoneStream)stream;
-                ResetVoiceBus();
                 ConnectVoice();
-                _microphone.Attach();
             }
             else
             {
                 StreamOf(role) = (OutputStream)stream;
                 ConnectVoice();
+                if (role == EndpointRole.Others)
+                {
+                    // Windows can describe it now, if it could not before.
+                    _microphoneController.CheckPair();
+                }
             }
         }
 
@@ -546,7 +506,6 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         {
             if (stream is MicrophoneStream microphone)
             {
-                microphone.Detach();
                 DrainVoiceBusEvents();
                 _microphone = null;
                 ConnectVoice();
@@ -557,6 +516,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
             {
                 var output = (OutputStream)stream;
                 _voices.Detach(output.Mixer);
+                output.Mixer.SetMicrophone(null);
                 StreamOf(role) = null;
                 ConnectVoice();
                 TotalsOf(role) = TotalsOf(role).Add(output.GetStatistics() with { Endpoint = TakeRunningTime(role) });
@@ -579,10 +539,12 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         Meters.Voice.Clear();
         lock (_gate)
         {
-            if (abandoned && WantedTransport is { } transport)
+            if (abandoned)
             {
-                // The old capture thread may be stuck while it hands over a block; a new link keeps it out.
-                _ = _externalVoice.SwitchAsync(transport, restart: true);
+                // The old capture thread may be stuck while it hands over a block, and can go on at any time. A
+                // new link that is not for it keeps it out.
+                _captureEpoch++;
+                _ = _externalVoice.SwitchAsync(WantedTransport, _captureEpoch);
             }
         }
     }
@@ -672,7 +634,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
                     _meController.ApplyAsync(EndpointTarget.Off),
                     _othersController.ApplyAsync(EndpointTarget.Off),
                     _microphoneController.ApplyAsync(EndpointTarget.Off),
-                    _externalVoice.SwitchAsync(null));
+                    _externalVoice.SwitchAsync(null, _captureEpoch));
 
                 // The voice stops now, also when a driver keeps a controller from closing the microphone.
                 ConnectVoice();
@@ -699,7 +661,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
             ResetVoiceBus();
         }
 
-        _ = _externalVoice.SwitchAsync(WantedTransport);
+        _ = _externalVoice.SwitchAsync(WantedTransport, _captureEpoch);
 
         var settled = new Task<EndpointStatus>[_openedAt.Length];
         for (var role = EndpointRole.Me; role <= EndpointRole.Microphone; role++)
@@ -722,7 +684,10 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         var selection = configuration.For(role);
         if (role != EndpointRole.Microphone)
         {
-            return new EndpointTarget(selection, EndpointProblem.NotSelected, configuration.BufferDuration);
+            return new EndpointTarget(selection, EndpointProblem.NotSelected, configuration.BufferDuration)
+            {
+                Refusal = role == EndpointRole.Me && configuration.IsMeSameAsOthers ? EndpointProblem.SameAsOthers : EndpointProblem.None,
+            };
         }
 
         // A muted microphone stays open, so that an unmute is instant. Only a source that does not use it
@@ -740,15 +705,35 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         };
     }
 
-    // Gives each open output its own queue from the open microphone, or none. Every pair of streams gets
-    // a new queue, so a stream that was given up can never write into, or read from, one that is in use.
-    // Others get one only from the microphone they are meant to hear. Under _gate.
+    // Lets the open microphone feed the voice bus, if it is the one that is wanted now, and gives each open
+    // output its own queue from it, or none. What the controllers still have to close must not carry the
+    // voice meanwhile, so all of this goes by the configuration as it is now. Every pair of streams gets a new
+    // queue, so a stream that was given up can never write into, or read from, one that is in use. Others get
+    // one only from a microphone that was checked, and me none on the others device. Under _gate.
     private void ConnectVoice()
     {
-        var mayFeedOthers = _microphone is not null && _others is not null
-            && _microphoneController.MayFeed(_microphone.Description.Device.Id, _others.Description.Device.Id);
-        ConnectVoice(EndpointRole.Me, _microphone, ref _meVoice);
-        ConnectVoice(EndpointRole.Others, mayFeedOthers ? _microphone : null, ref _othersVoice);
+        var wanted = _running ? TargetOf(EndpointRole.Microphone).Device.DeviceId : null;
+        var voice = _microphone is not null && EndpointTarget.IsSameDevice(_microphone.Description.Device.Id, wanted) ? _microphone : null;
+        var changed = voice != _voice;
+        if (changed)
+        {
+            _voice?.Detach();
+            _voice = voice;
+            ResetVoiceBus();
+            Meters.Microphone.Clear();
+            Meters.Voice.Clear();
+        }
+
+        var mayFeedMe = _me is not null && !_configuration.IsMeSameAsOthers
+            && EndpointTarget.IsSameDevice(_me.Description.Device.Id, _configuration.Me.DeviceId);
+        var mayFeedOthers = voice is not null && _others is not null
+            && _microphoneController.MayFeed(voice.Description.Device.Id, _others.Description.Device.Id);
+        ConnectVoice(EndpointRole.Me, mayFeedMe ? voice : null, ref _meVoice);
+        ConnectVoice(EndpointRole.Others, mayFeedOthers ? voice : null, ref _othersVoice);
+        if (changed)
+        {
+            voice?.Attach();
+        }
     }
 
     private void ConnectVoice(EndpointRole role, MicrophoneStream? wanted, ref MicrophoneStream? source)
@@ -831,7 +816,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         _ when !_running => VoiceBusState.Off,
         VoiceSource.None => VoiceBusState.Off,
         VoiceSource.External when _routing.Link is null => VoiceBusState.ExternalMissing,
-        _ when _microphone is null => VoiceBusState.NoMicrophone,
+        _ when _voice is null => VoiceBusState.NoMicrophone,
         VoiceSource.Microphone => VoiceBusState.Microphone,
         _ => external,
     };

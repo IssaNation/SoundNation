@@ -62,6 +62,8 @@ Both print each device's changes as they happen, with the time and the device's 
 at the end how often it was opened and lost. The engine itself goes on without a device that does not open; the Lab needs all
 of them and stops (exit code 1).
 
+Me and others must be different devices: the engine keeps me closed on the device that others hear.
+
 Use devices nobody listens to. A good set-up on a machine with VB-Audio Virtual Cable and Steam:
 
 - `--me "Steam Streaming Speakers"`: a silent virtual output stands in for your headphones.
@@ -125,8 +127,8 @@ While the others tone goes on and is still checked, it then
   have a single gap, and the engine must not count a glitch.
 
 After that it offers the others device's own recording end ("CABLE Output" for "CABLE Input") as the
-microphone. The engine must refuse it, and then open the real one again. The first two are left out when
-me and others are the same device, the last when others has no recording end.
+microphone. The engine must refuse it, and then open the real one again. This is left out when others has
+no recording end.
 
 Finally it times five short pulses from `PlaySound` to their first sample at each device. By default
 the outputs are recorded by loopback; `--others-capture "CABLE Output"` records the far end of the
@@ -142,7 +144,7 @@ With `--library`, it ends with files. It imports a 1 kHz tone per format into th
 the Lab, and a WAV file it writes. It sets their volume so that they play at -30 dBFS, and plays each one through the library,
 the cache and the engine to both outputs. Each must arrive within 1 dB of the level its gain gives, without a gap or
 click, and at its full length (to 2 ms, the fade the engine puts on the end of a clip). As above, a fault that is only at the far end is
-the cable's and has its own line. It needs two different devices as me and others.
+the cable's and has its own line.
 
 Exit codes: 0 all checks passed, 1 a check failed, 2 bad command line, 3 the guard refused or stopped.
 

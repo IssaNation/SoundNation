@@ -42,6 +42,19 @@ public sealed class VoiceTests
     }
 
     [Fact]
+    public void AVoiceHasEndedOnceItsLastFrameIsPlayedAlsoIfItIsStoppedThen()
+    {
+        var voice = new Voice();
+        voice.Begin(TestAudio.ConstantClip(480, 0.5f), 1f, loop: false);
+        voice.MixInto(new float[2 * 480]);
+
+        Assert.True(voice.HasEnded);
+        voice.Stop(VoicePool.FadeOutFrames);
+        Assert.True(voice.EndedByItself);
+        Assert.Equal(480, voice.Position);
+    }
+
+    [Fact]
     public void ALoopingVoiceWrapsWithoutAGapOrAFade()
     {
         var voice = Begin(SoundClip.FromInterleavedStereo(TestAudio.Ramp(300)), loop: true);

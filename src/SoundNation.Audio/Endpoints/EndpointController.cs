@@ -11,6 +11,11 @@ namespace SoundNation.Audio.Endpoints;
 /// Each device has its own controller, and each controller is one loop that does one thing at a time. A
 /// driver that hangs therefore holds up only its own device, and for no longer than five seconds: the call
 /// is then abandoned, and what it may still return is thrown away. No error of a driver ends the loop.
+/// <para>
+/// The microphone's controller also checks whether the microphone and the others output are parts of one
+/// device. That is apart from opening it: others hear nothing until the check has passed, but it is made
+/// at once, without the time a burst of changes is given to settle, and it never opens anything by itself.
+/// </para>
 /// </remarks>
 internal sealed class EndpointController
 {
@@ -58,8 +63,12 @@ internal sealed class EndpointController
     private bool _ending;
     private EndpointStatus _status;
 
-    // Whether the wanted microphone and others output are known to be separate devices, as they are now.
-    private bool _pairChecked;
+    // What is known about the wanted microphone and others output, as they are now. The version goes up when
+    // that is overtaken, with a check that is still under way.
+    private PairCheck _pair;
+    private long _pairVersion;
+    private bool _checkPairNow;
+    private long? _pairDueAt;
 
     // Touched only by the loop.
     private IEndpointStream? _stream;
@@ -67,6 +76,7 @@ internal sealed class EndpointController
     private long _generation;
     private long _openedAt;
     private int _failures;
+    private int _pairFailures;
 
     public EndpointController(EndpointRole role, IEndpointSystem system, IEndpointHost host, TimeProvider time)
     {
@@ -105,18 +115,28 @@ internal sealed class EndpointController
         var settled = new TaskCompletionSource<EndpointStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_gate)
         {
-            var isNew = !target.AsksTheSameAs(_target);
-            _pairChecked &= target.IsSamePairAs(_target);
+            var open = retry || !target.AsksTheSameAs(_target);
+            var isNewPair = !target.IsSamePairAs(_target);
             _target = target;
-            if (!isNew && !retry)
+            if (isNewPair)
+            {
+                ForgetPair();
+            }
+
+            if (!open && !isNewPair)
             {
                 return _lastRequest is { Task.IsCompleted: false } last ? last.Task : Task.FromResult(_status);
             }
 
             _lastRequest = settled;
             _waiting.Add(settled);
-            _evaluateNow = true;
-            _forgetFailures = true;
+            _checkPairNow = true;
+            if (open)
+            {
+                // Not for a new others output alone: a microphone whose driver hangs is not tried again for it.
+                _evaluateNow = true;
+                _forgetFailures = true;
+            }
         }
 
         _signal.Set();
@@ -128,8 +148,23 @@ internal sealed class EndpointController
     {
         lock (_gate)
         {
+            _checkPairNow = true;
             _evaluateNow = true;
             _forgetFailures = true;
+        }
+
+        _signal.Set();
+    }
+
+    /// <summary>
+    /// Checks the microphone and the others output once more, because Windows may know more about them now, as
+    /// when the others output has just opened. What is known about them stays valid until then.
+    /// </summary>
+    public void CheckPair()
+    {
+        lock (_gate)
+        {
+            _checkPairNow = true;
         }
 
         _signal.Set();
@@ -143,7 +178,7 @@ internal sealed class EndpointController
     {
         lock (_gate)
         {
-            return _pairChecked && _target.IsPair(microphoneId, othersId);
+            return _pair == PairCheck.Safe && _target.IsPair(microphoneId, othersId);
         }
     }
 
@@ -152,20 +187,22 @@ internal sealed class EndpointController
     {
         lock (_gate)
         {
-            // The others output matters to the microphone too, which must not belong to the same device.
-            if (!string.Equals(deviceId, _target.Device.DeviceId, StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(deviceId, _target.OthersId, StringComparison.OrdinalIgnoreCase))
+            var isDevice = EndpointTarget.IsSameDevice(deviceId, _target.Device.DeviceId);
+            if (_target.Device.IsNone || (!isDevice && !EndpointTarget.IsSameDevice(deviceId, _target.OthersId)))
             {
                 return;
             }
 
-            var now = Now();
-            _firstChangeAt ??= now;
-            _dueAt = Math.Min(now + Settle.Ticks, _firstChangeAt.Value + MaxSettle.Ticks);
-            _forgetFailures = true;
-
-            // It may have a new name.
-            _pairChecked = false;
+            // The others output matters to the microphone too: either may have a new name.
+            ForgetPair();
+            _checkPairNow = true;
+            if (isDevice || _status.State is EndpointState.Running or EndpointState.Blocked)
+            {
+                var now = Now();
+                _firstChangeAt ??= now;
+                _dueAt = Math.Min(now + Settle.Ticks, _firstChangeAt.Value + MaxSettle.Ticks);
+                _forgetFailures = true;
+            }
         }
 
         _signal.Set();
@@ -186,6 +223,13 @@ internal sealed class EndpointController
 
     private long Now() => AudioClock.Now(_time);
 
+    // Under _gate.
+    private void ForgetPair()
+    {
+        _pair = PairCheck.Unchecked;
+        _pairVersion++;
+    }
+
     private async Task RunAsync()
     {
         while (true)
@@ -194,6 +238,8 @@ internal sealed class EndpointController
             List<TaskCompletionSource<EndpointStatus>> settled = [];
             (long Generation, Exception? Exception)? stopped;
             bool evaluate;
+            bool checkPair;
+            long pairVersion;
             bool ending;
             lock (_gate)
             {
@@ -202,12 +248,19 @@ internal sealed class EndpointController
                 stopped = _stopped;
                 _stopped = null;
                 evaluate = _evaluateNow || Now() >= _dueAt;
+
+                // A check that got no answer may have cost a thread. It is made again only when asked for.
+                checkPair = target.HasPair && (_checkPairNow || Now() >= _pairDueAt || (evaluate && _pair != PairCheck.NoAnswer));
+                pairVersion = _pairVersion;
+                _pairFailures = _checkPairNow ? 0 : _pairFailures;
+                _checkPairNow = false;
+                _pairDueAt = null;
+                (settled, _waiting) = (_waiting, settled);
                 if (evaluate)
                 {
                     _evaluateNow = false;
                     _dueAt = null;
                     _firstChangeAt = null;
-                    (settled, _waiting) = (_waiting, settled);
                     if (_forgetFailures)
                     {
                         _forgetFailures = false;
@@ -221,13 +274,20 @@ internal sealed class EndpointController
                 await LoseAsync(target, stop.Exception).ConfigureAwait(false);
             }
 
+            if (checkPair)
+            {
+                evaluate |= await CheckPairAsync(target, pairVersion).ConfigureAwait(false);
+            }
+
             if (evaluate)
             {
                 await EvaluateAsync(target).ConfigureAwait(false);
-                foreach (var waiter in settled)
-                {
-                    waiter.SetResult(Status);
-                }
+            }
+
+            UpdateRunningProblem(target);
+            foreach (var waiter in settled)
+            {
+                waiter.SetResult(Status);
             }
 
             if (ending)
@@ -238,12 +298,110 @@ internal sealed class EndpointController
             TimeSpan? wait;
             lock (_gate)
             {
-                wait = _dueAt is { } due ? TimeSpan.FromTicks(due - Now()) : null;
+                var due = Math.Min(_dueAt ?? long.MaxValue, _pairDueAt ?? long.MaxValue);
+                wait = due == long.MaxValue ? null : TimeSpan.FromTicks(due - Now());
             }
 
             await _signal.WaitAsync(wait).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// Asks Windows whether the microphone and the others output are parts of one device, and passes the answer on.
+    /// </summary>
+    /// <returns>Whether the microphone has to be closed or can be opened now because of it.</returns>
+    private async Task<bool> CheckPairAsync(EndpointTarget target, long version)
+    {
+        PairCheck answer;
+        try
+        {
+            // An answer that comes too late is not used, but it shows that asking again makes sense.
+            var (completed, result) = await TimeLimit.RunAsync(
+                () => ExaminePair(target), CallLimit, _time, onLateResult: _ => CheckPair()).ConfigureAwait(false);
+            answer = completed ? result : PairCheck.NoAnswer;
+        }
+        catch (Exception)
+        {
+            answer = PairCheck.Unknown;
+        }
+
+        bool evaluate;
+        lock (_gate)
+        {
+            if (_pairVersion != version)
+            {
+                // A change has overtaken the answer, and asked for the next check.
+                return false;
+            }
+
+            _pair = answer;
+            _pairFailures = answer == PairCheck.Unknown ? _pairFailures + 1 : 0;
+
+            // A change that has to settle first is looked at after that.
+            evaluate = _dueAt is null
+                && (answer == PairCheck.Loop ? _stream is not null : _status.Problem == EndpointProblem.FeedbackLoop);
+        }
+
+        _host.OnFeedbackChecked();
+        return evaluate;
+    }
+
+    // Reads properties only; opens nothing. The others output counts even while it is absent: its name is
+    // still known, and it may come back. A device that Windows cannot describe could be anything.
+    private PairCheck ExaminePair(EndpointTarget target)
+    {
+        var deviceId = target.Device.DeviceId!;
+        var othersId = target.OthersId!;
+        if (target.AllowedPair?.Is(deviceId, othersId) == true)
+        {
+            return PairCheck.Safe;
+        }
+
+        return _system.Describe(deviceId) is { } device && _system.Describe(othersId) is { } others
+            ? device.IsSameDeviceAs(others) ? PairCheck.Loop : PairCheck.Safe
+            : PairCheck.Unknown;
+    }
+
+    // Says whether others can hear a running microphone, and plans the next check if they cannot.
+    private void UpdateRunningProblem(EndpointTarget target)
+    {
+        EndpointStatus status;
+        lock (_gate)
+        {
+            if (_stream is null || _status.State != EndpointState.Running)
+            {
+                return;
+            }
+
+            if (_pair == PairCheck.Unknown && target.HasPair)
+            {
+                _pairDueAt ??= Now() + BackoffFor(_pairFailures).Ticks;
+            }
+
+            status = _status with { Problem = RunningProblem(target), NextRetryAt = ToTime(_pairDueAt) };
+            if (status with { NextRetryAt = null } == _status with { NextRetryAt = null })
+            {
+                _status = status;
+                return;
+            }
+
+            status = status with { Since = _time.GetUtcNow() };
+            _status = status;
+        }
+
+        _host.OnStatusChanged(status, EndpointChange.None);
+    }
+
+    // Under _gate. While a check is still to come, the last word stands.
+    private EndpointProblem RunningProblem(EndpointTarget target) => _pair switch
+    {
+        _ when !target.HasPair => EndpointProblem.None,
+        PairCheck.Unknown or PairCheck.NoAnswer => EndpointProblem.FeedbackUnchecked,
+        PairCheck.Unchecked when _status.State == EndpointState.Running => _status.Problem,
+        _ => EndpointProblem.None,
+    };
+
+    private DateTimeOffset? ToTime(long? due) => due is { } at ? _time.GetUtcNow() + TimeSpan.FromTicks(at - Now()) : null;
 
     /// <summary>Compares what is wanted with what is there, and closes and opens as needed.</summary>
     private async Task EvaluateAsync(EndpointTarget target)
@@ -252,6 +410,13 @@ internal sealed class EndpointController
         {
             await CloseAsync().ConfigureAwait(false);
             SetStatus(target, null, EndpointState.Off, target.OffReason);
+            return;
+        }
+
+        if (target.Refusal != EndpointProblem.None)
+        {
+            await CloseAsync().ConfigureAwait(false);
+            SetStatus(target, null, EndpointState.Blocked, target.Refusal);
             return;
         }
 
@@ -279,13 +444,15 @@ internal sealed class EndpointController
             return;
         }
 
-        // An open microphone whose device does not answer stays only if it is already known to be safe. Left
-        // open it would look as if it worked, while others hear nothing.
-        SetPairChecked(target, problem);
-        if (keep && (problem == EndpointProblem.None || (problem == EndpointProblem.Unresponsive && IsKnownSafe(target))))
+        if (problem is EndpointProblem.None or EndpointProblem.NotPresent && IsLoop())
+        {
+            problem = EndpointProblem.FeedbackLoop;
+        }
+
+        if (keep && problem is EndpointProblem.None or EndpointProblem.Unresponsive)
         {
             // Nothing to change. If Windows took the stream away, the stream itself reports it.
-            SetStatus(target, description ?? _stream!.Description, EndpointState.Running, EndpointProblem.None);
+            SetRunning(target, description ?? _stream!.Description);
             return;
         }
 
@@ -309,28 +476,11 @@ internal sealed class EndpointController
         }
     }
 
-    private void SetPairChecked(EndpointTarget target, EndpointProblem problem)
+    private bool IsLoop()
     {
         lock (_gate)
         {
-            if (problem == EndpointProblem.Unresponsive
-                || (problem == EndpointProblem.None && (_firstChangeAt is not null || !target.IsSamePairAs(_target))))
-            {
-                // No answer, or one that a change has overtaken; that change is looked at next.
-                return;
-            }
-
-            _pairChecked = problem == EndpointProblem.None;
-        }
-
-        _host.OnFeedbackChecked();
-    }
-
-    private bool IsKnownSafe(EndpointTarget target)
-    {
-        lock (_gate)
-        {
-            return target.OthersId is null || _pairChecked;
+            return _pair == PairCheck.Loop;
         }
     }
 
@@ -355,15 +505,6 @@ internal sealed class EndpointController
         if (description.Device.Direction != direction)
         {
             return (description, EndpointProblem.WrongDirection);
-        }
-
-        // Checked even while the others output is absent: its name is still known, and it may come back.
-        if (target.OthersId is { } othersId
-            && target.AllowedPair?.Is(deviceId, othersId) != true
-            && _system.Describe(othersId) is { } others
-            && description.IsSameDeviceAs(others))
-        {
-            return (description, EndpointProblem.FeedbackLoop);
         }
 
         return (description, description.IsActive ? EndpointProblem.None : EndpointProblem.NotPresent);
@@ -397,7 +538,7 @@ internal sealed class EndpointController
             _streamTarget = target;
             _openedAt = Now();
             _host.Publish(_role, stream!);
-            SetStatus(target, description, EndpointState.Running, EndpointProblem.None, change: EndpointChange.Opened);
+            SetRunning(target, description, EndpointChange.Opened);
         }
         catch (Exception exception)
         {
@@ -462,7 +603,7 @@ internal sealed class EndpointController
         _host.Closed(_role, stream, abandoned: !closed);
     }
 
-    /// <returns>Whether it closed in time.</returns>
+    /// <returns>Whether it is known to have closed.</returns>
     private async Task<bool> DisposeAsync(IEndpointStream stream)
     {
         try
@@ -471,9 +612,21 @@ internal sealed class EndpointController
         }
         catch (Exception)
         {
-            // A device that disappeared fails to close; there is nothing left to release.
-            return true;
+            // A device that disappeared can fail to close. There is nothing left to release, but nothing says
+            // either that its thread has ended.
+            return false;
         }
+    }
+
+    private void SetRunning(EndpointTarget target, EndpointDescription description, EndpointChange change = EndpointChange.None)
+    {
+        EndpointProblem problem;
+        lock (_gate)
+        {
+            problem = RunningProblem(target);
+        }
+
+        SetStatus(target, description, EndpointState.Running, problem, change: change);
     }
 
     private void SetStatus(
@@ -503,7 +656,7 @@ internal sealed class EndpointController
                 DeviceChannelCount = description?.Device.ChannelCount ?? 0,
                 Generation = _generation,
                 Since = _status.State == state && _status.Problem == problem ? _status.Since : now,
-                NextRetryAt = retries && _dueAt is { } due ? now + TimeSpan.FromTicks(due - Now()) : null,
+                NextRetryAt = retries ? ToTime(_dueAt) : null,
             };
             changed = status with { NextRetryAt = null } != _status with { NextRetryAt = null };
             _status = status;
@@ -525,4 +678,22 @@ internal sealed class EndpointController
     }
 
     private static TimeSpan BackoffFor(int failures) => Backoff[Math.Clamp(failures - 1, 0, Backoff.Length - 1)];
+
+    private enum PairCheck
+    {
+        // Not looked at since the last change.
+        Unchecked,
+
+        // Separate devices: others may hear the microphone.
+        Safe,
+
+        // Parts of one device.
+        Loop,
+
+        // Windows could not say.
+        Unknown,
+
+        // Windows did not answer in time.
+        NoAnswer,
+    }
 }

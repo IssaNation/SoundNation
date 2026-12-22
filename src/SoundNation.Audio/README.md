@@ -40,13 +40,18 @@ device's `EndpointStatus` and in `EndpointStatusChanged`:
 | `Opening`, `Running` | As they say. |
 | `Waiting` | The device is not there. It opens when Windows reports it again. |
 | `Failed` | It is there but does not open. Tried again after 0.5, 1, 2, 5, 10 and then every 30 s, and whenever Windows reports a change. |
-| `Blocked` | The engine refuses to open it until the selection changes (the feedback rule, or the wrong direction). |
+| `Blocked` | The engine refuses to open it until the selection changes (the feedback rule, me on the others device, or the wrong direction). |
 
 - Changes are acted on once they have been quiet for 300 ms: plugging in a headset causes a burst.
 - A driver call may take 5 seconds. Then it is abandoned (`Unresponsive`), and whatever it still
   returns or delivers is thrown away. Such a device is tried again only when Windows reports a
   change to it, on `RetryEndpoint`, or when it is selected again: each attempt may cost a stuck thread.
   A change to another device leaves it alone.
+- Me stays closed on the device that others hear (`Blocked`, `SameAsOthers`): whatever goes to me alone,
+  the microphone included, would reach the call. Others wins, and me stops carrying the voice the moment
+  others is set to its device. Only the two IDs are compared: two endpoints of one device are allowed.
+- Only the microphone that is selected now feeds the voice. Another selection takes the old one off the
+  voice bus at once, however long its driver needs to close it.
 - Every opening uses new stream, mixer and queue objects. A sound that played only on a lost
   device ends (`OutputLost`); one that also plays on the other output goes on there.
 
@@ -61,8 +66,16 @@ It can miss a loop made with two differently named devices, and it can hit a hea
 microphone and as others. `AllowMicrophoneFromOthersDevice` allows one such pair by its two IDs.
 
 Others hear the voice only while both devices are the ones selected now and have been checked with
-their current names. A change that Windows reports to either one closes that path at once, until the
-check has been made again. A microphone that cannot be checked is closed (`Unresponsive`).
+their current names. A change that Windows reports to either one closes that path at once and is checked at
+once, so a harmless one costs others less than a tenth of a second. The microphone itself stays open meanwhile;
+the 300 ms for a burst of changes apply only to opening and closing. The pair is also checked again when the
+others output opens.
+
+If Windows cannot describe one of the two devices, or does not answer, nothing says that they are separate. Then
+others hear no voice, and the microphone's status says so: `Running` with the problem `FeedbackUnchecked`. The
+check is made again after 0.5, 1, 2, 5, 10 and then every 30 s; one that got no answer within five seconds may
+have cost a thread, and is made again only on a change, on `RetryEndpoint`, when others opens, or once the late
+answer comes. A new others output only needs a new check: it does not open a microphone again whose driver hung.
 
 ## Sounds
 
@@ -71,11 +84,34 @@ check has been made again. A microphone that cannot be checked is closed (`Unres
 more fades out the oldest. `GetVoices` lists them without allocating. `EventRaised` reports each
 sound once when it has ended everywhere, with the reason, on a pool thread.
 
+## Who hears the voice, and how old it may be
+
+The others output decides at the moment it renders, from two things only: whether it is open to the voice
+now, and when each frame was recorded. Every frame carries its capture time through the ring to the
+output, so it does not matter which thread, device or driver was held up on the way, or whether the PC slept.
+
+- **Closed** means that the microphone's level, its send or its mute makes the gain 0. A closed output takes
+  nothing from the queue, not even for a fade: it fades out the last frame that it played. It looks at the
+  settings again after it has read the queue. When it opens again, it plays only what was recorded since. Me
+  follows the same rule, so turning on your own voice takes until the queue has filled with new audio.
+- **Too old** means older than the queue's target (50 ms by default) plus 400 ms, and the declared latency of an
+  external source. Everything up to such a frame is dropped, the frames kept for interpolation included, and the
+  queue fills again. That counts as a resync. The 400 ms are what ordinary running can need: 250 ms
+  for the slowest wireless microphones, 100 ms for a thread or device that is held up, and the rest for packets.
+- **Without a capture time** (Windows flags it, or it is more than 300 ms old or 50 ms ahead), the bus assumes the
+  oldest one possible, 250 ms before the packet's arrival. The packets follow on from each other, so after a short pause the ones
+  that waited are known to be older. After more than 120 ms, all that can have waited is dropped: 350 ms with the
+  default buffers. `VoiceBusStatistics.LatencyMilliseconds` includes the assumed 250 ms.
+
+What has been handed to Windows, up to the device buffer, cannot be taken back.
+
 ## The voice bus
 
 `VoiceSource` chooses what others hear as your voice: the microphone, an external source such as a
 voice changer, or nothing. An external source implements `IExternalVoiceTransport` and gets an
-`IExternalVoiceLink` with two bounded queues of 10 ms mono blocks; the rules are on those two types.
+`IExternalVoiceLink` with two bounded queues of 10 ms mono blocks; the rules are on those two types. Its
+code never runs on an audio thread, on a caller's thread or under a lock. What it declares is read once per use, and if that
+fails, hangs or cannot work, the source counts as failed (`VoiceBusStatistics.Health` and `HealthDetail`).
 
 - The microphone is the clock: one block is played for every 10 ms recorded. A source that delivers
   300 ms at a time therefore plays without gaps, as long as each batch is on time.
@@ -83,6 +119,8 @@ voice changer, or nothing. An external source implements `IExternalVoiceTranspor
   **session**, and so does connecting others, or turning the microphone's level or its send to others
   up from zero. Everything from before it is dropped, wherever it is on its way, so that nothing said
   while muted, or before it, is heard after an unmute.
+- Each start of a source gets a new link, and a link serves only the capture threads it was made for. A thread that
+  had to be given up can wake up at any time, and then finds no link it may use.
 - What the microphone recorded before a session is told by the time Windows gives each packet. A packet
   without a usable time is dropped until one with a time has shown that the old ones are through. With a
   driver that never gives a time, as much audio is dropped as the driver and the device buffer can
@@ -114,12 +152,13 @@ How the control side talks to the audio threads without breaking those rules:
   (play, pause, stop, a gain, a restart), and the audio thread reads the latest wish at its next
   block. It publishes the end the same way, and the slot is not used again before the control side
   has seen it. No request or end can be lost, and there is no queue that could be full.
-- **Parameters** (levels, mutes, sends) are plain `volatile` floats in `MixerParameters`. The audio
-  thread reads them once per block and ramps to them with `SmoothedGain`, so a change never clicks.
+- **Parameters** (levels, mutes, sends) are one immutable object per channel in `MixerParameters`, replaced as a
+  whole, so an audio thread never sees half a change. It ramps to a new gain with `SmoothedGain`, so a
+  change never clicks.
 - **Fades** (5 ms in, 10 ms out) start, stop, pause and resume sounds for the same reason. A sound
   clip is immutable, so both outputs can play the same samples without copying them.
 - **The voice** crosses from the capture thread to each output in a single-producer, single-consumer
-  ring. The session number (`VoiceSession`) tells each output what in it is out of date.
+  ring. The session number (`VoiceSession`) and each frame's capture time tell each output what in it is out of date.
 - **Meters and counters** are written by their audio thread with `Volatile.Write` and read by
   anyone. `GetStatistics()` returns a struct snapshot and allocates nothing, so a UI can poll it.
 
@@ -137,7 +176,7 @@ tests check the same for every audio-thread type without hardware.
 - gaps in an external voice source, after which it went on, and its resyncs (blocks had piled up, or
   were too old, and were dropped);
 - microphone queue underruns (the queue ran dry) and resyncs (it had grown far past its target
-  and was cut back);
+  and was cut back, or held audio that was too old, as after the PC slept);
 - capture overruns (a queue was full, so microphone audio was dropped) and capture
   discontinuities (Windows flagged a packet with `AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY`).
 

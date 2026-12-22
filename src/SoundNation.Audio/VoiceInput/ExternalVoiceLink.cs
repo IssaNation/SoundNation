@@ -20,12 +20,19 @@ internal sealed class ExternalVoiceLink : IExternalVoiceLink
     private bool _closed;
     private HealthReport _health = new(ExternalSourceHealth.Starting, null);
 
-    public ExternalVoiceLink(VoiceSession session, int chunkFrames, TimeSpan maxLatency)
+    public ExternalVoiceLink(VoiceSession session, int epoch, int chunkFrames, TimeSpan maxLatency)
     {
         _session = session;
+        Epoch = epoch;
         ChunkBlocks = chunkFrames / VoiceBlockFormat.FrameCount;
         MaxLatency = maxLatency;
     }
+
+    /// <summary>
+    /// Gets which capture threads may use the link. It goes up whenever one had to be given up, and that one
+    /// keeps the old number, so it can neither read nor write a link made after it.
+    /// </summary>
+    public int Epoch { get; }
 
     /// <summary>Gets the number of blocks the transport delivers at once.</summary>
     public int ChunkBlocks { get; }

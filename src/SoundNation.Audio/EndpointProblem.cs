@@ -1,7 +1,7 @@
 namespace SoundNation.Audio;
 
 /// <summary>
-/// Why one of the engine's devices is not running.
+/// Why one of the engine's devices is not running, or runs without others hearing it.
 /// </summary>
 public enum EndpointProblem
 {
@@ -43,6 +43,22 @@ public enum EndpointProblem
     /// virtual cable, and would feed what others hear back into itself.
     /// </summary>
     FeedbackLoop,
+
+    /// <summary>
+    /// The microphone runs, but others do not hear it, because Windows did not say whether it belongs to the
+    /// same device as the others output (see <see cref="FeedbackLoop"/>). The state is
+    /// <see cref="EndpointState.Running"/>. The engine asks again after 0.5, 1, 2, 5, 10 and then every 30
+    /// seconds, when the others output opens, when Windows reports a change to either device, and on
+    /// <see cref="IAudioEngine.RetryEndpoint"/>. If Windows did not answer within five seconds, it is not asked
+    /// again on a schedule, but when that answer does come.
+    /// </summary>
+    FeedbackUnchecked,
+
+    /// <summary>
+    /// The device selected for me is the one others hear, so they would hear everything meant for you alone.
+    /// It opens once me or others is set to another device.
+    /// </summary>
+    SameAsOthers,
 
     /// <summary>A recording device was selected for playback, or the other way round.</summary>
     WrongDirection,

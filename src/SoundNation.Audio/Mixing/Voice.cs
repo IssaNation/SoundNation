@@ -211,6 +211,13 @@ internal sealed class Voice
             _position++;
         }
 
+        if (!_loop && !_rewinding && _position >= _frameCount)
+        {
+            // It has played to its end, even if a stop comes before the next block.
+            End(byItself: true);
+            return;
+        }
+
         Volatile.Write(ref _publishedPosition, _position);
     }
 

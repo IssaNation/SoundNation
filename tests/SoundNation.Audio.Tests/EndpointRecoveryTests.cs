@@ -555,7 +555,10 @@ public sealed class EndpointRecoveryTests
         Assert.Equal(97, statistics.Me.Callbacks);
         Assert.Equal(3, statistics.Me.Underruns);
         Assert.Equal(3, statistics.Me.MicrophoneQueue.Underruns);
-        Assert.Equal(6, statistics.GlitchCount);
+
+        // What was on its way to others when the clock was moved on is too old to be heard.
+        Assert.Equal(2, statistics.Others.MicrophoneQueue.Resyncs);
+        Assert.Equal(8, statistics.GlitchCount);
         Assert.InRange(statistics.Me.Endpoint.RunningTime, TimeSpan.FromSeconds(16), TimeSpan.FromSeconds(20));
 
         bench.Engine.ResetStatistics();

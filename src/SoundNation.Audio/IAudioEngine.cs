@@ -125,10 +125,14 @@ public interface IAudioEngine : IAsyncDisposable
 
     /// <summary>
     /// Sets the voice changer that <see cref="VoiceSource.External"/> uses. The engine starts it only
-    /// while it runs with that source.
+    /// while it runs with that source. The one before it is not heard any more once this returns.
     /// </summary>
+    /// <remarks>
+    /// None of the transport's code runs on the caller's thread. One whose declared chunk size or latency cannot
+    /// work is not started: the voice bus is then <see cref="VoiceBusState.ExternalMissing"/>, and
+    /// <see cref="VoiceBusStatistics.HealthDetail"/> says why.
+    /// </remarks>
     /// <param name="transport">The connection to the voice changer, or <see langword="null"/> for none.</param>
-    /// <exception cref="ArgumentException">The transport declares a chunk size or latency out of range, or a latency shorter than a chunk.</exception>
     void SetExternalVoiceTransport(IExternalVoiceTransport? transport);
 
     /// <summary>
@@ -209,7 +213,7 @@ public interface IAudioEngine : IAsyncDisposable
 
     /// <summary>
     /// Sets how much of a channel goes to one or both outputs. Nothing said while the microphone's send to
-    /// others was zero reaches them after it comes up again.
+    /// one of them was zero reaches that output after it comes up again.
     /// </summary>
     /// <param name="channel">The channel.</param>
     /// <param name="outputs">The outputs whose send to set.</param>

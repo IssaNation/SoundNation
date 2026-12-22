@@ -97,13 +97,15 @@ public sealed class AudioRingBufferTests
         var ring = new AudioRingBuffer(1024);
         var input = TestAudio.Ramp(300);
         var output = new float[600];
+        var times = new long[300];
 
         var allocated = TestAudio.AllocatedBytes(() =>
         {
             for (var i = 0; i < 50; i++)
             {
-                ring.Write(input);
-                ring.Read(output);
+                ring.Write(input, i);
+                ring.SkipOlderThan(i);
+                ring.Read(output, times);
             }
         });
 

@@ -11,7 +11,10 @@ public readonly record struct EndpointStatus
     /// <summary>Gets what the device is doing.</summary>
     public EndpointState State { get; init; }
 
-    /// <summary>Gets why it is not running.</summary>
+    /// <summary>
+    /// Gets why it is not running. A device can also run with a problem: a microphone that others cannot hear
+    /// yet has <see cref="EndpointProblem.FeedbackUnchecked"/>.
+    /// </summary>
     public EndpointProblem Problem { get; init; }
 
     /// <summary>Gets the Windows error code behind the problem, or 0.</summary>
@@ -38,6 +41,6 @@ public readonly record struct EndpointStatus
     /// <summary>Gets when the state was entered.</summary>
     public DateTimeOffset Since { get; init; }
 
-    /// <summary>Gets when the engine tries the device again by itself, if it does.</summary>
+    /// <summary>Gets when the engine tries the device, or the check it failed, again by itself, if it does.</summary>
     public DateTimeOffset? NextRetryAt { get; init; }
 }

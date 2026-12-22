@@ -11,9 +11,20 @@ internal sealed class FakeVoiceTransport(int chunkBlocks = 1) : IExternalVoiceTr
 
     private readonly List<(VoiceBlockHeader Header, float[] Samples)> _chunk = [];
     private readonly Queue<(int DueTick, List<(VoiceBlockHeader Header, float[] Samples)> Blocks)> _working = [];
+    private readonly int _chunkFrames = chunkBlocks * VoiceBlockFormat.FrameCount;
     private int _tick;
 
-    public int ChunkFrames { get; init; } = chunkBlocks * VoiceBlockFormat.FrameCount;
+    public int ChunkFrames
+    {
+        get
+        {
+            TimingReads++;
+            TimingGate.Pass();
+            return TimingError is { } error ? throw error : _chunkFrames;
+        }
+
+        init => _chunkFrames = value;
+    }
 
     public TimeSpan MaxLatency { get; init; } = TimeSpan.FromMilliseconds(500);
 
@@ -27,6 +38,14 @@ internal sealed class FakeVoiceTransport(int chunkBlocks = 1) : IExternalVoiceTr
     public bool IsFrozen { get; set; }
 
     public Exception? ConnectError { get; set; }
+
+    /// <summary>Gets or sets what its properties fail with.</summary>
+    public Exception? TimingError { get; set; }
+
+    public HangingGate TimingGate { get; } = new();
+
+    /// <summary>Gets how often it was asked for its timing.</summary>
+    public int TimingReads { get; private set; }
 
     public HangingGate DisconnectGate { get; } = new();
 
@@ -79,7 +98,7 @@ internal sealed class FakeVoiceTransport(int chunkBlocks = 1) : IExternalVoiceTr
             }
 
             _chunk.Add((header, [.. samples.Select(sample => sample * Gain)]));
-            if (_chunk.Count * VoiceBlockFormat.FrameCount == ChunkFrames)
+            if (_chunk.Count * VoiceBlockFormat.FrameCount == _chunkFrames)
             {
                 _working.Enqueue((_tick + ProcessingTicks(Chunks++), [.. _chunk]));
                 _chunk.Clear();

@@ -27,7 +27,10 @@ public readonly record struct MicrophoneQueueStatistics
     /// <summary>Gets the number of times the queue ran dry while audio was flowing (each is an audible gap).</summary>
     public long Underruns { get; init; }
 
-    /// <summary>Gets the number of times the queue had grown so far past its target that the excess was dropped.</summary>
+    /// <summary>
+    /// Gets the number of times audio was dropped while it was flowing, because the queue had grown far past
+    /// its target or because the audio was too old to be heard.
+    /// </summary>
     public long Resyncs { get; init; }
 
     /// <summary>Adds the counters of <paramref name="other"/>; everything else stays.</summary>

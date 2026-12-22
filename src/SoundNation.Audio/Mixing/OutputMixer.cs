@@ -26,6 +26,7 @@ internal sealed class OutputMixer
     private readonly AudioOutputs _output;
     private readonly MixerParameters _parameters;
     private readonly PeakMeter _meter;
+    private readonly TimeProvider _time;
     private readonly PeakLimiter _limiter = new();
     private readonly SmoothedGain _soundsGain = new();
     private readonly SmoothedGain _microphoneGain = new();
@@ -45,11 +46,12 @@ internal sealed class OutputMixer
     /// <param name="output">The output this mixer feeds.</param>
     /// <param name="parameters">The levels, mutes and sends, shared with the control side.</param>
     /// <param name="meter">The output's meter.</param>
+    /// <param name="time">The clock.</param>
     /// <param name="microphoneDelayRenders">
     /// How many renders pass before the microphone queue is first read. A device asks for its first
     /// buffers in a burst while its stream starts; reading the queue then would drain it at once.
     /// </param>
-    public OutputMixer(AudioOutputs output, MixerParameters parameters, PeakMeter meter, int microphoneDelayRenders = 0)
+    public OutputMixer(AudioOutputs output, MixerParameters parameters, PeakMeter meter, TimeProvider time, int microphoneDelayRenders = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(microphoneDelayRenders);
         if (output is not (AudioOutputs.Me or AudioOutputs.Others))
@@ -60,6 +62,7 @@ internal sealed class OutputMixer
         _output = output;
         _parameters = parameters;
         _meter = meter;
+        _time = time;
         _rendersBeforeMicrophone = microphoneDelayRenders;
     }
 
@@ -138,11 +141,6 @@ internal sealed class OutputMixer
 
     private bool MixMicrophone(Span<float> destination)
     {
-        // The gain is read before the queue looks at the voice session. An unmute begins a new session
-        // and only then lifts the mute, so a gain that is up again means the queue sees the new session
-        // too, and none of what was said before the unmute can slip through.
-        var gain = _parameters.GetEffectiveGain(EngineChannel.Microphone, _output);
-
         var next = Volatile.Read(ref _nextMicrophone);
         if (next != _microphone)
         {
@@ -153,23 +151,35 @@ internal sealed class OutputMixer
             }
         }
 
-        if (_microphone is null)
-        {
-            _microphoneGain.Reset(gain);
-            return false;
-        }
-
-        // Always read, even when this output's send is off, so the queue keeps its level.
+        // While it is closed to the voice, an output reads the queue only to keep its level.
+        var settings = _parameters.Microphone;
         var microphone = _microphoneBuffer.AsSpan(0, destination.Length);
-        var audible = _microphone.Read(microphone, audible: gain != 0f || _microphoneGain.Current != 0f);
-        if (!audible)
+        if (_microphone?.Read(microphone, settings.GainTo(_output) != 0f, AudioClock.Now(_time), settings.OpenedAt(_output)) == true)
         {
-            _microphoneGain.Reset(gain);
-            return false;
+            // What counts is whether the block may be heard now, after the queue was read: this thread can
+            // have been held up at any point. The settings come first. Whoever opens an output begins a new
+            // session before that, so if they say it is open, the queue sees that session too.
+            settings = _parameters.Microphone;
+            var gain = settings.GainTo(_output);
+            if (gain != 0f
+                && _microphone.MayPlay(AudioClock.Now(_time), settings.OpenedAt(_output))
+                && Volatile.Read(ref _nextMicrophone) == _microphone)
+            {
+                _microphoneGain.MixInto(microphone, destination, gain);
+                _microphone.Played(microphone);
+                return true;
+            }
         }
 
-        _microphoneGain.MixInto(microphone, destination, gain);
-        return true;
+        // Nothing from the queue may be heard. What was heard last fades out at the gain it had.
+        if (_microphone?.FadeOut(microphone, AudioClock.Now(_time)) == true)
+        {
+            _microphoneGain.MixInto(microphone, destination, _microphoneGain.Current);
+            return true;
+        }
+
+        _microphoneGain.Reset(_parameters.Microphone.GainTo(_output));
+        return false;
     }
 
     private void FadeOutToClose(Span<float> destination)
