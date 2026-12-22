@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
 using SoundNation.App.Setup;
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.ViewModels.Pages;
 
@@ -18,9 +19,9 @@ internal sealed partial class DevicesPageViewModel : PageViewModel
         ArgumentNullException.ThrowIfNull(services);
 
         _services = services;
-        Me = new(services, EndpointRole.Me, "You hear");
-        Others = new(services, EndpointRole.Others, "Others hear");
-        Microphone = new(services, EndpointRole.Microphone, "Your microphone");
+        Me = new(services, EndpointRole.Me, Texts.Common_YouHear);
+        Others = new(services, EndpointRole.Others, Texts.Common_OthersHear);
+        Microphone = new(services, EndpointRole.Microphone, Texts.Common_YourMicrophone);
         Check = new(services);
     }
 
@@ -45,7 +46,7 @@ internal sealed partial class DevicesPageViewModel : PageViewModel
     public partial string? ChimeText { get; private set; }
 
     /// <summary>Gets the words for the button to the Microphone page.</summary>
-    public string MicrophoneLinkText => _services.Audio.IsMicrophoneOn ? "Turn it off or mute it" : "Turn it on";
+    public string MicrophoneLinkText => _services.Audio.IsMicrophoneOn ? Texts.Devices_MicrophoneIsOn : Texts.Devices_MicrophoneIsOff;
 
     public override void OnNavigatedTo()
     {
@@ -92,9 +93,9 @@ internal sealed partial class DevicesPageViewModel : PageViewModel
 
     [RelayCommand(CanExecute = nameof(CanPlayChime))]
     private void PlayChime() => ChimeText =
-        !TestChime.IsLoudEnough(_services.Audio, AudioOutputs.Me) ? "Your sounds are turned down for you. Turn up \"Me\" on the Soundboard page first."
-        : TestChime.Play(_services) ? "Two notes are playing. Did you not hear them? Then turn up the volume, or choose another device."
-        : "The test sound could not be played. Try again.";
+        !TestChime.IsLoudEnough(_services.Audio, AudioOutputs.Me) ? Texts.Common_ChimeTooQuiet
+        : TestChime.Play(_services) ? Texts.Common_ChimePlays
+        : Texts.Common_ChimeFailed;
 
     [RelayCommand]
     private Task OpenMakerPageAsync() => VirtualCable.OpenMakerPageAsync(_services);

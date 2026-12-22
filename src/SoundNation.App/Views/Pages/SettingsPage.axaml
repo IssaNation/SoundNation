@@ -1,11 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:texts="using:SoundNation.Core.Localization"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              xmlns:pages="using:SoundNation.App.Views.Pages"
              x:Class="SoundNation.App.Views.Pages.SettingsPage"
              x:ClassModifier="internal"
              x:DataType="vm:SettingsPageViewModel"
-             AutomationProperties.Name="Settings"
+             AutomationProperties.Name="{x:Static texts:Texts.Page_Settings}"
              AutomationProperties.LandmarkType="Main">
 
   <UserControl.Styles>
@@ -17,8 +18,8 @@
     <Style Selector="Grid.Setting > ToggleSwitch">
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Grid.Column" Value="1" />
-      <Setter Property="OnContent" Value="On" />
-      <Setter Property="OffContent" Value="Off" />
+      <Setter Property="OnContent" Value="{x:Static texts:Texts.Common_On}" />
+      <Setter Property="OffContent" Value="{x:Static texts:Texts.Common_Off}" />
     </Style>
     <Style Selector="Grid.Setting > ComboBox">
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -33,99 +34,99 @@
         <ColumnDefinition Width="*" MaxWidth="720" />
       </Grid.ColumnDefinitions>
       <StackPanel Spacing="16">
-        <TextBlock Text="Settings" Classes="PageTitle" />
+        <TextBlock Text="{x:Static texts:Texts.Page_Settings}" Classes="PageTitle" />
 
-        <TextBlock Text="General" Classes="SectionTitle" />
+        <TextBlock Text="{x:Static texts:Texts.Settings_General}" Classes="SectionTitle" />
         <Border Classes="Card">
           <StackPanel Spacing="20">
             <StackPanel Spacing="8">
               <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
                 <StackPanel>
-                  <TextBlock Text="Start with Windows" TextWrapping="Wrap" />
-                  <TextBlock Classes="Secondary" Text="SoundNation starts when you sign in to Windows." />
+                  <TextBlock Text="{x:Static texts:Texts.Settings_StartWithWindows}" TextWrapping="Wrap" />
+                  <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_StartWithWindowsHint}" />
                 </StackPanel>
                 <ToggleSwitch x:Name="StartWithWindowsSwitch" IsChecked="{Binding Startup.IsOn}" IsEnabled="{Binding Startup.CanChange}"
-                              AutomationProperties.Name="Start with Windows" AutomationProperties.HelpText="{Binding Startup.Note}" />
+                              AutomationProperties.Name="{x:Static texts:Texts.Settings_StartWithWindows}" AutomationProperties.HelpText="{Binding Startup.Note}" />
               </Grid>
               <TextBlock x:Name="StartupNote" Text="{Binding Startup.Note}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                          Foreground="{DynamicResource SystemFillColorCautionBrush}"
                          IsVisible="{Binding Startup.Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
-              <Button x:Name="WindowsStartupButton" Content="Open Windows' startup settings" Command="{Binding Startup.OpenWindowsSettingsCommand}"
+              <Button x:Name="WindowsStartupButton" Content="{x:Static texts:Texts.Settings_OpenStartupApps}" Command="{Binding Startup.OpenWindowsSettingsCommand}"
                       IsVisible="{Binding Startup.IsTurnedOffInWindows}" />
             </StackPanel>
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24" IsVisible="{Binding Startup.IsOn}">
               <StackPanel>
-                <TextBlock Text="Start hidden in the notification area" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="Without a window. Your hotkeys work, and you open the window from the icon in the notification area." />
+                <TextBlock Text="{x:Static texts:Texts.Settings_StartHidden}" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_StartHiddenHint}" />
               </StackPanel>
               <ToggleSwitch x:Name="StartHiddenSwitch" IsChecked="{Binding Startup.IsHidden}" IsEnabled="{Binding Startup.CanChange}"
-                            AutomationProperties.Name="Start hidden in the notification area" />
+                            AutomationProperties.Name="{x:Static texts:Texts.Settings_StartHidden}" />
             </Grid>
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
-                <TextBlock Text="Keep running in the notification area when the window is closed" TextWrapping="Wrap" />
+                <TextBlock Text="{x:Static texts:Texts.Settings_CloseToTray}" TextWrapping="Wrap" />
                 <TextBlock Classes="Secondary"
-                           Text="Open SoundNation again, or quit it, from its icon in the notification area. When this is off, closing the window quits SoundNation." />
+                           Text="{x:Static texts:Texts.Settings_CloseToTrayHint}" />
               </StackPanel>
               <ToggleSwitch x:Name="CloseToTraySwitch" IsChecked="{Binding CloseToTray}"
-                            AutomationProperties.Name="Keep running in the notification area when the window is closed" />
+                            AutomationProperties.Name="{x:Static texts:Texts.Settings_CloseToTray}" />
             </Grid>
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
-                <TextBlock Text="Low-impact mode" TextWrapping="Wrap" />
+                <TextBlock Text="{x:Static texts:Texts.Settings_LowImpact}" TextWrapping="Wrap" />
                 <TextBlock Classes="Secondary"
-                           Text="Draws the window on the processor instead of the graphics card, so SoundNation uses no graphics memory while you play. Takes effect the next time SoundNation starts." />
+                           Text="{x:Static texts:Texts.Settings_LowImpactHint}" />
               </StackPanel>
-              <ToggleSwitch x:Name="LowImpactModeSwitch" IsChecked="{Binding LowImpactMode}" AutomationProperties.Name="Low-impact mode"
-                            AutomationProperties.HelpText="Takes effect the next time SoundNation starts." />
+              <ToggleSwitch x:Name="LowImpactModeSwitch" IsChecked="{Binding LowImpactMode}" AutomationProperties.Name="{x:Static texts:Texts.Settings_LowImpact}"
+                            AutomationProperties.HelpText="{x:Static texts:Texts.Settings_LowImpactHelp}" />
             </Grid>
           </StackPanel>
         </Border>
 
-        <TextBlock Text="Sounds" Classes="SectionTitle" />
+        <TextBlock Text="{x:Static texts:Texts.Settings_Sounds}" Classes="SectionTitle" />
         <Border Classes="Card">
           <StackPanel Spacing="20">
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
-                <TextBlock Text="One sound at a time" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="Starting a sound stops the one that plays." />
+                <TextBlock Text="{x:Static texts:Texts.Settings_OneAtATime}" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_OneAtATimeHint}" />
               </StackPanel>
-              <ToggleSwitch x:Name="OneAtATimeSwitch" IsChecked="{Binding OneAtATime}" AutomationProperties.Name="One sound at a time" />
+              <ToggleSwitch x:Name="OneAtATimeSwitch" IsChecked="{Binding OneAtATime}" AutomationProperties.Name="{x:Static texts:Texts.Settings_OneAtATime}" />
             </Grid>
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
-                <TextBlock Text="Make all sounds about equally loud" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="Turns loud sounds down and quiet ones up. The files stay as they are. You can change it for a single sound when you edit it." />
+                <TextBlock Text="{x:Static texts:Texts.Settings_Normalize}" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_NormalizeHint}" />
               </StackPanel>
-              <ToggleSwitch x:Name="NormalizeSwitch" IsChecked="{Binding Normalize}" AutomationProperties.Name="Make all sounds about equally loud" />
+              <ToggleSwitch x:Name="NormalizeSwitch" IsChecked="{Binding Normalize}" AutomationProperties.Name="{x:Static texts:Texts.Settings_Normalize}" />
             </Grid>
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
-                <TextBlock Text="How loud" />
-                <TextBlock Classes="Secondary" Text="From the next time a sound is played." />
+                <TextBlock Text="{x:Static texts:Texts.Settings_Loudness}" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_LoudnessHint}" />
               </StackPanel>
               <ComboBox x:Name="LoudnessBox" ItemsSource="{Binding LoudnessChoices}" SelectedItem="{Binding Loudness}" IsEnabled="{Binding Normalize}"
-                        AutomationProperties.Name="How loud" />
+                        AutomationProperties.Name="{x:Static texts:Texts.Settings_Loudness}" />
             </Grid>
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
-                <TextBlock Text="Memory for sounds" />
-                <TextBlock Classes="Secondary" Text="Sounds in memory play at once. 1 GB holds about 45 minutes of sound." />
+                <TextBlock Text="{x:Static texts:Texts.Settings_Memory}" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_MemoryHint}" />
               </StackPanel>
-              <ComboBox x:Name="MemoryBox" ItemsSource="{Binding MemoryChoices}" SelectedItem="{Binding Memory}" AutomationProperties.Name="Memory for sounds" />
+              <ComboBox x:Name="MemoryBox" ItemsSource="{Binding MemoryChoices}" SelectedItem="{Binding Memory}" AutomationProperties.Name="{x:Static texts:Texts.Settings_Memory}" />
             </Grid>
           </StackPanel>
         </Border>
 
-        <TextBlock Text="Audio" Classes="SectionTitle" />
+        <TextBlock Text="{x:Static texts:Texts.Settings_Audio}" Classes="SectionTitle" />
         <Border Classes="Card">
           <StackPanel Spacing="12">
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
-                <TextBlock Text="Buffer" />
-                <TextBlock Classes="Secondary" Text="Raise it if the sound crackles or has gaps. A change interrupts the sound for a moment." />
+                <TextBlock Text="{x:Static texts:Texts.Settings_Buffer}" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_BufferHint}" />
               </StackPanel>
-              <ComboBox x:Name="BufferBox" ItemsSource="{Binding BufferChoices}" SelectedItem="{Binding Buffer}" AutomationProperties.Name="Buffer" />
+              <ComboBox x:Name="BufferBox" ItemsSource="{Binding BufferChoices}" SelectedItem="{Binding Buffer}" AutomationProperties.Name="{x:Static texts:Texts.Settings_Buffer}" />
             </Grid>
             <TextBlock x:Name="GlitchText" Classes="Secondary" Text="{Binding GlitchText}" />
           </StackPanel>
@@ -133,25 +134,25 @@
 
         <pages:BackupsCard DataContext="{Binding Backups}" />
 
-        <TextBlock Text="Updates" Classes="SectionTitle" />
+        <TextBlock Text="{x:Static texts:Texts.Common_Updates}" Classes="SectionTitle" />
         <pages:UpdatesCard DataContext="{Binding Updates}" />
 
-        <TextBlock Text="Help" Classes="SectionTitle" />
+        <TextBlock Text="{x:Static texts:Texts.Settings_Help}" Classes="SectionTitle" />
         <Border Classes="Card">
           <StackPanel Spacing="12">
             <StackPanel Spacing="2">
-              <TextBlock Text="Diagnostics" />
+              <TextBlock Text="{x:Static texts:Texts.Settings_Diagnostics}" />
               <TextBlock x:Name="DiagnosticsText" Classes="Secondary"
-                         Text="Copies the version of SoundNation and Windows, how your devices are doing, your sound settings and the last lines of the log, without the names of your sounds and devices. Nothing is sent: you decide where you paste it." />
+                         Text="{x:Static texts:Texts.Settings_DiagnosticsHint}" />
             </StackPanel>
             <WrapPanel ItemSpacing="8" LineSpacing="8">
-              <Button x:Name="CopyDiagnosticsButton" Content="Copy diagnostics" Command="{Binding CopyDiagnosticsCommand}" />
-              <Button x:Name="LogFolderButton" Content="Open the log folder" Command="{Binding OpenLogFolderCommand}" />
+              <Button x:Name="CopyDiagnosticsButton" Content="{x:Static texts:Texts.Settings_CopyDiagnostics}" Command="{Binding CopyDiagnosticsCommand}" />
+              <Button x:Name="LogFolderButton" Content="{x:Static texts:Texts.Settings_OpenLogFolder}" Command="{Binding OpenLogFolderCommand}" />
             </WrapPanel>
           </StackPanel>
         </Border>
 
-        <TextBlock Text="About" Classes="SectionTitle" />
+        <TextBlock Text="{x:Static texts:Texts.Settings_About}" Classes="SectionTitle" />
         <Border Classes="Card">
           <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
             <StackPanel>
@@ -159,9 +160,9 @@
                 <Run Text="{Binding ProductName, Mode=OneWay}" />
                 <Run Text="{Binding Version, Mode=OneWay}" />
               </TextBlock>
-              <TextBlock Classes="Secondary" Text="Your sounds and settings stay on this PC." />
+              <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_Privacy}" />
             </StackPanel>
-            <Button x:Name="DataFolderButton" Grid.Column="1" Content="Open data folder" Command="{Binding OpenDataFolderCommand}" VerticalAlignment="Center" />
+            <Button x:Name="DataFolderButton" Grid.Column="1" Content="{x:Static texts:Texts.Settings_OpenDataFolder}" Command="{Binding OpenDataFolderCommand}" VerticalAlignment="Center" />
           </Grid>
         </Border>
       </StackPanel>

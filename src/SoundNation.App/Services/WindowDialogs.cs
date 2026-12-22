@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using FluentAvalonia.UI.Controls;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Services;
 
@@ -21,7 +22,7 @@ internal sealed class WindowDialogs(Func<Window?> window) : IDialogs
             Title = title,
             Content = new TextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
             PrimaryButtonText = confirmText,
-            CloseButtonText = "Cancel",
+            CloseButtonText = Texts.Common_Cancel,
             DefaultButton = FAContentDialogButton.Close,
         }) == FAContentDialogResult.Primary;
 

@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.ViewModels.Pages;
 
@@ -24,7 +25,7 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
         ArgumentNullException.ThrowIfNull(services);
 
         _services = services;
-        Device = new(services, EndpointRole.Microphone, "Your microphone");
+        Device = new(services, EndpointRole.Microphone, Texts.Common_YourMicrophone);
     }
 
     /// <summary>Gets the list to choose the microphone from.</summary>
@@ -45,7 +46,7 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
     }
 
     /// <summary>Gets the words on the mute button.</summary>
-    public string MuteText => IsMuted ? "Muted. Press to unmute" : "Mute";
+    public string MuteText => IsMuted ? Texts.Microphone_Muted : Texts.Microphone_Mute;
 
     /// <summary>Gets or sets the level.</summary>
     public double Level
@@ -151,31 +152,31 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
         var others = _services.Audio.GetStatus(EndpointRole.Others);
         if (!IsOn)
         {
-            return ("Others do not hear you: your microphone is off.", false, false);
+            return (Texts.Microphone_HeardOff, false, false);
         }
 
         var microphone = _services.Audio.GetStatus(EndpointRole.Microphone);
         if (microphone.State != EndpointState.Running)
         {
-            return ("Others do not hear you: your microphone is not running.", false, false);
+            return (Texts.Microphone_HeardNotRunning, false, false);
         }
 
         if (mix.Muted)
         {
-            return ("Others do not hear you: you are muted.", false, false);
+            return (Texts.Microphone_HeardMuted, false, false);
         }
 
         if (mix.Level * mix.Others == 0)
         {
-            return ("Others do not hear you: the level is at 0%.", false, false);
+            return (Texts.Microphone_HeardNoLevel, false, false);
         }
 
         if (others.State != EndpointState.Running)
         {
             return (
                 others.Problem == EndpointProblem.NotSelected
-                    ? "Others do not hear you yet: no device is chosen for them."
-                    : $"Others do not hear you: {others.DeviceName ?? "the device they hear"} is not running.",
+                    ? Texts.Microphone_HeardNoDevice
+                    : Texts.Microphone_HeardDeviceNotRunning.With(others.DeviceName ?? Texts.Microphone_TheirDevice),
                 false,
                 true);
         }
@@ -183,15 +184,15 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
         if (microphone.Problem != EndpointProblem.None)
         {
             // It is open, but the engine keeps it from others. The device's own line says why.
-            return ("Others do not hear you yet: your microphone is still being checked.", false, false);
+            return (Texts.Microphone_HeardChecking, false, false);
         }
 
         if (_services.Audio.SilencedBySound)
         {
-            return ("Others do not hear you while a sound plays that mutes your microphone.", false, false);
+            return (Texts.Microphone_HeardSilenced, false, false);
         }
 
-        return ($"Others hear you now, through {others.DeviceName}.", true, false);
+        return (Texts.Microphone_Heard.With(others.DeviceName), true, false);
     }
 
     [RelayCommand]

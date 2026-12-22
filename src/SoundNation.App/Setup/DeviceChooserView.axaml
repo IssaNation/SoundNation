@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:texts="using:SoundNation.Core.Localization"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              x:Class="SoundNation.App.Setup.DeviceChooserView"
@@ -16,7 +17,7 @@
       <TextBlock x:Name="StatusText" Grid.Column="1" Classes="Secondary" Text="{Binding Status.Text}" AutomationProperties.LiveSetting="Polite" />
     </Grid>
     <Button Content="{Binding Status.ActionText}" Command="{Binding ActCommand}" IsVisible="{Binding HasAction}" />
-    <Button x:Name="UseAnywayButton" Content="Use it anyway" Command="{Binding UseAnywayCommand}" IsVisible="{Binding IsFeedback}" />
+    <Button x:Name="UseAnywayButton" Content="{x:Static texts:Texts.Device_UseAnyway}" Command="{Binding UseAnywayCommand}" IsVisible="{Binding IsFeedback}" />
   </StackPanel>
 
 </UserControl>

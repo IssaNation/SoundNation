@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Diagnostics;
 using SoundNation.App.Services;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.ViewModels.Pages;
@@ -21,17 +22,23 @@ internal sealed record SettingChoice(string Name, double Value)
 /// </summary>
 internal sealed partial class SettingsPageViewModel : PageViewModel
 {
-    private static readonly SettingChoice[] Loudnesses = [new("Quieter", -23), new("Normal", -18), new("Louder", -14)];
+    private readonly SettingChoice[] _loudnesses = [new(Texts.Settings_Quieter, -23), new(Texts.Settings_Normal, -18), new(Texts.Settings_Louder, -14)];
 
-    private static readonly SettingChoice[] Memories =
-        [new("512 MB", 512), new("1 GB (recommended)", SoundSettings.DefaultMemoryBudgetMb), new("2 GB", 2048), new("4 GB", 4096), new("8 GB", 8192)];
-
-    private static readonly SettingChoice[] Buffers =
+    private readonly SettingChoice[] _memories =
     [
-        new("20 ms: fastest, for a strong PC", 20),
-        new("40 ms (recommended)", AudioSettings.DefaultBufferMilliseconds),
-        new("60 ms: safer", 60),
-        new("100 ms: safest, sounds start later", 100),
+        new(Texts.Settings_Megabytes.With(512), 512),
+        new(Texts.Settings_GigabytesRecommended.With(1), SoundSettings.DefaultMemoryBudgetMb),
+        new(Texts.Settings_Gigabytes.With(2), 2048),
+        new(Texts.Settings_Gigabytes.With(4), 4096),
+        new(Texts.Settings_Gigabytes.With(8), 8192),
+    ];
+
+    private readonly SettingChoice[] _buffers =
+    [
+        new(Texts.Settings_Buffer20, 20),
+        new(Texts.Settings_Buffer40, AudioSettings.DefaultBufferMilliseconds),
+        new(Texts.Settings_Buffer60, 60),
+        new(Texts.Settings_Buffer100, 100),
     ];
 
     private readonly AppServices _services;
@@ -94,7 +101,7 @@ internal sealed partial class SettingsPageViewModel : PageViewModel
 
     /// <summary>Gets how loud to make sounds, to choose from.</summary>
     public IReadOnlyList<SettingChoice> LoudnessChoices =>
-        With(Loudnesses, _services.Settings.Current.Sounds.EffectiveTargetLufs, value => $"{value:0.#} LUFS");
+        With(_loudnesses, _services.Settings.Current.Sounds.EffectiveTargetLufs, value => Texts.Settings_Lufs.With(value));
 
     /// <summary>Gets or sets how loud to make sounds. The list sets <see langword="null"/> while its lines change.</summary>
     public SettingChoice? Loudness
@@ -104,7 +111,7 @@ internal sealed partial class SettingsPageViewModel : PageViewModel
     }
 
     /// <summary>Gets how much memory sounds may use, to choose from.</summary>
-    public IReadOnlyList<SettingChoice> MemoryChoices => With(Memories, MemoryMb, value => $"{value} MB");
+    public IReadOnlyList<SettingChoice> MemoryChoices => With(_memories, MemoryMb, value => Texts.Settings_Megabytes.With(value));
 
     /// <summary>Gets or sets how much memory sounds may use.</summary>
     public SettingChoice? Memory
@@ -114,7 +121,7 @@ internal sealed partial class SettingsPageViewModel : PageViewModel
     }
 
     /// <summary>Gets the lengths of the engine's buffer to choose from.</summary>
-    public IReadOnlyList<SettingChoice> BufferChoices => With(Buffers, BufferMilliseconds, value => $"{value} ms");
+    public IReadOnlyList<SettingChoice> BufferChoices => With(_buffers, BufferMilliseconds, value => Texts.Settings_Milliseconds.With(value));
 
     /// <summary>Gets or sets the length of the engine's buffer. Another one opens the devices again.</summary>
     public SettingChoice? Buffer
@@ -138,12 +145,7 @@ internal sealed partial class SettingsPageViewModel : PageViewModel
     public partial long Glitches { get; private set; }
 
     /// <summary>Gets <see cref="Glitches"/> in words.</summary>
-    public string GlitchText => Glitches switch
-    {
-        0 => "No gaps in the sound since SoundNation started.",
-        1 => "1 gap in the sound since SoundNation started.",
-        _ => $"{Glitches} gaps in the sound since SoundNation started.",
-    };
+    public string GlitchText => Glitches == 0 ? Texts.Settings_GapsNone : TextFormat.Count(Glitches, Texts.Settings_GapsOne, Texts.Settings_GapsOther);
 
     private double MemoryMb => _services.Settings.Current.Sounds.EffectiveMemoryBudgetBytes >> 20;
 
@@ -209,15 +211,15 @@ internal sealed partial class SettingsPageViewModel : PageViewModel
         await _services.Devices.Load();
         var text = DiagnosticsReport.Create(_services, PersonalData.Current);
         _services.Notices.Show(await _services.Dialogs.CopyTextAsync(text)
-            ? "Diagnostics copied. Paste them where you ask for help."
-            : "The diagnostics could not be copied. Another program may be using the clipboard. Try again.");
+            ? Texts.Settings_DiagnosticsCopied
+            : Texts.Settings_DiagnosticsFailed);
     }
 
     private async Task OpenFolderAsync(string folder)
     {
         if (!await _services.Dialogs.OpenAsync(new Uri(folder)))
         {
-            _services.Notices.Show($"The folder could not be opened. It is {folder}");
+            _services.Notices.Show(Texts.Common_FolderFailed.With(folder));
         }
     }
 }

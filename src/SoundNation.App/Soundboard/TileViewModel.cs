@@ -4,6 +4,7 @@ using SoundNation.Audio;
 using SoundNation.Audio.Library;
 using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Soundboard;
 
@@ -78,19 +79,19 @@ internal sealed partial class TileViewModel : ViewModelBase
         {
             var state = State switch
             {
-                TileState.Loading => "Loading",
-                TileState.Playing => "Playing",
-                TileState.Listening => "Playing for you only",
-                TileState.Paused => "Paused",
-                TileState.Missing => "File missing",
-                TileState.Damaged => "File damaged",
-                TileState.Unsupported => "Cannot be played on this PC",
+                TileState.Loading => Texts.Tile_Loading,
+                TileState.Playing => Texts.Tile_Playing,
+                TileState.Listening => Texts.Tile_Listening,
+                TileState.Paused => Texts.Tile_Paused,
+                TileState.Missing => Texts.Tile_Missing,
+                TileState.Damaged => Texts.Tile_Damaged,
+                TileState.Unsupported => Texts.Tile_Unsupported,
                 _ => null,
             };
             return (state, IsFavorite) switch
             {
-                (null, true) => "Favorite",
-                (_, true) => state + ", favorite",
+                (null, true) => Texts.Tile_Favorite,
+                ({ } known, true) => Texts.Tile_StateAndFavorite.With(known),
                 _ => state,
             };
         }

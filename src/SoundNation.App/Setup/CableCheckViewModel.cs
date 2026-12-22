@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Setup;
 
@@ -61,12 +62,12 @@ internal sealed partial class CableCheckViewModel : ViewModelBase
     public string? EndName => KnownEnd?.Name;
 
     /// <summary>Gets <see cref="EndName"/>, or what to look for while it is not known.</summary>
-    public string? EndNameOrDescription => EndName ?? (Others is null ? null : $"The recording end of {Others.Name}");
+    public string? EndNameOrDescription => EndName ?? (Others is null ? null : Texts.Cable_EndOf.With(Others.Name));
 
     /// <summary>Gets what the test does, before it is run.</summary>
     public string ToneText => NeedsEnd
-        ? $"SoundNation plays a short, quiet tone on {Others!.Name} and listens for it at the other end. Anyone listening there hears the tone."
-        : "SoundNation plays a short, quiet tone into the cable and listens for it at the other end. If you are in a call, people hear the tone. You do not.";
+        ? Texts.Cable_ToneUnknown.With(Others!.Name)
+        : Texts.Cable_Tone;
 
     /// <summary>Gets a value indicating whether the test runs.</summary>
     [ObservableProperty]
@@ -131,22 +132,21 @@ internal sealed partial class CableCheckViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanStart))]
     private async Task StartAsync()
     {
-        if (Others is not { } others)
+        if (Others is not { } others || (KnownEnd ?? End.Device) is not { } end)
         {
             return;
         }
 
         if (!TestChime.IsLoudEnough(_services.Audio, AudioOutputs.Others))
         {
-            Show("Your sounds are turned down for others, so the tone would be too quiet. Turn up \"Others\" on the Soundboard page, then try again.", isFailed: true);
+            Show(Texts.Cable_TooQuiet, isFailed: true);
             return;
         }
 
         var chosenEnd = KnownEnd is null ? End.Device : null;
-        var endName = (KnownEnd ?? chosenEnd)?.Name ?? "the other end";
         using var running = new CancellationTokenSource();
         _running = running;
-        Show("Playing a quiet tone and listening for it...");
+        Show(Texts.Cable_Running);
         SetRunning(true);
         CableRouteResult result;
         try
@@ -169,7 +169,7 @@ internal sealed partial class CableCheckViewModel : ViewModelBase
         {
             _running = null;
             SetRunning(false);
-            Show(Describe(result, others, endName, chosenEnd is not null), result.Outcome == CableRouteOutcome.Heard, result.Outcome != CableRouteOutcome.Heard);
+            Show(Describe(result, others, end.Name, chosenEnd is not null), result.Outcome == CableRouteOutcome.Heard, result.Outcome != CableRouteOutcome.Heard);
             IsAccessDenied = result is { Outcome: CableRouteOutcome.CouldNotRecord, Problem: EndpointProblem.AccessDenied };
         }
     }
@@ -180,21 +180,21 @@ internal sealed partial class CableCheckViewModel : ViewModelBase
     private static string Describe(CableRouteResult result, AudioDeviceInfo others, string end, bool isChosenEnd) => result.Outcome switch
     {
         CableRouteOutcome.Heard when isChosenEnd =>
-            $"The tone came out at {end}. If that is your virtual cable and not a real microphone, choose it in Discord or your game.",
-        CableRouteOutcome.Heard => "It works. The tone came out at the other end.",
-        CableRouteOutcome.Silent when isChosenEnd => $"The tone did not arrive. {end} is probably not the other end of {others.Name}. Choose another one and try again.",
-        CableRouteOutcome.Silent => $"The tone did not arrive. In Windows' sound settings, check that {others.Name} and {end} are not muted or turned down, then try again.",
-        CableRouteOutcome.OtherEndNotFound => "The other end of this device was not found. Choose it from the list.",
+            Texts.Cable_HeardAtChosen.With(end),
+        CableRouteOutcome.Heard => Texts.Cable_Heard,
+        CableRouteOutcome.Silent when isChosenEnd => Texts.Cable_SilentAtChosen.With(end, others.Name),
+        CableRouteOutcome.Silent => Texts.Cable_Silent.With(others.Name, end),
+        CableRouteOutcome.OtherEndNotFound => Texts.Cable_EndNotFound,
         CableRouteOutcome.CouldNotRecord => result.Problem switch
         {
-            EndpointProblem.AccessDenied => $"Windows does not let SoundNation listen to {end}. Turn on microphone access for desktop apps, then try again.",
-            EndpointProblem.InUseExclusive => $"Another program uses {end} for itself alone. Close that program, then try again.",
-            _ => $"SoundNation could not listen to {end}, so it does not know whether the cable works. Try again.",
+            EndpointProblem.AccessDenied => Texts.Cable_AccessDenied.With(end),
+            EndpointProblem.InUseExclusive => Texts.Cable_InUse.With(end),
+            _ => Texts.Cable_NotRecorded.With(end),
         },
         CableRouteOutcome.OthersNotRunning when result.Problem is not (EndpointProblem.None or EndpointProblem.NotSelected) =>
             EndpointAdvice.For(new() { Role = EndpointRole.Others, State = EndpointState.Failed, Problem = result.Problem, DeviceName = others.Name }).Text,
-        CableRouteOutcome.OthersNotRunning => $"{others.Name} is not ready. Try again in a moment.",
-        _ => "A device changed during the test, so it stopped. Try again.",
+        CableRouteOutcome.OthersNotRunning => Texts.Cable_NotReady.With(others.Name),
+        _ => Texts.Cable_DevicesChanged,
     };
 
     private void Show(string? text, bool isHeard = false, bool isFailed = false)

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:texts="using:SoundNation.Core.Localization"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              x:Class="SoundNation.App.Views.Pages.UpdatesCard"
              x:ClassModifier="internal"
@@ -11,19 +12,19 @@
       <StackPanel Spacing="20" IsVisible="{Binding CanUpdate}">
         <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
           <StackPanel>
-            <TextBlock Text="New versions" />
+            <TextBlock Text="{x:Static texts:Texts.Updates_New}" />
             <TextBlock Classes="Secondary"
-                       Text="Looking for updates is the only time SoundNation uses the internet. If you allow it here, it looks once a day. It never restarts by itself." />
+                       Text="{x:Static texts:Texts.Updates_NewHint}" />
           </StackPanel>
-          <ComboBox x:Name="UpdateModeBox" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" PlaceholderText="Not chosen yet"
-                    AutomationProperties.Name="New versions" />
+          <ComboBox x:Name="UpdateModeBox" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" PlaceholderText="{x:Static texts:Texts.Updates_NotChosen}"
+                    AutomationProperties.Name="{x:Static texts:Texts.Updates_New}" />
         </Grid>
         <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
           <StackPanel>
-            <TextBlock Text="Channel" />
-            <TextBlock Classes="Secondary" Text="Beta versions come out earlier, to try new things, and can have more mistakes." />
+            <TextBlock Text="{x:Static texts:Texts.Updates_Channel}" />
+            <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Updates_ChannelHint}" />
           </StackPanel>
-          <ComboBox x:Name="UpdateChannelBox" ItemsSource="{Binding Channels}" SelectedItem="{Binding Channel}" AutomationProperties.Name="Channel" />
+          <ComboBox x:Name="UpdateChannelBox" ItemsSource="{Binding Channels}" SelectedItem="{Binding Channel}" AutomationProperties.Name="{x:Static texts:Texts.Updates_Channel}" />
         </Grid>
         <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
           <StackPanel>
@@ -32,14 +33,14 @@
             <TextBlock x:Name="UpdateLastCheckText" Classes="Secondary" Text="{Binding LastCheckText}"
                        IsVisible="{Binding LastCheckText, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
-          <Button x:Name="CheckNowButton" Grid.Column="1" Content="Check now" Command="{Binding CheckNowCommand}" VerticalAlignment="Center" />
+          <Button x:Name="CheckNowButton" Grid.Column="1" Content="{x:Static texts:Texts.Updates_CheckNow}" Command="{Binding CheckNowCommand}" VerticalAlignment="Center" />
         </Grid>
         <Grid Classes="Setting" ColumnDefinitions="*,Auto"
               IsVisible="{Binding UpdateLine, Converter={x:Static ObjectConverters.IsNotNull}}">
           <StackPanel>
             <TextBlock x:Name="UpdateLine" Text="{Binding UpdateLine}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             <ProgressBar x:Name="UpdateDownloadBar" Value="{Binding DownloadPercent}" IsVisible="{Binding IsDownloading}" Margin="0,6,0,0"
-                         AutomationProperties.Name="Download" />
+                         AutomationProperties.Name="{x:Static texts:Texts.Updates_Download}" />
           </StackPanel>
           <Button x:Name="DownloadButton" Grid.Column="1" Classes="accent" Content="{Binding DownloadText}" Command="{Binding DownloadCommand}"
                   Margin="24,0,0,0" VerticalAlignment="Center" IsVisible="{Binding DownloadText, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -48,10 +49,10 @@
 
       <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24" IsVisible="{Binding !CanUpdate}">
         <StackPanel>
-          <TextBlock x:Name="NoUpdatesText" Text="This copy of SoundNation does not update itself." TextWrapping="Wrap" />
-          <TextBlock Classes="Secondary" Text="New versions are on the releases page. To use one, download it and replace this copy." />
+          <TextBlock x:Name="NoUpdatesText" Text="{x:Static texts:Texts.Updates_Portable}" TextWrapping="Wrap" />
+          <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Updates_PortableHint}" />
         </StackPanel>
-        <Button x:Name="ReleasesButton" Grid.Column="1" Content="Open the releases page" Command="{Binding OpenReleasesCommand}" VerticalAlignment="Center" />
+        <Button x:Name="ReleasesButton" Grid.Column="1" Content="{x:Static texts:Texts.Updates_OpenReleases}" Command="{Binding OpenReleasesCommand}" VerticalAlignment="Center" />
       </Grid>
     </Panel>
   </Border>

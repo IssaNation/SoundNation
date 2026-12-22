@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:texts="using:SoundNation.Core.Localization"
              xmlns:hotkeys="using:SoundNation.App.Hotkeys"
              x:Class="SoundNation.App.Hotkeys.HotkeyBox"
              x:ClassModifier="internal"
@@ -40,14 +41,14 @@
       <Button x:Name="SetButton" Grid.Column="1" Content="{Binding SetText}" Click="OnSetClick" IsEnabled="{Binding CanEdit}" VerticalAlignment="Top"
               Margin="8,0,0,0" MinWidth="76" AutomationProperties.Name="{Binding SetName}" AutomationProperties.HelpText="{Binding Obstacle}"
               ToolTip.Tip="{Binding Obstacle}" ToolTip.ShowOnDisabled="True" />
-      <Button x:Name="ClearButton" Grid.Column="2" Content="Clear" Click="OnClearClick" IsEnabled="{Binding CanEdit}" IsVisible="{Binding CanClear}"
+      <Button x:Name="ClearButton" Grid.Column="2" Content="{x:Static texts:Texts.Hotkey_Clear}" Click="OnClearClick" IsEnabled="{Binding CanEdit}" IsVisible="{Binding CanClear}"
               Margin="8,0,0,0" VerticalAlignment="Top" AutomationProperties.Name="{Binding ClearName}" />
     </Grid>
 
     <StackPanel IsVisible="{Binding HasHotkey}">
       <!-- The tooltip is on the panel, because a disabled check box takes no pointer. -->
       <Panel Background="Transparent" ToolTip.Tip="{Binding ReserveHint}" HorizontalAlignment="Left">
-        <CheckBox x:Name="ReservedBox" Content="Keep it from other programs" IsChecked="{Binding IsReserved}" IsEnabled="{Binding CanSetReserved}"
+        <CheckBox x:Name="ReservedBox" Content="{x:Static texts:Texts.Hotkey_Keep}" IsChecked="{Binding IsReserved}" IsEnabled="{Binding CanSetReserved}"
                   AutomationProperties.Name="{Binding ReservedName}" AutomationProperties.HelpText="{Binding ReserveHint}" />
       </Panel>
       <TextBlock x:Name="ReserveHintText" Classes="Line" Text="{Binding ReserveHint}" IsVisible="{Binding IsDraft}" AutomationProperties.LiveSetting="Off" />

@@ -2,6 +2,7 @@ using SoundNation.App.Settings;
 using SoundNation.Audio;
 using SoundNation.Audio.Library;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Services;
 
@@ -388,15 +389,15 @@ internal sealed class Playback : IDisposable
     private void Report((SoundId Id, bool IsPreview) key, SoundPlayResult result)
     {
         var id = key.Id;
-        var name = _session.Snapshot.TryGetSound(id, out var sound) ? sound.Name : "The sound";
+        var name = _session.Snapshot.TryGetSound(id, out var sound) ? sound.Name : Texts.Play_UnknownSound;
         (string? Text, string? ActionText, Action? Action) notice = result.Outcome switch
         {
-            SoundPlayOutcome.LoadedTooLate => ($"{name} is ready now.", "Play", key.IsPreview ? () => Preview(id) : () => Play(id)),
-            SoundPlayOutcome.NotLoaded when WhyNotLoaded(result) is { } reason => ($"{name}: {reason}", null, null),
+            SoundPlayOutcome.LoadedTooLate => (Texts.Play_ReadyNow.With(name), Texts.Play_Play, key.IsPreview ? () => Preview(id) : () => Play(id)),
+            SoundPlayOutcome.NotLoaded when WhyNotLoaded(name, result) is { } text => (text, null, null),
             SoundPlayOutcome.Refused when result.Refusal is PlayRefusal.NoOutput or PlayRefusal.EngineStopped =>
-                ("No sound can play, because no device for it is in use.", "Devices", _chooseDevices),
-            SoundPlayOutcome.Refused when result.Refusal == PlayRefusal.VoiceLimit => ("Too many sounds play at once.", null, null),
-            SoundPlayOutcome.Refused => ($"{name} has no sound in it.", null, null),
+                (Texts.Play_NoDevice, Texts.Play_Devices, _chooseDevices),
+            SoundPlayOutcome.Refused when result.Refusal == PlayRefusal.VoiceLimit => (Texts.Play_TooMany, null, null),
+            SoundPlayOutcome.Refused => (Texts.Play_Empty.With(name), null, null),
             _ => default,
         };
         if (notice.Text is not null)
@@ -410,14 +411,14 @@ internal sealed class Playback : IDisposable
         }
     }
 
-    private static string? WhyNotLoaded(SoundPlayResult result) => result.Message ?? result.LoadOutcome switch
+    private static string? WhyNotLoaded(string name, SoundPlayResult result) => result.Message is { } message ? Texts.Play_FileProblem.With(name, message) : result.LoadOutcome switch
     {
-        SoundLoadOutcome.Missing => "its file is missing.",
-        SoundLoadOutcome.Damaged => "its file is damaged.",
-        SoundLoadOutcome.Unsupported => "this PC cannot play its format.",
-        SoundLoadOutcome.TooLong => "it is too long.",
-        SoundLoadOutcome.FileError => "its file could not be read just now.",
-        SoundLoadOutcome.TimedOut => "loading its file took too long.",
+        SoundLoadOutcome.Missing => Texts.Play_FileMissing.With(name),
+        SoundLoadOutcome.Damaged => Texts.Play_FileDamaged.With(name),
+        SoundLoadOutcome.Unsupported => Texts.Play_FileUnsupported.With(name),
+        SoundLoadOutcome.TooLong => Texts.Play_FileTooLong.With(name),
+        SoundLoadOutcome.FileError => Texts.Play_FileError.With(name),
+        SoundLoadOutcome.TimedOut => Texts.Play_FileTimedOut.With(name),
 
         // It was removed, or the app is closing.
         _ => null,

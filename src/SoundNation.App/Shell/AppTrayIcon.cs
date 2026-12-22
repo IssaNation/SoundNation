@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Shell;
 
@@ -24,7 +25,7 @@ internal static class AppTrayIcon
 
         var show = new RelayCommand(host.Show);
         var audio = services.Audio;
-        var mute = new NativeMenuItem("Mute microphone") { ToggleType = MenuItemToggleType.CheckBox };
+        var mute = new NativeMenuItem(Texts.Common_MuteMicrophone) { ToggleType = MenuItemToggleType.CheckBox };
         mute.Click += (_, _) =>
         {
             audio.SetMuted(EngineChannel.Microphone, !audio.Microphone.Muted);
@@ -36,7 +37,7 @@ internal static class AppTrayIcon
         services.Settings.Changed += (_, _) => UpdateMute();
         UpdateMute();
 
-        var hotkeys = new NativeMenuItem("Hotkeys") { ToggleType = MenuItemToggleType.CheckBox };
+        var hotkeys = new NativeMenuItem(Texts.Tray_Hotkeys) { ToggleType = MenuItemToggleType.CheckBox };
         hotkeys.Click += (_, _) =>
         {
             services.Hotkeys.IsPaused = !services.Hotkeys.IsPaused;
@@ -46,13 +47,13 @@ internal static class AppTrayIcon
         UpdateHotkeys();
 
         var menu = new NativeMenu();
-        menu.Items.Add(new NativeMenuItem($"Open {productName}") { Command = show });
+        menu.Items.Add(new NativeMenuItem(Texts.Tray_Open.With(productName)) { Command = show });
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(mute);
         menu.Items.Add(hotkeys);
-        menu.Items.Add(new NativeMenuItem("Stop all sounds") { Command = new RelayCommand(services.Playback.StopAll) });
+        menu.Items.Add(new NativeMenuItem(Texts.Common_StopAllSounds) { Command = new RelayCommand(services.Playback.StopAll) });
         menu.Items.Add(new NativeMenuItemSeparator());
-        menu.Items.Add(new NativeMenuItem($"Quit {productName}") { Command = new RelayCommand(host.Quit) });
+        menu.Items.Add(new NativeMenuItem(Texts.Tray_Quit.With(productName)) { Command = new RelayCommand(host.Quit) });
 
         return new TrayIcon
         {

@@ -5,6 +5,7 @@ using SoundNation.App.Diagnostics;
 using SoundNation.App.Services;
 using SoundNation.App.ViewModels;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Packs;
 
 namespace SoundNation.App.Soundboard;
@@ -14,9 +15,6 @@ namespace SoundNation.App.Soundboard;
 /// </summary>
 internal sealed partial class SoundPacks : ViewModelBase
 {
-    private const string ImportFailed = "The pack was not imported";
-    private const string ExportFailed = "The pack was not saved";
-
     private readonly AppServices _services;
     private CancellationTokenSource? _cancellation;
     private bool _isBusy;
@@ -80,7 +78,7 @@ internal sealed partial class SoundPacks : ViewModelBase
 
             return await RunAsync(
                 PackImport.CountFiles(pack),
-                (completed, total) => $"Importing a sound pack: {completed} of {total}",
+                (completed, total) => Texts.Pack_Importing.With(completed, total),
                 (progress, cancellationToken) => _services.Session.ImportPackAsync(pack, progress, cancellationToken));
         }
         catch (OperationCanceledException)
@@ -90,14 +88,14 @@ internal sealed partial class SoundPacks : ViewModelBase
         catch (PackException exception)
         {
             _services.Log.Write($"A sound pack was refused: {exception.Message}");
-            await _services.Dialogs.ShowAsync(PackDialogs.CreateNote(ImportFailed, PackDialogs.DescribeImport(exception)));
+            await _services.Dialogs.ShowAsync(PackDialogs.CreateNote(Texts.Pack_ImportFailed, PackDialogs.DescribeImport(exception)));
         }
         catch (Exception exception)
         {
             _services.Log.Write($"A sound pack could not be imported: {AppLog.Describe(exception)}.");
-            await _services.Dialogs.ShowAsync(PackDialogs.CreateNote(ImportFailed, exception is IOException or UnauthorizedAccessException
-                ? "The file could not be read, or there is no room for its sounds on this drive. Nothing was added."
-                : "Something went wrong. Nothing was added."));
+            await _services.Dialogs.ShowAsync(PackDialogs.CreateNote(Texts.Pack_ImportFailed, exception is IOException or UnauthorizedAccessException
+                ? Texts.Pack_ImportReadFailed
+                : Texts.Pack_ImportWentWrong));
         }
         finally
         {
@@ -140,13 +138,13 @@ internal sealed partial class SoundPacks : ViewModelBase
 
             await RunAsync(
                 export.Sounds.Length,
-                (completed, total) => $"Saving a sound pack: {completed} of {total}",
+                (completed, total) => Texts.Pack_Saving.With(completed, total),
                 async (progress, cancellationToken) =>
                 {
                     await _services.Session.ExportAsync(export, path, about, progress, cancellationToken);
                     return true;
                 });
-            _services.Notices.Show($"{Path.GetFileName(path)} was saved.", "Open folder", () => _ = OpenFolderAsync(path));
+            _services.Notices.Show(Texts.Pack_Saved.With(Path.GetFileName(path)), Texts.Pack_OpenFolder, () => _ = OpenFolderAsync(path));
         }
         catch (OperationCanceledException)
         {
@@ -155,14 +153,14 @@ internal sealed partial class SoundPacks : ViewModelBase
         catch (PackException exception)
         {
             _services.Log.Write($"A sound pack could not be made: {exception.Message}");
-            await _services.Dialogs.ShowAsync(PackDialogs.CreateNote(ExportFailed, PackDialogs.DescribeExport(exception)));
+            await _services.Dialogs.ShowAsync(PackDialogs.CreateNote(Texts.Pack_ExportFailed, PackDialogs.DescribeExport(exception)));
         }
         catch (Exception exception)
         {
             _services.Log.Write($"A sound pack could not be saved: {AppLog.Describe(exception)}.");
-            await _services.Dialogs.ShowAsync(PackDialogs.CreateNote(ExportFailed, exception is IOException or UnauthorizedAccessException
-                ? "It could not be written there. The drive may be full, or SoundNation may not be allowed to write to this folder. Try another one."
-                : "Something went wrong."));
+            await _services.Dialogs.ShowAsync(PackDialogs.CreateNote(Texts.Pack_ExportFailed, exception is IOException or UnauthorizedAccessException
+                ? Texts.Pack_ExportWriteFailed
+                : Texts.Pack_ExportWentWrong));
         }
         finally
         {
@@ -177,7 +175,7 @@ internal sealed partial class SoundPacks : ViewModelBase
     {
         var invalid = Path.GetInvalidFileNameChars();
         var cleaned = string.Concat(name.Select(character => invalid.Contains(character) ? ' ' : character)).Trim(' ', '.');
-        return (cleaned.Length > 0 ? cleaned : "Sounds") + SoundPack.Extension;
+        return (cleaned.Length > 0 ? cleaned : Texts.Pack_FileName) + SoundPack.Extension;
     }
 
     // Dialogs of two packs at once would only confuse.
@@ -185,7 +183,7 @@ internal sealed partial class SoundPacks : ViewModelBase
     {
         if (_isBusy)
         {
-            _services.Notices.Show("SoundNation is still busy with another sound pack.");
+            _services.Notices.Show(Texts.Pack_Busy);
             return false;
         }
 
@@ -224,7 +222,7 @@ internal sealed partial class SoundPacks : ViewModelBase
         var folder = Path.GetDirectoryName(path)!;
         if (!await _services.Dialogs.OpenAsync(new Uri(folder)))
         {
-            _services.Notices.Show($"The folder could not be opened. It is {folder}");
+            _services.Notices.Show(Texts.Common_FolderFailed.With(folder));
         }
     }
 

@@ -5,6 +5,7 @@ using SoundNation.App.Services;
 using SoundNation.Audio;
 using SoundNation.Audio.Library;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.ViewModels.Pages;
 
@@ -64,10 +65,10 @@ internal sealed partial class PlayerBarViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(StateText))]
     public partial bool IsPreview { get; private set; }
 
-    public string StateText => IsPaused ? "Paused" : IsPreview ? "Only for you" : "Now playing";
+    public string StateText => IsPaused ? Texts.Player_Paused : IsPreview ? Texts.Player_OnlyForYou : Texts.Player_NowPlaying;
 
     /// <summary>Gets what the pause button does.</summary>
-    public string PauseText => IsPaused ? "Resume" : "Pause";
+    public string PauseText => IsPaused ? Texts.Player_Resume : Texts.Player_Pause;
 
     /// <summary>Gets how many more sounds play, such as "+2 more", or <see langword="null"/>.</summary>
     [ObservableProperty]
@@ -79,11 +80,11 @@ internal sealed partial class PlayerBarViewModel : ViewModelBase
 
     /// <summary>Gets who does not hear the sound although a device for them is chosen, or <see langword="null"/>.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShortNote))]
     public partial string? Note { get; private set; }
 
     /// <summary>Gets <see cref="Note"/> without the reason, for a narrow window. The status strip names the device too.</summary>
-    public string? ShortNote => Note?.Split(':')[0].TrimEnd('.');
+    [ObservableProperty]
+    public partial string? ShortNote { get; private set; }
 
     /// <summary>Gets how far the sound is, from 0 to 1.</summary>
     public double Progress { get; private set; }
@@ -179,7 +180,7 @@ internal sealed partial class PlayerBarViewModel : ViewModelBase
         if (Math.Max(0, count - 1) is var others && others != _others)
         {
             _others = others;
-            MoreText = others == 0 ? null : string.Create(CultureInfo.CurrentCulture, $"+{others} more");
+            MoreText = others == 0 ? null : Texts.Player_More.With(others);
         }
 
         IsPaused = newest.State == VoicePlayState.Paused;
@@ -188,7 +189,7 @@ internal sealed partial class PlayerBarViewModel : ViewModelBase
         if (_isNoteStale || newest.Voice != before.Voice || newest.PlayingOn != before.PlayingOn)
         {
             _isNoteStale = false;
-            Note = newest.Voice.Value == 0 ? null : DescribeOutputs(newest.PlayingOn, isSameVoice: newest.Voice == before.Voice);
+            (Note, ShortNote) = newest.Voice.Value == 0 ? default : DescribeOutputs(newest.PlayingOn, isSameVoice: newest.Voice == before.Voice);
         }
     }
 
@@ -202,7 +203,7 @@ internal sealed partial class PlayerBarViewModel : ViewModelBase
         }
 
         Sound = _services.Playback.TryGetSound(_newest.Tag, out var id) && _services.Session.Snapshot.TryGetSound(id, out var sound) ? sound : null;
-        NowPlaying = Sound?.Name ?? "A sound";
+        NowPlaying = Sound?.Name ?? Texts.Player_UnknownSound;
     }
 
     private void ShowTime(bool isOther)
@@ -228,29 +229,34 @@ internal sealed partial class PlayerBarViewModel : ViewModelBase
         : string.Create(CultureInfo.InvariantCulture, $"{seconds / 60}:{seconds % 60:00}");
 
     // Only a device the user has chosen can be missing: without one, playing on the other is as it should be.
-    private string? DescribeOutputs(AudioOutputs playingOn, bool isSameVoice)
+    private (string? Note, string? ShortNote) DescribeOutputs(AudioOutputs playingOn, bool isSameVoice)
     {
         var isForMe = playingOn.HasFlag(AudioOutputs.Me);
         if (isForMe == playingOn.HasFlag(AudioOutputs.Others))
         {
-            return null;
+            return default;
         }
 
         var status = _services.Audio.GetStatus(isForMe ? EndpointRole.Others : EndpointRole.Me);
         if (status.Problem == EndpointProblem.NotSelected)
         {
-            return null;
+            return default;
         }
 
-        var hearing = isForMe ? "Only you hear this" : "Only others hear this";
-        var name = status.DeviceName ?? "the other device";
+        var name = status.DeviceName ?? Texts.Player_OtherDevice;
         return status switch
         {
             // At its end a sound leaves one output a moment before the other, which is nothing to tell.
-            { State: EndpointState.Running } when isSameVoice => Note is null ? null : $"{hearing} one.",
-            { State: EndpointState.Running } => $"{hearing} one.",
-            { Problem: EndpointProblem.NotFound or EndpointProblem.NotPresent or EndpointProblem.Lost } => $"{hearing}: {name} is not connected.",
-            _ => $"{hearing}: {name} cannot be used now.",
+            { State: EndpointState.Running } when isSameVoice && Note is null => default,
+            { State: EndpointState.Running } => isForMe
+                ? (Texts.Player_OnlyYouThisOne, Texts.Player_OnlyYouThisOneShort)
+                : (Texts.Player_OnlyOthersThisOne, Texts.Player_OnlyOthersThisOneShort),
+            { Problem: EndpointProblem.NotFound or EndpointProblem.NotPresent or EndpointProblem.Lost } => isForMe
+                ? (Texts.Player_OnlyYouNotConnected.With(name), Texts.Player_OnlyYouShort)
+                : (Texts.Player_OnlyOthersNotConnected.With(name), Texts.Player_OnlyOthersShort),
+            _ => isForMe
+                ? (Texts.Player_OnlyYouUnusable.With(name), Texts.Player_OnlyYouShort)
+                : (Texts.Player_OnlyOthersUnusable.With(name), Texts.Player_OnlyOthersShort),
         };
     }
 

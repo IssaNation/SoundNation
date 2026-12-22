@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:texts="using:SoundNation.Core.Localization"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:controls="using:SoundNation.App.Controls"
              xmlns:hotkeys="using:SoundNation.App.Hotkeys"
@@ -83,10 +84,10 @@
     <TextBlock x:Name="ProblemText" Classes="Problem" FontSize="14" Text="{Binding Problem}"
                IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-    <TabStrip x:Name="Tabs" Margin="-12,-8,0,-2" SelectedIndex="{Binding PageIndex}" AutomationProperties.Name="Sound, playing and trim">
-      <TabStripItem Content="Sound" />
-      <TabStripItem Content="Playing" />
-      <TabStripItem Content="Trim" />
+    <TabStrip x:Name="Tabs" Margin="-12,-8,0,-2" SelectedIndex="{Binding PageIndex}" AutomationProperties.Name="{x:Static texts:Texts.Editor_Tabs}">
+      <TabStripItem Content="{x:Static texts:Texts.Editor_TabSound}" />
+      <TabStripItem Content="{x:Static texts:Texts.Editor_TabPlaying}" />
+      <TabStripItem Content="{x:Static texts:Texts.Editor_TabTrim}" />
     </TabStrip>
 
     <editor:SteadyPages SelectedIndex="{Binding PageIndex}">
@@ -99,21 +100,21 @@
               <Panel>
                 <controls:SoundArt Sound="{Binding Preview}" Pictures="{Binding Pictures}" />
                 <ui:FAProgressRing Width="32" Height="32" IsVisible="{Binding IsReadingPicture}" IsIndeterminate="{Binding IsReadingPicture}"
-                                   AutomationProperties.Name="Reading the picture" />
+                                   AutomationProperties.Name="{x:Static texts:Texts.Editor_ReadingPicture}" />
               </Panel>
             </Border>
             <StackPanel Grid.Column="1" Spacing="14">
               <StackPanel>
-                <TextBlock Classes="Label" Text="Name" />
-                <TextBox x:Name="NameBox" Text="{Binding Name}" PlaceholderText="{Binding NamePlaceholder}" MaxLength="200" AutomationProperties.Name="Name" />
+                <TextBlock Classes="Label" Text="{x:Static texts:Texts.Common_Name}" />
+                <TextBox x:Name="NameBox" Text="{Binding Name}" PlaceholderText="{Binding NamePlaceholder}" MaxLength="200" AutomationProperties.Name="{x:Static texts:Texts.Common_Name}" />
               </StackPanel>
               <StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Classes="Label" Text="Color" />
+                  <TextBlock Classes="Label" Text="{x:Static texts:Texts.Editor_Color}" />
                   <TextBlock x:Name="ColorNameText" Classes="Label" Text="{Binding ColorName}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                              AutomationProperties.AccessibilityView="Raw" />
                 </StackPanel>
-                <ListBox x:Name="ColorList" SelectedIndex="{Binding ColorIndex}" AutomationProperties.Name="Color"
+                <ListBox x:Name="ColorList" SelectedIndex="{Binding ColorIndex}" AutomationProperties.Name="{x:Static texts:Texts.Editor_Color}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
                   <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -127,18 +128,18 @@
 
           <Grid ColumnDefinitions="124,*" ColumnSpacing="20">
             <StackPanel>
-              <TextBlock Classes="Label" Text="Emoji" />
-              <TextBox x:Name="EmojiBox" Text="{Binding Emoji}" FontSize="18" MaxLength="64" AutomationProperties.Name="Emoji"
-                       AutomationProperties.HelpText="One emoji. Windows key and full stop opens Windows' emoji panel." />
+              <TextBlock Classes="Label" Text="{x:Static texts:Texts.Editor_Emoji}" />
+              <TextBox x:Name="EmojiBox" Text="{Binding Emoji}" FontSize="18" MaxLength="64" AutomationProperties.Name="{x:Static texts:Texts.Editor_Emoji}"
+                       AutomationProperties.HelpText="{x:Static texts:Texts.Editor_EmojiHelp}" />
             </StackPanel>
             <StackPanel Grid.Column="1">
-              <TextBlock Classes="Label" Text="Picture" />
+              <TextBlock Classes="Label" Text="{x:Static texts:Texts.Editor_Picture}" />
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button x:Name="ChoosePictureButton" Content="Choose..." Click="OnChoosePicture" AutomationProperties.Name="Choose a picture" />
-                <Button x:Name="PastePictureButton" Content="Paste" Click="OnPastePicture" AutomationProperties.Name="Paste a picture" />
+                <Button x:Name="ChoosePictureButton" Content="{x:Static texts:Texts.Editor_Choose}" Click="OnChoosePicture" AutomationProperties.Name="{x:Static texts:Texts.Editor_ChoosePicture}" />
+                <Button x:Name="PastePictureButton" Content="{x:Static texts:Texts.Editor_Paste}" Click="OnPastePicture" AutomationProperties.Name="{x:Static texts:Texts.Editor_PastePicture}" />
                 <!-- Hidden rather than disabled: Tab does not get past a disabled button at the end of a panel. -->
-                <Button x:Name="RemovePictureButton" Content="Remove" Click="OnRemovePicture" IsVisible="{Binding HasPicture}"
-                        AutomationProperties.Name="Remove the picture" />
+                <Button x:Name="RemovePictureButton" Content="{x:Static texts:Texts.Editor_Remove}" Click="OnRemovePicture" IsVisible="{Binding HasPicture}"
+                        AutomationProperties.Name="{x:Static texts:Texts.Editor_RemovePicture}" />
               </StackPanel>
             </StackPanel>
             <StackPanel Grid.ColumnSpan="2" Margin="0,72,0,0" Spacing="2">
@@ -147,13 +148,13 @@
               <TextBlock x:Name="PictureProblemText" Classes="Problem" Text="{Binding PictureProblem}"
                          IsVisible="{Binding PictureProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
               <TextBlock Classes="Hint" Text="{Binding LookNote}" IsVisible="{Binding LookNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
-              <TextBlock Classes="Hint" Text="Windows key + . opens the emoji panel. You can also drop a picture on this window." />
+              <TextBlock Classes="Hint" Text="{x:Static texts:Texts.Editor_LookHint}" />
             </StackPanel>
           </Grid>
 
           <StackPanel IsVisible="{Binding HasBoards}">
-            <TextBlock Classes="Label" Text="On these boards" />
-            <ItemsControl x:Name="BoardList" ItemsSource="{Binding Boards}" AutomationProperties.Name="Boards">
+            <TextBlock Classes="Label" Text="{x:Static texts:Texts.Editor_OnBoards}" />
+            <ItemsControl x:Name="BoardList" ItemsSource="{Binding Boards}" AutomationProperties.Name="{x:Static texts:Texts.Common_Boards}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <WrapPanel ItemSpacing="20" />
@@ -175,7 +176,7 @@
                 <TextBlock x:Name="FileNameText" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FileName}" />
                 <TextBlock x:Name="FileDetailsText" Classes="Hint" Text="{Binding FileDetails}" />
               </StackPanel>
-              <Button x:Name="DeleteButton" Grid.Column="1" Classes="Stop" Content="Delete sound..." Click="OnDelete" VerticalAlignment="Center" />
+              <Button x:Name="DeleteButton" Grid.Column="1" Classes="Stop" Content="{x:Static texts:Texts.Common_DeleteSound}" Click="OnDelete" VerticalAlignment="Center" />
             </Grid>
           </Border>
 
@@ -187,41 +188,41 @@
 
           <!-- What starts it, and what happens then. -->
           <StackPanel>
-            <TextBlock Classes="Label" Text="Hotkey" />
+            <TextBlock Classes="Label" Text="{x:Static texts:Texts.Editor_Hotkey}" />
             <hotkeys:HotkeyBox x:Name="HotkeyBox" DataContext="{Binding Hotkey}" />
           </StackPanel>
 
           <Grid ColumnDefinitions="*,200" ColumnSpacing="20">
             <StackPanel>
-              <TextBlock Classes="Label" Text="When pressed again" />
-              <ComboBox x:Name="ModeBox" SelectedIndex="{Binding ModeIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="When pressed again"
+              <TextBlock Classes="Label" Text="{x:Static texts:Texts.Editor_PressedAgain}" />
+              <ComboBox x:Name="ModeBox" SelectedIndex="{Binding ModeIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Static texts:Texts.Editor_PressedAgain}"
                         AutomationProperties.HelpText="{Binding ModeText}">
                 <!-- In the order of PlayMode. -->
-                <ComboBoxItem Content="Stop it" />
-                <ComboBoxItem Content="Pause and resume" />
-                <ComboBoxItem Content="Start again" />
-                <ComboBoxItem Content="Play over itself" />
-                <ComboBoxItem Content="Play while held" />
+                <ComboBoxItem Content="{x:Static texts:Texts.Editor_StopIt}" />
+                <ComboBoxItem Content="{x:Static texts:Texts.Editor_PauseAndResume}" />
+                <ComboBoxItem Content="{x:Static texts:Texts.Editor_StartAgain}" />
+                <ComboBoxItem Content="{x:Static texts:Texts.Editor_PlayOverItself}" />
+                <ComboBoxItem Content="{x:Static texts:Texts.Editor_PlayWhileHeld}" />
               </ComboBox>
             </StackPanel>
             <StackPanel Grid.Column="1">
-              <TextBlock Classes="Label" Text="Who hears it" />
-              <ComboBox x:Name="AudienceBox" SelectedIndex="{Binding AudienceIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="Who hears it">
+              <TextBlock Classes="Label" Text="{x:Static texts:Texts.Editor_WhoHearsIt}" />
+              <ComboBox x:Name="AudienceBox" SelectedIndex="{Binding AudienceIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Static texts:Texts.Editor_WhoHearsIt}">
                 <!-- In the order of SoundAudience. -->
-                <ComboBoxItem Content="Everyone" />
-                <ComboBoxItem Content="Only me" />
-                <ComboBoxItem Content="Only others" />
+                <ComboBoxItem Content="{x:Static texts:Texts.Editor_Everyone}" />
+                <ComboBoxItem Content="{x:Static texts:Texts.Editor_OnlyMe}" />
+                <ComboBoxItem Content="{x:Static texts:Texts.Editor_OnlyOthers}" />
               </ComboBox>
             </StackPanel>
             <TextBlock x:Name="ModeText" Grid.ColumnSpan="2" Classes="Hint" Text="{Binding ModeText}" Margin="0,64,0,0" />
           </Grid>
 
           <StackPanel>
-            <CheckBox x:Name="LoopBox" Content="Repeat until stopped" IsChecked="{Binding Loop}" AutomationProperties.HelpText="{Binding LoopHint}" />
+            <CheckBox x:Name="LoopBox" Content="{x:Static texts:Texts.Editor_Loop}" IsChecked="{Binding Loop}" AutomationProperties.HelpText="{Binding LoopHint}" />
             <TextBlock x:Name="LoopHintText" Classes="Hint" Text="{Binding LoopHint}" Margin="28,-4,0,4" AutomationProperties.LiveSetting="Polite"
                        IsVisible="{Binding LoopHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <CheckBox x:Name="StopOthersBox" Content="Stop all other sounds when it starts" IsChecked="{Binding StopOthers}" />
-            <CheckBox x:Name="MuteMicrophoneBox" Content="Mute my microphone while others hear it" IsChecked="{Binding MuteMicrophone}" />
+            <CheckBox x:Name="StopOthersBox" Content="{x:Static texts:Texts.Editor_StopOthers}" IsChecked="{Binding StopOthers}" />
+            <CheckBox x:Name="MuteMicrophoneBox" Content="{x:Static texts:Texts.Editor_MuteMicrophone}" IsChecked="{Binding MuteMicrophone}" />
           </StackPanel>
 
           <!-- How it sounds. -->
@@ -229,26 +230,26 @@
             <StackPanel>
               <DockPanel>
                 <TextBlock DockPanel.Dock="Right" x:Name="VolumeText" Text="{Binding VolumeText}" AutomationProperties.AccessibilityView="Raw" />
-                <TextBlock Classes="Label" Text="Volume" />
+                <TextBlock Classes="Label" Text="{x:Static texts:Texts.Editor_Volume}" />
               </DockPanel>
               <Slider x:Name="VolumeSlider" Margin="0,-6,0,-12" Value="{Binding VolumeDb}" SmallChange="0.5" LargeChange="3" TickFrequency="0.5" IsSnapToTickEnabled="True"
                       Minimum="{x:Static editor:SoundEditorViewModel.MinVolumeDb}" Maximum="{x:Static editor:SoundEditorViewModel.MaxVolumeDb}"
-                      AutomationProperties.Name="Volume in decibels" />
+                      AutomationProperties.Name="{x:Static texts:Texts.Editor_VolumeName}" />
             </StackPanel>
             <StackPanel Grid.Column="1">
-              <TextBlock Classes="Label" Text="Even out loudness" />
-              <ComboBox x:Name="NormalizeBox" SelectedIndex="{Binding NormalizeIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="Even out loudness">
+              <TextBlock Classes="Label" Text="{x:Static texts:Texts.Editor_Normalize}" />
+              <ComboBox x:Name="NormalizeBox" SelectedIndex="{Binding NormalizeIndex}" HorizontalAlignment="Stretch" AutomationProperties.Name="{x:Static texts:Texts.Editor_Normalize}">
                 <ComboBoxItem Content="{Binding FollowSettingText}" />
-                <ComboBoxItem Content="On" />
-                <ComboBoxItem Content="Off" />
+                <ComboBoxItem Content="{x:Static texts:Texts.Common_On}" />
+                <ComboBoxItem Content="{x:Static texts:Texts.Common_Off}" />
               </ComboBox>
             </StackPanel>
           </Grid>
 
           <StackPanel Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="12">
-              <Button x:Name="ListenButton" Content="{Binding ListenText}" Command="{Binding ListenCommand}" MinWidth="76" AutomationProperties.HelpText="Only you hear it." />
-              <TextBlock Classes="Hint" Text="Tries the volume. Only you hear it." VerticalAlignment="Center" />
+              <Button x:Name="ListenButton" Content="{Binding ListenText}" Command="{Binding ListenCommand}" MinWidth="76" AutomationProperties.HelpText="{x:Static texts:Texts.Editor_OnlyYouHear}" />
+              <TextBlock Classes="Hint" Text="{x:Static texts:Texts.Editor_ListenHint}" VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock x:Name="ListenProblemText" Classes="Problem" Text="{Binding ListenProblem}"
                        IsVisible="{Binding ListenProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -265,30 +266,30 @@
               <editor:WaveformEditor x:Name="Waveform" Trim="{Binding}" IsEnabled="{Binding IsReady}" />
               <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsLoading}">
                 <ui:FAProgressRing Width="24" Height="24" IsIndeterminate="{Binding IsLoading}" AutomationProperties.AccessibilityView="Raw" />
-                <TextBlock Text="Loading the sound..." VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{x:Static texts:Texts.Trim_Loading}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
               </StackPanel>
               <TextBlock x:Name="LoadProblemText" Classes="Problem" FontSize="14" Text="{Binding LoadProblem}" Margin="24" TextAlignment="Center" VerticalAlignment="Center"
                          IsVisible="{Binding LoadProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </Panel>
-            <TextBlock Classes="Hint" Text="Drag the two handles to choose the part that plays, and the round knobs to fade it in and out. Your file is not changed." />
+            <TextBlock Classes="Hint" Text="{x:Static texts:Texts.Trim_Hint}" />
           </StackPanel>
 
           <Grid x:Name="TimeFields" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="10" RowDefinitions="Auto,Auto" DataContext="{Binding Trim}" IsEnabled="{Binding IsReady}">
-            <TextBlock Grid.Column="0" Classes="Label" Text="Start" />
+            <TextBlock Grid.Column="0" Classes="Label" Text="{x:Static texts:Texts.Trim_Start}" />
             <TextBox x:Name="StartBox" Grid.Column="0" Grid.Row="1" DataContext="{Binding StartField}" Text="{Binding Text}" LostFocus="OnTimeLeft"
-                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="Start time" />
-            <TextBlock Grid.Column="1" Classes="Label" Text="End" />
+                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="{x:Static texts:Texts.Trim_StartTime}" />
+            <TextBlock Grid.Column="1" Classes="Label" Text="{x:Static texts:Texts.Trim_End}" />
             <TextBox x:Name="EndBox" Grid.Column="1" Grid.Row="1" DataContext="{Binding EndField}" Text="{Binding Text}" LostFocus="OnTimeLeft"
-                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="End time" />
-            <TextBlock Grid.Column="2" Classes="Label" Text="Length" />
+                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="{x:Static texts:Texts.Trim_EndTime}" />
+            <TextBlock Grid.Column="2" Classes="Label" Text="{x:Static texts:Texts.Trim_Length}" />
             <TextBox x:Name="LengthBox" Grid.Column="2" Grid.Row="1" DataContext="{Binding LengthField}" Text="{Binding Text}" LostFocus="OnTimeLeft"
-                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="Length" />
-            <TextBlock Grid.Column="3" Classes="Label" Text="Fade in" />
+                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="{x:Static texts:Texts.Trim_Length}" />
+            <TextBlock Grid.Column="3" Classes="Label" Text="{x:Static texts:Texts.Trim_FadeIn}" />
             <TextBox x:Name="FadeInBox" Grid.Column="3" Grid.Row="1" DataContext="{Binding FadeInField}" Text="{Binding Text}" LostFocus="OnTimeLeft"
-                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="Fade in" />
-            <TextBlock Grid.Column="4" Classes="Label" Text="Fade out" />
+                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="{x:Static texts:Texts.Trim_FadeIn}" />
+            <TextBlock Grid.Column="4" Classes="Label" Text="{x:Static texts:Texts.Trim_FadeOut}" />
             <TextBox x:Name="FadeOutBox" Grid.Column="4" Grid.Row="1" DataContext="{Binding FadeOutField}" Text="{Binding Text}" LostFocus="OnTimeLeft"
-                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="Fade out" />
+                     x:DataType="editor:TimeField" MaxLength="20" AutomationProperties.Name="{x:Static texts:Texts.Trim_FadeOut}" />
           </Grid>
 
           <TextBlock x:Name="TrimProblemText" Classes="Problem" Margin="0,-6,0,0" Text="{Binding Trim.Problem}"
@@ -296,14 +297,14 @@
 
           <StackPanel Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button x:Name="TrimListenButton" Content="{Binding ListenText}" Command="{Binding ListenCommand}" MinWidth="76" AutomationProperties.HelpText="Only you hear it." />
-              <Button x:Name="RemoveSilenceButton" Content="Remove silence" Command="{Binding Trim.RemoveSilenceCommand}" IsEnabled="{Binding Trim.IsReady}"
-                      AutomationProperties.HelpText="Cuts off what cannot be heard at the start and the end." />
-              <Button x:Name="ResetTrimButton" Content="Reset" Command="{Binding Trim.ResetCommand}" IsEnabled="{Binding Trim.IsReady}"
-                      AutomationProperties.HelpText="Plays the whole sound again, without fades." />
+              <Button x:Name="TrimListenButton" Content="{Binding ListenText}" Command="{Binding ListenCommand}" MinWidth="76" AutomationProperties.HelpText="{x:Static texts:Texts.Editor_OnlyYouHear}" />
+              <Button x:Name="RemoveSilenceButton" Content="{x:Static texts:Texts.Trim_RemoveSilence}" Command="{Binding Trim.RemoveSilenceCommand}" IsEnabled="{Binding Trim.IsReady}"
+                      AutomationProperties.HelpText="{x:Static texts:Texts.Trim_RemoveSilenceHelp}" />
+              <Button x:Name="ResetTrimButton" Content="{x:Static texts:Texts.Trim_Reset}" Command="{Binding Trim.ResetCommand}" IsEnabled="{Binding Trim.IsReady}"
+                      AutomationProperties.HelpText="{x:Static texts:Texts.Trim_ResetHelp}" />
               <TextBlock x:Name="TrimNoteText" Classes="Hint" Text="{Binding Trim.Note}" VerticalAlignment="Center" Margin="4,0,0,0" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
-            <TextBlock Classes="Hint" Text="Listen plays the part as it is now. Only you hear it." />
+            <TextBlock Classes="Hint" Text="{x:Static texts:Texts.Trim_ListenHint}" />
             <TextBlock x:Name="TrimListenProblemText" Classes="Problem" Text="{Binding ListenProblem}"
                        IsVisible="{Binding ListenProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>

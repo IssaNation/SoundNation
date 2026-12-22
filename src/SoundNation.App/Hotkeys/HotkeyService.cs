@@ -5,6 +5,7 @@ using SoundNation.App.Settings;
 using SoundNation.Audio;
 using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Settings;
 using SoundNation.Platform.Windows.Input;
 
@@ -145,11 +146,11 @@ internal sealed class HotkeyService : IDisposable
     /// </summary>
     public string NameOf(HotkeyTarget target) => target.Action switch
     {
-        HotkeyAction.StopAll => "Stop all sounds",
-        HotkeyAction.MuteMicrophone => "Mute or unmute your microphone",
-        HotkeyAction.HearYourself => "Hear yourself",
-        HotkeyAction.Pause => "Turn hotkeys off or on",
-        _ => _session.Snapshot.TryGetSound(target.Sound, out var sound) ? sound.Name : "A sound",
+        HotkeyAction.StopAll => Texts.Common_StopAllSounds,
+        HotkeyAction.MuteMicrophone => Texts.Hotkeys_MuteMicrophone,
+        HotkeyAction.HearYourself => Texts.Common_HearYourself,
+        HotkeyAction.Pause => Texts.Hotkeys_Pause,
+        _ => _session.Snapshot.TryGetSound(target.Sound, out var sound) ? sound.Name : Texts.Hotkey_UnknownSound,
     };
 
     /// <summary>
@@ -344,7 +345,7 @@ internal sealed class HotkeyService : IDisposable
     private void Fail(Exception exception)
     {
         _log($"Hotkeys do not work: {AppLog.Describe(exception)}.");
-        Failure = "Hotkeys do not work, because Windows does not let SoundNation listen to the keyboard. Start SoundNation again to retry.";
+        Failure = Texts.Hotkey_Failure;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -425,7 +426,7 @@ internal sealed class HotkeyService : IDisposable
                 _playback.StopAll();
                 break;
             case HotkeyAction.MuteMicrophone when !_audio.IsMicrophoneOn:
-                _notices.Show("Your microphone is off, so there is nothing to mute.");
+                _notices.Show(Texts.Hotkey_NothingToMute);
                 break;
 
             // While the setup tries the microphone it is muted anyway, and what the user chooses there counts.

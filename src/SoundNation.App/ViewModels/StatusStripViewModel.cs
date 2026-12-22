@@ -6,6 +6,7 @@ using SoundNation.App.Settings;
 using SoundNation.App.Updates;
 using SoundNation.Audio;
 using SoundNation.Core.Backups;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Updates;
 
 namespace SoundNation.App.ViewModels;
@@ -109,19 +110,19 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
         var session = _services.Session;
         if (session is { State: SessionState.Failed, Failure: { } failure })
         {
-            yield return new(failure, Severity.Warning, "Try again", session.Open);
+            yield return new(failure, Severity.Warning, Texts.Common_TryAgain, session.Open);
         }
 
         if (_services.StartNote is { } note)
         {
-            yield return new(note, Severity.Warning, "Open Microphone", () => _services.NavigateTo(AppPage.Microphone));
+            yield return new(note, Severity.Warning, Texts.Strip_OpenMicrophone, () => _services.NavigateTo(AppPage.Microphone));
         }
 
         if (BackupTexts.DescribeStart(_services.BackupReport) is { } restored)
         {
             yield return _services.BackupReport is { Restore: RestoreOutcome.Restored } report
                 ? report.Parts.HasFlag(BackupParts.Settings)
-                    ? new(restored, Severity.Information, "Open Microphone", () => _services.NavigateTo(AppPage.Microphone))
+                    ? new(restored, Severity.Information, Texts.Strip_OpenMicrophone, () => _services.NavigateTo(AppPage.Microphone))
                     : new(restored, Severity.Information)
                 : new(restored, Severity.Warning);
         }
@@ -129,9 +130,9 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
         if (_services.Settings.IsSaveFailing)
         {
             yield return new(
-                "Your settings could not be saved. A microphone that is muted or off now stays silent at the next start.",
+                Texts.Strip_SettingsNotSaved,
                 Severity.Warning,
-                "Try again",
+                Texts.Common_TryAgain,
                 _services.Settings.RetrySave);
         }
 
@@ -142,7 +143,7 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
 
         if (session.IsSaveFailing)
         {
-            yield return new("Your last changes to your sounds could not be saved. SoundNation keeps trying.", Severity.Warning);
+            yield return new(Texts.Strip_SoundsNotSaved, Severity.Warning);
         }
 
         // Before and during the setup, the setup itself says what is missing.
@@ -174,7 +175,7 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
 
         if (_services.Hotkeys is { IsPaused: true, HasAny: true } hotkeys)
         {
-            yield return new("Hotkeys are off.", Severity.Information, "Turn on", () => hotkeys.IsPaused = false);
+            yield return new(Texts.Strip_HotkeysOff, Severity.Information, Texts.Strip_TurnOn, () => hotkeys.IsPaused = false);
         }
     }
 
@@ -187,9 +188,9 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
             // hold an answer.
             var canAsk = settings.Setup.Completed && _services.Audio.Trial is null && _services.Settings.LoadProblem != SettingsLoadProblem.NotOpened;
             return canAsk
-                ? new(UpdateText.Question, Severity.Information, "Yes", () => Answer(UpdateMode.Notify))
+                ? new(Texts.Updates_Question, Severity.Information, Texts.Common_Yes, () => Answer(UpdateMode.Notify))
                 {
-                    OtherActionText = "No",
+                    OtherActionText = Texts.Common_No,
                     OtherAction = () => Answer(UpdateMode.Off),
                 }
                 : null;
@@ -209,8 +210,8 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
         else if (settings.Updates.Mode == UpdateMode.Notify && state.Download != UpdateProgress.Running)
         {
             line = state.Download == UpdateProgress.Failed
-                ? new(UpdateText.DownloadFailed(update), Severity.Information, "Try again", updates.Download)
-                : new(UpdateText.Available(update, updates.CurrentVersion), Severity.Information, "Download", updates.Download);
+                ? new(UpdateText.DownloadFailed(update), Severity.Information, Texts.Common_TryAgain, updates.Download)
+                : new(UpdateText.Available(update, updates.CurrentVersion), Severity.Information, Texts.Updates_Download, updates.Download);
         }
 
         return line is null ? null : line with { OnDismiss = () => SaveUpdates(settings => settings with { HiddenVersion = update.Version }) };

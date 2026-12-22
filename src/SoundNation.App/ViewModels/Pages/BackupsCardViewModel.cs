@@ -5,6 +5,7 @@ using SoundNation.App.Backups;
 using SoundNation.App.Services;
 using SoundNation.App.Soundboard;
 using SoundNation.Core.Backups;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.ViewModels.Pages;
 
@@ -61,18 +62,18 @@ internal sealed partial class BackupsCardViewModel : ViewModelBase
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             (Backups, Selected, SpaceText) = ([], null, null);
-            Message = "The backups cannot be listed. SoundNation may not be allowed to read their folder.";
+            Message = Texts.Backups_ListFailed;
             return;
         }
 
         var selected = Selected?.Backup.FileName;
         Backups = [.. backups.Select(backup => new BackupRow(backup))];
         Selected = Backups.FirstOrDefault(row => row.Backup.FileName == selected);
-        Message = HasBackups ? null : "There is no backup yet. SoundNation makes one at the next start.";
+        Message = HasBackups ? null : Texts.Backups_None;
         SpaceText = bytes switch
         {
-            null => "A backup cannot be read, so the files of sounds you delete all stay on this PC.",
-            > 0 => $"The files of deleted sounds that only backups need take {FileSize.Describe(bytes.Value)}.",
+            null => Texts.Backups_SpaceUnknown,
+            > 0 => Texts.Backups_Space.With(FileSize.Describe(bytes.Value)),
             _ => null,
         };
     }
@@ -108,7 +109,7 @@ internal sealed partial class BackupsCardViewModel : ViewModelBase
             return;
         }
 
-        await _services.Dialogs.ShowAsync(PackDialogs.CreateNote("The backup cannot be restored", BackupTexts.DescribeProblem(outcome)));
+        await _services.Dialogs.ShowAsync(PackDialogs.CreateNote(Texts.Backups_CannotRestoreTitle, BackupTexts.DescribeProblem(outcome)));
         await RefreshAsync();
     }
 
@@ -116,9 +117,9 @@ internal sealed partial class BackupsCardViewModel : ViewModelBase
     private async Task DeleteAsync()
     {
         var isConfirmed = await _services.Dialogs.ConfirmAsync(
-            "Delete all backups?",
-            "You cannot go back to an earlier state then. The files of deleted sounds that only backups need go away at one of the next starts of SoundNation.",
-            "Delete");
+            Texts.Backups_DeleteTitle,
+            Texts.Backups_DeleteText,
+            Texts.Common_Delete);
         if (!isConfirmed)
         {
             return;
@@ -130,7 +131,7 @@ internal sealed partial class BackupsCardViewModel : ViewModelBase
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            _services.Notices.Show("Not all backups could be deleted. Another program may be using one.");
+            _services.Notices.Show(Texts.Backups_DeleteFailed);
         }
 
         await RefreshAsync();

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using FluentAvalonia.UI.Controls;
 using SoundNation.Core.Backups;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Backups;
 
@@ -19,12 +20,12 @@ internal sealed class RestoreForm : StackPanel
     {
         ArgumentNullException.ThrowIfNull(row);
         Spacing = 12;
-        Children.Add(NewText(row.What.Length == 0 ? row.When : $"{row.When}: {row.What}"));
+        Children.Add(NewText(row.What.Length == 0 ? row.When : Texts.Backups_WhenAndWhat.With(row.When, row.What)));
         if (row.Backup.Parts == Everything)
         {
             var choices = new StackPanel();
-            AutomationProperties.SetName(choices, "What to restore");
-            foreach (var (text, parts) in new[] { ("Sounds, boards and settings", Everything), ("Only sounds and boards", BackupParts.Library), ("Only settings", BackupParts.Settings) })
+            AutomationProperties.SetName(choices, Texts.Backups_WhatToRestore);
+            foreach (var (text, parts) in new[] { (Texts.Backups_RestoreAll, Everything), (Texts.Backups_RestoreLibrary, BackupParts.Library), (Texts.Backups_OnlySettings, BackupParts.Settings) })
             {
                 var choice = new RadioButton { Content = text, Tag = parts, IsChecked = parts == Everything };
                 choice.IsCheckedChanged += (_, _) => ShowMicrophoneText();
@@ -35,7 +36,7 @@ internal sealed class RestoreForm : StackPanel
             Children.Add(choices);
         }
 
-        Children.Add(NewText("SoundNation closes and starts again for this. What you have now is backed up first, so you can come back to it."));
+        Children.Add(NewText(Texts.Backups_RestoreNote));
         Children.Add(MicrophoneText);
         Parts = row.Backup.Parts;
         ShowMicrophoneText();
@@ -51,17 +52,17 @@ internal sealed class RestoreForm : StackPanel
     public BackupParts Parts { get; private set; }
 
     /// <summary>Gets the sentence that only settings need.</summary>
-    internal TextBlock MicrophoneText { get; } = NewText("The microphone is off after that. Turn it on when you are ready.");
+    internal TextBlock MicrophoneText { get; } = NewText(Texts.Backups_MicrophoneNote);
 
     /// <summary>
     /// Makes the dialog around it.
     /// </summary>
     public FAContentDialog CreateDialog() => new()
     {
-        Title = "Restore this backup?",
+        Title = Texts.Backups_RestoreTitle,
         Content = this,
-        PrimaryButtonText = "Restore and start again",
-        CloseButtonText = "Cancel",
+        PrimaryButtonText = Texts.Backups_RestoreConfirm,
+        CloseButtonText = Texts.Common_Cancel,
         DefaultButton = FAContentDialogButton.Close,
     };
 

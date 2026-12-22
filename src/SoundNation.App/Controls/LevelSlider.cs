@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Controls;
 
@@ -104,7 +105,7 @@ internal sealed class LevelSlider : TemplatedControl
     {
         get;
         private set => SetAndRaise(LevelTextProperty, ref field, value);
-    } = "100%";
+    } = Texts.Level_Percent.With(100);
 
     /// <summary>Gets what the meter shows: nothing while this is muted.</summary>
     public double MeterPeak
@@ -132,7 +133,7 @@ internal sealed class LevelSlider : TemplatedControl
         if (change.Property == LevelProperty || change.Property == MaximumProperty || change.Property == IsMutedProperty)
         {
             PseudoClasses.Set(MutedClass, IsMuted);
-            LevelText = IsMuted ? "Muted" : $"{Math.Round(Level * 100)}%";
+            LevelText = IsMuted ? Texts.Level_Muted : Texts.Level_Percent.With(Math.Round(Level * 100));
             ShowLevel();
         }
 

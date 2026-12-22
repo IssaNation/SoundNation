@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:texts="using:SoundNation.Core.Localization"
         xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:ui="using:FluentAvalonia.UI.Controls"
         xmlns:primitives="using:FluentAvalonia.UI.Controls.Primitives"
@@ -69,7 +70,7 @@
                   IsVisible="{Binding OtherActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
         <Button x:Name="StatusDismiss" Grid.Column="3" Command="{Binding DismissCommand}" Classes="Subtle"
-                AutomationProperties.Name="Hide this message" ToolTip.Tip="Hide this message">
+                AutomationProperties.Name="{x:Static texts:Texts.Window_HideMessage}" ToolTip.Tip="{x:Static texts:Texts.Window_HideMessage}">
           <ui:FASymbolIcon Symbol="Dismiss" FontSize="16" />
         </Button>
       </Grid>
@@ -88,29 +89,29 @@
                          OpenPaneLength="184"
                          Content="{Binding CurrentPage}"
                          SelectionChanged="OnNavigationSelectionChanged"
-                         AutomationProperties.Name="Pages">
+                         AutomationProperties.Name="{x:Static texts:Texts.Window_Pages}">
       <ui:FANavigationView.MenuItems>
-        <views:NavigationItem Content="Soundboard" Tag="{x:Static vm:AppPage.Soundboard}"
-                              AutomationProperties.Name="Soundboard" AutomationProperties.AutomationId="SoundboardNavigationItem">
+        <views:NavigationItem Content="{x:Static texts:Texts.Page_Soundboard}" Tag="{x:Static vm:AppPage.Soundboard}"
+                              AutomationProperties.Name="{x:Static texts:Texts.Page_Soundboard}" AutomationProperties.AutomationId="SoundboardNavigationItem">
           <views:NavigationItem.IconSource>
             <ui:FAPathIconSource Data="{StaticResource SoundboardIcon}" Stretch="Uniform" />
           </views:NavigationItem.IconSource>
         </views:NavigationItem>
-        <views:NavigationItem Content="Microphone" IconSource="Microphone" Tag="{x:Static vm:AppPage.Microphone}"
-                              AutomationProperties.Name="Microphone" AutomationProperties.AutomationId="MicrophoneNavigationItem" />
-        <views:NavigationItem Content="Devices" Tag="{x:Static vm:AppPage.Devices}"
-                              AutomationProperties.Name="Devices" AutomationProperties.AutomationId="DevicesNavigationItem">
+        <views:NavigationItem Content="{x:Static texts:Texts.Page_Microphone}" IconSource="Microphone" Tag="{x:Static vm:AppPage.Microphone}"
+                              AutomationProperties.Name="{x:Static texts:Texts.Page_Microphone}" AutomationProperties.AutomationId="MicrophoneNavigationItem" />
+        <views:NavigationItem Content="{x:Static texts:Texts.Page_Devices}" Tag="{x:Static vm:AppPage.Devices}"
+                              AutomationProperties.Name="{x:Static texts:Texts.Page_Devices}" AutomationProperties.AutomationId="DevicesNavigationItem">
           <views:NavigationItem.IconSource>
             <ui:FAPathIconSource Data="{StaticResource HeadphonesIcon}" Stretch="Uniform" />
           </views:NavigationItem.IconSource>
         </views:NavigationItem>
-        <views:NavigationItem Content="Hotkeys" IconSource="Keyboard" Tag="{x:Static vm:AppPage.Hotkeys}"
-                              AutomationProperties.Name="Hotkeys" AutomationProperties.AutomationId="HotkeysNavigationItem" />
+        <views:NavigationItem Content="{x:Static texts:Texts.Page_Hotkeys}" IconSource="Keyboard" Tag="{x:Static vm:AppPage.Hotkeys}"
+                              AutomationProperties.Name="{x:Static texts:Texts.Page_Hotkeys}" AutomationProperties.AutomationId="HotkeysNavigationItem" />
       </ui:FANavigationView.MenuItems>
       <!-- The built-in settings item is off so all pages are ordinary items with the same selection logic. -->
       <ui:FANavigationView.FooterMenuItems>
-        <views:NavigationItem Content="Settings" IconSource="Settings" Tag="{x:Static vm:AppPage.Settings}"
-                              AutomationProperties.Name="Settings" AutomationProperties.AutomationId="SettingsNavigationItem" />
+        <views:NavigationItem Content="{x:Static texts:Texts.Page_Settings}" IconSource="Settings" Tag="{x:Static vm:AppPage.Settings}"
+                              AutomationProperties.Name="{x:Static texts:Texts.Page_Settings}" AutomationProperties.AutomationId="SettingsNavigationItem" />
       </ui:FANavigationView.FooterMenuItems>
     </ui:FANavigationView>
 
@@ -125,7 +126,7 @@
         <Button x:Name="NoticeAction" Grid.Column="1" Content="{Binding ActionText}" Command="{Binding ActCommand}"
                 IsVisible="{Binding ActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <Button Grid.Column="2" Command="{Binding DismissCommand}" Classes="Subtle"
-                AutomationProperties.Name="Hide this message" ToolTip.Tip="Hide this message">
+                AutomationProperties.Name="{x:Static texts:Texts.Window_HideMessage}" ToolTip.Tip="{x:Static texts:Texts.Window_HideMessage}">
           <ui:FASymbolIcon Symbol="Dismiss" FontSize="16" />
         </Button>
       </Grid>

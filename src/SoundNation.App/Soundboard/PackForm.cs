@@ -1,6 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Packs;
 
 namespace SoundNation.App.Soundboard;
@@ -11,15 +12,15 @@ namespace SoundNation.App.Soundboard;
 internal sealed class PackForm : StackPanel
 {
     private readonly TextBox _name;
-    private readonly TextBox _author = NewBox("Made by (optional)", "Everybody who gets the pack can read this.");
-    private readonly TextBox _license = NewBox("License (optional)", "For example CC0 or CC BY 4.0.");
-    private readonly TextBox _description = NewBox("Description (optional)", null);
+    private readonly TextBox _author = NewBox(Texts.Pack_Author, Texts.Pack_AuthorHint);
+    private readonly TextBox _license = NewBox(Texts.Pack_LicenseField, Texts.Pack_LicenseHint);
+    private readonly TextBox _description = NewBox(Texts.Pack_Description, null);
 
     /// <param name="name">The name to begin with.</param>
     public PackForm(string name)
     {
         Spacing = 12;
-        _name = NewBox("Name", null);
+        _name = NewBox(Texts.Common_Name, null);
         _name.Text = name;
         _description.AcceptsReturn = true;
         _description.TextWrapping = TextWrapping.Wrap;

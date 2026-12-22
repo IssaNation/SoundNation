@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Editor;
 
@@ -52,8 +53,8 @@ internal sealed class WaveformEditor : Control
 
     public WaveformEditor()
     {
-        AutomationProperties.SetName(_start, "Start");
-        AutomationProperties.SetName(_end, "End");
+        AutomationProperties.SetName(_start, Texts.Trim_Start);
+        AutomationProperties.SetName(_end, Texts.Trim_End);
         LogicalChildren.AddRange([_start, _end]);
         VisualChildren.AddRange([_start, _end]);
     }
