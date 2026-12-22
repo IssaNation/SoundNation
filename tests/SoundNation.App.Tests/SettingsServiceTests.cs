@@ -1,5 +1,7 @@
+using Avalonia.Headless.XUnit;
 using SoundNation.App.Settings;
 using SoundNation.Core.Settings;
+using SoundNation.Core.Updates;
 
 namespace SoundNation.App.Tests;
 
@@ -52,6 +54,43 @@ public sealed class SettingsServiceTests : IDisposable
         var saved = await store.LoadAsync(TestContext.Current.CancellationToken);
         Assert.True(saved.CloseToTray);
         Assert.Equal(checkedAt, saved.Updates.LastCheckUtc);
+    }
+
+    [AvaloniaFact]
+    public async Task AResetDuringTheRunTakesBackThePermissionToCheckForUpdatesAtOnce()
+    {
+        var path = _directory.Combine("settings.json");
+        using var store = new JsonSettingsStore(path);
+        await store.SaveAsync(new AppSettings { LowImpactMode = true, Updates = new() { Mode = UpdateMode.Automatic } }, TestContext.Current.CancellationToken);
+        var settings = SettingsService.Load(store);
+        var changes = 0;
+        settings.Changed += (_, _) => changes++;
+
+        // Broken by hand; the updater finds it when it saves the time of a check, on its own thread.
+        await File.WriteAllTextAsync(path, "broken", TestContext.Current.CancellationToken);
+        var modeAfterSave = await Task.Run(async () =>
+        {
+            await store.UpdateAsync(stored => stored with { Updates = stored.Updates with { LastCheckUtc = DateTimeOffset.UnixEpoch } });
+            return settings.Current.Updates.Mode;
+        });
+
+        Assert.Null(modeAfterSave);
+        Assert.True(settings.Current.LowImpactMode);
+        await TestApp.WaitUntilAsync(() => changes == 1);
+    }
+
+    [AvaloniaFact]
+    public async Task AnAnswerWhoseSaveFindsTheFileBrokenIsKept()
+    {
+        var path = _directory.Combine("settings.json");
+        using var store = new JsonSettingsStore(path);
+        var settings = SettingsService.Load(store);
+        await File.WriteAllTextAsync(path, "broken", TestContext.Current.CancellationToken);
+
+        await settings.UpdateAsync(current => current with { Updates = current.Updates with { Mode = UpdateMode.Notify } });
+
+        Assert.Equal(UpdateMode.Notify, settings.Current.Updates.Mode);
+        Assert.Equal(UpdateMode.Notify, (await store.LoadAsync(TestContext.Current.CancellationToken)).Updates.Mode);
     }
 
     [Fact]

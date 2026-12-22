@@ -153,7 +153,14 @@ internal sealed class VelopackUpdateService : IUpdateService
         {
             if (_downloaded is not null)
             {
-                return _downloaded;
+                // Only while the package is really there: it can be deleted while the app runs.
+                var folder = (_locator ?? VelopackLocator.Current).PackagesDir;
+                if (folder is not null && File.Exists(Path.Combine(folder, _downloaded.FileName)))
+                {
+                    return _downloaded;
+                }
+
+                _downloaded = null;
             }
         }
 

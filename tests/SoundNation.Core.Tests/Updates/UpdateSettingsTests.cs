@@ -5,13 +5,14 @@ namespace SoundNation.Core.Tests.Updates;
 public sealed class UpdateSettingsTests
 {
     [Fact]
-    public void TheDefaultModeIsNotifyAndNothingElseIsSet()
+    public void ByDefaultTheUserHasNotBeenAskedAndNothingIsSet()
     {
         var settings = new UpdateSettings();
 
-        Assert.Equal(UpdateMode.Notify, settings.Mode);
+        Assert.Null(settings.Mode);
         Assert.Null(settings.Channel);
         Assert.Null(settings.LastCheckUtc);
+        Assert.Null(settings.HiddenVersion);
     }
 
     [Theory]

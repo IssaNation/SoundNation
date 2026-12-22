@@ -60,7 +60,7 @@ internal static class Program
         LogSettingsResets(store, paths.LogsDirectory);
         var settings = SettingsService.Load(store);
 
-        using var updater = Updater.Create(launch, appInfo, paths, store);
+        using var updater = Updater.Create(launch, appInfo, paths, settings, store);
         if (updater.ApplyPendingUpdateAtStartup(args, launch.StartedByUpdater))
         {
             // An update downloaded in an earlier session is installed now, before any window has
