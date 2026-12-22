@@ -57,7 +57,8 @@
               </Style>
             </TextBlock.Styles>
           </TextBlock>
-          <TextBlock x:Name="MoreText" Classes="Small" FontSize="13" Text="{Binding MoreText}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+          <TextBlock x:Name="MoreText" Classes="Small" FontSize="13" Text="{Binding MoreText}" IsVisible="{Binding MoreText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
         <TextBlock x:Name="NowPlayingText" Text="{Binding NowPlaying, TargetNullValue='Nothing'}" FontSize="16" FontWeight="Medium"
                    TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding NowPlaying}" />
@@ -73,10 +74,11 @@
 
       <Grid x:Name="Middle" VerticalAlignment="Center">
         <pages:PlayerBarProgress x:Name="ProgressLine" Grid.Row="1" />
-        <TextBlock x:Name="NoteText" Classes="Small" Text="{Binding Note}" ToolTip.Tip="{Binding Note}"
+        <TextBlock x:Name="NoteText" Classes="Small" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="{Binding Note}"
                    TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Bottom" TextAlignment="Center"
                    Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.LiveSetting="Polite" />
-        <TextBlock x:Name="TimeText" Classes="Small" Text="{Binding TimeText}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        <TextBlock x:Name="TimeText" Classes="Small" Text="{Binding TimeText}" IsVisible="{Binding TimeText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
       </Grid>
 
       <!-- Never disabled: it also stops a sound that is still being loaded. -->
