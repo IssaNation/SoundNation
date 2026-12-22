@@ -1,4 +1,4 @@
-# Hand checks for milestones M0 to M4
+# Hand checks for milestones M0 to M6
 
 The automated tests and the agents' own runs covered what a program can check by itself, on virtual devices and with simulated clicks. The checks below need a person, your real headset and microphone, and a real game. Each one says why it matters, what to run, what to do and what counts as a pass. If a check fails, copy the console text (or take a screenshot) and send it in.
 
@@ -165,7 +165,7 @@ It is the real app, so it saves its settings in `%APPDATA%\SoundNation`. At its 
 
 | Check | What to do | Pass |
 |---|---|---|
-| Tray icon | Click the arrow at the right of the taskbar that shows hidden icons. Right-click the SoundNation icon and choose **Open SoundNation**. Then right-click it again and choose **Quit SoundNation**. What a left click does is in [section 10](#10-the-small-mixer-the-mixers-hotkeys-and-the-bar-on-the-screen). | **Open SoundNation** opens the window or brings it to the front. The right-click menu has **Open SoundNation**, **Open the mixer**, **Mute microphone**, **Hotkeys**, **Stop all sounds** and **Quit SoundNation**. While the microphone is off, **Mute microphone** is grey. Quit closes the app within five seconds. |
+| Tray icon | Click the arrow at the right of the taskbar that shows hidden icons. Right-click the SoundNation icon and choose **Open SoundNation**. Then right-click it again and choose **Quit SoundNation**. What a left click does is in [section 11](#11-the-small-mixer-the-mixers-hotkeys-and-the-bar-on-the-screen). | **Open SoundNation** opens the window or brings it to the front. The right-click menu has **Open SoundNation**, **Open the mixer**, **Mute microphone**, **Hotkeys**, **Stop all sounds** and **Quit SoundNation**. While the microphone is off, **Mute microphone** is grey. Quit closes the app within five seconds. |
 | Close to tray | Open **Settings** in the app and turn on **Keep running in the notification area when the window is closed**. Close the window with its X button. Then open it again from the tray and close it with Alt+F4. | Both times the window disappears and the tray icon stays. **Open SoundNation** in the menu of the tray icon brings the window back. With the switch off, X closes the app. |
 | Signing out | With that switch on and the app running, sign out of Windows and sign back in. | Signing out is not held up by SoundNation, and the app is no longer running afterwards. |
 | Snap and drag | Hover the maximize button. Drag the window by its title bar. Double-click the title bar twice. | The snap layout panel appears on hover. Dragging moves the window. Double-click maximizes, and the second one restores it. |
@@ -253,7 +253,26 @@ The app uses your real sounds and settings here. The checks take nothing away, b
 | Restore | Quit SoundNation and start it again tomorrow, or on the day after a change, so that there is a backup. Delete a sound, then open **Settings**, select the newest backup under **Backups** and press **Restore...**. Keep **Sounds, boards and settings** and press **Restore and start again**. | SoundNation closes and is back within a few seconds, in front of the other windows. The sound is there again and plays. The line at the top says that the microphone is off, and it is. |
 | Going back | In **Backups**, restore the newest backup, which is called **Made before a backup was restored**, with **Only sounds and boards**. | The library is as it was before the check above. The line at the top says nothing about the microphone. |
 
-## 9. Keyboard and Narrator
+## 9. The mixer and your own apps
+
+**Why:** the automated checks change the volume of a silent program of their own, never of yours. Real apps set their own volume, start helpers and close in their own ways.
+
+Open Windows' volume mixer beside SoundNation (Windows' settings, **System > Sound > Volume mixer**) to see what Windows has. Note the volumes before you start.
+
+| Check | What to do | Pass |
+|---|---|---|
+| Nothing by itself | Start SoundNation with music, a browser and a voice chat open. Move nothing. | No volume in Windows' mixer has changed. |
+| Levels | Move the fader of a channel, then of one app, and put both back to 100 %. | You hear it at once and without clicks. At the end Windows shows the volumes from before. |
+| Meters | Play music and turn its app down to 20 %. | Note whether its meter gets smaller with the sound, and about as much. The tests could not measure that. |
+| Your change wins | Turn an app down in SoundNation. Then change the same app in Windows' mixer. | It stays where you put it in Windows, until you move something here that affects it. |
+| A game | Start a game that is not in a folder of Steam or another store, in full screen, with sound. | It is under Game, at that channel's level. |
+| A device that goes | Turn an app down and unplug the headset it plays to. Plug it in again. | The app has the same level on the other device and again on the headset. |
+| Quit | Turn three apps down, close one of them, and quit SoundNation. Open the closed app after ten seconds. | Windows shows all volumes from before, also for the app you opened again. |
+| A crash | Turn an app down and end SoundNation in Task Manager. Start it again, then quit. | After the quit the app has its volume from before. |
+| Signing out | Turn an app down and sign out of Windows without quitting. Sign in and look at the app in Windows' mixer. | It has its volume from before. |
+| Uninstall | With the test build of section 7, turn an app down, end the test build in Task Manager, and uninstall it. Leave the app running. | The app has its volume from before. |
+
+## 10. Keyboard and Narrator
 
 **Why:** the tests press Tab through every page and dialog and check that everything has a name. What Narrator makes of it can only be heard.
 
@@ -270,7 +289,7 @@ Put the mouse aside. Turn Narrator on and off with Ctrl+Win+Enter; the last thre
 | Writing | Give a sound the hotkey K. Write a word with K into the search box, and then into Notepad. | In SoundNation's own text boxes K only writes. In Notepad it also plays the sound, as it does in a game. |
 | Contrast | Turn on a contrast theme with Left Alt+Left Shift+Print Screen and press Tab through two pages. | The focus is as easy to see as before. |
 
-## 10. The small mixer, the mixer's hotkeys and the bar on the screen
+## 11. The small mixer, the mixer's hotkeys and the bar on the screen
 
 **Why:** the tests open these windows without a screen. A program has checked on one screen that the bar takes no focus and lets clicks through. Real games, more screens and a held key need a person.
 

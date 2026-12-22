@@ -16,6 +16,11 @@
     <Compile Include="..\SoundNation.Core.Tests\Updates\RecordingUpdateLog.cs" Link="Updates\RecordingUpdateLog.cs" />
   </ItemGroup>
 
+  <!-- What Windows does with the volume of apps, as the tests of the mixer's logic use it. -->
+  <ItemGroup>
+    <Compile Include="..\SoundNation.Core.Tests\Mixer\FakeWindows.cs" Link="Mixer\FakeWindows.cs" />
+  </ItemGroup>
+
   <!-- Test sounds for the process that decodes. -->
   <ItemGroup>
     <None Include="..\SoundNation.Audio.Tests\Corpus\**" Exclude="**\README.md;**\generate.sh" LinkBase="Corpus" CopyToOutputDirectory="PreserveNewest" />

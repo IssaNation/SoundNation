@@ -31,6 +31,16 @@ public sealed class KnownCablesTests
         Assert.Equal(isPlain, KnownCables.IsPlainCable(device));
     }
 
+    [Theory]
+    [InlineData("VB-Audio Virtual Cable", true)]
+    [InlineData("VB-Audio VoiceMeeter VAIO", true)]
+    [InlineData("Steam Streaming Microphone", true)]
+    [InlineData("Steam Streaming Speakers", false)]
+    [InlineData("USB Headset", false)]
+    [InlineData(null, false)]
+    public void WhatIsPlayedOnSomeDevicesComesOutOfAMicrophone(string? deviceName, bool expected) =>
+        Assert.Equal(expected, KnownCables.FeedsMicrophone(Render("Whatever the user called it", deviceName)));
+
     [Fact]
     public void ANameTheUserGaveProvesNothing()
     {

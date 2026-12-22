@@ -3075,4 +3075,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Does not work now</value>
     <comment>Beside the name of a channel of the mixer, in place of its volume.</comment>
   </data>
+
+  <!-- The mixer itself, apart from its page. -->
+  <data name="MixerEngine_SystemSounds" xml:space="preserve">
+    <value>System sounds</value>
+    <comment>Name of an app in the mixer: Windows' own sounds, such as those of messages.</comment>
+  </data>
 </root>
