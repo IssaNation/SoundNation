@@ -1,5 +1,6 @@
 using System.Security;
 using SoundNation.App.Startup;
+using SoundNation.Audio.Sessions;
 using SoundNation.Core;
 using SoundNation.Core.Paths;
 using SoundNation.Platform.Windows.Startup;
@@ -10,11 +11,14 @@ namespace SoundNation.App.Updates;
 /// <summary>
 /// Hands control to the installer framework (Velopack) at the very start of <c>Main</c>. When Windows
 /// starts the program as an install, update or uninstall hook, Velopack does its work and exits the
-/// process inside <see cref="Run"/>, before any window, single-instance check or settings load. The one thing
-/// of our own there is to take back "Start with Windows" when this copy is uninstalled.
+/// process inside <see cref="Run"/>, before any window, single-instance check or settings load. Of our own there is
+/// only to give the other apps their volume back and to take back "Start with Windows" when this copy is uninstalled.
 /// </summary>
 internal static class UpdaterHook
 {
+    // Velopack does not wait for a hook for ever, and neither does the user.
+    private static readonly TimeSpan MixerTimeout = TimeSpan.FromSeconds(5);
+
     /// <summary>
     /// Runs Velopack's startup code, unless this copy has no updater or this process only decodes files.
     /// </summary>
@@ -42,11 +46,30 @@ internal static class UpdaterHook
         VelopackApp.Build()
             .SetArgs(args)
             .SetAutoApplyOnStartup(false)
-            .OnBeforeUninstallFastCallback(_ => StopStartingWithWindows(layout))
+            .OnBeforeUninstallFastCallback(_ =>
+            {
+                RestoreOtherApps();
+                StopStartingWithWindows(layout);
+            })
             .OnRestarted(_ => startedByUpdater = true)
             .Run();
 
         return launch with { StartedByUpdater = startedByUpdater };
+    }
+
+    // The app itself was stopped by the installer, which gave it no time to do this.
+    private static void RestoreOtherApps()
+    {
+        try
+        {
+            var paths = AppPaths.ForCurrentProcess(AppInfo.FromAssembly(typeof(UpdaterHook).Assembly).ProductName);
+            var accepts = WindowsSessions.CreateFilter(Environment.GetEnvironmentVariable(WindowsSessions.OnlyVariable), Environment.ProcessPath);
+            _ = MixerRecovery.Run(paths.MixerJournalPath, accepts, MixerTimeout, _ => { });
+        }
+        catch (Exception)
+        {
+            // Whatever it is, it must not keep the app from being uninstalled.
+        }
     }
 
     private static void StopStartingWithWindows(AppLayout layout)

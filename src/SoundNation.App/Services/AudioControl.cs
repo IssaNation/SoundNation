@@ -37,7 +37,7 @@ internal sealed class AudioControl : IDisposable
     private readonly Dictionary<Slider, double> _moved = [];
     private AudioSettings _current;
 
-    // The same with the microphone muted while SilencedBySound: what the engine was told.
+    // The same with the microphone muted while SilencedBySound, and the sounds while AreSoundsSilenced: what the engine was told.
     private AudioSettings _sent;
 
     // What the engine should run with, and what it was last told. They differ while a call waits.
@@ -99,6 +99,24 @@ internal sealed class AudioControl : IDisposable
     /// it is saved, and <see cref="Microphone"/> goes on to say what the user chose.
     /// </summary>
     public bool SilencedBySound
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                Apply();
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the sounds are silent for a while, because the user muted everything at once. Nothing of
+    /// it is saved, and <see cref="Sounds"/> goes on to say what the user chose for them.
+    /// </summary>
+    public bool AreSoundsSilenced
     {
         get;
         set
@@ -331,6 +349,7 @@ internal sealed class AudioControl : IDisposable
         var followed = _current;
         _current = Follow();
         _sent = SilencedBySound ? With(_current, EngineChannel.Microphone, microphone => microphone with { Muted = true }) : _current;
+        _sent = AreSoundsSilenced ? With(_sent, EngineChannel.Sounds, sounds => sounds with { Muted = true }) : _sent;
         var configuration = _current.ToEngineConfiguration();
         if (configuration.Microphone.IsNone)
         {

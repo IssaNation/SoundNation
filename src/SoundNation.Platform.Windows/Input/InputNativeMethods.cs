@@ -29,6 +29,10 @@ internal static unsafe partial class InputNativeMethods
     public const uint EventSystemDesktopSwitch = 0x0020;
     public const uint WinEventOutOfContext = 0x0000;
 
+    public const int GwlStyle = -16;
+    public const uint WsCaption = 0x00C00000;
+    public const uint MonitorDefaultToNearest = 0x0002;
+
     public const uint ModAlt = 0x0001;
     public const uint ModControl = 0x0002;
     public const uint ModShift = 0x0004;
@@ -146,6 +150,23 @@ internal static unsafe partial class InputNativeMethods
     public static partial nint GetForegroundWindow();
 
     [LibraryImport("user32.dll")]
+    public static partial nint GetShellWindow();
+
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    public static partial uint GetWindowLong(nint window, int index);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetWindowRect(nint window, out RECT bounds);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint MonitorFromWindow(nint window, uint flags);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetMonitorInfo(nint monitor, MONITORINFO* info);
+
+    [LibraryImport("user32.dll")]
     public static partial uint GetWindowThreadProcessId(nint window, uint* processId);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
@@ -200,5 +221,23 @@ internal static unsafe partial class InputNativeMethods
         public ushort usUsage;
         public uint dwFlags;
         public nint hwndTarget;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MONITORINFO
+    {
+        public uint Size;
+        public RECT Monitor;
+        public RECT Work;
+        public uint Flags;
     }
 }

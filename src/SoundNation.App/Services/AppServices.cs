@@ -106,8 +106,10 @@ internal sealed class AppServices
     /// <summary>Gets the devices, levels and mutes.</summary>
     public AudioControl Audio { get; }
 
-    /// <summary>Gets the volume of other apps.</summary>
-    public IMixer Mixer { get; init; } = new NoMixer();
+    /// <summary>
+    /// Gets or sets the volume of other apps. The composition root sets it before anything uses it; <see cref="Quit"/> ends it.
+    /// </summary>
+    public IMixer Mixer { get; set; } = new NoMixer();
 
     /// <summary>Gets the lists of devices.</summary>
     public DeviceLists Devices { get; }
@@ -214,6 +216,8 @@ internal sealed class AppServices
     {
         // This saves the sliders, so it comes before the settings are waited for.
         Hotkeys.Dispose();
+        var mixer = Mixer as MixerControl;
+        mixer?.Dispose();
         Audio.Dispose();
         Playback.Dispose();
         Poll.Dispose();
@@ -227,6 +231,11 @@ internal sealed class AppServices
             limit,
             Log.Write,
             [
+                ("the volume of other apps", () =>
+                {
+                    mixer?.Stop(Timeout.InfiniteTimeSpan);
+                    return Task.CompletedTask;
+                }),
                 ("the hotkeys", () =>
                 {
                     _hotkeys.Dispose();
