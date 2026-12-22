@@ -62,8 +62,15 @@ internal sealed partial class StartupSettingsViewModel : ViewModelBase
         {
             if (value != IsHidden && CanChange && _entry.IsOn)
             {
-                _services.Settings.Save(settings => settings with { StartHidden = value });
-                Change(startup => startup.TurnOn(value));
+                Change(startup =>
+                {
+                    // Another copy may have taken the entry while the page was open.
+                    if (startup.Read().IsOn)
+                    {
+                        _services.Settings.Save(settings => settings with { StartHidden = value });
+                        startup.TurnOn(value);
+                    }
+                });
             }
         }
     }

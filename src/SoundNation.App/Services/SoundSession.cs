@@ -255,7 +255,8 @@ internal sealed class SoundSession : IDisposable
             Library is null ? EditObstacle : null,
             async (_, either) =>
             {
-                await export.WriteAsync(path, about, progress, either);
+                // Not back to the UI thread, which waits for this while the app quits.
+                await export.WriteAsync(path, about, progress, either).ConfigureAwait(false);
                 return true;
             },
             cancellationToken);

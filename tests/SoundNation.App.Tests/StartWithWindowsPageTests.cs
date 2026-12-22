@@ -99,6 +99,21 @@ public sealed class StartWithWindowsPageTests
     }
 
     [AvaloniaFact]
+    public async Task AnEntryThatAnotherCopyTookMeanwhileIsNotOverwritten()
+    {
+        const string Other = "\"D:\\Other\\SoundNation.exe\"";
+        using var bench = new SetupBench(SetupBench.Done);
+        bench.App.Registry.Command = Hidden;
+        await bench.ShowAsync(AppPage.Settings);
+        bench.App.Registry.Command = Other;
+
+        Toggle(bench, "StartHiddenSwitch", false);
+
+        Assert.Equal(Other, bench.App.Registry.Command);
+        Assert.Contains("another copy", bench.Find<TextBlock>("StartupNote").Text, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
     public async Task AsAdministratorTheSwitchIsOffLimitsAndSaysWhy()
     {
         using var bench = new SetupBench(SetupBench.Done, isElevated: true);

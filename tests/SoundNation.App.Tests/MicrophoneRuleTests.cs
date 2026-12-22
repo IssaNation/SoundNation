@@ -233,6 +233,28 @@ public sealed class MicrophoneRuleTests
     }
 
     [AvaloniaFact]
+    public void WhenNothingAtAllCanBeWrittenTheUserIsNotPromisedSilence()
+    {
+        var store = new InMemorySettingsStore(TestApp.SetUp) { FailWith = new IOException("The disk is gone.") };
+        using var app = new TestApp(store: store);
+
+        // Where the marker goes there is a folder, so it cannot be written.
+        var markers = new[] { app.Services.Paths.SettingsDirectory, app.Services.Paths.LibraryDirectory }.Select(folder => Path.Combine(folder, MicrophoneGuard.MarkerFileName)).ToList();
+        markers.ForEach(path => Directory.CreateDirectory(path));
+        app.Services.Audio.Start();
+        app.Services.Audio.SetMuted(Mic, true);
+        Dispatcher.UIThread.RunJobs();
+        using var window = new MainWindowScope(app);
+        Assert.Contains("may be on at the next start", window.ViewModel.StatusStrip.Text, StringComparison.Ordinal);
+
+        markers.ForEach(Directory.Delete);
+        app.Settings.RetrySave();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains("stays silent at the next start", window.ViewModel.StatusStrip.Text, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
     public void OnceAMuteIsSavedAfterAllTheNextStartObeysTheFile()
     {
         var store = new InMemorySettingsStore(TestApp.SetUp) { FailWith = new IOException("The disk is full.") };

@@ -240,13 +240,17 @@ public sealed class BackupStore
         if (File.Exists(RequestPath))
         {
             report = Restore(appVersion);
-            _log($"Restoring a backup: {report.Restore}, {report.Parts}.");
+            _log($"Restoring a backup: {report?.Restore?.ToString() ?? "done before"}, {report?.Parts}.");
         }
 
         // A restore has just made one.
         if (report?.Restore != RestoreOutcome.Restored)
         {
             MakeBackupIfDue(appVersion);
+        }
+        else
+        {
+            TryDeleteOldBackups();
         }
 
         return report ?? new();
@@ -323,7 +327,8 @@ public sealed class BackupStore
 
     private string PathOf(Backup backup) => Path.Combine(_folder, backup.FileName);
 
-    // The newest first. Only names this program gives, so nothing else in the folder is listed or deleted.
+    // The newest first. Only names this program gives, so nothing else in the folder is listed or deleted: the user may
+    // have renamed one to keep it.
     private List<Backup> ListFiles()
     {
         var backups = new List<(Backup Backup, int Number)>();
@@ -333,9 +338,10 @@ public sealed class BackupStore
             var number = 1;
             var parts = Path.GetFileNameWithoutExtension(path).Split('-');
             if ((parts.Length == 2 || (parts.Length == 3 && int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out number)))
-                && DateTimeOffset.TryParseExact(parts[0], TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var createdUtc))
+                && DateTimeOffset.TryParseExact(parts[0], TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var createdUtc)
+                && Array.FindIndex(ReasonNames, known => known.Name == parts[1]) is >= 0 and var reason)
             {
-                backups.Add((new(Path.GetFileName(path), createdUtc, Array.Find(ReasonNames, known => known.Name == parts[1]).Reason), number));
+                backups.Add((new(Path.GetFileName(path), createdUtc, ReasonNames[reason].Reason), number));
             }
         }
 
@@ -430,13 +436,26 @@ public sealed class BackupStore
         }
     }
 
+    private void TryDeleteOldBackups()
+    {
+        try
+        {
+            DeleteOldBackups();
+        }
+        catch (Exception exception) when (IsFileProblem(exception))
+        {
+            _log($"An old backup could not be deleted: {exception.GetType().Name} 0x{exception.HResult:X8}.");
+        }
+    }
+
     private void Step(string name) => BeforeStep?.Invoke(name);
 
     // ---- Restoring ----
 
-    private BackupStartReport Restore(string appVersion)
+    // Returns null when it was done at an earlier start, whose request could not be deleted.
+    private BackupStartReport? Restore(string appVersion)
     {
-        var report = new BackupStartReport(RestoreOutcome.BackupUnusable);
+        BackupStartReport? report = new(RestoreOutcome.BackupUnusable);
         try
         {
             if (Parse(ReadIfThere(RequestPath), BackupJsonContext.Default.RestoreRequest) is { } request)
@@ -451,10 +470,13 @@ public sealed class BackupStore
                 if (problem is null)
                 {
                     using var libraryLock = request.Library ? LockLibrary() : null;
-                    report = report with
+
+                    // Made by an earlier start that was interrupted, or that could not delete the request.
+                    var saved = request.Id is null ? null : ListFiles().Select(TryRead).FirstOrDefault(known => known?.Header.RestoreId == request.Id);
+                    report = saved is not null && HasChangedSince(saved, files) ? null : report with
                     {
-                        Restore = !TrySavePresentState(request, files, appVersion) ? RestoreOutcome.PresentStateNotSaved
-                            : !TryReplace(files) ? RestoreOutcome.Failed
+                        Restore = saved is null && !TrySavePresentState(request, appVersion) ? RestoreOutcome.PresentStateNotSaved
+                            : !TryReplace(files, saved) ? RestoreOutcome.Failed
                             : RestoreOutcome.Restored,
                     };
                 }
@@ -558,19 +580,25 @@ public sealed class BackupStore
         };
     }
 
-    private bool TrySavePresentState(RestoreRequest request, List<(string Path, byte[] Content)> files, string appVersion)
+    // An interrupted restore leaves each file as it was or restored. Anything else was made by the program, which has run
+    // since, so the restore is over, and the user must not lose what they did after it.
+    private bool HasChangedSince(BackupFile saved, List<(string Path, byte[] Content)> files)
+    {
+        var present = ReadPresentFiles(new());
+        return !IsKnown(_libraryPath, present.Library, saved.Library) || !IsKnown(_settingsPath, present.Settings, saved.Settings);
+
+        bool IsKnown(string path, byte[]? content, byte[]? before) =>
+            BackupFile.AreEqual(content, before) || files.Exists(file => file.Path == path && BackupFile.AreEqual(file.Content, content));
+    }
+
+    private bool TrySavePresentState(RestoreRequest request, string appVersion)
     {
         try
         {
             var present = ReadPresentFiles(new() { AppVersion = appVersion, Reason = NameOf(BackupReason.Restore), RestoreId = request.Id });
-
-            // After an interrupted restore, what was there before is saved already, and each file is either as it was or
-            // restored. Anything else is new, and saved too.
-            var saved = request.Id is null ? null : ListFiles().Select(TryRead).FirstOrDefault(backup => backup?.Header.RestoreId == request.Id);
-            if (present is not { Library: null, Settings: null }
-                && (saved is null || !IsKnown(_libraryPath, present.Library, saved.Library) || !IsKnown(_settingsPath, present.Settings, saved.Settings)))
+            if (present is not { Library: null, Settings: null })
             {
-                // No old backup is deleted this time: the one to restore may be the oldest.
+                // No old backup is deleted yet: the one to restore may be the oldest.
                 Write(present);
             }
 
@@ -581,12 +609,9 @@ public sealed class BackupStore
             _log($"The present state could not be backed up: {exception.GetType().Name} 0x{exception.HResult:X8}.");
             return false;
         }
-
-        bool IsKnown(string path, byte[]? content, byte[]? before) =>
-            BackupFile.AreEqual(content, before) || files.Exists(file => file.Path == path && BackupFile.AreEqual(file.Content, content));
     }
 
-    private bool TryReplace(List<(string Path, byte[] Content)> files)
+    private bool TryReplace(List<(string Path, byte[] Content)> files, BackupFile? saved)
     {
         var replaced = new List<(string Path, byte[]? Before)>();
         try
@@ -601,7 +626,8 @@ public sealed class BackupStore
 
             foreach (var (path, _) in files)
             {
-                var before = ReadIfThere(path);
+                // After an interruption the file may be restored already. What it was is in the backup made before.
+                var before = saved is null ? ReadIfThere(path) : path == _libraryPath ? saved.Library : saved.Settings;
                 Step("put a restored file in place");
                 Move(path + RestoreSuffix, path);
                 replaced.Add((path, before));

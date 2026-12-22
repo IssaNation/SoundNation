@@ -254,6 +254,20 @@ public class SoundPackPageTests
     }
 
     [AvaloniaFact]
+    public async Task QuittingDuringAnExportDoesNotWaitForIt()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var sounds = await app.AddSoundsAsync("A", "B");
+        var export = await app.Services.Session.PrepareExportAsync(sounds);
+
+        _ = app.Services.Session.ExportAsync(export, Path.Combine(app.Directory, "x.snpack"), new() { Name = "x" }, cancellationToken: TestContext.Current.CancellationToken);
+        app.Quit();
+
+        Assert.DoesNotContain(app.LogLines, line => line.Contains("the sound library", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
     public async Task QuittingDuringAnImportLeavesAllOfThePackOrNothing()
     {
         using var app = new TestApp();

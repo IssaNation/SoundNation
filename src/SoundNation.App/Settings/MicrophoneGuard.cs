@@ -41,6 +41,12 @@ internal sealed class MicrophoneGuard
         settings.SaveEnded += OnSaveEnded;
     }
 
+    /// <summary>
+    /// Gets a value indicating whether the microphone may be heard after the next start although it is silent now:
+    /// neither the settings nor a marker could be written.
+    /// </summary>
+    public bool HasFailed { get; private set; }
+
     private enum Silence
     {
         None,
@@ -83,6 +89,7 @@ internal sealed class MicrophoneGuard
         var silence = SilenceIn(_settings.Current.Audio);
         if (silence == Silence.None)
         {
+            HasFailed = false;
             return;
         }
 
@@ -94,6 +101,7 @@ internal sealed class MicrophoneGuard
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                     File.WriteAllText(path, silence == Silence.Muted ? MutedText : "off");
+                    HasFailed = false;
                     return;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -102,6 +110,8 @@ internal sealed class MicrophoneGuard
                     _log($"The microphone marker could not be written: {AppLog.Describe(exception)}.");
                 }
             }
+
+            HasFailed = true;
         }
     }
 
@@ -135,6 +145,7 @@ internal sealed class MicrophoneGuard
                 return;
             }
 
+            HasFailed = false;
             foreach (var path in _markers)
             {
                 try

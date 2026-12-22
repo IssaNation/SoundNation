@@ -297,6 +297,74 @@ public sealed class UpdateCoordinatorTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task OneYesIsOneDownload()
+    {
+        var service = new FakeUpdateService().WithUpdate("0.0.2");
+        var coordinator = Run(service, Store(UpdateMode.Off));
+        coordinator.CheckNow();
+        await WaitUntilAsync(() => coordinator.State.Available is not null);
+        coordinator.Download();
+        await WaitUntilAsync(() => coordinator.State.Ready == Newer);
+
+        // For example deleted by an antivirus program.
+        service.PendingUpdate = null;
+        coordinator.Refresh();
+        await WaitUntilAsync(() => coordinator.State.Available == Newer);
+        await SettleAsync();
+        Assert.Single(service.Downloads);
+
+        coordinator.Download();
+        await WaitUntilAsync(() => coordinator.State.Ready == Newer);
+        Assert.Equal(2, service.Downloads.Count);
+    }
+
+    [Fact]
+    public async Task ADownloadThatMayNotBeInstalledIsNotStartedAgain()
+    {
+        // A feed that offers a pre-release on the stable channel.
+        var service = new FakeUpdateService().WithUpdate("0.1.0-beta.1");
+        var coordinator = Run(service, Store(UpdateMode.Automatic));
+
+        coordinator.CheckNow();
+        await WaitUntilAsync(() => service.PendingUpdate is not null);
+        await SettleAsync();
+
+        Assert.Single(service.Downloads);
+        Assert.Null(coordinator.State.Ready);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(null, true)]
+    [InlineData("0.0.1-rollback", false)]
+    public async Task ADownloadedReleaseThatIsWithdrawnIsNotInstalled(string? offered, bool cannotBeDeleted)
+    {
+        var service = new FakeUpdateService { PendingUpdate = Newer, DiscardFailure = cannotBeDeleted ? new IOException("In use.") : null };
+        service.OnCheck = _ => Task.FromResult(offered is null ? null : new AvailableUpdate(offered, IsDowngrade: true));
+        var coordinator = Run(service, Store(UpdateMode.Notify));
+        await WaitUntilAsync(() => coordinator.State.Ready == Newer);
+
+        coordinator.CheckNow();
+        await WaitUntilAsync(() => coordinator.State.Check == UpdateProgress.Done && coordinator.State.Ready is null);
+
+        Assert.False(coordinator.ApplyPendingUpdateOnExit(sessionEnding: false));
+        Assert.Equal(cannotBeDeleted, service.PendingUpdate is not null);
+        AssertNeverInstalled(service);
+    }
+
+    [Fact]
+    public async Task ACheckThatFailsKeepsTheDownloadedRelease()
+    {
+        var service = new FakeUpdateService { PendingUpdate = Newer, OnCheck = _ => throw new IOException("Offline.") };
+        var coordinator = Run(service, Store(UpdateMode.Notify));
+
+        coordinator.CheckNow();
+        await WaitUntilAsync(() => coordinator.State.Check == UpdateProgress.Failed);
+
+        Assert.Equal(Newer, coordinator.State.Ready);
+    }
+
+    [Fact]
     public async Task APackageThatIsGoneIsNotSaidToBeReady()
     {
         var service = new FakeUpdateService { PendingUpdate = Newer };

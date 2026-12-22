@@ -120,6 +120,15 @@ internal sealed class VelopackUpdateService : IUpdateService
     }
 
     /// <inheritdoc/>
+    public void DiscardPending()
+    {
+        if (PendingAsset(CreateManager()) is { } asset && PackagesDirectory is { } folder)
+        {
+            File.Delete(Path.Combine(folder, asset.FileName));
+        }
+    }
+
+    /// <inheritdoc/>
     public bool ApplyOnExit() => Apply(start: false, arguments: null);
 
     /// <inheritdoc/>
@@ -128,6 +137,8 @@ internal sealed class VelopackUpdateService : IUpdateService
         ArgumentNullException.ThrowIfNull(arguments);
         return Apply(start: true, arguments);
     }
+
+    private string? PackagesDirectory => (_locator ?? VelopackLocator.Current).PackagesDir;
 
     private static AvailableUpdate ToAvailableUpdate(VelopackAsset asset, UpdateManager manager) =>
         new(asset.Version.ToString(), manager.CurrentVersion is { } current && asset.Version < current);
@@ -154,8 +165,7 @@ internal sealed class VelopackUpdateService : IUpdateService
             if (_downloaded is not null)
             {
                 // Only while the package is really there: it can be deleted while the app runs.
-                var folder = (_locator ?? VelopackLocator.Current).PackagesDir;
-                if (folder is not null && File.Exists(Path.Combine(folder, _downloaded.FileName)))
+                if (PackagesDirectory is { } folder && File.Exists(Path.Combine(folder, _downloaded.FileName)))
                 {
                     return _downloaded;
                 }

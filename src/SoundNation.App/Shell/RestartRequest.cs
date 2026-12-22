@@ -24,6 +24,11 @@ internal sealed class RestartRequest(IReadOnlyList<string> arguments, Action<Pro
     public void Request() => IsRequested = true;
 
     /// <summary>
+    /// Takes the request back.
+    /// </summary>
+    public void Cancel() => IsRequested = false;
+
+    /// <summary>
     /// Starts the program again if that was asked for.
     /// </summary>
     public void Dispose()

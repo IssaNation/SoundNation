@@ -106,6 +106,12 @@ public sealed class VelopackUpdateServiceTests : IDisposable
         var nextSession = Service("0.0.1");
 
         Assert.Equal(new AvailableUpdate("0.0.2", false), nextSession.PendingUpdate);
+
+        nextSession.DiscardPending();
+
+        Assert.Null(nextSession.PendingUpdate);
+        Assert.Null(Service("0.0.1").PendingUpdate);
+        nextSession.DiscardPending();
     }
 
     [Fact]

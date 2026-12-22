@@ -49,6 +49,11 @@ public interface IUpdateService
     Task DownloadAsync(AvailableUpdate update, IProgress<int>? progress, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Deletes the package of the <see cref="PendingUpdate"/>, so that it is not installed, also not at a later start.
+    /// </summary>
+    void DiscardPending();
+
+    /// <summary>
     /// Starts the installer, which waits for this process to exit, installs the
     /// <see cref="PendingUpdate"/> silently and does not start the program. Call it as the program exits.
     /// </summary>

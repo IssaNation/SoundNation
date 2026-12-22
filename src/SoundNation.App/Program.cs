@@ -44,6 +44,14 @@ internal static class Program
             return 0;
         }
 
+        // Disposed before the slot is free, so a copy that waits for the slot finds the settings free too.
+        using var dataLock = DataLock.TryTake(paths.SettingsDirectory);
+        if (dataLock is null)
+        {
+            MessageBox.Show(appInfo.ProductName, OtherSessionText(appInfo.ProductName));
+            return 0;
+        }
+
         // From here on this is the only copy that writes to the log.
         using var log = new AppLog(paths.LogsDirectory, TimeProvider.System);
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
@@ -91,6 +99,12 @@ internal static class Program
             .StartWithClassicDesktopLifetime(args);
 
         updater.Stop();
+        if (WindowsSession.IsEnding)
+        {
+            // Nothing may start now. The next start does what the restart was for.
+            restart.Cancel();
+        }
+
         if (!restart.IsRequested)
         {
             // A downloaded update is installed after this process exits. Not when the program starts again right
@@ -143,6 +157,10 @@ internal static class Program
     private static string NoAnswerText(string productName) =>
         $"{productName} is already running, but it does not answer. It may be running as administrator.\n\n"
         + "Look for its icon in the notification area, next to the clock. If you cannot find it, end it in Task Manager and start it again.";
+
+    private static string OtherSessionText(string productName) =>
+        $"{productName} is already running where you are signed in to this PC a second time, for example through a remote desktop.\n\n"
+        + "Quit it there first.";
 
     // Used by the IDE previewer, which runs without the settings file.
     public static AppBuilder BuildAvaloniaApp() => ConfigureAvalonia(AppBuilder.Configure<App>());

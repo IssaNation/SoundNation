@@ -52,11 +52,18 @@ public sealed class UpdateCoordinator
     private DateTimeOffset? _notBefore;
     private bool _checkRequested;
     private AvailableUpdate? _found;
+
+    // Whether the download of what was found has ended, and how. It is not tried again by itself before the next check,
+    // also when its package is gone or cannot be installed: one yes is one download.
+    private bool _downloadEnded;
     private bool _downloadFailed;
 
     // The version the user asked for with Download. Without it, only Automatic downloads.
     private string? _askedVersion;
     private AvailableUpdate? _pending;
+
+    // A downloaded release that the last check did not offer any more.
+    private string? _withdrawnVersion;
 
     // Where the pending release was found, when it was downloaded in this run.
     private UpdateChannel? _pendingChannel;
@@ -141,7 +148,7 @@ public sealed class UpdateCoordinator
             if (_found is not null)
             {
                 _askedVersion = _found.Version;
-                _downloadFailed = false;
+                ForgetDownload();
                 Wake();
             }
         }
@@ -314,6 +321,7 @@ public sealed class UpdateCoordinator
     // the stable channel, also holds back what was downloaded before, unless the user asked for it since.
     private AvailableUpdate? Ready =>
         _pending is { } pending
+        && pending.Version != _withdrawnVersion
         && (ChecksByItself || pending.Version == _askedVersion)
         && (_channel == UpdateChannel.Beta || UpdateSettings.ChannelOf(pending.Version) == UpdateChannel.Stable)
         && !(pending.IsDowngrade && _pendingChannel != _channel)
@@ -322,13 +330,15 @@ public sealed class UpdateCoordinator
 
     private AvailableUpdate? Available => _found is { } found && found.Version != Ready?.Version ? found : null;
 
-    private bool IsDownloadWanted => Available is { } available && !_downloadFailed && (_mode == UpdateMode.Automatic || available.Version == _askedVersion);
+    private bool IsDownloadWanted => Available is { } available && !_downloadEnded && (_mode == UpdateMode.Automatic || available.Version == _askedVersion);
 
     private void Wake()
     {
         _woken.TrySetResult();
         _woken = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
+
+    private void ForgetDownload() => _downloadEnded = _downloadFailed = false;
 
     private void FollowChoice()
     {
@@ -337,7 +347,7 @@ public sealed class UpdateCoordinator
         if (settings.Mode != _mode)
         {
             _mode = settings.Mode;
-            _downloadFailed = false;
+            ForgetDownload();
             if (!ChecksByItself)
             {
                 // Off means that everything stops, also what the user asked for before.
@@ -350,6 +360,7 @@ public sealed class UpdateCoordinator
         {
             _channel = channel;
             _found = null;
+            _withdrawnVersion = null;
             _lastCheckResult = UpdateProgress.None;
             _askedVersion = null;
             _checkRequested |= ChecksByItself;
@@ -516,9 +527,14 @@ public sealed class UpdateCoordinator
                 if (failure is null)
                 {
                     _found = update;
-                    _downloadFailed = false;
+                    ForgetDownload();
                 }
             }
+        }
+
+        if (!wasStopped && failure is null)
+        {
+            DropPendingUnless(update);
         }
 
         if (wasStopped)
@@ -536,6 +552,34 @@ public sealed class UpdateCoordinator
         else
         {
             _log.Info($"{(update.IsDowngrade ? "Rollback" : "Update")} available: {_service.CurrentVersion} -> {update.Version} ({_service.SourceDescription}, {channel}).");
+        }
+    }
+
+    // A release can be withdrawn after it was downloaded, most likely because it is a bad one. It must not be installed,
+    // now or at the next start, which does not check first.
+    private void DropPendingUnless(AvailableUpdate? offered)
+    {
+        var pending = ReadPending();
+        var isWithdrawn = pending is not null && pending.Version != offered?.Version;
+        lock (_gate)
+        {
+            _withdrawnVersion = isWithdrawn ? pending!.Version : null;
+        }
+
+        if (!isWithdrawn)
+        {
+            return;
+        }
+
+        _log.Info($"Update {pending!.Version} was downloaded, but is not offered any more. It is not installed.");
+        try
+        {
+            _service.DiscardPending();
+            ReadPending();
+        }
+        catch (Exception exception)
+        {
+            _log.Failure($"The package of {pending.Version} could not be deleted.", exception);
         }
     }
 
@@ -594,6 +638,9 @@ public sealed class UpdateCoordinator
             {
                 _downloadFailed = !wasStopped;
             }
+
+            // One that has succeeded counts as stopped too, because it is not wanted any more.
+            _downloadEnded = failure is null || !wasStopped;
         }
 
         if (failure is null)

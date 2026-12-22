@@ -292,16 +292,20 @@ public sealed class BackupStoreTests : IDisposable
         Assert.True(File.Exists(image));
     }
 
-    [Fact]
-    public async Task ARenamedBackupStillProtectsItsFiles()
+    [Theory]
+    [InlineData("keep this.zip")]
+    [InlineData("20261222T100000Z-keep.zip")]
+    public async Task ARenamedBackupStaysAndStillProtectsItsFiles(string name)
     {
         var (media, _) = await AddAndRemoveSoundAsync(Run);
-        File.Move(Path.Combine(_backups, Assert.Single(BackupFiles())), Path.Combine(_backups, "keep this.zip"));
+        File.Move(Path.Combine(_backups, Assert.Single(BackupFiles())), Path.Combine(_backups, name));
+        Assert.Empty(Store().List());
+        Store().DeleteAll();
 
         await using var library = await OpenLibraryAsync();
 
         Assert.True(File.Exists(media));
-        Assert.Empty(Store().List());
+        Assert.Equal([name], BackupFiles());
     }
 
     [Fact]
@@ -385,9 +389,43 @@ public sealed class BackupStoreTests : IDisposable
         var later = File.ReadAllBytes(_library);
         _clock.Advance(TimeSpan.FromMinutes(1));
 
-        Run();
+        Assert.Null(Run().Restore);
 
-        Assert.Contains(Store().List(), saved => Read(saved, "library.json").AsSpan().SequenceEqual(later));
+        Assert.Equal(later, File.ReadAllBytes(_library));
+        Assert.False(File.Exists(Path.Combine(_backups, "restore.json")));
+    }
+
+    [Fact]
+    public void ARestoreThatIsInterruptedAndThenFailsIsUndoneCompletely()
+    {
+        var (backup, before) = MakeBackupAndChange();
+        Assert.Null(Store().RequestRestore(backup, BackupParts.Library | BackupParts.Settings));
+
+        // Writing and naming the backup, writing both files, and placing the library.
+        Assert.True(Interrupt(5));
+        Assert.NotEqual(before.Library, State().Library);
+        using (new FileStream(_settings, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.Equal(RestoreOutcome.Failed, Run().Restore);
+        }
+
+        Assert.Equal(before, State());
+    }
+
+    [Fact]
+    public void RestoringAgainAndAgainKeepsFiveOfThoseBackups()
+    {
+        var (backup, _) = MakeBackupAndChange();
+        for (var i = 0; i < 8; i++)
+        {
+            Assert.Null(Store().RequestRestore(backup, BackupParts.Library));
+            Assert.Equal(RestoreOutcome.Restored, Run().Restore);
+            WriteLibrary(i.ToString(CultureInfo.InvariantCulture));
+            _clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        Assert.Equal(5, Store().List().Count(made => made.Reason == BackupReason.Restore));
+        Assert.Contains(backup, Store().List());
     }
 
     [Fact]

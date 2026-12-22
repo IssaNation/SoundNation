@@ -287,6 +287,7 @@ public sealed class SoundPackTests : IDisposable
     [InlineData("""{ "format": "soundnation-pack", "version": 1, "sounds": [ { "name": "A" } ] }""", PackProblem.Damaged)]
     [InlineData("""{ "format": "soundnation-pack", "version": 1, "sounds": [ $sound ], "sounds": [ $sound ] }""", PackProblem.Damaged)]
     [InlineData("""{ "format": "soundnation-pack", "version": 1, "name": "A", "name": "B", "sounds": [ $sound ] }""", PackProblem.Damaged)]
+    [InlineData("""{ "format": "soundnation-pack", "version": 1, "other": 1, "other": 2, "sounds": [ $sound ] }""", PackProblem.Damaged)]
     [InlineData("""{ "format": "soundnation-pack", "version": 1, "sounds": [ $sound ], } // comment""", PackProblem.Damaged)]
     public async Task AManifestThatIsWrongIsRefused(string json, PackProblem problem)
     {
@@ -317,6 +318,11 @@ public sealed class SoundPackTests : IDisposable
         }
 
         await RefusedAsync(PackProblem.TooLarge, Make(1001));
+
+        // Refused by their number, before one of them is looked at.
+        await RefusedAsync(PackProblem.TooLarge, new HandMadeZip()
+            .Add("pack.json", Sounds([.. Enumerable.Repeat("null", 1001)]))
+            .Add(MediaName("horn"), "horn"));
 
         static HandMadeZip Make(int count) => new HandMadeZip()
             .Add("pack.json", Sounds([.. Enumerable.Repeat(Media("horn"), count)]))

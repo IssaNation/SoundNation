@@ -454,7 +454,10 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     public Task ExportAsync(BoardTab tab)
     {
         ArgumentNullException.ThrowIfNull(tab);
-        return Packs.ExportAsync(tab.Name, SoundsOn(tab));
+
+        // Whoever imports the pack gets a board with its name, next to their own tabs for all sounds and favorites.
+        var name = tab.Board is not null ? tab.Name : tab.IsFavorites ? "My favorites" : "My sounds";
+        return Packs.ExportAsync(name, SoundsOn(tab));
     }
 
     /// <summary>

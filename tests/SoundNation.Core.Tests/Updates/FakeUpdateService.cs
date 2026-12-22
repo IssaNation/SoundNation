@@ -42,6 +42,8 @@ internal sealed class FakeUpdateService : IUpdateService
 
     public Exception? ApplyFailure { get; set; }
 
+    public Exception? DiscardFailure { get; set; }
+
     public int CheckCalls => _checkedChannels.Count;
 
     public IReadOnlyList<UpdateChannel> CheckedChannels => [.. _checkedChannels];
@@ -68,6 +70,16 @@ internal sealed class FakeUpdateService : IUpdateService
     {
         _downloads.Enqueue(update);
         return (OnDownload ?? MakePending)(update, progress, cancellationToken);
+    }
+
+    public void DiscardPending()
+    {
+        if (DiscardFailure is { } failure)
+        {
+            throw failure;
+        }
+
+        PendingUpdate = null;
     }
 
     public bool ApplyOnExit()

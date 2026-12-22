@@ -19,6 +19,18 @@ public sealed class RestartRequestTests
     }
 
     [Fact]
+    public void NothingStartsWhenTheRequestIsTakenBack()
+    {
+        using (var request = new RestartRequest([], _started.Add))
+        {
+            request.Request();
+            request.Cancel();
+        }
+
+        Assert.Empty(_started);
+    }
+
+    [Fact]
     public void TheProgramStartsAgainOnceWithItsArgumentsAndAWindow()
     {
         var request = new RestartRequest(["--Minimized", "--theme=dark", "a b\""], _started.Add);

@@ -129,7 +129,9 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
         if (_services.Settings.IsSaveFailing)
         {
             yield return new(
-                "Your settings could not be saved. A microphone that is muted or off now stays silent at the next start.",
+                _services.IsNextStartSilent
+                    ? "Your settings could not be saved. A microphone that is muted or off now stays silent at the next start."
+                    : "Your settings could not be saved, and the microphone that is silent now may be on at the next start.",
                 Severity.Warning,
                 "Try again",
                 _services.Settings.RetrySave);

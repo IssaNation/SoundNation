@@ -125,6 +125,12 @@ internal sealed class AppServices
     /// <summary>Gets what the user should know about how the microphone started, or <see langword="null"/>.</summary>
     public string? StartNote { get; }
 
+    /// <summary>
+    /// Gets a value indicating whether a microphone that is silent now is so after the next start, also if the settings
+    /// cannot be saved.
+    /// </summary>
+    public bool IsNextStartSilent => !_guard.HasFailed;
+
     /// <summary>Gets the backups. They are made and restored before the app starts.</summary>
     public BackupStore Backups { get; }
 

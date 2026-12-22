@@ -5,9 +5,6 @@ namespace SoundNation.Core.Backups;
 /// </summary>
 public enum BackupReason
 {
-    /// <summary>A newer version of SoundNation made it for a reason this one does not know.</summary>
-    Unknown,
-
     /// <summary>It was the first start of a day after something had changed.</summary>
     Daily,
 

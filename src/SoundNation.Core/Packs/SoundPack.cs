@@ -223,15 +223,10 @@ public sealed class SoundPack : IDisposable
         }
 
         var json = await ReadAllAsync(ManifestName, _limits.MaxManifestBytes, PackProblem.TooLarge, cancellationToken).ConfigureAwait(false);
-        var manifest = Parse(json);
+        var manifest = Parse(json, _limits);
         if (manifest.Sounds.IsDefaultOrEmpty)
         {
             throw Damaged("The pack has no sounds.");
-        }
-
-        if (manifest.Sounds.Length > _limits.MaxSounds)
-        {
-            throw new PackException(PackProblem.TooLarge, "The pack has too many sounds.");
         }
 
         Name = CleanText(manifest.Name) ?? "";
@@ -242,7 +237,7 @@ public sealed class SoundPack : IDisposable
         CheckFiles();
     }
 
-    private static PackManifest Parse(byte[] json)
+    private static PackManifest Parse(byte[] json, PackLimits limits)
     {
         try
         {
@@ -256,13 +251,30 @@ public sealed class SoundPack : IDisposable
             {
                 > PackManifest.CurrentVersion => throw new PackException(PackProblem.NewerVersion, "The pack has a newer version."),
                 < 1 => throw Damaged("The pack has no version."),
-                _ => JsonSerializer.Deserialize(json, PackJsonContext.Strict.PackManifest)!,
+                _ => ParseManifest(json, limits),
             };
         }
         catch (JsonException exception)
         {
             throw Damaged("pack.json cannot be read.", exception);
         }
+    }
+
+    private static PackManifest ParseManifest(byte[] json, PackLimits limits)
+    {
+        // First without making an object of anything: millions of empty sounds fit into the allowed bytes. This also finds
+        // a key that appears twice but is not one of the manifest's, which the serializer does not.
+        using (var outline = JsonDocument.Parse(json, new() { AllowDuplicateProperties = false, MaxDepth = PackJsonContext.MaxDepth }))
+        {
+            if (outline.RootElement.TryGetProperty("sounds"u8, out var sounds)
+                && sounds.ValueKind == JsonValueKind.Array
+                && sounds.GetArrayLength() > limits.MaxSounds)
+            {
+                throw new PackException(PackProblem.TooLarge, "The pack has too many sounds.");
+            }
+        }
+
+        return JsonSerializer.Deserialize(json, PackJsonContext.Strict.PackManifest)!;
     }
 
     // Everything that can be known without unpacking a sound, so that a pack that is refused is refused at once.

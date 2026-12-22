@@ -156,6 +156,8 @@ internal sealed record PackTrim
 [JsonSerializable(typeof(PackHeader))]
 internal sealed partial class PackJsonContext : JsonSerializerContext
 {
+    public const int MaxDepth = 16;
+
     /// <summary>
     /// How <c>pack.json</c> is read and written. Stricter than the library file, which people edit by hand.
     /// </summary>
@@ -165,7 +167,7 @@ internal sealed partial class PackJsonContext : JsonSerializerContext
         WriteIndented = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        MaxDepth = 16,
+        MaxDepth = MaxDepth,
         AllowDuplicateProperties = false,
     });
 }
