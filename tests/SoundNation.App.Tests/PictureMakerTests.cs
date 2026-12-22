@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using SkiaSharp;
 using SoundNation.App.Editor;
+using SoundNation.App.Services;
 
 namespace SoundNation.App.Tests;
 
@@ -15,6 +16,8 @@ public sealed class PictureMakerTests
         + "21FF0B4E45545343415045322E300301000000"
         + "21F904000A000000" + "2C00000000020001000002" + "0244" + "0A00"
         + "21F904000A000000" + "2C00000000020001000002" + "020C" + "0A00" + "3B");
+
+    internal static readonly PictureMaker Maker = new(MediaDecoders.InThisProcess().DrawPicture);
 
     [Theory]
     [InlineData(1000, 500, 256, 128)]
@@ -85,7 +88,7 @@ public sealed class PictureMakerTests
     [Fact]
     public async Task NothingButThePixelsIsKept()
     {
-        var png = await PictureMaker.MakeAsync(Open(WithOrientation(Encode(300, 200, SKEncodedImageFormat.Jpeg), 1)), CancellationToken.None);
+        var png = await Maker.MakeAsync(Open(WithOrientation(Encode(300, 200, SKEncodedImageFormat.Jpeg), 1)), CancellationToken.None);
 
         Assert.Equal(-1, png.AsSpan().IndexOf("Exif"u8));
         Assert.Equal(-1, png.AsSpan().IndexOf("eXIf"u8));
@@ -115,7 +118,7 @@ public sealed class PictureMakerTests
         var endless = new EndlessStream();
 
         var exception = await Assert.ThrowsAsync<PictureException>(
-            () => PictureMaker.MakeAsync(() => Task.FromResult<Stream>(endless), CancellationToken.None));
+            () => Maker.MakeAsync(() => Task.FromResult<Stream>(endless), CancellationToken.None));
 
         Assert.Contains("larger than 20 MB", exception.Message, StringComparison.Ordinal);
         Assert.InRange(endless.Position, PictureMaker.MaxFileBytes, PictureMaker.MaxFileBytes + (1024 * 1024));
@@ -164,7 +167,7 @@ public sealed class PictureMakerTests
     public async Task AFileThatCannotBeReadIsRefused()
     {
         var exception = await Assert.ThrowsAsync<PictureException>(
-            () => PictureMaker.MakeAsync(() => throw new FileNotFoundException(), CancellationToken.None));
+            () => Maker.MakeAsync(() => throw new FileNotFoundException(), CancellationToken.None));
 
         Assert.Equal("This file could not be read.", exception.Message);
     }
@@ -174,7 +177,7 @@ public sealed class PictureMakerTests
     {
         var never = new TaskCompletionSource<Stream>();
         using var cancellation = new CancellationTokenSource();
-        var making = PictureMaker.MakeAsync(() => never.Task, cancellation.Token);
+        var making = Maker.MakeAsync(() => never.Task, cancellation.Token);
 
         await cancellation.CancelAsync();
 
@@ -201,14 +204,14 @@ public sealed class PictureMakerTests
 
     private static async Task<SKBitmap> MakeAsync(byte[] file)
     {
-        var png = await PictureMaker.MakeAsync(Open(file), TestContext.Current.CancellationToken);
+        var png = await Maker.MakeAsync(Open(file), TestContext.Current.CancellationToken);
         Assert.Equal([0x89, 0x50, 0x4E, 0x47], png[..4]);
         return SKBitmap.Decode(png);
     }
 
     private static async Task AssertRefusedAsync(byte[] file, string reason)
     {
-        var exception = await Assert.ThrowsAsync<PictureException>(() => PictureMaker.MakeAsync(Open(file), TestContext.Current.CancellationToken));
+        var exception = await Assert.ThrowsAsync<PictureException>(() => Maker.MakeAsync(Open(file), TestContext.Current.CancellationToken));
         Assert.Contains(reason, exception.Message, StringComparison.Ordinal);
     }
 

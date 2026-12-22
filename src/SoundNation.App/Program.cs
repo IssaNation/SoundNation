@@ -32,6 +32,12 @@ internal static class Program
         // ===================================================================================
         var launch = UpdaterHook.Run(args);
 
+        // A process that decodes files for the app has nothing to do with all that follows.
+        if (DecodeWorkerMode.TryRun(args))
+        {
+            return 0;
+        }
+
         // The product name names the data folders and the single-instance slot, so a test build packed
         // under another name (build\pack.ps1 -PackageId) never touches the real ones.
         var appInfo = AppInfo.FromAssembly(typeof(Program).Assembly);

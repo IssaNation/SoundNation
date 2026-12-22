@@ -207,7 +207,7 @@ public sealed class PackExport
 
     private async Task<bool> TryWriteImageAsync(ZipArchive archive, SoundImage image, HashSet<string> written, CancellationToken cancellationToken)
     {
-        if (await _library.Images.ReadAsync(image, cancellationToken).ConfigureAwait(false) is not { } png || !PackPicture.IsAllowed(png))
+        if (await _library.Images.ReadAsync(image, cancellationToken).ConfigureAwait(false) is not { } png || !SmallPng.IsAllowed(png))
         {
             return false;
         }
