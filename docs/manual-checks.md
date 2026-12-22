@@ -159,17 +159,20 @@ These checks use the app you built at the start. Start it with:
 .\artifacts\app\SoundNation.exe
 ```
 
-It is the real app, so it saves its settings in `%APPDATA%\SoundNation`. To quit it, right-click its tray icon and choose **Quit SoundNation**.
+It is the real app, so it saves its settings in `%APPDATA%\SoundNation`. At its first start it uses no audio device; choose **Skip for now** to keep it that way for these checks. To quit it, right-click its tray icon and choose **Quit SoundNation**.
 
 **Why:** these were checked by a program sending messages to the window, not by a real mouse, keyboard or screen reader. They are about the app feeling like a proper Windows 11 app.
 
 | Check | What to do | Pass |
 |---|---|---|
-| Tray icon | Click the arrow at the right of the taskbar that shows hidden icons. Left-click the SoundNation icon. Then right-click it and choose **Quit SoundNation**. | Left-click opens the window or brings it to the front. The right-click menu has only **Open SoundNation** and **Quit SoundNation**. Quit closes the app. |
+| Tray icon | Click the arrow at the right of the taskbar that shows hidden icons. Left-click the SoundNation icon. Then right-click it and choose **Quit SoundNation**. | Left-click opens the window or brings it to the front. The right-click menu has **Open SoundNation**, **Mute microphone**, **Stop all sounds** and **Quit SoundNation**. While the microphone is off, **Mute microphone** is grey. Quit closes the app within five seconds. |
 | Close to tray | Open **Settings** in the app and turn on **Keep running in the notification area when the window is closed**. Close the window with its X button. Then open it again from the tray and close it with Alt+F4. | Both times the window disappears and the tray icon stays. Left-click on the tray icon brings the window back. With the switch off, X closes the app. |
 | Signing out | With that switch on and the app running, sign out of Windows and sign back in. | Signing out is not held up by SoundNation, and the app is no longer running afterwards. |
 | Snap and drag | Hover the maximize button. Drag the window by its title bar. Double-click the title bar twice. | The snap layout panel appears on hover. Dragging moves the window. Double-click maximizes, and the second one restores it. |
-| Light, dark and accent | While the app runs, change Windows **Settings > Personalization > Colors**: switch between light and dark, and pick another accent colour. Put them back afterwards. | The window follows each change straight away, without restarting. |
+| Light and dark | While the app runs, change Windows **Settings > Personalization > Colors**: switch between light and dark, and pick another accent colour. Put them back afterwards. | The window follows light and dark straight away, without restarting. It keeps its own blue accent whatever Windows' accent is. |
+| Contrast theme | Press Left Alt+Left Shift+Print Screen and confirm. Look at every page. Press the same keys again to go back. | All text, sliders and switches are easy to see in the contrast theme's colours, and the old look comes back afterwards. |
+| Window size | Make the window smaller, quit and start the app again. Maximize it, quit and start it again, then restore it. | It opens in the middle of the screen with the size it had, then maximized, and restoring gives the size from before. |
+| Muting from the tray | Do this in no call. On the **Devices** page choose your microphone, then turn it on and unmute it on the **Microphone** page. Mute it from the tray menu, quit straight away and start the app again. Turn the microphone off afterwards. | The page shows the mute at once, and after the restart the microphone is still muted. Once it is off, Windows' microphone symbol in the taskbar goes away. |
 | Keyboard | Click the window, then press Tab until the left-hand list is focused. Use Up and Down, then Enter or Space. Press Tab again to reach **Settings** at the bottom, then Enter. | Up and Down move through the pages, Enter or Space opens one, and Tab reaches Settings. |
 | Narrator | Turn on Narrator with Ctrl+Win+Enter. Move through the left-hand list with Up and Down, and press Enter on an item. Turn Narrator off the same way. | Narrator reads each page's name, and Enter switches to that page. Note anything read twice (a known suspect: the minimize, maximize and close buttons). |
 | Low-impact mode | In **Settings**, turn on **Low-impact mode**. Quit from the tray and start the app again. Turn it off afterwards. | After the restart the window background is solid, without the see-through Mica tint. Everything else looks and works the same. |

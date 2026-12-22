@@ -2,7 +2,7 @@
 
 This page explains how SoundNation is put together. It summarizes sections 3 and 5 of the [plan](PLAN.md), which has the reasons behind each choice.
 
-**Much of this is planned, not built.** Milestones M0 and M1 built the first slices: the audio engine, the hotkey listener, the updater, the data folders, and the window with its tray icon. They are tested on their own, and the window does not use the audio engine or the hotkeys yet. The mixer, the change journal and the voice changer do not exist yet. Each section says which parts are built.
+**Much of this is planned, not built.** Milestones M0 and M1 built the first slices: the audio engine, the hotkey listener, the updater, the data folders, and the window with its tray icon. M2 is under way: the app runs the engine and the sound library, and its pages are still simple. The window does not use the hotkeys yet. The mixer, the change journal and the voice changer do not exist yet. Each section says which parts are built.
 
 ## Projects and layers
 
@@ -13,7 +13,7 @@ Built: the projects and the references between them.
 | `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), and the update policy (`Updates`). Planned: the sound-pack format. | No other SoundNation project |
 | `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`). | Core |
 | `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`) and a check for Windows shutting down. Planned: start with Windows and the per-app volume (session) mixer. | Core |
-| `src/SoundNation.App` | The Avalonia user interface: views and view models, the tray icon, settings, and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
+| `src/SoundNation.App` | The Avalonia user interface: views and view models, the services that run the engine and the library (`Services`), the tray icon, settings, and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
 | `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks, sound files and libraries, and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
 | `tests/*` | Automated tests. | Not used by any project in `src` |
 
@@ -35,7 +35,7 @@ The rules:
 
 ## Audio signal flow
 
-Mostly built. The engine in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction, device reconnect, the voice bus with a swappable source and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Importing sounds, measuring their loudness, keeping them decoded in memory and playing them by their ID are built too. Planned: showing the glitch count in Settings. The app does not run the engine yet; the Lab does.
+Mostly built. The engine in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction, device reconnect, the voice bus with a swappable source and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Importing sounds, measuring their loudness, keeping them decoded in memory and playing them by their ID are built too. The app runs the engine since M2; [The app around the engine](#the-app-around-the-engine) describes how. Planned: showing the glitch count in Settings.
 
 ```text
 Hotkey thread (Raw Input) ─┐
@@ -101,7 +101,7 @@ SoundNation must never leave the PC silent or on the wrong device.
 
 ## Where user data lives
 
-Built: the folders (`Core/Paths`), the settings file (`Core/Settings`) and the library with its boards (`Core/Library`). The app does not open the library yet (M2).
+Built: the folders (`Core/Paths`), the settings file (`Core/Settings`) and the library with its boards (`Core/Library`).
 
 | What | Where |
 |---|---|
@@ -134,12 +134,34 @@ Built.
 `Program.Main` runs in this order:
 
 1. The updater hook. When the installer starts the program to install, update or uninstall, Velopack does its work and exits here. Copies that are not installed skip it.
-2. The data folders and the settings. They are read before the UI starts, because low-impact mode (drawing on the CPU instead of the GPU) can only be chosen then.
-3. Single instance. The first copy owns a mutex for the user's session; another copy's handle on it never holds the slot, and a copy that crashed frees it. A second copy asks the first to show its window, and exits. If the first copy does not answer because it is exiting, the second copy tries once more to claim the slot and starts normally if it gets it. A copy that may not open the mutex, for example while a copy started as administrator runs, treats the slot as taken. The first copy stops taking these requests as soon as its window has closed for good.
+2. Single instance. The first copy owns a mutex for the user's session; another copy's handle on it never holds the slot, and a copy that crashed frees it. A second copy asks the first to show its window, and exits. If the first copy does not answer because it is exiting, the second copy waits up to six seconds for the slot, one more than quitting may take, and starts normally if it gets it. A copy that may not open the mutex, for example while a copy started as administrator runs, treats the slot as taken. The first copy stops taking these requests as soon as its window has closed for good.
+3. The settings. They are read before the UI starts, because low-impact mode (drawing on the CPU instead of the GPU) can only be chosen then, and after the slot is won, because a copy that was still quitting may have just saved that the microphone is muted.
 4. The updater: an update downloaded earlier, but not installed because the app did not quit normally, is installed now, before any window opens. Then the background checks start.
-5. Avalonia and the window. After the window closes, a downloaded update is installed once the program has exited.
+5. Avalonia, the services and the window. The window shows at once; the library opens and the audio devices start in the background, also with `--minimized`. After the window closes, a downloaded update is installed once the program has exited.
 
-The window has a tray icon (Open and Quit). With "close to tray" on, closing the window hides it; a hidden window draws nothing. `--minimized` starts with only the tray icon. The window asks Windows for the Mica backdrop and uses a solid background where Mica is not available, as in low-impact mode.
+The tray icon's menu has Open, Mute microphone, Stop all sounds and Quit. With "close to tray" on, closing the window hides it; a hidden window draws nothing. `--minimized` starts with only the tray icon. The window asks Windows for the Mica backdrop and uses a solid background where Mica is not available, as in low-impact mode. It opens with the size it had last, but never larger than the screen, and always in the middle of it.
+
+The look is called Harbor. `Themes/Harbor.axaml` has the accent and the app's own brushes for dark, light and Windows' contrast themes, and `Themes/FluentColors.axaml` the colours that FluentAvalonia's controls are drawn with. Pages use brushes from there and never a colour, so a contrast theme shows the user's own colours everywhere.
+
+## The app around the engine
+
+Built. `App.axaml.cs` is the only place that chooses implementations. It makes one `AppServices`, which every page's view model gets; there is no container and no message bus. The services belong to the UI thread, and none of them waits there.
+
+- **`SoundSession`** opens the library in the background and keeps it with its cache, player and importer. The library's events come on any thread and can overtake each other, so they only ask for one new look at its current state.
+- **`Playback`** plays, stops and pauses sounds, and says in a short notice why one did not play.
+- **`AudioControl`** is the only code that changes the engine's devices, voice source, levels and mutes. It follows the settings. Sliders reach the engine at once and are saved half a second after they rest.
+- **`LivePoll`** is the one timer behind progress and meters. It stops while the window is hidden or minimised, and when nothing can move.
+- **`DeviceLists`**, **`SoundPictures`**, **`Notices`** and **`IDialogs`** are what the pages share besides.
+
+The microphone has rules without exceptions, each with a test:
+
+- A mute, and turning the microphone off, reach the engine at once, before anything is saved and whatever the engine still waits for. A configuration that was on its way cannot turn the microphone on again.
+- Off closes the device. A mute alone keeps it open.
+- A new engine is not muted, so levels and mutes are set before it starts, and it always starts without a voice.
+- No device is opened before the user has done the setup or chosen a device by hand. A microphone that is being tried in the setup is muted.
+- If the settings could not be read, or the last mute or "off" could not be saved, the microphone starts silent and the user is told. `MicrophoneGuard` remembers a change that could not be saved in a small file, `microphone-silenced`, beside the settings or, if that folder takes no file, in the library's folder. The file can only silence the microphone, and is deleted once the settings are saved.
+
+Quitting takes at most five seconds and needs no UI thread, which is blocked meanwhile. Sounds stop and imports are cancelled; then the library is saved and closed while the engine closes its devices and the settings are saved. A step that hangs is left behind and noted in the log.
 
 ## Hotkeys
 
