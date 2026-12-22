@@ -60,6 +60,14 @@
     <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
   </Style>
 
+  <!-- A button that mutes something. While it does, it is red, as the word beside the slider, and in a contrast theme
+       it has the colour of what is chosen. -->
+  <Style Selector="ToggleButton.Mute:checked /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource MuteOnBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource MuteOnTextBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource MuteOnTextBrush}" />
+  </Style>
+
   <!-- The two halves of a slider's track are buttons, which the keyboard would stop at without a name. -->
   <Style Selector="Slider /template/ RepeatButton">
     <Setter Property="Focusable" Value="False" />

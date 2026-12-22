@@ -36,7 +36,7 @@ public sealed class WindowSettingsTests : IDisposable
         var settings = await LoadAsync(
             """
             {
-              "window": { "width": 1280, "height": 800, "maximized": true, "lastBoard": "favorites", "tileSize": 200, "x": 1 },
+              "window": { "width": 1280, "height": 800, "maximized": true, "lastBoard": "favorites", "tileSize": 200, "opensOnMixer": true, "x": 1 },
               "setup": { "completed": true, "y": 2 }
             }
             """);
@@ -46,6 +46,7 @@ public sealed class WindowSettingsTests : IDisposable
         var loaded = await store.LoadAsync(_cancellationToken);
 
         Assert.Equal((1280, 800, true, 200), (loaded.Window.Width, loaded.Window.Height, loaded.Window.Maximized, loaded.Window.TileSize));
+        Assert.True(loaded.Window.OpensOnMixer);
         Assert.Equal(WindowSettings.Favorites, loaded.Window.LastBoard);
         Assert.True(loaded.Setup.Completed);
         Assert.Equal((1, 2), (loaded.Window.UnknownKeys!["x"].GetInt32(), loaded.Setup.UnknownKeys!["y"].GetInt32()));

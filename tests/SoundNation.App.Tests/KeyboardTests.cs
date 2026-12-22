@@ -105,6 +105,7 @@ public sealed class KeyboardTests
     }
 
     [AvaloniaTheory]
+    [InlineData(nameof(AppPage.Mixer))]
     [InlineData(nameof(AppPage.Soundboard))]
     [InlineData(nameof(AppPage.Microphone))]
     [InlineData(nameof(AppPage.Devices))]
@@ -149,7 +150,7 @@ public sealed class KeyboardTests
     [InlineData("contrast")]
     public async Task TheFocusCanBeSeen(string theme)
     {
-        foreach (var page in new[] { nameof(AppPage.Soundboard), nameof(AppPage.Microphone), nameof(AppPage.Hotkeys), nameof(AppPage.Settings) })
+        foreach (var page in new[] { nameof(AppPage.Mixer), nameof(AppPage.Soundboard), nameof(AppPage.Microphone), nameof(AppPage.Hotkeys), nameof(AppPage.Settings) })
         {
             using var bench = await OpenPageAsync(page, theme);
             var window = bench.Window;

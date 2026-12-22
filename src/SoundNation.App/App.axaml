@@ -16,6 +16,7 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="/Themes/Harbor.axaml" />
         <ResourceInclude Source="/Controls/LevelSlider.axaml" />
+        <ResourceInclude Source="/Controls/Faders.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>

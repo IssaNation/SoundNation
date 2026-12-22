@@ -1,0 +1,425 @@
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using FluentAvalonia.UI.Controls;
+using SoundNation.App.Controls;
+using SoundNation.App.ViewModels;
+using SoundNation.App.ViewModels.Pages;
+using SoundNation.App.Views.Pages;
+using SoundNation.Audio;
+using SoundNation.Core.Mixer;
+
+namespace SoundNation.App.Tests;
+
+public sealed class MixerPageTests
+{
+    private static readonly MixerApp Game = FakeMixer.App("eldenring.exe", "Elden Ring", MixerChannel.Game);
+    private static readonly MixerApp Chat = FakeMixer.App("discord.exe", "Discord", MixerChannel.Chat);
+    private static readonly MixerApp Browser = FakeMixer.App("chrome.exe", "Google Chrome", MixerChannel.Media);
+    private static readonly MixerApp Player = FakeMixer.App("spotify.exe", "Spotify", MixerChannel.Media);
+
+    // Strips and rows.
+    public static TheoryData<double, double> Layouts => new() { { 1280, 800 }, { 640, 480 } };
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Layouts))]
+    public void TheFadersAndMutesReachTheMixer(double width, double height)
+    {
+        using var app = Create(Game, Chat);
+        using var driver = new MixerDriver(app, width, height);
+
+        // With the keyboard, as a screen reader's user has it.
+        var fader = driver.In<LevelSlider>("Game", "Fader").GetVisualDescendants().OfType<Slider>().Single();
+        Assert.Equal("Game", AutomationProperties.GetName(fader));
+        fader.Focus();
+        driver.Press(width > 1000 ? Key.Down : Key.Left);
+        Assert.Equal(new(99, false), app.Mixer.State[MixerChannel.Game]);
+
+        driver.Click(driver.In<ToggleButton>("Chat", "MuteButton"));
+        Assert.Equal(new(100, true), app.Mixer.State[MixerChannel.Chat]);
+        Assert.Equal("Muted", AutomationProperties.GetItemStatus(driver.In<LevelSlider>("Chat", "Fader").GetVisualDescendants().OfType<Slider>().Single()));
+
+        // What changes in the mixer is shown.
+        app.Mixer.SetChannel(MixerChannel.Game, new(40, true));
+        SoundboardDriver.Settle();
+        Assert.Equal(0.4, driver.In<LevelSlider>("Game", "Fader").Level);
+        Assert.True(driver.In<ToggleButton>("Game", "MuteButton").IsChecked);
+    }
+
+    [AvaloniaFact]
+    public void TheMicrophoneAndTheSoundsAreThoseOfTheRestOfTheApp()
+    {
+        using var app = Create();
+        using var driver = new MixerDriver(app);
+
+        driver.Click(driver.In<ToggleButton>("Microphone", "MuteButton"));
+        driver.In<LevelSlider>("Sounds", "Fader").Level = 0.5;
+        Assert.True(app.Services.Audio.Microphone.Muted);
+        Assert.Equal(0.5, app.Services.Audio.Sounds.Level);
+
+        app.Services.Audio.SetLevel(EngineChannel.Microphone, 1.5);
+        SoundboardDriver.Settle();
+        Assert.Equal(1.5, driver.In<LevelSlider>("Microphone", "Fader").Level);
+        Assert.False(driver.In<LevelSlider>("Sounds", "Fader").HasMeter);
+
+        // Without a microphone there is nothing to mute.
+        app.Services.Audio.SetMicrophoneOn(false);
+        SoundboardDriver.Settle();
+        Assert.False(driver.In<ToggleButton>("Microphone", "MuteButton").IsEffectivelyEnabled);
+        Assert.Equal("Your microphone is turned off.", driver.Page.Own[0].Note);
+
+        driver.Click(driver.In<Button>("Microphone", "LinkButton"));
+        Assert.IsType<MicrophonePageViewModel>(((MainWindowViewModel)driver.Window.DataContext!).CurrentPage);
+    }
+
+    [AvaloniaFact]
+    public void TheBalanceSaysWhatItDoesAndGoesBackToTheMiddle()
+    {
+        using var app = Create(Game, Chat);
+        using var driver = new MixerDriver(app);
+        var slider = driver.Find<Slider>("BalanceSlider");
+        var reset = driver.Find<Button>("ResetBalanceButton");
+        Assert.False(reset.IsEffectivelyEnabled);
+
+        slider.Focus();
+        driver.Press(Key.Right);
+        Assert.Equal(5, app.Mixer.State.Balance);
+        Assert.Equal("The game is 5% quieter", AutomationProperties.GetItemStatus(slider));
+
+        driver.Press(Key.Home);
+        Assert.Equal(-100, app.Mixer.State.Balance);
+        Assert.Equal("You hear only the game", driver.Page.BalanceText);
+
+        driver.Click(reset);
+        Assert.Equal(0, app.Mixer.State.Balance);
+        Assert.Null(driver.Page.BalanceText);
+    }
+
+    [AvaloniaFact]
+    public void MutingEverythingCanBeSeenEverywhereAndKeepsTheFaders()
+    {
+        using var app = Create(Game);
+        app.Mixer.SetChannel(MixerChannel.Game, new(40, false));
+        using var driver = new MixerDriver(app);
+
+        driver.Click(driver.Find<ToggleButton>("MuteAllButton"));
+
+        Assert.True(app.Mixer.State.IsAllMuted);
+        Assert.True(driver.Find<Border>("AllMutedStrip").IsEffectivelyVisible);
+        Assert.Contains("your microphone stays muted", driver.Find<TextBlock>("AllMutedText").Text, StringComparison.Ordinal);
+        Assert.All(["Game", "Chat", "Media", "Other", "Sounds"], strip => Assert.True(driver.In<LevelSlider>(strip, "Fader").IsMuted));
+
+        // The mutes of the strips are their own.
+        Assert.False(driver.In<ToggleButton>("Game", "MuteButton").IsChecked);
+
+        driver.Click(driver.Find<ToggleButton>("MuteAllButton"));
+        Assert.False(app.Mixer.State.IsAllMuted);
+        Assert.False(driver.Find<Border>("AllMutedStrip").IsEffectivelyVisible);
+        Assert.Equal(40, app.Mixer.State[MixerChannel.Game].Percent);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(MixerProblem.NoAccess, "Windows does not let SoundNation")]
+    [InlineData(MixerProblem.NoJournal, "SoundNation cannot save")]
+    public void AProblemIsExplainedAndOnlyWhatStillWorksCanBeUsed(MixerProblem problem, string text)
+    {
+        using var app = Create();
+        app.Mixer.State = new() { Problem = problem };
+        using var driver = new MixerDriver(app);
+
+        Assert.StartsWith(text, driver.Find<TextBlock>("ProblemText").Text, StringComparison.Ordinal);
+        Assert.False(driver.In<LevelSlider>("Game", "Fader").IsEffectivelyEnabled);
+        Assert.False(driver.In<ToggleButton>("Game", "MuteButton").IsEffectivelyEnabled);
+        Assert.False(driver.Find<Slider>("BalanceSlider").IsEffectivelyEnabled);
+        Assert.True(driver.In<LevelSlider>("Microphone", "Fader").IsEffectivelyEnabled);
+        Assert.True(driver.In<LevelSlider>("Sounds", "Fader").IsEffectivelyEnabled);
+
+        app.Mixer.State = new();
+        SoundboardDriver.Settle();
+        Assert.False(driver.Find<Border>("ProblemStrip").IsEffectivelyVisible);
+        Assert.True(driver.In<LevelSlider>("Game", "Fader").IsEffectivelyEnabled);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Layouts))]
+    public void AnAppMovesWithTheKeyboardAndKeepsTheFocus(double width, double height)
+    {
+        using var app = Create(Game, Chat, Player);
+        using var driver = new MixerDriver(app, width, height);
+        driver.AppButton("Elden Ring").Focus(NavigationMethod.Tab);
+        driver.Press(Key.Enter);
+
+        var chat = driver.Find<UniformGrid>("ChannelButtons").Children.OfType<ToggleButton>().ToList();
+        Assert.Equal([true, false, false, false], chat.Select(button => button.IsChecked == true));
+        chat[(int)MixerChannel.Media].Focus(NavigationMethod.Tab);
+        driver.Press(Key.Space);
+        Settle(driver);
+
+        Assert.Equal(["Elden Ring", "Spotify"], driver.AppsIn("Media"));
+        Assert.Empty(driver.AppsIn("Game"));
+        Assert.Same(driver.AppButton("Elden Ring"), driver.Focused);
+        Assert.DoesNotContain(driver.Window.GetVisualDescendants(), visual => visual is MixerAppCard);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Layouts))]
+    public void AnAppCanBeDraggedIntoAnotherChannel(double width, double height)
+    {
+        using var app = Create(Game, Chat);
+        using var driver = new MixerDriver(app, width, height);
+
+        var point = driver.Drag("Elden Ring", MixerChannel.Chat);
+        Assert.Equal([false, true, false, false], driver.Page.Channels.Select(strip => strip.IsDropTarget));
+        driver.Drop(point);
+
+        Assert.Equal(["Discord", "Elden Ring"], driver.AppsIn("Chat"));
+        Assert.DoesNotContain(driver.Page.Channels, strip => strip.IsDropTarget);
+        Assert.Empty(driver.Find<Canvas>("DragLayer").Children);
+        Assert.DoesNotContain(driver.Window.GetVisualDescendants(), visual => visual is MixerAppCard);
+    }
+
+    [AvaloniaFact]
+    public void AnAppThatIsDroppedElsewhereStaysWhereItIs()
+    {
+        using var app = Create(Game, Chat);
+        using var driver = new MixerDriver(app);
+
+        driver.Drag("Elden Ring", MixerChannel.Chat);
+        driver.Drop(driver.PointOn(driver.Strip("Sounds")));
+
+        Assert.Equal(["Elden Ring"], driver.AppsIn("Game"));
+        Assert.Empty(driver.Find<Canvas>("DragLayer").Children);
+    }
+
+    [AvaloniaFact]
+    public void AnAppHasItsOwnLevelAndMuteAndCanBeLeftAlone()
+    {
+        using var app = Create(Game);
+        using var driver = new MixerDriver(app);
+        Assert.Null(AutomationProperties.GetItemStatus(driver.AppButton("Elden Ring")));
+        driver.Open("Elden Ring");
+
+        driver.Find<LevelSlider>("AppLevel").Level = 0.4;
+        Assert.Equal(new(40, false), app.Mixer.State.Apps[0].Mix);
+        Assert.Equal("Its own level is 40%.", AutomationProperties.GetItemStatus(driver.AppButton("Elden Ring")));
+
+        driver.Click(driver.Find<ToggleButton>("AppMute"));
+        Assert.Equal(new(40, true), app.Mixer.State.Apps[0].Mix);
+        Assert.Equal("Muted.", AutomationProperties.GetItemStatus(driver.AppButton("Elden Ring")));
+
+        driver.Click(driver.Find<ToggleSwitch>("LeaveAloneSwitch"));
+        Assert.True(app.Mixer.State.Apps[0].IsLeftAlone);
+        Assert.Equal("SoundNation leaves it alone.", AutomationProperties.GetItemStatus(driver.AppButton("Elden Ring")));
+        Assert.False(driver.Find<LevelSlider>("AppLevel").IsEffectivelyEnabled);
+    }
+
+    [AvaloniaFact]
+    public void AnAppThatEndsWhileItIsOpenClosesItsFlyout()
+    {
+        using var app = Create(Game, Chat);
+        using var driver = new MixerDriver(app);
+        driver.Open("Elden Ring");
+
+        app.Mixer.State = app.Mixer.State with { Apps = [Chat] };
+        SoundboardDriver.Settle();
+
+        Assert.DoesNotContain(driver.Window.GetVisualDescendants(), visual => visual is MixerAppCard);
+        Assert.Empty(driver.AppsIn("Game"));
+    }
+
+    [AvaloniaFact]
+    public void OnlyABrowserSaysThatAllItsTabsAreOneApp()
+    {
+        using var app = Create(Game, Browser);
+        using var driver = new MixerDriver(app);
+
+        driver.Open("Google Chrome");
+        Assert.True(driver.Find<TextBlock>("BrowserText").IsEffectivelyVisible);
+        driver.Press(Key.Escape);
+        driver.Open("Elden Ring");
+        Assert.False(driver.Find<TextBlock>("BrowserText").IsEffectivelyVisible);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(80, false, false, 100, false, "Headphones: 80%")]
+    [InlineData(10, false, false, 12, false, "Headphones: 10%, because it was at 12% before SoundNation")]
+    [InlineData(80, false, true, 100, false, "Headphones: 80%. This was changed outside SoundNation, so it stays until you move something here.")]
+    [InlineData(80, true, false, 100, false, "Headphones: muted")]
+    [InlineData(80, true, false, 100, true, "Headphones: muted, because it was muted before SoundNation")]
+    [InlineData(80, true, true, 100, false, "Headphones: muted. This was done outside SoundNation, so it stays until you move something here.")]
+    public void WhatWindowsHasIsExplained(int percent, bool isMuted, bool isOutside, int before, bool wasMuted, string expected)
+    {
+        using var app = Create();
+        app.Mixer.State = app.Mixer.State with
+        {
+            Channels = app.Mixer.State.Channels.SetItem(0, new(80, false)),
+            Apps = [Game with { Sessions = [new("Headphones", new(percent, isMuted), isOutside, IsActive: true)] }],
+            Changes = [new("Elden Ring", "Headphones", new(before, wasMuted), new(percent, isMuted))],
+        };
+        using var driver = new MixerDriver(app);
+
+        var shown = driver.Page.Channels[0].Apps[0];
+
+        Assert.Equal(expected, shown.WindowsText);
+        Assert.Equal(isOutside, shown.IsOutside);
+    }
+
+    [AvaloniaFact]
+    public async Task WhatWasChangedIsListedAndCanBePutBackAfterAQuestion()
+    {
+        using var app = Create(Game);
+        app.Mixer.SetChannel(MixerChannel.Game, new(80, false));
+        app.Mixer.State = app.Mixer.State with { Changes = [new("Elden Ring", "Headphones", new(100, false), new(80, false)), new("Zoom", "Speakers", new(100, true), null)] };
+        using var driver = new MixerDriver(app);
+        List<string> rows = [];
+        app.Dialogs.OnShow = dialog =>
+        {
+            rows.AddRange(((MixerChanges)dialog.Content!).FindControl<ListBox>("ChangeList")!.ItemsSource!.Cast<MixerChangeRow>().Select(row => row.Text));
+            return FAContentDialogResult.Primary;
+        };
+
+        // The question is answered with no.
+        await driver.Page.ShowChangesCommand.ExecuteAsync(null);
+        Assert.Equal(["Elden Ring on Headphones. Before: 100%. Now: 80%.", "Zoom on Speakers. Before: Muted. Now: Not running."], rows);
+        Assert.Equal(["What SoundNation changed", "Restore Windows audio?"], app.Dialogs.Shown);
+        Assert.Equal(80, app.Mixer.State[MixerChannel.Game].Percent);
+        Assert.Null(app.Services.Notices.Text);
+
+        app.Dialogs.Confirms = true;
+        await driver.Page.RestoreCommand.ExecuteAsync(null);
+        Assert.Equal(100, app.Mixer.State[MixerChannel.Game].Percent);
+        Assert.Equal("Your apps have the volume again that they had before SoundNation.", app.Services.Notices.Text);
+
+        app.Mixer.CanRestore = false;
+        await driver.Page.RestoreCommand.ExecuteAsync(null);
+        Assert.StartsWith("Not everything could be put back.", app.Services.Notices.Text, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public void TheMenuOpensTheMixerOfWindows()
+    {
+        using var app = Create();
+        using var driver = new MixerDriver(app);
+
+        driver.Click(driver.Find<Button>("MoreButton"));
+        driver.Click(driver.Window.GetVisualDescendants().OfType<MenuItem>().Last());
+
+        Assert.Equal([new Uri("ms-settings:apps-volume")], app.Dialogs.Opened);
+    }
+
+    [AvaloniaFact]
+    public void TheMetersMoveOnlyWhileSomebodySeesThem()
+    {
+        using var app = Create(Game, Browser, Player);
+        using var driver = new MixerDriver(app);
+        Assert.Equal(1, app.Mixer.Watchers);
+
+        app.Mixer.SetApp(Player.Key, new(100, true));
+        app.Mixer.ShowMeters((Game.Key, 0.5f), (Browser.Key, 0.25f), (Player.Key, 0.125f));
+        Assert.Equal([0.5, 0, 0.25, 0], driver.Page.Channels.Select(strip => strip.Peak));
+        Assert.Equal([0.25, 0], driver.Page.Channels[(int)MixerChannel.Media].Apps.Select(shown => shown.Peak));
+
+        app.Services.Poll.IsWindowVisible = false;
+        Assert.Equal(0, app.Mixer.Watchers);
+        Assert.All(driver.Page.Channels, strip => Assert.Equal(0, strip.Peak));
+        app.Services.Poll.IsWindowVisible = true;
+        Assert.Equal(1, app.Mixer.Watchers);
+
+        app.Services.NavigateTo(AppPage.Soundboard);
+        Assert.Equal(0, app.Mixer.Watchers);
+        app.Services.Poll.IsWindowVisible = false;
+        app.Services.Poll.IsWindowVisible = true;
+        Assert.Equal(0, app.Mixer.Watchers);
+    }
+
+    [AvaloniaFact]
+    public void AScreenReaderHearsNoMeters()
+    {
+        using var app = Create(Game);
+        using var driver = new MixerDriver(app);
+
+        // Everything it can reach, with what it says.
+        string[] Read() =>
+        [
+            .. driver.View.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible)
+                .Select(ControlAutomationPeer.CreatePeerForElement).Where(peer => peer.IsControlElement())
+                .Select(peer => $"{peer.GetName()} {peer.GetItemStatus()} {peer.GetProvider<IRangeValueProvider>()?.Value}"),
+        ];
+        var before = Read();
+        Assert.Contains("Elden Ring  ", before);
+
+        app.Mixer.ShowMeters((Game.Key, 0.5f));
+        SoundboardDriver.Settle();
+
+        Assert.Equal(before, Read());
+    }
+
+    [AvaloniaFact]
+    public void TheAppsStayTheSameControlsWhileOthersComeAndGo()
+    {
+        using var app = Create(Browser, Player);
+        using var driver = new MixerDriver(app);
+        var button = driver.AppButton("Spotify");
+        button.Focus();
+
+        app.Mixer.State = app.Mixer.State with { Apps = [Game, FakeMixer.App("itunes.exe", "iTunes", MixerChannel.Media), Player] };
+        SoundboardDriver.Settle();
+
+        Assert.Equal(["iTunes", "Spotify"], driver.AppsIn("Media"));
+        Assert.Same(button, driver.Focused);
+    }
+
+    [AvaloniaFact]
+    public void ThereAreStripsOnlyWithRoomForThem()
+    {
+        using var app = Create(Game);
+        using var driver = new MixerDriver(app);
+        bool HasRows() => driver.View.GetVisualDescendants().OfType<ScrollViewer>().Any(scroller => scroller.Name == "RowScroller");
+
+        foreach (var (width, height, hasRows) in new[] { (1280, 800, false), (1920, 700, false), (1000, 800, true), (1280, 520, true), (640, 480, true), (1280, 800, false) })
+        {
+            (driver.Window.Width, driver.Window.Height) = (width, height);
+            Settle(driver);
+
+            Assert.Equal(hasRows, HasRows());
+            Assert.Equal(["Elden Ring"], driver.AppsIn("Game"));
+        }
+    }
+
+    [AvaloniaFact]
+    public void TheWindowOpensOnTheMixerIfThatWasShownLast()
+    {
+        using var app = Create();
+        using (var driver = new MixerDriver(app))
+        {
+            // The other pages do not count.
+            app.Services.NavigateTo(AppPage.Settings);
+        }
+
+        Assert.Equal(AppPage.Mixer, new MainWindowViewModel(app.Services).Page);
+
+        var model = new MainWindowViewModel(app.Services);
+        model.NavigateTo(AppPage.Soundboard);
+        Assert.Equal(AppPage.Soundboard, new MainWindowViewModel(app.Services).Page);
+    }
+
+    private static TestApp Create(params MixerApp[] apps)
+    {
+        var app = new TestApp();
+        app.Mixer.State = app.Mixer.State with { Apps = [.. apps.OrderBy(shown => shown.Name, StringComparer.Ordinal)] };
+        return app;
+    }
+
+    // What is posted for after a flyout, too.
+    private static void Settle(MixerDriver driver)
+    {
+        driver.Window.UpdateLayout();
+        SoundboardDriver.Settle();
+        SoundboardDriver.Settle();
+    }
+}

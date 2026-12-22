@@ -73,6 +73,9 @@ internal sealed class LivePoll : IDisposable
         engine.EventRaised += OnEventRaised;
     }
 
+    /// <summary>Raised after <see cref="IsWindowVisible"/> changed, for what has a source of its own.</summary>
+    public event EventHandler? WindowVisibleChanged;
+
     /// <summary>
     /// Gets or sets a value indicating whether the window can be seen: neither hidden nor minimised.
     /// </summary>
@@ -85,6 +88,7 @@ internal sealed class LivePoll : IDisposable
             {
                 field = value;
                 Tick();
+                WindowVisibleChanged?.Invoke(this, EventArgs.Empty);
             }
         }
     }

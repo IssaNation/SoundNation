@@ -16,6 +16,7 @@ public sealed class MainWindowViewModelTests
     }
 
     [AvaloniaTheory]
+    [InlineData(nameof(AppPage.Mixer), typeof(MixerPageViewModel))]
     [InlineData(nameof(AppPage.Soundboard), typeof(SoundboardPageViewModel))]
     [InlineData(nameof(AppPage.Microphone), typeof(MicrophonePageViewModel))]
     [InlineData(nameof(AppPage.Devices), typeof(DevicesPageViewModel))]
