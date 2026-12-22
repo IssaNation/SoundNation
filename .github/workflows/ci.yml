@@ -103,7 +103,7 @@ jobs:
       - name: Check the licence and notices are published and current
         shell: pwsh
         run: |
-          $missing = @('LICENSE', 'THIRD-PARTY-NOTICES.txt', 'THIRD-PARTY-NOTICES-Velopack.txt' | Where-Object {
+          $missing = @('LICENSE', 'THIRD-PARTY-NOTICES.txt', 'THIRD-PARTY-NOTICES-Velopack.txt', 'StarterSounds.snpack' | Where-Object {
             -not (Test-Path -LiteralPath (Join-Path 'artifacts/publish/app' $_) -PathType Leaf)
           })
           if ($missing.Count -gt 0) { throw "Missing from the published app: $($missing -join ', ')" }

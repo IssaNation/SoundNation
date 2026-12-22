@@ -253,6 +253,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Add sounds</value>
     <comment>Button, and title of a window for choosing files.</comment>
   </data>
+  <data name="Soundboard_AddStarter" xml:space="preserve">
+    <value>Add starter sounds</value>
+    <comment>Button in place of the sounds when there are none: adds a few that come with SoundNation.</comment>
+  </data>
   <data name="Soundboard_DropToAdd" xml:space="preserve">
     <value>Drop to add to your sounds</value>
     <comment>While files are dragged over the window.</comment>
@@ -598,6 +602,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   <data name="Menu_ImportPack" xml:space="preserve">
     <value>Import a pack...</value>
     <comment>Menu item.</comment>
+  </data>
+  <data name="Menu_StarterSounds" xml:space="preserve">
+    <value>Starter sounds</value>
+    <comment>Menu item: adds a board with a few sounds that come with SoundNation.</comment>
   </data>
   <data name="Menu_DeleteBoard" xml:space="preserve">
     <value>Delete board...</value>

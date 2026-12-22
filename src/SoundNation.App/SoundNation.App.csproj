@@ -29,6 +29,11 @@
     <None Include="..\..\THIRD-PARTY-NOTICES-Velopack.txt" Link="THIRD-PARTY-NOTICES-Velopack.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup Label="Starter sounds">
+    <!-- Made by tools\starter-pack\make.py. Beside the program, because a pack is read from a file. -->
+    <None Include="Assets\StarterSounds.snpack" Link="StarterSounds.snpack" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <PropertyGroup Label="Native AOT">
     <PublishAot>true</PublishAot>
   </PropertyGroup>
