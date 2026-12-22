@@ -677,10 +677,34 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     [RelayCommand]
     private void ToggleTileFavorite(TileViewModel tile) => ToggleFavorite(tile);
 
+    /// <summary>
+    /// Plays a sound for whoever hears it, also while the user listens to it alone.
+    /// </summary>
+    public void Play(TileViewModel tile)
+    {
+        ArgumentNullException.ThrowIfNull(tile);
+
+        if (tile.State == TileState.Listening)
+        {
+            Playback.Press(tile.Id);
+        }
+        else
+        {
+            ClickCommand.Execute(tile);
+        }
+    }
+
     // Plays it, or stops it if it plays. A sound whose file is gone may still play from memory; then a click stops it.
     [RelayCommand]
     private async Task ClickAsync(TileViewModel tile)
     {
+        // What only the user hears must never go to others because the user wants to end it.
+        if (tile.State == TileState.Listening)
+        {
+            Playback.StopPreview(tile.Id);
+            return;
+        }
+
         if (tile.State == TileState.Missing && _services.Session.Library is { } library)
         {
             // It may be back, for example on a drive that was plugged in again.

@@ -14,6 +14,9 @@ internal enum TileState
     /// <summary>The sound plays.</summary>
     Playing,
 
+    /// <summary>The user listens to the sound alone, to try it out. A click ends that.</summary>
+    Listening,
+
     /// <summary>The sound is paused.</summary>
     Paused,
 

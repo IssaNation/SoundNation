@@ -284,6 +284,7 @@ internal sealed class SoundTile : Button
         {
             TileState.Loading => new FAProgressRing { Width = 18, Height = 18 },
             TileState.Paused => new FASymbolIcon { Symbol = FASymbol.Pause, FontSize = 18 },
+            TileState.Listening => new PathIcon { Width = 18, Height = 18, [!PathIcon.DataProperty] = new DynamicResourceExtension("HeadphonesIcon") },
             _ when isBroken => new PathIcon
             {
                 Width = 18,

@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -157,6 +158,7 @@ internal sealed partial class HotkeyBox : UserControl
         window.AddHandler(PointerReleasedEvent, OnWindowPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
         window.Deactivated += OnWindowGone;
         window.PropertyChanged += OnWindowPropertyChanged;
+        EffectiveViewportChanged += OnViewportChanged;
     }
 
     private void LetGo()
@@ -172,6 +174,7 @@ internal sealed partial class HotkeyBox : UserControl
             window.RemoveHandler(PointerReleasedEvent, OnWindowPointerReleased);
             window.Deactivated -= OnWindowGone;
             window.PropertyChanged -= OnWindowPropertyChanged;
+            EffectiveViewportChanged -= OnViewportChanged;
         }
     }
 
@@ -218,11 +221,12 @@ internal sealed partial class HotkeyBox : UserControl
     private void OnWindowPointerReleased(object? sender, PointerReleasedEventArgs e) =>
         e.Handled |= CanBeChosen(e.InitialPressMouseButton) && Release((Key.None, e.InitialPressMouseButton));
 
+    // The window may hear of the key that was chosen only now. After a cancel, any other key is meant for the window.
     // Once the window had time to hear of the last key, only that key is still taken, as it repeats. A key whose
     // release got lost then costs nothing but itself.
     private bool Take((Key Key, MouseButton Button) input)
     {
-        if (IsCapturing || _delay.IsEnabled)
+        if (IsCapturing || (_delay.IsEnabled && _box is { HasCaptured: true }))
         {
             _taken.Add(input);
         }
@@ -243,6 +247,15 @@ internal sealed partial class HotkeyBox : UserControl
 
     // Keys that are let go while another window has them never come here.
     private void OnWindowGone(object? sender, EventArgs e) => Stop();
+
+    // Scrolled away, the box still has the focus, but the user no longer sees that it waits for a key.
+    private void OnViewportChanged(object? sender, EffectiveViewportChangedEventArgs e)
+    {
+        if (!e.EffectiveViewport.Intersects(new(Bounds.Size)))
+        {
+            _box?.EndCapture();
+        }
+    }
 
     private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {

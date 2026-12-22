@@ -203,6 +203,35 @@ public sealed class HotkeysPageTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task ABoxThatIsScrolledAwayNoLongerWaitsForAKey()
+    {
+        using var bench = new SetupBench(SetupBench.Done);
+        await bench.App.StartAsync();
+        var ids = await bench.App.AddSoundsAsync([.. Enumerable.Range(1, 40).Select(i => $"Sound {i:00}")]);
+        foreach (var (id, index) in ids.Select((id, index) => (id, index)))
+        {
+            Set(bench, id, $"{(index < 20 ? "Ctrl" : "Alt")}+F{(index % 20) + 1}");
+        }
+
+        await bench.ShowAsync(AppPage.Hotkeys);
+        var scroller = bench.Find<FAItemsRepeater>("SoundList").FindAncestorOfType<ScrollViewer>()!;
+        Capture(bench, "HearYourselfBox");
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Assert.True(bench.App.Hotkeys.IsCapturing);
+
+        // A little is no reason to end it.
+        scroller.Offset += new Avalonia.Vector(0, 40);
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Assert.True(bench.App.Hotkeys.IsCapturing);
+
+        scroller.Offset += new Avalonia.Vector(0, 2000);
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Assert.False(bench.App.Hotkeys.IsCapturing);
+    }
+
     public static TheoryData<string, string> Pictures => new MatrixTheoryData<string, string>(
         ["hotkeys-set", "hotkeys-capture", "hotkeys-notes", "hotkeys-small"], ["dark", "light", "contrast"]);
 

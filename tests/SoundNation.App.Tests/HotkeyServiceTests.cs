@@ -126,6 +126,11 @@ public sealed class HotkeyServiceTests
         Dispatcher.UIThread.RunJobs();
         Assert.Equal((HotkeyProblem.HeldElsewhere, HotkeyProblem.Duplicate), (hotkeys.GetProblem(sounds[0]), hotkeys.GetProblem(sounds[1])));
 
+        // To keep it from other programs is no wish to take it from the other sound.
+        Assert.True(hotkeys.Set(sounds[1], hotkeys.Get(sounds[1])! with { Reserved = true }));
+        Assert.NotNull(hotkeys.Get(sounds[0]));
+        Assert.Equal(HotkeyProblem.Duplicate, hotkeys.GetProblem(sounds[1]));
+
         app.Hotkeys.Block("game.exe");
         Dispatcher.UIThread.RunJobs();
         Assert.Equal("game.exe", hotkeys.BlockedBy);

@@ -75,6 +75,12 @@ internal sealed class Playback : IDisposable
     public event EventHandler? Changed;
 
     /// <summary>
+    /// Raised when it is known what came of <see cref="Preview"/>: why the user hears nothing, or
+    /// <see langword="null"/>. The notices say it too.
+    /// </summary>
+    public event Action<SoundId, string?>? Previewed;
+
+    /// <summary>
     /// Gets whether a sound was asked for and is still being loaded. It starts by itself if that is quick.
     /// </summary>
     public bool IsLoading(SoundId id, bool isPreview = false) => _loading.ContainsKey((id, isPreview));
@@ -173,21 +179,25 @@ internal sealed class Playback : IDisposable
     /// <param name="likeThis">The sound with another volume or loudness choice, to try them before they are saved.</param>
     public void Preview(SoundId id, Sound? likeThis = null)
     {
-        if (_session.Player is not { } player)
+        if (IsPreviewing(id))
         {
-            return;
+            StopPreview(id);
         }
-
-        if (!IsPreviewing(id))
+        else if (_session.Player is { } player)
         {
             Follow((id, true), player.Preview(id, likeThis));
         }
-        else
-        {
-            player.StopPreview(id);
-            EndLoading((id, true));
-            FollowVoices();
-        }
+    }
+
+    /// <summary>
+    /// Stops what <see cref="Preview"/> started. The sound goes on for others if it plays for them too.
+    /// </summary>
+    /// <param name="id">The sound.</param>
+    public void StopPreview(SoundId id)
+    {
+        _session.Player?.StopPreview(id);
+        EndLoading((id, true));
+        FollowVoices();
     }
 
     /// <summary>
@@ -379,23 +389,24 @@ internal sealed class Playback : IDisposable
     {
         var id = key.Id;
         var name = _session.Snapshot.TryGetSound(id, out var sound) ? sound.Name : "The sound";
-        switch (result.Outcome)
+        (string? Text, string? ActionText, Action? Action) notice = result.Outcome switch
         {
-            case SoundPlayOutcome.LoadedTooLate:
-                _notices.Show($"{name} is ready now.", "Play", key.IsPreview ? () => Preview(id) : () => Play(id));
-                break;
-            case SoundPlayOutcome.NotLoaded when WhyNotLoaded(result) is { } reason:
-                _notices.Show($"{name}: {reason}");
-                break;
-            case SoundPlayOutcome.Refused when result.Refusal is PlayRefusal.NoOutput or PlayRefusal.EngineStopped:
-                _notices.Show("No sound can play, because no device for it is in use.", "Devices", _chooseDevices);
-                break;
-            case SoundPlayOutcome.Refused when result.Refusal == PlayRefusal.VoiceLimit:
-                _notices.Show("Too many sounds play at once.");
-                break;
-            case SoundPlayOutcome.Refused:
-                _notices.Show($"{name} has no sound in it.");
-                break;
+            SoundPlayOutcome.LoadedTooLate => ($"{name} is ready now.", "Play", key.IsPreview ? () => Preview(id) : () => Play(id)),
+            SoundPlayOutcome.NotLoaded when WhyNotLoaded(result) is { } reason => ($"{name}: {reason}", null, null),
+            SoundPlayOutcome.Refused when result.Refusal is PlayRefusal.NoOutput or PlayRefusal.EngineStopped =>
+                ("No sound can play, because no device for it is in use.", "Devices", _chooseDevices),
+            SoundPlayOutcome.Refused when result.Refusal == PlayRefusal.VoiceLimit => ("Too many sounds play at once.", null, null),
+            SoundPlayOutcome.Refused => ($"{name} has no sound in it.", null, null),
+            _ => default,
+        };
+        if (notice.Text is not null)
+        {
+            _notices.Show(notice.Text, notice.ActionText, notice.Action);
+        }
+
+        if (key.IsPreview)
+        {
+            Previewed?.Invoke(id, notice.Text);
         }
     }
 

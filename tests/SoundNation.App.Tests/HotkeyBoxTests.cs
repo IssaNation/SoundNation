@@ -97,6 +97,20 @@ public sealed class HotkeyBoxTests
     }
 
     [AvaloniaFact]
+    public async Task AfterACancelTheNextKeyIsTheWindows()
+    {
+        using var bench = await Bench.OpenAsync();
+        bench.ClickSet();
+        bench.Down(Key.Escape);
+        Assert.False(bench.App.Hotkeys.IsCapturing);
+
+        bench.Up(Key.Escape);
+        Assert.Empty(bench.Heard);
+        bench.Press(Key.A);
+        Assert.Equal(["KeyDown A", "KeyUp A"], bench.Heard);
+    }
+
+    [AvaloniaFact]
     public async Task WhileItWaitsNoKeyAndNoExtraMouseButtonReachesTheWindow()
     {
         using var bench = await Bench.OpenAsync();

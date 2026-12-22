@@ -166,13 +166,16 @@ internal sealed class HotkeyService : IDisposable
         }
 
         // What a newer version stored with it stays.
-        if (hotkey is not null && Get(target) is { } before)
+        var before = Get(target);
+        if (hotkey is not null && before is not null)
         {
             hotkey = before with { Keys = hotkey.Keys, Reserved = hotkey.Reserved };
         }
 
         var chord = hotkey?.Chord ?? default;
-        var others = chord.IsEmpty ? [] : All().Where(other => other.Target != target && other.Setting.Chord == chord).Select(other => other.Target).ToList();
+
+        // Two can have the same one only if the file says so. Another choice about it is no reason to take it away.
+        var others = chord.IsEmpty || chord == before?.Chord ? [] : All().Where(other => other.Target != target && other.Setting.Chord == chord).Select(other => other.Target).ToList();
         var sounds = others.Append(target).Where(changed => changed.Action is null).Select(changed => changed.Sound).ToList();
         if (sounds.Count > 0 && !_session.TryEdit(library => sounds.ForEach(sound => library.SetSoundHotkey(sound, sound == target.Sound ? hotkey : null))))
         {

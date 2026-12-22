@@ -489,11 +489,46 @@ public sealed class SoundEditorTests
 
         using var editor = NewEditor(app, id);
         editor.ListenCommand.Execute(null);
-        Assert.Equal("Stop", editor.ListenText);
         await TestApp.WaitUntilAsync(() => !editor.IsListening);
 
         Assert.StartsWith("Airhorn", editor.ListenProblem, StringComparison.Ordinal);
         Assert.Equal("Listen", editor.ListenText);
+    }
+
+    [AvaloniaFact]
+    public async Task ListeningSaysItsOwnProblemAndNoOther()
+    {
+        using var app = new TestApp(new() { Setup = new() { Completed = true } });
+        await app.StartAsync();
+        var id = (await app.AddSoundsAsync("Airhorn"))[0];
+        app.Services.Playback.Preview(id);
+        Assert.NotNull(app.Services.Notices.Text);
+
+        // The same words are at the bottom of the window already.
+        using var editor = NewEditor(app, id);
+        editor.ListenCommand.Execute(null);
+        Assert.StartsWith("No sound can play", editor.ListenProblem, StringComparison.Ordinal);
+
+        app.Services.Notices.Show("Something else.");
+        Assert.StartsWith("No sound can play", editor.ListenProblem, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task AModeSaysWhatElseChangesIt()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var id = (await app.AddSoundsAsync("Airhorn"))[0];
+        app.Services.Settings.Save(settings => settings with { Sounds = settings.Sounds with { OneAtATime = true } });
+        app.Services.Hotkeys.Set(id, HotkeySetting.For(Chord.Parse("F6")));
+        using var editor = NewEditor(app, id);
+        editor.ModeIndex = (int)PlayMode.Overlap;
+        Assert.Contains("one sound at a time", editor.ModeText, StringComparison.Ordinal);
+
+        editor.ModeIndex = (int)PlayMode.Hold;
+        Assert.DoesNotContain("administrator", editor.ModeText, StringComparison.Ordinal);
+        Assert.PropertyChanged(editor, nameof(editor.ModeText), () => editor.Hotkey.IsReserved = true);
+        Assert.Contains("administrator", editor.ModeText, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

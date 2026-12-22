@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
 using SoundNation.Audio;
+using SoundNation.Audio.Library;
 using SoundNation.Core.Library;
 
 namespace SoundNation.App.ViewModels.Pages;
@@ -58,7 +59,12 @@ internal sealed partial class PlayerBarViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(StateText), nameof(PauseText))]
     public partial bool IsPaused { get; private set; }
 
-    public string StateText => IsPaused ? "Paused" : "Now playing";
+    /// <summary>Gets a value indicating whether the user only tries that sound out.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StateText))]
+    public partial bool IsPreview { get; private set; }
+
+    public string StateText => IsPaused ? "Paused" : IsPreview ? "Only for you" : "Now playing";
 
     /// <summary>Gets what the pause button does.</summary>
     public string PauseText => IsPaused ? "Resume" : "Pause";
@@ -177,6 +183,7 @@ internal sealed partial class PlayerBarViewModel : ViewModelBase
         }
 
         IsPaused = newest.State == VoicePlayState.Paused;
+        IsPreview = LibrarySoundPlayer.IsPreview(newest.Tag);
         ShowTime(newest.Voice != before.Voice || newest.Duration != before.Duration);
         if (_isNoteStale || newest.Voice != before.Voice || newest.PlayingOn != before.PlayingOn)
         {

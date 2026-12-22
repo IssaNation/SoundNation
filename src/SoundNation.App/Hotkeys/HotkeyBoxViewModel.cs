@@ -57,6 +57,9 @@ internal sealed partial class HotkeyBoxViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool IsCapturing { get; private set; }
 
+    /// <summary>Gets a value indicating whether the last wait for a key ended with one, and was not cancelled.</summary>
+    public bool HasCaptured { get; private set; }
+
     /// <summary>Gets a value indicating whether there is a hotkey.</summary>
     public bool HasHotkey => !Chord.IsEmpty;
 
@@ -167,6 +170,7 @@ internal sealed partial class HotkeyBoxViewModel : ViewModelBase
         }
 
         _movedFrom = null;
+        HasCaptured = false;
         _capture = _services.Hotkeys.BeginCapture(OnCaptured);
         _failure = _capture is null ? _services.Hotkeys.Failure : null;
         IsCapturing = _capture is not null;
@@ -206,6 +210,7 @@ internal sealed partial class HotkeyBoxViewModel : ViewModelBase
     {
         // The box shows the end last, so that a screen reader does not say the hotkey from before in between.
         LetHotkeysWork();
+        HasCaptured = true;
         if (chord != Chord)
         {
             // What the user wants for the key before is most likely what they want for this one.
@@ -225,7 +230,7 @@ internal sealed partial class HotkeyBoxViewModel : ViewModelBase
         else
         {
             var hotkeys = _services.Hotkeys;
-            var before = setting is not null && hotkeys.FindOwner(setting.Chord, _target) is { } owner ? hotkeys.NameOf(owner) : null;
+            var before = setting is not null && setting.Chord != Chord && hotkeys.FindOwner(setting.Chord, _target) is { } owner ? hotkeys.NameOf(owner) : null;
             if (hotkeys.Set(_target, setting))
             {
                 _movedFrom = before;

@@ -425,6 +425,55 @@ public sealed class SoundboardTileTests
     }
 
     [AvaloniaFact]
+    public async Task AClickOnASoundThatOnlyTheUserHearsEndsThatAndNeverSendsItToOthers()
+    {
+        using var app = new TestApp();
+        using var driver = await SoundboardDriver.OpenAsync(app, "Airhorn");
+        var id = driver.Id("Airhorn");
+        app.Services.Playback.Preview(id);
+        driver.Poll();
+        Assert.Equal(TileState.Listening, driver.Model("Airhorn").State);
+        Assert.Equal("Playing for you only", SoundboardDriver.StatusOf(driver.Tile("Airhorn")));
+        Assert.Equal("Only for you", driver.Page.PlayerBar.StateText);
+        using (var picture = TestApp.Capture(driver.Window))
+        {
+            PlayerBarTests.Themes.Keep(picture, "soundboard-listening");
+        }
+
+        driver.Click(driver.Tile("Airhorn"));
+        Assert.Equal(0, app.Engine.ActiveVoiceCount);
+
+        // Also when it ended by itself and the tile does not know yet.
+        app.Services.Playback.Preview(id);
+        driver.Poll();
+        app.Services.Playback.StopPreview(id);
+        driver.Page.ClickCommand.Execute(driver.Model("Airhorn"));
+        Assert.Equal(0, app.Engine.ActiveVoiceCount);
+
+        // The menu says what it does.
+        app.Services.Playback.Preview(id);
+        driver.Poll();
+        OpenMenu(driver, "Airhorn", withKeyboard: true);
+        driver.Choose("Play");
+        Assert.Equal(AudioOutputs.Both, VoiceOf(app).PlayingOn);
+    }
+
+    [AvaloniaFact]
+    public async Task StopListeningStartsNothingWhenItEndedWhileTheMenuWasOpen()
+    {
+        using var app = new TestApp();
+        using var driver = await SoundboardDriver.OpenAsync(app, "Airhorn");
+        app.Services.Playback.Preview(driver.Id("Airhorn"));
+        driver.Poll();
+        OpenMenu(driver, "Airhorn", withKeyboard: true);
+        app.Services.Playback.StopAll();
+
+        driver.Choose("Stop listening");
+
+        Assert.Equal(0, app.Engine.ActiveVoiceCount);
+    }
+
+    [AvaloniaFact]
     public async Task ATileShowsAndTellsItsHotkeyAndTheMenuOpensTheEditorThere()
     {
         using var app = new TestApp();

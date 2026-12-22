@@ -33,9 +33,6 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     private StoredImage? _stored;
     private CancellationTokenSource? _reading;
 
-    // Whether the user asked to listen and nothing came of it yet.
-    private bool _isListenAsked;
-
     public SoundEditorViewModel(AppServices services, Sound sound)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -64,7 +61,8 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
         services.Hotkeys.Changed += OnHotkeysChanged;
         services.Playback.Changed += OnPlaybackChanged;
         services.Playback.LoadingChanged += OnLoadingChanged;
-        services.Notices.PropertyChanged += OnNoticesPropertyChanged;
+        services.Playback.Previewed += OnPreviewed;
+        Hotkey.PropertyChanged += OnHotkeyPropertyChanged;
     }
 
     /// <summary>Gets or sets the tab: 0 for what the sound is, <see cref="PlayingPage"/> for how it plays.</summary>
@@ -120,7 +118,11 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     {
         PlayMode.Pause => "The next press pauses it, and the one after that goes on.",
         PlayMode.Restart => "Every press starts it from the beginning.",
+        PlayMode.Overlap when _services.Settings.Current.Sounds.OneAtATime =>
+            "Every press starts it again. It cannot play over itself while the settings allow only one sound at a time.",
         PlayMode.Overlap => "Every press plays it once more, on top of what plays already.",
+        PlayMode.Hold when Hotkey.IsReserved =>
+            "It plays only while you hold its hotkey. After a click on its tile, or in a game run as administrator, the next press stops it.",
         PlayMode.Hold => "It plays only while you hold its hotkey. A click on its tile starts it, and the next one stops it.",
         _ => "The next press stops it.",
     };
@@ -346,11 +348,12 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
         _services.Hotkeys.Changed -= OnHotkeysChanged;
         _services.Playback.Changed -= OnPlaybackChanged;
         _services.Playback.LoadingChanged -= OnLoadingChanged;
-        _services.Notices.PropertyChanged -= OnNoticesPropertyChanged;
+        _services.Playback.Previewed -= OnPreviewed;
+        Hotkey.PropertyChanged -= OnHotkeyPropertyChanged;
         Hotkey.EndCapture();
         if (IsListening)
         {
-            _services.Playback.Preview(_original.Id);
+            _services.Playback.StopPreview(_original.Id);
         }
 
         CancelReading();
@@ -462,33 +465,23 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     /// Plays the sound for the user alone with the volume and loudness as chosen now, or stops that again.
     /// </summary>
     [RelayCommand]
-    private void Listen()
-    {
-        _isListenAsked = !IsListening;
+    private void Listen() =>
         _services.Playback.Preview(_original.Id, _original with { VolumeDb = IsVolumeChanged ? VolumeDb : _original.VolumeDb, Normalize = Normalize });
-    }
 
     private void OnHotkeysChanged(object? sender, EventArgs e) => Hotkey.Refresh();
 
-    private void OnPlaybackChanged(object? sender, EventArgs e)
-    {
-        if (IsListening && !_services.Playback.IsLoading(_original.Id, isPreview: true))
-        {
-            _isListenAsked = false;
-            ListenProblem = null;
-        }
+    // It says whether the hotkey is kept from other programs.
+    private void OnHotkeyPropertyChanged(object? sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(ModeText));
 
-        OnPropertyChanged(nameof(ListenText));
-    }
+    private void OnPlaybackChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(ListenText));
 
     private void OnLoadingChanged(object? sender, SoundId id) => OnPropertyChanged(nameof(ListenText));
 
-    private void OnNoticesPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnPreviewed(SoundId id, string? problem)
     {
-        if (_isListenAsked && e.PropertyName == nameof(Notices.Text) && _services.Notices.Text is { } text)
+        if (id == _original.Id)
         {
-            _isListenAsked = false;
-            ListenProblem = text;
+            ListenProblem = problem;
         }
     }
 
