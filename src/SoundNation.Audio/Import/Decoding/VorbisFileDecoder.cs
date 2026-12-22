@@ -10,7 +10,8 @@ namespace SoundNation.Audio.Import.Decoding;
 /// <remarks>
 /// NVorbis has an Ogg reader too, but with it a last page whose position is too low, by damage or by a
 /// careless cut, makes NVorbis loop forever. So this class never tells NVorbis where the sound ends, and
-/// cuts off the padding after the end itself.
+/// cuts off the padding after the end itself. The headers can make it loop or use up the memory too; see
+/// <see cref="VorbisSetupHeader"/>, and <see cref="Packet"/> for what that might miss.
 /// </remarks>
 internal sealed class VorbisFileDecoder : ISoundDecoder
 {
@@ -21,9 +22,11 @@ internal sealed class VorbisFileDecoder : ISoundDecoder
     private readonly float[] _buffer;
     private bool _ended;
 
-    public VorbisFileDecoder(Stream stream)
+    /// <param name="stream">The file.</param>
+    /// <param name="checkSetup">Whether to check the setup header first. Off only to test what stops NVorbis without it.</param>
+    public VorbisFileDecoder(Stream stream, bool checkSetup = true)
     {
-        _packets = new PacketProvider(new OggReader(stream));
+        _packets = new PacketProvider(new OggReader(stream), checkSetup);
 
         // Without clipping: a sound that decodes above full scale keeps its peaks, as with the other
         // decoders, and normalization turns it down.
@@ -81,8 +84,11 @@ internal sealed class VorbisFileDecoder : ISoundDecoder
     public void Dispose() => _decoder.Dispose();
 
     /// <summary>Hands the packets of an Ogg file to NVorbis.</summary>
-    private sealed class PacketProvider(OggReader ogg) : IPacketProvider
+    private sealed class PacketProvider(OggReader ogg, bool checkSetup) : IPacketProvider
     {
+        private const int CommentHeader = 1;
+        private const int SetupHeader = 2;
+
         // A comment header without comments: type 3, "vorbis", an empty vendor name, no comments, the
         // end mark. NVorbis would reserve memory for as many comments as a damaged header claims.
         private static readonly byte[] EmptyComments = [3, .. "vorbis"u8, 0, 0, 0, 0, 0, 0, 0, 0, 1];
@@ -111,8 +117,17 @@ internal sealed class VorbisFileDecoder : ISoundDecoder
                 var hasPosition = group.GranulePosition >= 0;
                 for (var i = 0; i < group.Packets.Count; i++)
                 {
-                    _queue.Enqueue(new Packet(_packetsRead++ == 1 ? EmptyComments : group.Packets[i])
+                    var number = _packetsRead++;
+                    var data = number == CommentHeader ? EmptyComments : group.Packets[i];
+                    if (number == SetupHeader && checkSetup)
                     {
+                        VorbisSetupHeader.Check(new Packet(data));
+                    }
+
+                    _queue.Enqueue(new Packet(data)
+                    {
+                        LimitsMemory = number == SetupHeader,
+
                         // From the positions NVorbis learns where a stream that was cut out of a longer
                         // one starts. The last page's does not fit its last packet.
                         GranulePosition = hasPosition && !group.IsLast && i == group.Packets.Count - 1 ? group.GranulePosition : null,
@@ -141,9 +156,23 @@ internal sealed class VorbisFileDecoder : ISoundDecoder
         public long GetGranuleCount() => throw new NotSupportedException();
     }
 
+    /// <summary>
+    /// A packet that stops NVorbis when it goes on reading long after the end, or uses far more memory
+    /// than any setup header needs. NVorbis cannot be cancelled, but it has to come here for every byte.
+    /// </summary>
     private sealed class Packet(byte[] data) : DataPacket
     {
+        // It tries a few times more for each channel and codebook of a packet that ends early.
+        private const int MaxReadsPastEnd = 10_000;
+
+        // The largest header that passes the check takes about a tenth of this.
+        private const long MaxSetupBytes = 256L << 20;
+
+        private readonly long _allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
         private int _position;
+        private int _readsPastEnd;
+
+        public bool LimitsMemory { get; init; }
 
         protected override int TotalBits => data.Length * 8;
 
@@ -153,6 +182,21 @@ internal sealed class VorbisFileDecoder : ISoundDecoder
             base.Reset();
         }
 
-        protected override int ReadNextByte() => _position < data.Length ? data[_position++] : -1;
+        protected override int ReadNextByte()
+        {
+            if (LimitsMemory && GC.GetAllocatedBytesForCurrentThread() - _allocatedBefore > MaxSetupBytes)
+            {
+                throw new InvalidDataException("The Vorbis setup header needs too much memory.");
+            }
+
+            if (_position < data.Length)
+            {
+                return data[_position++];
+            }
+
+            return ++_readsPastEnd <= MaxReadsPastEnd
+                ? -1
+                : throw new InvalidDataException("A Vorbis packet is read far past its end.");
+        }
     }
 }
