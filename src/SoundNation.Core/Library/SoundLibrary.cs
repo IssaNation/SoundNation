@@ -169,8 +169,9 @@ public sealed class SoundLibrary : IAsyncDisposable
     /// sound with the same content are taken over.</param>
     /// <param name="name">The name; the file's name if not given.</param>
     /// <param name="board">A board to put the sound at the end of. Ignored if there is no such board.</param>
+    /// <param name="isFavorite">Whether it is one of the user's favorites.</param>
     /// <returns>The sound.</returns>
-    public Sound AddSound(StoredMedia stored, SoundAnalysis? analysis = null, string? name = null, BoardId? board = null)
+    public Sound AddSound(StoredMedia stored, SoundAnalysis? analysis = null, string? name = null, BoardId? board = null, bool isFavorite = false)
     {
         ArgumentNullException.ThrowIfNull(stored);
 
@@ -180,6 +181,7 @@ public sealed class SoundLibrary : IAsyncDisposable
             Name = LibraryNames.ForSound(name, stored.Media),
             Media = stored.Media,
             AddedUtc = _clock.GetUtcNow(),
+            IsFavorite = isFavorite ? true : null,
         };
         Edit(snapshot =>
         {

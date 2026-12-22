@@ -82,7 +82,7 @@ internal sealed partial class SoundImport : ViewModelBase
                 (run.Completed, run.Total) = (state.Completed, state.Total);
                 ShowProgress();
             });
-            report = await _services.Session.ImportAsync(paths, tab.Board, progress, _cancellation.Token);
+            report = await _services.Session.ImportAsync(paths, tab.Board, tab.IsFavorites, progress, _cancellation.Token);
         }
         catch (OperationCanceledException)
         {
@@ -98,20 +98,6 @@ internal sealed partial class SoundImport : ViewModelBase
         {
             _runs.Remove(run);
             ShowProgress();
-        }
-
-        if (tab.IsFavorites)
-        {
-            _services.Session.TryEdit(library =>
-            {
-                foreach (var result in report.Results)
-                {
-                    if (result.Sound is { } sound)
-                    {
-                        library.SetSoundFavorite(sound, true);
-                    }
-                }
-            });
         }
 
         await ShowResultAsync(report, isDrop);

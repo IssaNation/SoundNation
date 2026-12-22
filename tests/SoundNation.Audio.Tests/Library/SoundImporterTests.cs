@@ -32,7 +32,7 @@ public sealed class SoundImporterTests : LibraryTestBase
         var board = Library.AddBoard("Main");
         var reports = new List<SoundImportProgress>();
 
-        var report = await Importer(maxFileBytes: 1000).ImportAsync(files, board.Id, new Recorder(reports), Cancellation);
+        var report = await Importer(maxFileBytes: 1000).ImportAsync(files, board.Id, asFavorites: true, new Recorder(reports), Cancellation);
 
         Assert.Equal(
             [
@@ -55,6 +55,7 @@ public sealed class SoundImporterTests : LibraryTestBase
         // Only the good files are left, on the board in order, measured and ready to play.
         Assert.Equal(["first", "last"], Library.Snapshot.Sounds.Select(sound => sound.Name));
         Assert.Equal(Library.Snapshot.Sounds.Select(sound => sound.Id), Library.Snapshot.Boards[0].Items.Select(item => item.Sound));
+        Assert.All(Library.Snapshot.Sounds, sound => Assert.True(sound.IsFavorite));
         Assert.All(Library.Snapshot.Sounds, sound => Assert.Equal(1000, sound.Analysis?.FrameCount));
         Assert.All(Library.Snapshot.Sounds, sound => Assert.True(Cache.TryGet(sound.Id, out _)));
         Assert.Equal(2, Cache.GetStatistics().LoadedSounds);

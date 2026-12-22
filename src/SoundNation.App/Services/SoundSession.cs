@@ -189,6 +189,7 @@ internal sealed class SoundSession : IDisposable
     /// </summary>
     /// <param name="paths">The files and folders.</param>
     /// <param name="board">A board to put the sounds on.</param>
+    /// <param name="asFavorites">Whether to make the sounds favorites.</param>
     /// <param name="progress">Told about each file. A <see cref="Progress{T}"/> made on the UI thread reports there.</param>
     /// <param name="cancellationToken">Stops the import. What was added stays.</param>
     /// <returns>What became of each file.</returns>
@@ -197,6 +198,7 @@ internal sealed class SoundSession : IDisposable
     public async Task<SoundImportReport> ImportAsync(
         IEnumerable<string> paths,
         BoardId? board = null,
+        bool asFavorites = false,
         IProgress<SoundImportProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
@@ -206,7 +208,7 @@ internal sealed class SoundSession : IDisposable
         }
 
         using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _closing.Token);
-        var import = _parts!.Importer.ImportAsync(paths, board, progress, either.Token);
+        var import = _parts!.Importer.ImportAsync(paths, board, asFavorites, progress, either.Token);
         lock (_importGate)
         {
             _imports.Add(import);
