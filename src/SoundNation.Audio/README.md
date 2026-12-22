@@ -1,6 +1,6 @@
 # SoundNation.Audio
 
-The audio engine and the device catalog. Windows only: WASAPI shared mode through NAudio.
+The audio engine, the device catalog, and the decoding of sound files. Windows only: WASAPI shared mode through NAudio.
 
 ## Engine at a glance
 
@@ -82,8 +82,41 @@ Late callbacks, the minimum headroom, the longest callback interval and the writ
 latency are diagnostics around them. The first few callbacks after a stream starts are not
 counted: some devices take the whole first buffer at once.
 
+## Sound files (`Import`)
+
+`SoundFileDecoder.Decode` turns a file into a `SoundClip`: it detects the format, decodes, converts
+to 48 kHz stereo, and measures the loudness. It works on the caller's thread for as long as it
+takes, so never call it on the UI thread or an audio thread.
+
+- `SoundFormatDetector` goes by the contents. A wrong file name extension only gives a warning.
+- WAV: our own reader. 8, 16, 24 and 32-bit PCM, 32 and 64-bit float.
+- Opus: our own Ogg reader and Concentus. Vorbis: the same Ogg reader and NVorbis, whose own Ogg
+  reader can loop forever on a damaged file. 5.1 Vorbis is refused: NVorbis decodes it wrongly.
+- MP3, AAC (.m4a, .aac), ALAC and FLAC: Media Foundation, which is part of Windows except for the N
+  editions. `MediaFoundationSupport` says what it can decode. MP3 and AAC sounds can come out up to
+  0.2 s longer than the original, with silence at the ends.
+- WMA, WebM and compressed WAV files are not advertised, but work when Windows can open them.
+- Other rates go through NAudio's WDL resampler (sinc, 64 points). More than two channels are mixed
+  down with the center and the surrounds at -3 dB and without the LFE. Samples that are not numbers
+  become 0, and nothing is louder than +24 dBFS.
+- Sounds over 5 minutes get a warning (a minute takes 23 MB). Over `SoundDecodeOptions.MaxDuration`,
+  20 minutes by default, they are refused as soon as that is known.
+- A file that is damaged or cut short keeps what could be read, with a warning. Too damaged, it ends
+  in a `SoundDecodeException` with a message for the user and a reason for the program. An error of
+  the stream itself, such as a removed drive, comes through unchanged.
+- The decoders run in this process. A decoder that hangs or crashes on a crafted file takes its thread
+  or the app with it; the plan is to move them into a worker process before the public beta. They
+  take a stream and give samples, so that this needs no change to them.
+
+`LoudnessMeter` follows ITU-R BS.1770-5: integrated loudness, and true peak with four-times
+oversampling. It measures the part of the sound between the first and the last sample above
+-60 dBFS. The tests run the EBU Tech 3341 signals that can be generated. `PlaybackGain` in Core makes
+the gain out of the result.
+
+The test sounds are in `tests/SoundNation.Audio.Tests/Corpus`, whose README says how they were made.
+Tests marked `Category=MediaFoundation` skip themselves when Windows lacks the decoder.
+
 ## Not done yet
 
 - A device that goes away (unplugged headset, driver restart) stops its stream; the engine
   records the error in the statistics but does not reopen it yet (TODO(M1) in the code).
-- Only 48 kHz clips are loaded (`WavReader`); there is no sample-rate conversion for files.

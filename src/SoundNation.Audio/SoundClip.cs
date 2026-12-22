@@ -5,8 +5,7 @@ namespace SoundNation.Audio;
 /// 48 kHz stereo float, interleaved. Immutable, so any number of voices on any thread can play it.
 /// </summary>
 /// <remarks>
-/// About 1 MB per 2.7 seconds. Decoding compressed files and resampling arrive in milestone M1;
-/// <see cref="WavReader"/> covers 48 kHz WAV files until then.
+/// About 1 MB per 2.7 seconds. <see cref="Import.SoundFileDecoder"/> makes clips from sound files.
 /// </remarks>
 public sealed class SoundClip
 {
@@ -24,6 +23,11 @@ public sealed class SoundClip
     /// Gets the length of the sound.
     /// </summary>
     public TimeSpan Duration => TimeSpan.FromSeconds((double)FrameCount / AudioEngineFormat.SampleRate);
+
+    /// <summary>
+    /// Gets the samples: left and right, alternating.
+    /// </summary>
+    public ReadOnlySpan<float> InterleavedStereo => Samples;
 
     // Interleaved left, right. Read directly by the audio threads; never written after construction.
     internal float[] Samples { get; }

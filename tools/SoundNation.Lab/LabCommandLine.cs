@@ -26,6 +26,10 @@ internal static class LabCommandLine
                     Run the engine for a long time and report glitches every 10 s.
           audio-sessions <recording device>
                     List the programs recording from a device. Read-only.
+          import <files|folders> [--write-wav <folder>] [--json]
+                    Decode and measure sound files as the app does: format, length,
+                    loudness, gain and warnings. Exit code 1 if a file failed.
+          decoders  List the sound decoders on this PC.
           hotkeys   Print every key and mouse button event the global hotkey listener
                     sees, sample hotkeys firing, and the window in front with its
                     elevation, until Ctrl+C. Prints to this console only.
@@ -49,6 +53,11 @@ internal static class LabCommandLine
             return exitCode;
         }
 
+        if (string.Equals(args[0], "import", StringComparison.OrdinalIgnoreCase))
+        {
+            return ImportCommand.Run(args[1..], output, error);
+        }
+
         if (args.Length > 1)
         {
             error.WriteLine($"'{args[0]}' takes no arguments.");
@@ -61,6 +70,8 @@ internal static class LabCommandLine
         {
             case "DEVICES":
                 return DevicesCommand.Run(output);
+            case "DECODERS":
+                return DecodersCommand.Run(output);
             case "INFO":
                 return InfoCommand.Run(output);
             case "HOTKEYS":

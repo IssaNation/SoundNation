@@ -9,6 +9,20 @@ Build it like the app, ideally as Native AOT so the measurements match what user
 dotnet publish tools/SoundNation.Lab -c Release -r win-x64
 ```
 
+## Sound files
+
+`decoders` lists the audio decoders Windows has, and whether MP3, AAC, ALAC and FLAC files can be read.
+
+```
+SoundNation.Lab import <file or folder>... [--write-wav <folder>] [--json]
+```
+
+decodes files as the app does and prints for each one its format, length, loudness, true peak,
+playback gain, warnings and the time it took. In a folder, and the folders in it, it takes the files
+with an extension SoundNation advertises; a file you name is always tried. `--write-wav` saves what
+was decoded as 32-bit float WAV files, to listen to or compare. `--json` prints JSON instead. The exit
+code is 1 when a file could not be decoded. Neither command opens an audio device.
+
 ## Audio engine checks
 
 `audio-check` and `audio-soak` run the real audio engine on devices you name. Neither has a

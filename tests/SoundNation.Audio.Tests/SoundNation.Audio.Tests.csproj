@@ -8,4 +8,8 @@
     <ProjectReference Include="..\..\src\SoundNation.Audio\SoundNation.Audio.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Corpus\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

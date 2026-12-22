@@ -11,7 +11,7 @@ Built: the projects and the references between them.
 | Project | Purpose | May depend on |
 |---|---|---|
 | `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), and the update policy (`Updates`). Planned: the sound-pack format. | No other SoundNation project |
-| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine prototype (two outputs, mixing, limiter, drift correction, glitch counters). Planned: decoders, loudness and device reconnect. | Core |
+| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine prototype (two outputs, mixing, limiter, drift correction, glitch counters), and decoding sound files with loudness measurement. Planned: device reconnect. | Core |
 | `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`) and a check for Windows shutting down. Planned: start with Windows and the per-app volume (session) mixer. | Core |
 | `src/SoundNation.App` | The Avalonia user interface: views and view models, the tray icon, settings, and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
 | `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
@@ -35,7 +35,7 @@ The rules:
 
 ## Audio signal flow
 
-Partly built. The M0 prototype in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Planned for M1: the voice bus with a swappable source, decoding and loudness at import, device reconnect, and showing the glitch count in Settings. The app does not run the engine yet; the Lab does.
+Partly built. The M0 prototype in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Decoding and loudness measurement for import are built too, but the app does not import sounds yet. Planned for M1: the voice bus with a swappable source, device reconnect, and showing the glitch count in Settings. The app does not run the engine yet; the Lab does.
 
 ```text
 Hotkey thread (Raw Input) ─┐
@@ -50,7 +50,7 @@ UI (Avalonia) ─────────────┼─ commands ─► audi
 - The "others" mix goes to a virtual audio cable such as VB-CABLE. In Discord or the game, you pick the cable's output ("CABLE Output") as your microphone.
 - The "me" mix goes to your headphones, so you hear your sounds too.
 - The engine mixes at 48 kHz, 32-bit float, stereo. Windows converts to each device's own format.
-- Sounds will be decoded once when imported, converted to 48 kHz, measured for loudness, and kept in memory (planned). The prototype loads 48 kHz WAV files only.
+- Sounds are decoded once, converted to 48 kHz stereo, measured for loudness, and kept in memory. WAV, Ogg Vorbis and Opus files are read by managed code, MP3, AAC (M4A) and FLAC by Windows (Media Foundation). Built in `SoundFileDecoder`; the import into the library is planned.
 - A limiter on each output (ceiling -1 dBFS) stops clipping when sounds overlap.
 - Each output device runs on its own clock and its own audio thread. Audio that passes from one device to another, such as microphone to cable, goes through a short bounded queue per output with drift correction. Two devices that run at slightly different speeds then never build up delay or drop out.
 - The device buffer is set explicitly: 40 ms by default, with a 50 ms microphone queue. Both are provisional. They come from M0 runs on virtual devices only, and stay provisional until the hand check with a real headset, microphone and game ([manual-checks.md](manual-checks.md), check 1a) has been run.
