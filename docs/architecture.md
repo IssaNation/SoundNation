@@ -10,7 +10,7 @@ Built: the projects and the references between them.
 
 | Project | Purpose | May depend on |
 |---|---|---|
-| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), hotkey chords and matching (`Hotkeys`), and the update policy (`Updates`). Planned: the sound library, boards and the sound-pack format. | No other SoundNation project |
+| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), and the update policy (`Updates`). Planned: the sound-pack format. | No other SoundNation project |
 | `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine prototype (two outputs, mixing, limiter, drift correction, glitch counters). Planned: decoders, loudness and device reconnect. | Core |
 | `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`) and a check for Windows shutting down. Planned: start with Windows and the per-app volume (session) mixer. | Core |
 | `src/SoundNation.App` | The Avalonia user interface: views and view models, the tray icon, settings, and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
@@ -93,7 +93,7 @@ SoundNation must never leave the PC silent or on the wrong device.
 
 ## Where user data lives
 
-Built: the folders (`Core/Paths`) and the settings file (`Core/Settings`). The library and its boards come in M1.
+Built: the folders (`Core/Paths`), the settings file (`Core/Settings`) and the library with its boards (`Core/Library`). The app does not open the library yet (M2).
 
 | What | Where |
 |---|---|
@@ -114,6 +114,10 @@ The program decides which case applies from files on disk:
 - Settings degrade one value at a time. A value stored by name that this build does not know, such as an update mode added by a newer build, reads as its safe default (update mode Off, the build's own update channel), and the rest of the file is kept. So are keys this build does not know, in every section, when it saves.
 - A file that cannot be read at all is kept aside as `settings.json.unreadable-<UTC time>`, never replacing an earlier copy. The settings are then reset to the defaults with update checks off, and the reset is saved at once, so a broken file never turns network checks back on. Every reset is noted in the updater's log, whether it is found at startup or later in the run, when the updater or the Settings page reads the file again.
 - One settings store is opened on the file, in `Program`. The Settings page and the updater both save through it. Each change is applied to the stored document under the store's lock, so neither overwrites the other's change.
+- The library is one file, `library.json`, with the sounds and boards, and a `Media` folder with a copy of every imported sound file, named by its content. [library-format.md](library-format.md) describes both.
+- `SoundLibrary` keeps the library in memory and is the only one that changes it. A lock file makes any second copy open it read-only. So does a library that only a newer version may change.
+- Each save of the library keeps the one before as `library.json.bak`, which is used when `library.json` is missing or unreadable.
+- Removing a sound does not delete its media file. Unused files are deleted when the library is next opened, only if the previous copy does not use them either and nothing about the load was unusual.
 
 ## Startup, window and tray
 
