@@ -3,6 +3,7 @@ using SoundNation.App.Settings;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
 using SoundNation.Core;
+using SoundNation.Core.Backups;
 using SoundNation.Core.Paths;
 using SoundNation.Platform.Windows.Input;
 
@@ -60,6 +61,7 @@ internal sealed class AppServices
         Playback = new(Session, engine, settings, Audio, Poll, Notices, () => NavigateTo(AppPage.Devices));
         Hotkeys = new(hotkeys, settings, Session, Playback, Audio, Notices, tone => tone.Play(engine), log);
         Pictures = new(Session);
+        Backups = new(paths.LibraryDirectory, paths.SettingsFilePath, log: log);
     }
 
     /// <summary>Gets the name and version of the app.</summary>
@@ -104,8 +106,27 @@ internal sealed class AppServices
     /// <summary>Gets the dialogs.</summary>
     public IDialogs Dialogs { get; }
 
+    /// <summary>Gets what records an event. No names of sounds or files. It can be called on any thread.</summary>
+    public Action<string> Log => _log;
+
     /// <summary>Gets what the user should know about how the microphone started, or <see langword="null"/>.</summary>
     public string? StartNote { get; }
+
+    /// <summary>Gets the backups. They are made and restored before the app starts.</summary>
+    public BackupStore Backups { get; }
+
+    /// <summary>Gets what became of a backup that this start was to restore.</summary>
+    public BackupStartReport BackupReport { get; init; } = new();
+
+    /// <summary>
+    /// Gets or sets what quits the app and starts it again.
+    /// </summary>
+    public Action? Restarter { get; set; }
+
+    /// <summary>
+    /// Quits the app and starts it again.
+    /// </summary>
+    public void Restart() => Restarter?.Invoke();
 
     /// <summary>
     /// Gets or sets who shows pages: the main window's view model.

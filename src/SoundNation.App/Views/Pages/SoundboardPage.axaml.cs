@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
 using SoundNation.App.Soundboard;
 using SoundNation.App.ViewModels.Pages;
+using SoundNation.Core.Packs;
 
 namespace SoundNation.App.Views.Pages;
 
@@ -46,6 +47,7 @@ internal sealed partial class SoundboardPage : UserControl
         _page = DataContext as SoundboardPageViewModel;
         _page?.ViewChanged += OnViewChanged;
         _page?.Pick = PickAsync;
+        _page?.Packs.PickTarget = PickPackTargetAsync;
     }
 
     /// <inheritdoc/>
@@ -274,11 +276,36 @@ internal sealed partial class SoundboardPage : UserControl
 
         return PathsOf(await storage.OpenFilePickerAsync(new()
         {
-            Title = pick == SoundPick.OneFile ? "Find file" : "Add sounds",
+            Title = pick switch
+            {
+                SoundPick.OneFile => "Find file",
+                SoundPick.Pack => "Import a sound pack",
+                _ => "Add sounds",
+            },
             AllowMultiple = pick == SoundPick.Files,
-            FileTypeFilter = [new("Sounds") { Patterns = FilePatterns }],
+            FileTypeFilter = [pick == SoundPick.Pack ? NewPackType() : new("Sounds") { Patterns = FilePatterns }],
         }));
     }
+
+    private async Task<string?> PickPackTargetAsync(string name)
+    {
+        if (_window?.StorageProvider is not { } storage)
+        {
+            return null;
+        }
+
+        var file = await storage.SaveFilePickerAsync(new()
+        {
+            Title = "Export as a sound pack",
+            SuggestedFileName = name,
+            DefaultExtension = SoundPack.Extension.TrimStart('.'),
+            FileTypeChoices = [NewPackType()],
+            ShowOverwritePrompt = true,
+        });
+        return file?.TryGetLocalPath();
+    }
+
+    private static FilePickerFileType NewPackType() => new("Sound packs") { Patterns = ["*" + SoundPack.Extension] };
 
     private void FocusWithoutTiles()
     {

@@ -10,6 +10,7 @@ using SoundNation.App.Services;
 using SoundNation.App.Soundboard;
 using SoundNation.Audio;
 using SoundNation.Core.Library;
+using SoundNation.Core.Packs;
 
 namespace SoundNation.App.ViewModels.Pages;
 
@@ -49,6 +50,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         _services = services;
         PlayerBar = new(services);
         Import = new(services);
+        Packs = new(services);
         Tabs = [BoardTab.ForAllSounds(), BoardTab.ForFavorites()];
         _openTab = Tabs[0];
         TileSize = services.Settings.Current.Window.EffectiveTileSize;
@@ -71,6 +73,9 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
 
     /// <summary>Gets the adding of files.</summary>
     public SoundImport Import { get; }
+
+    /// <summary>Gets the import and export of sound packs.</summary>
+    public SoundPacks Packs { get; }
 
     /// <summary>Gets the tabs.</summary>
     public ObservableCollection<BoardTab> Tabs { get; }
@@ -411,10 +416,58 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     }
 
     /// <summary>
-    /// Adds files and folders to the open tab.
+    /// Adds files and folders to the open tab, and sound packs on boards of their own.
     /// </summary>
     /// <param name="paths">Their paths. None if what was dropped was no file.</param>
-    public Task DropAsync(IReadOnlyList<string> paths) => Import.AddAsync(paths, ImportTab, isDrop: true);
+    public async Task DropAsync(IReadOnlyList<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        var packs = paths.Where(IsPack).ToList();
+        if (packs.Count == 0 || packs.Count < paths.Count)
+        {
+            await Import.AddAsync([.. paths.Where(path => !IsPack(path))], ImportTab, isDrop: true);
+        }
+
+        foreach (var pack in packs)
+        {
+            await ImportPackAsync(pack);
+        }
+
+        static bool IsPack(string path) => Path.GetExtension(path).Equals(SoundPack.Extension, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Gets the sounds on a tab, in their order.
+    /// </summary>
+    public IReadOnlyList<SoundId> SoundsOn(BoardTab tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        var snapshot = _services.Session.Snapshot;
+        return tab.Board is not { } id
+            ? [.. snapshot.Sounds.Where(sound => !tab.IsFavorites || sound.IsFavorite == true).Select(sound => sound.Id)]
+            : snapshot.TryGetBoard(id, out var board) ? [.. board.Items.Select(item => item.Sound)] : [];
+    }
+
+    /// <summary>
+    /// Exports the sounds on a tab as a pack.
+    /// </summary>
+    public Task ExportAsync(BoardTab tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        return Packs.ExportAsync(tab.Name, SoundsOn(tab));
+    }
+
+    /// <summary>
+    /// Lets the user pick a pack, and imports it.
+    /// </summary>
+    [RelayCommand]
+    public async Task PickPackAsync()
+    {
+        if (CheckCanEdit() && await Pick(SoundPick.Pack) is [var path, ..])
+        {
+            await ImportPackAsync(path);
+        }
+    }
 
     /// <summary>
     /// Lets the user pick the file of a sound that has lost it.
@@ -760,6 +813,28 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         {
             await Import.AddAsync(paths, tab);
         }
+    }
+
+    private async Task ImportPackAsync(string path)
+    {
+        var tab = SelectedTab;
+        if (await Packs.ImportAsync(path) is not { } board)
+        {
+            return;
+        }
+
+        Refresh();
+        if (SelectedTab == tab)
+        {
+            Open();
+        }
+        else
+        {
+            // The user went on with something else, and must not press another sound than they meant to.
+            _services.Notices.Show($"The board {board.Name} was added.", "Open board", Open);
+        }
+
+        void Open() => SelectedTab = Tabs.FirstOrDefault(tab => tab.Board == board.Id);
     }
 
     private async Task<string?> AskNameAsync(string title, string name, string confirmText)

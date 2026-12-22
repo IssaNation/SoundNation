@@ -95,6 +95,10 @@ internal sealed class SoundMenus(SoundboardPageViewModel page)
 
         var isBoard = tab.Board is not null;
         var (left, right) = page.GetBoardRoom(tab);
+
+        // Also possible while the library cannot be changed.
+        var export = Create("Export as a pack...", () => _ = page.ExportAsync(tab));
+        export.IsEnabled = page.SoundsOn(tab).Count > 0;
         return new()
         {
             Items =
@@ -104,6 +108,9 @@ internal sealed class SoundMenus(SoundboardPageViewModel page)
                 CreateEdit("Rename board...", () => _ = page.RenameBoardAsync(tab), new(Key.F2), isBoard),
                 CreateEdit("Move left", () => page.MoveBoard(tab, -1), new(Key.Left, KeyModifiers.Alt), left > 0),
                 CreateEdit("Move right", () => page.MoveBoard(tab, 1), new(Key.Right, KeyModifiers.Alt), right > 0),
+                new Separator(),
+                export,
+                CreateEdit("Import a pack...", () => _ = page.PickPackAsync()),
                 new Separator(),
                 CreateEdit("Delete board...", () => _ = page.DeleteBoardAsync(tab), new(Key.Delete), isBoard),
             },
