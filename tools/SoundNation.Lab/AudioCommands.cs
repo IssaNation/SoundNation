@@ -3,7 +3,7 @@ using NAudio.CoreAudioApi;
 namespace SoundNation.Lab;
 
 /// <summary>
-/// The audio engine commands: <c>audio-check</c>, <c>audio-soak</c> and <c>audio-sessions</c>. They
+/// The audio engine commands: <c>audio-check</c>, <c>audio-soak</c>, <c>cable-test</c> and <c>audio-sessions</c>. They
 /// take options, unlike the other commands, so they are dispatched before the no-arguments rule.
 /// </summary>
 internal static class AudioCommands
@@ -20,6 +20,7 @@ internal static class AudioCommands
         {
             "AUDIO-CHECK" => AudioCheckCommand.RunAsync,
             "AUDIO-SOAK" => AudioSoakCommand.RunAsync,
+            "CABLE-TEST" => CableTestCommand.RunAsync,
             "AUDIO-SESSIONS" => (rest, o, _) => Task.FromResult(ListSessions(rest, o)),
             _ => null,
         };
