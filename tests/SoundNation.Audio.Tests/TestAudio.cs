@@ -1,3 +1,5 @@
+using SoundNation.Audio.Realtime;
+
 namespace SoundNation.Audio.Tests;
 
 /// <summary>
@@ -43,6 +45,30 @@ internal static class TestAudio
         }
 
         return peak;
+    }
+
+    /// <summary>Writes frames whose age does not matter to the test.</summary>
+    public static int Write(this AudioRingBuffer ring, ReadOnlySpan<float> samples) => ring.Write(samples, captureTime: 0);
+
+    /// <summary>Reads frames whose age does not matter to the test.</summary>
+    public static int Read(this AudioRingBuffer ring, Span<float> destination) => ring.Read(destination, new long[destination.Length / 2]);
+
+    /// <summary>Plays the queue's next block, or fades out, in a test where time stands still.</summary>
+    /// <returns><see langword="false"/> when the block is silent.</returns>
+    public static bool Read(this DriftCorrector queue, Span<float> destination, bool audible = true) =>
+        queue.PlayAt(destination, now: 0, audible: audible);
+
+    /// <summary>Plays the queue's next block, or fades out, as an output does at a given time.</summary>
+    /// <returns><see langword="false"/> when the block is silent.</returns>
+    public static bool PlayAt(this DriftCorrector queue, Span<float> destination, long now, long openedAt = long.MinValue, bool audible = true)
+    {
+        if (!queue.Read(destination, audible, now, openedAt) || !queue.MayPlay(now, openedAt))
+        {
+            return queue.FadeOut(destination, now);
+        }
+
+        queue.Played(destination);
+        return true;
     }
 
     /// <summary>

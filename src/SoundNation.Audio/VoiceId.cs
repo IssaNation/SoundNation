@@ -1,13 +1,13 @@
 namespace SoundNation.Audio;
 
 /// <summary>
-/// Identifies one playing instance of a sound, so that it can be stopped on its own.
+/// Identifies one playing instance of a sound, so that it can be stopped, paused or restarted on its own.
 /// </summary>
 /// <param name="Value">A number unique within the engine; 0 means no voice.</param>
 public readonly record struct VoiceId(long Value)
 {
     /// <summary>
-    /// No voice: returned when a sound could not be started because the engine is not running.
+    /// No voice: returned when a sound could not be started.
     /// </summary>
     public static readonly VoiceId None;
 

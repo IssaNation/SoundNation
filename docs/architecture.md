@@ -2,7 +2,7 @@
 
 This page explains how SoundNation is put together. It summarizes sections 3 and 5 of the [plan](PLAN.md), which has the reasons behind each choice.
 
-**Much of this is planned, not built.** Milestone M0 built the first slices: a prototype of the audio engine, the hotkey listener, the updater, the data folders, and the window with its tray icon. They are tested on their own, and the window does not use the audio engine or the hotkeys yet. The mixer, the change journal and the voice changer do not exist yet. Each section says which parts are built.
+**Much of this is planned, not built.** Milestones M0 and M1 built the first slices: the audio engine, the hotkey listener, the updater, the data folders, and the window with its tray icon. They are tested on their own, and the window does not use the audio engine or the hotkeys yet. The mixer, the change journal and the voice changer do not exist yet. Each section says which parts are built.
 
 ## Projects and layers
 
@@ -10,11 +10,11 @@ Built: the projects and the references between them.
 
 | Project | Purpose | May depend on |
 |---|---|---|
-| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), hotkey chords and matching (`Hotkeys`), and the update policy (`Updates`). Planned: the sound library, boards and the sound-pack format. | No other SoundNation project |
-| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine prototype (two outputs, mixing, limiter, drift correction, glitch counters). Planned: decoders, loudness and device reconnect. | Core |
+| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), and the update policy (`Updates`). Planned: the sound-pack format. | No other SoundNation project |
+| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`). | Core |
 | `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`) and a check for Windows shutting down. Planned: start with Windows and the per-app volume (session) mixer. | Core |
 | `src/SoundNation.App` | The Avalonia user interface: views and view models, the tray icon, settings, and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
-| `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
+| `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks, sound files and libraries, and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
 | `tests/*` | Automated tests. | Not used by any project in `src` |
 
 ```text
@@ -35,7 +35,7 @@ The rules:
 
 ## Audio signal flow
 
-Partly built. The M0 prototype in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Planned for M1: the voice bus with a swappable source, decoding and loudness at import, device reconnect, and showing the glitch count in Settings. The app does not run the engine yet; the Lab does.
+Mostly built. The engine in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction, device reconnect, the voice bus with a swappable source and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Importing sounds, measuring their loudness, keeping them decoded in memory and playing them by their ID are built too. Planned: showing the glitch count in Settings. The app does not run the engine yet; the Lab does.
 
 ```text
 Hotkey thread (Raw Input) ─┐
@@ -50,17 +50,23 @@ UI (Avalonia) ─────────────┼─ commands ─► audi
 - The "others" mix goes to a virtual audio cable such as VB-CABLE. In Discord or the game, you pick the cable's output ("CABLE Output") as your microphone.
 - The "me" mix goes to your headphones, so you hear your sounds too.
 - The engine mixes at 48 kHz, 32-bit float, stereo. Windows converts to each device's own format.
-- Sounds will be decoded once when imported, converted to 48 kHz, measured for loudness, and kept in memory (planned). The prototype loads 48 kHz WAV files only.
+- Sounds are decoded once, converted to 48 kHz stereo, measured for loudness, and kept in memory. WAV, Ogg Vorbis and Opus files are read by managed code, MP3, AAC (M4A) and FLAC by Windows (Media Foundation). Built in `SoundFileDecoder`.
+- `SoundImporter` copies files into the library and `SoundCache` keeps the decoded sounds in memory, up to a budget (1 GB by default) and outside the garbage-collected heap. Decoding runs on up to two background threads with a lower priority than the rest of the app; a sound the user plays goes first. Nothing decoded is stored on disk, so sounds are decoded again after each start. A file that hangs its decoder is given up after two minutes, so it cannot stop the other sounds from loading for good, nor the app from closing.
+- `LibrarySoundPlayer` connects the two: it takes a sound's ID, gets the decoded sound from the cache, works out its gain and plays it on the engine. A sound that still has to be loaded starts by itself only if that takes no more than half a second; one that came later would surprise.
 - A limiter on each output (ceiling -1 dBFS) stops clipping when sounds overlap.
 - Each output device runs on its own clock and its own audio thread. Audio that passes from one device to another, such as microphone to cable, goes through a short bounded queue per output with drift correction. Two devices that run at slightly different speeds then never build up delay or drop out.
 - The device buffer is set explicitly: 40 ms by default, with a 50 ms microphone queue. Both are provisional. They come from M0 runs on virtual devices only, and stay provisional until the hand check with a real headset, microphone and game ([manual-checks.md](manual-checks.md), check 1a) has been run.
 - The engine opens only the devices it is given. It never falls back to a default device and never changes a device's volume or mute, or Windows' default devices.
-- Devices are remembered by ID and reopened when they come back, for example when a wireless headset is turned off and on again (planned; the prototype stops a stream whose device goes away and records the error).
-- The engine counts audio glitches (underruns, microphone queue problems, capture overruns and gaps). Showing the count in Settings is planned.
+- Each device opens, closes and recovers on its own. Devices are remembered by ID and reopened when they come back, for example when a wireless headset is turned off and on again; the other devices play on meanwhile. An outage is shown as the device's state and is not counted as a glitch.
+- The cable's far end is refused as the microphone, because others would hear themselves in a loop. The check compares the names of the two Windows devices, so it is a heuristic, and one pair can be allowed. While Windows cannot say, others hear no voice and the microphone's status says why.
+- Me stays closed on the device that others hear, because everything meant for you alone would reach the call.
+- The others output decides whether the voice may be heard at the moment it plays it: from the mute, level and send as they are then, and from the time each piece of audio was recorded. Speech from while it was closed, or older than about half a second (plus a voice changer's declared delay), is dropped, whatever held it up on the way.
+- The voice bus source can be an external one, which Stage 2's voice changer will use. Its audio comes in numbered sessions: a mute, unmute or switch begins a new one, and everything from an older one is dropped. Audio that is older than the source's declared delay allows is not played either.
+- The engine counts audio glitches (underruns, microphone queue problems, capture overruns and gaps, and gaps and dropped excess in an external voice). Showing the count in Settings is planned.
 
 ## Channels with sends
 
-Engine channels partly built: the microphone and sounds channels exist in the M0 prototype. The changed voice comes in Stage 2, and app channels in M6.
+Engine channels partly built: the microphone and sounds channels exist. The changed voice comes in Stage 2, and app channels in M6.
 
 The whole app uses one model: everything is a channel with a fader, a mute and a level meter.
 
@@ -69,14 +75,16 @@ The whole app uses one model: everything is a channel with a fader, a mute and a
 
 ## Real-time rules for audio threads
 
-Built into the engine prototype. These rules apply to all audio code from the first line written. The engine's [README](../src/SoundNation.Audio/README.md) explains how each one is met, and the unit tests check that the audio-thread code allocates nothing.
+Built into the engine. These rules apply to all audio code from the first line written. The engine's [README](../src/SoundNation.Audio/README.md) explains how each one is met, and the unit tests check that the audio-thread code allocates nothing.
 
-The threads that fill audio buffers must never wait. If a buffer is late, you hear a click or a gap. .NET briefly pauses threads during garbage collection, so the engine is built to avoid causing one and uses a buffer of about 40 to 50 ms. Code that runs on an audio thread:
+The threads that fill audio buffers must never wait. If a buffer is late, you hear a click or a gap. .NET briefly pauses threads during garbage collection, so the engine is built to avoid causing one and uses a buffer of about 40 to 50 ms. The app runs at "above normal" priority, because a busy game could otherwise stretch such a pause to seconds. Code that runs on an audio thread:
 
 - **does not allocate memory.** Buffers are created in advance and reused. No new class instances, boxing, LINQ, closures, string formatting or growing collections on the audio path.
-- **takes no locks.** The UI and the hotkey thread send commands through lock-free queues, and levels through plain fields that the audio thread ramps to. The audio thread publishes its meters and counters the same way.
+- **takes no locks.** What the UI and the hotkey thread want, such as playing or pausing a sound or a new level, is written to plain fields that the audio thread reads at its next block and ramps to. Audio between threads goes through lock-free queues. The audio thread publishes its meters and counters the same way.
 - **does not log.** It updates counters, such as the glitch counter, and another thread reads and logs them.
 - **does not await or block.** No `async`, no file or network access, and no waiting on other threads.
+
+The rules cover our own code. NAudio, which calls it, may once grow a buffer on the capture thread; that is accepted.
 
 ## Changes to Windows audio are journaled and reversible
 
@@ -93,7 +101,7 @@ SoundNation must never leave the PC silent or on the wrong device.
 
 ## Where user data lives
 
-Built: the folders (`Core/Paths`) and the settings file (`Core/Settings`). The library and its boards come in M1.
+Built: the folders (`Core/Paths`), the settings file (`Core/Settings`) and the library with its boards (`Core/Library`). The app does not open the library yet (M2).
 
 | What | Where |
 |---|---|
@@ -114,6 +122,10 @@ The program decides which case applies from files on disk:
 - Settings degrade one value at a time. A value stored by name that this build does not know, such as an update mode added by a newer build, reads as its safe default (update mode Off, the build's own update channel), and the rest of the file is kept. So are keys this build does not know, in every section, when it saves.
 - A file that cannot be read at all is kept aside as `settings.json.unreadable-<UTC time>`, never replacing an earlier copy. The settings are then reset to the defaults with update checks off, and the reset is saved at once, so a broken file never turns network checks back on. Every reset is noted in the updater's log, whether it is found at startup or later in the run, when the updater or the Settings page reads the file again.
 - One settings store is opened on the file, in `Program`. The Settings page and the updater both save through it. Each change is applied to the stored document under the store's lock, so neither overwrites the other's change.
+- The library is one file, `library.json`, with the sounds and boards, and a `Media` folder with a copy of every imported sound file, named by its content. [library-format.md](library-format.md) describes both.
+- `SoundLibrary` keeps the library in memory and is the only one that changes it. A lock file makes any second copy open it read-only. So does a library that only a newer version may change.
+- Each save of the library keeps the one before as `library.json.bak`, which is used when `library.json` is missing or unreadable.
+- Removing a sound does not delete its media file. Unused files are deleted when the library is next opened, only if the previous copy does not use them either and nothing about the load was unusual.
 
 ## Startup, window and tray
 

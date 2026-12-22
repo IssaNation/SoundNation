@@ -1,4 +1,4 @@
-# Hand checks for milestone M0
+# Hand checks for milestones M0 and M1
 
 The automated tests and the agents' own runs covered what a program can check by itself, on virtual devices and with simulated clicks. The checks below need a person, your real headset and microphone, and a real game. Each one says why it matters, what to run, what to do and what counts as a pass. If a check fails, copy the console text (or take a screenshot) and send it in.
 
@@ -26,7 +26,7 @@ Each takes a minute or two. The `artifacts` folder is never committed.
 
 **Why:** the audio engine was only tested on virtual devices, which all share one clock. A real headset and a real microphone each run on their own clock, at slightly different speeds, and a game puts the PC under real load. This check shows whether the engine keeps the sound clean (no clicks or gaps) at its default buffer size, and so whether that size can stay.
 
-**What it does:** it plays a quiet tone in your headset and another into the virtual cable, records both back and counts every glitch. At your headset it records only the Lab's own sound, so the game's sound is not counted. It opens your microphone, but mutes it in the mix before anything starts, so your voice never goes into the cable.
+**What it does:** it plays a quiet tone in your headset and another into the virtual cable, records both back and counts every glitch. At your headset it records only the Lab's own sound, so the game's sound is not counted. It opens your microphone, but mutes it in the mix before anything starts, so your voice never goes into the cable. Under the tones it plays your own sound files too, far too quietly to hear, and loads them again now and then, to show that this causes no gaps either.
 
 1. Leave any voice call, and close Discord or make sure it is not using **CABLE Output** as its microphone. If something is recording from the cable, the Lab refuses to start, and if something starts recording from it during the run, the Lab stops at once; that is its safety check.
 2. Find your device names:
@@ -36,17 +36,24 @@ Each takes a minute or two. The `artifacts` folder is never committed.
    ```
 
    Note your headset under the playback endpoints and your microphone under the recording ones. Part of the name is enough, as long as it matches only one device.
-3. Turn your headset volume down a little. The tone is quiet, but it plays the whole time.
-4. Start a game (a practice mode or bot match is fine), then switch back to PowerShell and run this, with your own names in place of `YOUR HEADSET` and `YOUR MIC`:
+3. Put some sound files into a library for the test. Use a folder with files of your own, best with a few songs of several minutes among them, in place of `YOUR SOUNDS`:
 
    ```powershell
-   .\artifacts\lab\SoundNation.Lab.exe audio-soak --minutes 30 --verify --me "YOUR HEADSET" --mic "YOUR MIC" --others "CABLE Input" --others-capture "CABLE Output"
+   .\artifacts\lab\SoundNation.Lab.exe library import "YOUR SOUNDS" --library artifacts\soak-library
    ```
 
-5. Go back to the game and play normally until the 30 minutes are up. Listen to the tone in your headset for clicks, crackles or short gaps.
-6. When it ends, read the last line.
+   The files are copied; yours are not changed.
+4. Turn your headset volume down a little. The tone is quiet, but it plays the whole time.
+5. Start a game (a practice mode or bot match is fine), then switch back to PowerShell and run this, with your own names in place of `YOUR HEADSET` and `YOUR MIC`:
 
-**Pass:** the last line starts with `audio-soak: no glitches`, and you heard no clicks or gaps in the tone. Copy the last 15 lines either way: the `mic q` numbers show how far apart your headset's and microphone's clocks are, which is what this check is really after.
+   ```powershell
+   .\artifacts\lab\SoundNation.Lab.exe audio-soak --minutes 30 --verify --library artifacts\soak-library --me "YOUR HEADSET" --mic "YOUR MIC" --others "CABLE Input" --others-capture "CABLE Output"
+   ```
+
+6. Go back to the game and play normally until the 30 minutes are up. Listen to the tone in your headset for clicks, crackles or short gaps.
+7. When it ends, read the last line.
+
+**Pass:** the last line starts with `audio-soak: no glitches`, does not say that the library's sounds failed, and you heard no clicks or gaps in the tone. Copy everything from `Summary` on either way: the `microphone queue` lines show how far apart your headset's and microphone's clocks are, which is what this check is really after.
 
 The `heard at me` count comes from a recording of everything the Lab plays, the headset tone and the cable tone together, so a gap in the cable is counted there too. That recording was only tried on virtual devices, never with a real headset beside the cable. If `heard at me` is the only count above 0 and you heard nothing wrong, say so when you send the lines in: the recording may be at fault rather than the sound.
 
@@ -54,17 +61,30 @@ The `heard at me` count comes from a recording of everything the Lab plays, the 
 
 ### 1b. Unplugging the headset
 
-**Why:** wireless headsets turn off and USB headsets get unplugged. The engine is supposed to stop that output and report it, not crash or freeze. Reconnecting by itself is not built yet, so the sound does not come back in this run.
+**Why:** wireless headsets turn off and USB headsets get unplugged. What others hear must go on without a gap, and the headset must play again by itself soon after it is back. This was tested with simulated devices only.
 
-1. Run a three-minute soak without the microphone:
+1. Follow step 1 of check 1a (nothing may record from the cable), then run a three-minute soak:
 
    ```powershell
-   .\artifacts\lab\SoundNation.Lab.exe audio-soak --minutes 3 --me "YOUR HEADSET" --mic none --others "CABLE Input"
+   .\artifacts\lab\SoundNation.Lab.exe audio-soak --minutes 3 --verify --expect-reconnect --me "YOUR HEADSET" --mic "YOUR MIC" --others "CABLE Input" --others-capture "CABLE Output"
    ```
 
-2. After about a minute, unplug the headset (or turn it off). Wait 20 seconds, then plug it back in.
+2. After about a minute, unplug the headset (or turn it off). Wait 20 seconds, then plug it back in. If your microphone is part of the headset, it goes away and comes back too.
+3. Listen: the tone should be back within about three seconds of the headset being ready in Windows.
 
-**Pass:** the Lab keeps printing a line every 10 seconds, or stops with an error message, and ends normally. It must not freeze or crash. Copy what it printed after the unplug.
+**Pass:** the Lab printed the headset's changes as they happened (`Waiting`, later `Opening` and `Running`), you heard the tone again, and the last line starts with `audio-soak: no glitches` and ends with `0 counted as failed`. An `outage` line above it says how long the headset was away and how soon it ran again. Copy everything it printed after the unplug.
+
+`heard at me` shows `-` here: the interrupted tone at the headset cannot be checked for glitches, only the one others hear.
+
+### 1c. Devices with different sample rates
+
+**Why:** every device the engine was measured on ran at 48 kHz. Many headsets and microphones run at 44.1 or 96 kHz or, over Bluetooth, at 16 kHz. Windows then converts the sound, and the engine must stay clean all the same. **Milestone M1 is not accepted until this check has passed.**
+
+1. Run `.\artifacts\lab\SoundNation.Lab.exe devices` and look at the `format` lines of your headset and microphone. If one of them is not at 48000 Hz, go to step 3.
+2. Otherwise change one: Windows **Settings > System > Sound**, click the headset, and under **Output settings > Format** pick a 44100 or 96000 Hz entry. Note the old one, to put it back afterwards.
+3. Run the command of check 1a with `--expect-mixed-rates` added. If every device is at 48 kHz after all, it says so and stops at once.
+
+**Pass:** as in check 1a. Copy everything from `Summary` on, and the `Running at ... Hz` lines from the start.
 
 ## 2. Hotkeys
 

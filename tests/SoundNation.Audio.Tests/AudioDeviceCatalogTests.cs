@@ -38,7 +38,43 @@ public sealed class AudioDeviceCatalogTests
         using var catalog = new AudioDeviceCatalog(() => source);
 
         Assert.Empty(catalog.Enumerate());
-        Assert.True(source.IsDisposed);
+        Assert.True(SpinWait.SpinUntil(() => source.IsDisposed, TimeSpan.FromSeconds(30)));
+    }
+
+    [Fact]
+    public void AHandlerCanListTheDevicesWhenThatDropsTheSourceThatIsNotifying()
+    {
+        // Unregistering from Windows waits for a notification that is being delivered, so it must
+        // hold up neither the handler that lists the devices nor another thread that does.
+        var working = new FakeEndpointSource { GetEndpoints = () => [Headphones] };
+        var failing = new FakeEndpointSource();
+        var sources = new Queue<FakeEndpointSource>([failing, working]);
+        using var catalog = new AudioDeviceCatalog(sources.Dequeue);
+        Assert.Empty(catalog.Enumerate());
+
+        using var delivered = new ManualResetEventSlim();
+        using var disposed = new ManualResetEventSlim();
+        var deliveredInTime = false;
+        IReadOnlyList<AudioDeviceInfo>? listed = null;
+        failing.GetEndpoints = () => throw new CoreAudioException(AudioServiceNotRunning);
+        failing.Disposing = () =>
+        {
+            deliveredInTime = delivered.Wait(TimeSpan.FromSeconds(10), CancellationToken.None);
+            disposed.Set();
+        };
+        catalog.DevicesChanged += (_, _) =>
+        {
+            Assert.Empty(catalog.Enumerate());
+            listed = catalog.Enumerate();
+        };
+
+        failing.RaiseChanged();
+        delivered.Set();
+
+        Assert.True(disposed.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), "The dropped source was never disposed.");
+        Assert.True(deliveredInTime, "The notification waited for its own source to be disposed.");
+        Assert.Equal([Headphones], listed);
+        Assert.False(working.IsDisposed);
     }
 
     [Fact]

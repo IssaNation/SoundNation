@@ -9,12 +9,60 @@ Build it like the app, ideally as Native AOT so the measurements match what user
 dotnet publish tools/SoundNation.Lab -c Release -r win-x64
 ```
 
+`devices` lists the active audio endpoints. Endpoints with the same `device:` line belong together,
+such as the two ends of a virtual cable; the engine refuses to use such a pair as others and microphone.
+
+## Sound files
+
+`decoders` lists the audio decoders Windows has, and whether MP3, AAC, ALAC and FLAC files can be read.
+
+```
+SoundNation.Lab import <file or folder>... [--write-wav <folder>] [--json]
+```
+
+decodes files as the app does and prints for each one its format, length, loudness, true peak,
+playback gain, warnings and the time it took. In a folder, and the folders in it, it takes the files
+with an extension SoundNation advertises; a file you name is always tried. `--write-wav` saves what
+was decoded as 32-bit float WAV files, to listen to or compare. `--json` prints JSON instead. The exit
+code is 1 when a file could not be decoded. Neither command opens an audio device.
+
+### Sound libraries
+
+```
+SoundNation.Lab library import <file or folder>... --library <folder> [--board <name>]
+SoundNation.Lab library list --library <folder>
+SoundNation.Lab library load --library <folder> [--budget-mb N]
+SoundNation.Lab library relink <folder> --library <folder>
+```
+
+These run the app's sound library on a folder you name. There is no default, and your own library is
+refused.
+
+- `import` copies files into the library, creating it if needed, and optionally puts them on a board.
+  It prints each file that was not added, warnings, and the time. The exit code is 1 if a file failed.
+- `list` prints the sounds with their ID, whether their file is there, format, length and playback
+  gain, and the boards.
+- `load` decodes the sounds into memory as the app does at its start, up to the budget (1024 MB by
+  default). It prints the decode time of all threads together, the total time, the bytes loaded, and
+  the private bytes of the process before and after. Sounds that did not fit are listed as `NoRoom`,
+  which is not a failure.
+- `relink` looks in a folder for the files of missing and damaged sounds, whatever their names are
+  now, and copies them back. The exit code is 1 if some are still missing.
+
+None of them opens an audio device.
+
 ## Audio engine checks
 
 `audio-check` and `audio-soak` run the real audio engine on devices you name. Neither has a
 default device: every device it plays to or records from is on the command line, by ID (from
 `SoundNation.Lab devices`), exact name, or a part of the name that matches only one device.
 Every test tone is -30 dBFS or quieter.
+
+Both print each device's changes as they happen, with the time and the device's own sample rate, and
+at the end how often it was opened and lost. The engine itself goes on without a device that does not open; the Lab needs all
+of them and stops (exit code 1).
+
+Me and others must be different devices: the engine keeps me closed on the device that others hear.
 
 Use devices nobody listens to. A good set-up on a machine with VB-Audio Virtual Cable and Steam:
 
@@ -56,10 +104,10 @@ check fails for any reason, it stops too. In a test here a recorder that started
 ```
 SoundNation.Lab audio-check --me <device> --others <device> [--mic <device|none>] [--mic-feed <device>]
     [--mic-feed-dbfs N] [--others-capture <recording device>] [--guard <recording device>]...
-    [--unguarded] [--buffer-ms N] [--mic-queue-ms N] [--seconds N]
+    [--unguarded] [--buffer-ms N] [--mic-queue-ms N] [--seconds N] [--library <folder>]
 ```
 
-A self-test of about ten seconds. It plays 1000 Hz to me and 750 Hz to others (and passes the fed
+A self-test of about ten seconds. It plays 1030 Hz to me and 770 Hz to others (and passes the fed
 440 Hz microphone tone to others), records what reached each device, and checks, from one second
 after the tones start (the start-up itself is covered by the engine's own counters):
 
@@ -72,11 +120,31 @@ after the tones start (the start-up itself is covered by the engine's own counte
   default, so feed it with `--mic-feed-dbfs -60`. A microphone without `--mic-feed` is muted from
   the start; its queues are checked, its sound is not.
 
-Then it times five short pulses from `PlaySound` to their first sample at each device. By default
+While the others tone goes on and is still checked, it then
+
+- pauses the me tone, which must be silent, and resumes it, which must arrive whole;
+- closes and reopens the me device, which must play whole afterwards. The tone at others must not
+  have a single gap, and the engine must not count a glitch.
+
+After that it offers the others device's own recording end ("CABLE Output" for "CABLE Input") as the
+microphone. The engine must refuse it, and then open the real one again. This is left out when others has
+no recording end.
+
+Finally it times five short pulses from `PlaySound` to their first sample at each device. By default
 the outputs are recorded by loopback; `--others-capture "CABLE Output"` records the far end of the
 cable instead (and guards it), which is what a call app would get (loopback times of VB-Cable include its internal
-buffer and read about 100 ms later than the cable's output). Loopback records every program's
+buffer and read about 100 ms later than the cable's output). The device's own loopback is then recorded
+too. A gap made by the engine is in both recordings; one that is in only one of them is the cable's own.
+VB-Cable drops a little now and then: in 16 checks here, 3 had a gap at the far end only and one a gap in
+the loopback only. A gap at the far end fails the check either way, on its own line. Loopback records every program's
 sound on the device, so run `audio-check` on devices nothing else plays to.
+
+With `--library`, it ends with files. It imports a 1 kHz tone per format into the library in that folder
+(created if needed, never your own): AAC, ALAC, FLAC, MP3, Opus and Vorbis files of the decoder tests, which are built into
+the Lab, and a WAV file it writes. It sets their volume so that they play at -30 dBFS, and plays each one through the library,
+the cache and the engine to both outputs. Each must arrive within 1 dB of the level its gain gives, without a gap or
+click, and at its full length (to 2 ms, the fade the engine puts on the end of a clip). As above, a fault that is only at the far end is
+the cable's and has its own line.
 
 Exit codes: 0 all checks passed, 1 a check failed, 2 bad command line, 3 the guard refused or stopped.
 
@@ -86,7 +154,8 @@ Exit codes: 0 all checks passed, 1 a check failed, 2 bad command line, 3 the gua
 SoundNation.Lab audio-soak --minutes N --me <device> --others <device> --mic <device|none>
     [--mic-feed <device>] [--mic-feed-dbfs N] [--pass-mic] [--others-capture <recording device>]
     [--guard <recording device>]... [--unguarded] [--buffer-ms N] [--mic-queue-ms N]
-    [--verify] [--stress-cpu] [--stress-gc] [--interval-seconds N]
+    [--verify] [--expect-reconnect] [--expect-mixed-rates] [--stress-cpu] [--stress-gc] [--interval-seconds N]
+    [--library <folder>]
 ```
 
 Runs the engine for N minutes with a quiet repeating test clip on both outputs and prints a line
@@ -105,17 +174,41 @@ it through live instead; it cannot be combined with `--verify`, whose checks nee
   flag, or only a microphone that counts its position at its own rate;
 - `gc`: collections per generation in the interval and the longest pause seen;
 - with `--verify`, the outputs are also recorded and checked for glitches as in `audio-check`
-  (`heard glitches`), and a fed microphone is checked at its source. The me side records only the
+  (`heard glitches`), and a fed microphone is checked at its source. With `--others-capture`, the Lab also
+  records what Windows sends into the cable (`sent to it`): a glitch that is in only one of the two
+  recordings is the cable's own. At the far end it fails the soak all the same. The me side records only the
   Lab's own sound (Windows' process loopback, Windows 10 version 2004 or later), so a game or a
   call playing to the same headset is not counted. That recording holds everything the Lab plays,
   on both outputs, so it is checked for both tones, and a gap in the others output is heard at me
   too. With `--mic-feed` it would hold three tones, more than the check can follow, so me is then
   recorded by loopback of the me device, as in `audio-check`, which hears every program on it.
 
+The summary also has the private bytes, threads and handles of the Lab at the start and at the end. After the cache
+was reloaded (see below) the private bytes can be far higher: the memory of the dropped sounds is freed only
+when .NET next collects its large objects, which can be minutes later.
+
+With `--library`, the soak also plays the sounds of that library, made with `library import`. They come in random
+order from a fixed seed, up to 12 at once, on one or both outputs; some repeat, some are stopped, some are paused
+and resumed, and none plays for longer than 15 s. After 5 minutes, and then every 10, the cache is emptied and loaded again,
+because loading allocates large pieces of memory; use a library with some sounds of several minutes to make them large.
+
+The library's sounds are played very quietly, together at or below -72 dBFS, under the test tones. The outputs get no louder, and
+`--verify` can go on checking the tones: a gap in the mix is a gap in the tones as well. You will not hear the sounds. The soak
+fails if a sound could not be played, or if a voice had not ended a few seconds after everything was stopped.
+
+A device that goes away during the soak is an outage: it is listed after the summary, with how long it
+was away and how soon it ran again. It is not a glitch, but it fails the soak. With
+`--expect-reconnect` it does not, if the device runs again within 10 s of coming back; the me side is
+then not checked by `--verify`, because its tone is interrupted. Unplug and replug a device by hand
+to test it.
+
+`--expect-mixed-rates` fails the soak at the start if every device runs at 48 kHz, so that a run
+meant to test other sample rates cannot pass without one.
+
 `--stress-cpu` runs busy threads on half the logical processors and `--stress-gc` allocates 256 MB/s
 and forces a full blocking collection every 2 s, both at below-normal priority; with either, a soak
 is limited to 5 minutes. Ctrl+C ends a soak early with its summary. The exit code is 0 when nothing
-glitched and 1 otherwise.
+glitched, no outage counted as failed and the library's sounds passed, and 1 otherwise.
 
 `--buffer-ms` (10 to 500, default 40) and `--mic-queue-ms` (25 to 200, default 50) set the
 engine's sizes in both commands. The microphone queue must be longer than the output's device

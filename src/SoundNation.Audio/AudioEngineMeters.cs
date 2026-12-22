@@ -25,6 +25,11 @@ public sealed class AudioEngineMeters
     /// </summary>
     public PeakMeter Microphone { get; } = new();
 
+    /// <summary>
+    /// Gets the meter for the voice bus: the microphone or the changed voice, before its level, mute and sends.
+    /// </summary>
+    public PeakMeter Voice { get; } = new();
+
     internal PeakMeter For(AudioOutputs output) => output == AudioOutputs.Me ? Me : Others;
 
     internal void Clear()
@@ -32,5 +37,6 @@ public sealed class AudioEngineMeters
         Me.Clear();
         Others.Clear();
         Microphone.Clear();
+        Voice.Clear();
     }
 }

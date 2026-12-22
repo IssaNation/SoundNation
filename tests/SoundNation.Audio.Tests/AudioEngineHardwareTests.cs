@@ -25,17 +25,18 @@ public sealed class AudioEngineHardwareTests
 
         await using var engine = new AudioEngine();
         await engine.StartAsync(
-            new AudioEngineOptions
+            new AudioEngineConfiguration
             {
-                MeDeviceId = device.Id,
-                OthersDeviceId = device.Id,
+                Me = EndpointSelection.Device(device.Id),
                 BufferDuration = TimeSpan.FromMilliseconds(30),
             },
             cancellation);
 
         using (var loopback = StartLoopback(device.Id, analyzer))
         {
-            var voice = engine.PlaySound(ToneGenerator.CreateLoopingTone(1000, -30, TimeSpan.FromSeconds(1)), AudioOutputs.Me, repeat: true);
+            var voice = engine.PlaySound(
+                ToneGenerator.CreateLoopingTone(1000, -30, TimeSpan.FromSeconds(1)),
+                new PlayOptions { Loop = true }).Voice;
             await Task.Delay(TimeSpan.FromSeconds(3), cancellation);
 
             var statistics = engine.GetStatistics();
@@ -43,14 +44,12 @@ public sealed class AudioEngineHardwareTests
             engine.StopSound(voice);
 
             TestContext.Current.TestOutputHelper?.WriteLine(
-                $"me: {statistics.Me}{Environment.NewLine}others: {statistics.Others}{Environment.NewLine}" +
+                $"me: {statistics.Me}{Environment.NewLine}" +
                 $"tone {analyzer.ToneLevelDbfs(0):F2} dBFS, glitches {analyzer.Glitches}, max error {analyzer.MaxErrorRatio:F4}");
-            Assert.True(statistics.Me.IsPlaying, statistics.Me.Error);
+            Assert.True(statistics.Me.IsPlaying, statistics.Me.Endpoint.Status.ToString());
             Assert.True(statistics.Me.Callbacks > 100);
             Assert.Equal(0, statistics.Me.Underruns);
-            Assert.Equal(0, statistics.Others.Underruns);
             Assert.Equal(0, statistics.Me.AudioThreadAllocatedBytes);
-            Assert.Equal(0, statistics.Others.AudioThreadAllocatedBytes);
             Assert.InRange(statistics.Me.BufferMilliseconds, 25, 60);
             Assert.InRange(statistics.Me.LatencyMilliseconds, 5, 200);
         }

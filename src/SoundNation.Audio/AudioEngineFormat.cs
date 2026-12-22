@@ -29,4 +29,6 @@ public static class AudioEngineFormat
     /// <param name="frames">The number of frames.</param>
     /// <returns>The duration in milliseconds.</returns>
     public static double ToMilliseconds(double frames) => frames * 1000.0 / SampleRate;
+
+    internal static TimeSpan ToDuration(int frames) => TimeSpan.FromTicks(frames * TimeSpan.TicksPerSecond / SampleRate);
 }

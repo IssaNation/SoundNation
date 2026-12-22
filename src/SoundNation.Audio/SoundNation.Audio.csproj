@@ -8,7 +8,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Concentus" />
     <PackageReference Include="NAudio.Wasapi" />
+    <PackageReference Include="NVorbis" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SoundNation.Core\SoundNation.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

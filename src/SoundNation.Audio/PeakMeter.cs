@@ -35,6 +35,20 @@ public sealed class PeakMeter
     public float TakeMaxPeak() => BitConverter.Int32BitsToSingle(Interlocked.Exchange(ref _maxBits, 0));
 
     /// <summary>
+    /// Finds the highest absolute sample.
+    /// </summary>
+    internal static float PeakOf(ReadOnlySpan<float> samples)
+    {
+        var peak = 0f;
+        foreach (var sample in samples)
+        {
+            peak = Math.Max(peak, Math.Abs(sample));
+        }
+
+        return peak;
+    }
+
+    /// <summary>
     /// Called by the audio thread once per block with that block's peak.
     /// </summary>
     internal void Update(float blockPeak, int frames)

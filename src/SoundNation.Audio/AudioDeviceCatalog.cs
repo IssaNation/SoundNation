@@ -37,37 +37,43 @@ public sealed class AudioDeviceCatalog : IAudioDeviceCatalog, IDisposable
     /// <inheritdoc/>
     public IReadOnlyList<AudioDeviceInfo> Enumerate()
     {
-        lock (_gate)
+        IAudioEndpointSource? dropped = null;
+        try
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            try
+            lock (_gate)
             {
-                if (_source is null)
+                ObjectDisposedException.ThrowIf(_disposed, this);
+
+                try
                 {
-                    var source = _createSource();
-                    try
+                    if (_source is null)
                     {
+                        var source = _createSource();
+                        dropped = source;
                         source.StartWatching(OnEndpointsChanged);
-                    }
-                    catch
-                    {
-                        source.Dispose();
-                        throw;
+                        _source = source;
+                        dropped = null;
                     }
 
-                    _source = source;
+                    return _source.GetActiveEndpoints();
                 }
-
-                return _source.GetActiveEndpoints();
+                catch (Exception exception) when (IsAudioServiceUnavailable(exception))
+                {
+                    // Drop the source so the next call starts from scratch: after the audio service
+                    // restarts, objects obtained from the old one keep failing.
+                    dropped ??= _source;
+                    _source = null;
+                    return [];
+                }
             }
-            catch (Exception exception) when (IsAudioServiceUnavailable(exception))
+        }
+        finally
+        {
+            // On another thread: unregistering waits for a notification that is being delivered, and
+            // this call may come from the handler of that very notification.
+            if (dropped is not null)
             {
-                // Drop the source so the next call starts from scratch: after the audio service
-                // restarts, objects obtained from the old one keep failing.
-                _source?.Dispose();
-                _source = null;
-                return [];
+                _ = Task.Run(dropped.Dispose);
             }
         }
     }

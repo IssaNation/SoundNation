@@ -264,7 +264,10 @@
       "soundnation.audio": {
         "type": "Project",
         "dependencies": {
-          "NAudio.Wasapi": "[3.4.0, )"
+          "Concentus": "[2.2.3, )",
+          "NAudio.Wasapi": "[3.4.0, )",
+          "NVorbis": "[0.10.5, )",
+          "SoundNation.Core": "[0.0.1, )"
         }
       },
       "soundnation.core": {
@@ -327,6 +330,12 @@
         "resolved": "8.4.2",
         "contentHash": "WadCzGEc2U+3e20avRLng4qNtt4zoOGWrdUISqJWrHe3/FSnrYjuM5Sb4yQb09LhkBXrrI4Zt3dLKgRMbItsrg=="
       },
+      "Concentus": {
+        "type": "CentralTransitive",
+        "requested": "[2.2.3, )",
+        "resolved": "2.2.3",
+        "contentHash": "iZ0O8Ri3wJzITCUmdUGQl4AySd6kAYbHC5Oq5vHpc8mnsbRY7JX8+LPAdy4rS4zrtMuAfQ9CtjPP6Pxzhuyy9Q=="
+      },
       "FluentAvaloniaUI": {
         "type": "CentralTransitive",
         "requested": "[3.1.0, )",
@@ -348,6 +357,12 @@
         "dependencies": {
           "NAudio.Core": "3.4.0"
         }
+      },
+      "NVorbis": {
+        "type": "CentralTransitive",
+        "requested": "[0.10.5, )",
+        "resolved": "0.10.5",
+        "contentHash": "o+IptCG4Avze39HrGeztC+xIp6fOOwGVAwkoa1J++4Ji1WmZ+KIKlFl5wsgxsXqBkmdpfs/vFSUproiLKYa2bw=="
       },
       "Velopack": {
         "type": "CentralTransitive",

@@ -85,6 +85,15 @@ jobs:
       - name: Publish SoundNation.Lab (Native AOT)
         run: dotnet publish tools/SoundNation.Lab/SoundNation.Lab.csproj --configuration Release --runtime win-x64 --output artifacts/publish/lab
 
+      # The unit tests run on the JIT, so this shows that decoding also works as native code. Formats that
+      # Windows decodes need Media Foundation; "decoders" shows whether the runner has it.
+      - name: Decode the test sounds with the native build
+        shell: pwsh
+        run: |
+          artifacts/publish/lab/SoundNation.Lab.exe decoders
+          artifacts/publish/lab/SoundNation.Lab.exe import tests/SoundNation.Audio.Tests/Corpus/Supported
+          exit $LASTEXITCODE
+
       - name: Show published files
         shell: pwsh
         run: Get-ChildItem artifacts/publish/app | Format-Table Name, Length -AutoSize

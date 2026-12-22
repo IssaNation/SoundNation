@@ -44,10 +44,12 @@ internal sealed class LenientEnumConverter<TEnum> : JsonConverter<TEnum>
                 }
             }
         }
-        else
+        else if (!reader.TrySkip())
         {
-            // Moves past an object or an array; does nothing for a single token.
-            reader.Skip();
+            // It moves past an object or an array, and does nothing for a single token. Skip would throw
+            // whenever the file is read in several blocks. The serializer has the whole value in memory
+            // before it calls a converter, so this does not happen.
+            throw new JsonException();
         }
 
         value = default;

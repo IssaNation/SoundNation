@@ -2,6 +2,12 @@
   "version": 2,
   "dependencies": {
     "net10.0-windows7.0": {
+      "Microsoft.Extensions.TimeProvider.Testing": {
+        "type": "Direct",
+        "requested": "[10.11.1, )",
+        "resolved": "10.11.1",
+        "contentHash": "+ao8Sj5oSSANi3rM1JN0u/76bTE61Afxb2idMhlLjB84Z/bFArnUQeRrXOqzqaqj8bxqPQQUKXwv3jai+IN+GA=="
+      },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
         "requested": "[18.13.0, )",
@@ -126,8 +132,20 @@
       "soundnation.audio": {
         "type": "Project",
         "dependencies": {
-          "NAudio.Wasapi": "[3.4.0, )"
+          "Concentus": "[2.2.3, )",
+          "NAudio.Wasapi": "[3.4.0, )",
+          "NVorbis": "[0.10.5, )",
+          "SoundNation.Core": "[0.0.1, )"
         }
+      },
+      "soundnation.core": {
+        "type": "Project"
+      },
+      "Concentus": {
+        "type": "CentralTransitive",
+        "requested": "[2.2.3, )",
+        "resolved": "2.2.3",
+        "contentHash": "iZ0O8Ri3wJzITCUmdUGQl4AySd6kAYbHC5Oq5vHpc8mnsbRY7JX8+LPAdy4rS4zrtMuAfQ9CtjPP6Pxzhuyy9Q=="
       },
       "NAudio.Wasapi": {
         "type": "CentralTransitive",
@@ -137,6 +155,12 @@
         "dependencies": {
           "NAudio.Core": "3.4.0"
         }
+      },
+      "NVorbis": {
+        "type": "CentralTransitive",
+        "requested": "[0.10.5, )",
+        "resolved": "0.10.5",
+        "contentHash": "o+IptCG4Avze39HrGeztC+xIp6fOOwGVAwkoa1J++4Ji1WmZ+KIKlFl5wsgxsXqBkmdpfs/vFSUproiLKYa2bw=="
       }
     },
     "net10.0-windows7.0/win-x64": {

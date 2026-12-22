@@ -44,6 +44,8 @@ $Sections = [ordered]@{
     '^FluentAvaloniaUI$'                                                             = 'FluentAvalonia'
     '^CommunityToolkit\.Mvvm$'                                                       = 'CommunityToolkit.Mvvm'
     '^NAudio\.(Core|Wasapi)$'                                                        = 'NAudio'
+    '^Concentus$'                                                                    = 'Concentus'
+    '^NVorbis$'                                                                      = 'NVorbis'
     '^Velopack$'                                                                     = 'Velopack'
 }
 

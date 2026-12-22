@@ -21,11 +21,22 @@ internal static class LabCommandLine
                     build is compiled to native code.
           audio-check --me <device> --others <device> [options]
                     A short self-test of the audio engine on real devices: quiet tones,
-                    recorded back and checked. See tools/SoundNation.Lab/README.md.
+                    recorded back and checked. --library <folder> also plays
+                    a tone in each file format from a library. See tools/SoundNation.Lab/README.md.
           audio-soak --minutes N --me <device> --others <device> --mic <device|none> [options]
                     Run the engine for a long time and report glitches every 10 s.
+                    --expect-reconnect allows unplugging and replugging a device;
+                    --expect-mixed-rates fails if every device is at 48 kHz;
+                    --library <folder> also plays the sounds of a library.
           audio-sessions <recording device>
                     List the programs recording from a device. Read-only.
+          import <files|folders> [--write-wav <folder>] [--json]
+                    Decode and measure sound files as the app does: format, length,
+                    loudness, gain and warnings. Exit code 1 if a file failed.
+          library import|list|load|relink ... --library <folder>
+                    Import into a sound library, list it, load it into memory with times
+                    and memory use, or look for missing files. Never uses your own library.
+          decoders  List the sound decoders on this PC.
           hotkeys   Print every key and mouse button event the global hotkey listener
                     sees, sample hotkeys firing, and the window in front with its
                     elevation, until Ctrl+C. Prints to this console only.
@@ -49,6 +60,16 @@ internal static class LabCommandLine
             return exitCode;
         }
 
+        if (string.Equals(args[0], "import", StringComparison.OrdinalIgnoreCase))
+        {
+            return ImportCommand.Run(args[1..], output, error);
+        }
+
+        if (string.Equals(args[0], "library", StringComparison.OrdinalIgnoreCase))
+        {
+            return LibraryCommands.Run(args[1..], output, error);
+        }
+
         if (args.Length > 1)
         {
             error.WriteLine($"'{args[0]}' takes no arguments.");
@@ -61,6 +82,8 @@ internal static class LabCommandLine
         {
             case "DEVICES":
                 return DevicesCommand.Run(output);
+            case "DECODERS":
+                return DecodersCommand.Run(output);
             case "INFO":
                 return InfoCommand.Run(output);
             case "HOTKEYS":

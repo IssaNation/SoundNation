@@ -32,6 +32,7 @@ internal static class DevicesCommand
         foreach (var endpoint in endpoints)
         {
             output.WriteLine($"  {endpoint.Name}");
+            output.WriteLine($"    device: {endpoint.DeviceName ?? "not reported"}");
             output.WriteLine($"    id:     {endpoint.Id}");
             output.WriteLine($"    format: {FormatOf(endpoint)}");
         }

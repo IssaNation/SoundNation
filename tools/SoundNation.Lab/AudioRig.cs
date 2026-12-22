@@ -1,5 +1,6 @@
 using NAudio.CoreAudioApi;
 using SoundNation.Audio;
+using SoundNation.Audio.Diagnostics;
 
 namespace SoundNation.Lab;
 
@@ -63,7 +64,7 @@ internal sealed class AudioRig : IAsyncDisposable
     /// </summary>
     public MMDevice? OthersCaptureDevice { get; init; }
 
-    public required AudioEngineOptions Options { get; init; }
+    public required AudioEngineConfiguration Configuration { get; init; }
 
     /// <summary>Gets the recording endpoints that must stay free of other programs while the test runs, and why each is guarded.</summary>
     public required IReadOnlyList<(string Id, string Name, string Reason)> GuardedDevices { get; init; }
@@ -82,6 +83,15 @@ internal sealed class AudioRig : IAsyncDisposable
 
     public AudioEngine Engine { get; } = new();
 
+    /// <summary>
+    /// Gets the recording end of the others device, or <see langword="null"/> if it has none. The engine must
+    /// refuse it as the microphone.
+    /// </summary>
+    public EndpointSelection? OthersFarEnd { get; init; }
+
+    /// <summary>Gets the log of the engine's devices, once started.</summary>
+    public EndpointLog? Endpoints { get; private set; }
+
     public SignalMonitor? MeMonitor { get; private set; }
 
     /// <summary>
@@ -90,8 +100,14 @@ internal sealed class AudioRig : IAsyncDisposable
     /// </summary>
     public SignalMonitor? MicrophoneMonitor { get; private set; }
 
-    /// <summary>Gets the recording of the others output, or <see langword="null"/> when it is the same device as me.</summary>
+    /// <summary>Gets the recording of the others output, while the outputs are recorded.</summary>
     public SignalMonitor? OthersMonitor { get; private set; }
+
+    /// <summary>
+    /// Gets a second recording of the others output, by loopback of the device the engine plays to, or
+    /// <see langword="null"/>. A glitch that is in only one of the two recordings is the cable's, not the engine's.
+    /// </summary>
+    public SignalMonitor? OthersSentMonitor { get; private set; }
 
     /// <summary>
     /// Gets the gain of the microphone endpoint itself (its volume in Windows, read only), in dB.
@@ -102,16 +118,11 @@ internal sealed class AudioRig : IAsyncDisposable
     /// <summary>Gets the level the fed microphone tone should arrive at, in dBFS.</summary>
     public double ExpectedMicrophoneDbfs => MicrophoneFeedDbfs + MicrophoneGainDb;
 
-    /// <summary>Gets a value indicating whether both outputs are recorded together, as one signal.</summary>
-    public bool OutputsRecordedTogether => OthersMonitor is null;
-
     /// <summary>
     /// Gets a value indicating whether the me recording holds only, and all of, the Lab's own sound:
     /// both outputs and the tone feed (process loopback).
     /// </summary>
     public bool MeRecordsOwnSound { get; private set; }
-
-    public bool OutputsShareDevice => string.Equals(MeDevice.ID, OthersDevice.ID, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Gets a token that is cancelled when the guard sees another program start recording.</summary>
     public CancellationToken GuardTripped => _tripped.Token;
@@ -143,9 +154,9 @@ internal sealed class AudioRig : IAsyncDisposable
                 throw new LabUsageException("--mic-feed plays a tone for the microphone, so it needs --mic.");
             }
 
-            if (othersCapture is not null && me.ID == others.ID)
+            if (string.Equals(me.ID, others.ID, StringComparison.OrdinalIgnoreCase))
             {
-                throw new LabUsageException("--others-capture needs --me and --others to be different devices.");
+                throw new LabUsageException("--me and --others must be different devices: the engine keeps me closed on the device that others hear.");
             }
 
             var passMicrophone = arguments.HasFlag("--pass-mic");
@@ -182,10 +193,12 @@ internal sealed class AudioRig : IAsyncDisposable
                 Guard(othersCapture, "--others-capture");
             }
 
+            EndpointSelection? farEnd = null;
             foreach (var device in SameDeviceRecordings(enumerator, others))
             {
                 using (device)
                 {
+                    farEnd ??= Select(device);
                     Guard(device, "same device as --others");
                 }
             }
@@ -196,13 +209,13 @@ internal sealed class AudioRig : IAsyncDisposable
                 Guard(mic, "fed by --mic-feed");
             }
 
-            var options = new AudioEngineOptions
+            var configuration = new AudioEngineConfiguration
             {
-                MeDeviceId = me.ID,
-                OthersDeviceId = others.ID,
-                MicrophoneDeviceId = mic?.ID,
-                BufferDuration = Milliseconds(arguments, "--buffer-ms", AudioEngineOptions.DefaultBufferDuration, AudioEngineOptions.MinBufferDuration, AudioEngineOptions.MaxBufferDuration),
-                MicrophoneQueueDuration = Milliseconds(arguments, "--mic-queue-ms", AudioEngineOptions.DefaultMicrophoneQueueDuration, AudioEngineOptions.MinMicrophoneQueueDuration, AudioEngineOptions.MaxMicrophoneQueueDuration),
+                Me = Select(me),
+                Others = Select(others),
+                Microphone = mic is null ? EndpointSelection.None : Select(mic),
+                BufferDuration = Milliseconds(arguments, "--buffer-ms", AudioEngineConfiguration.DefaultBufferDuration, AudioEngineConfiguration.MinBufferDuration, AudioEngineConfiguration.MaxBufferDuration),
+                MicrophoneQueueDuration = Milliseconds(arguments, "--mic-queue-ms", AudioEngineConfiguration.DefaultMicrophoneQueueDuration, AudioEngineConfiguration.MinMicrophoneQueueDuration, AudioEngineConfiguration.MaxMicrophoneQueueDuration),
             };
 
             return new AudioRig(enumerator, devices)
@@ -213,7 +226,8 @@ internal sealed class AudioRig : IAsyncDisposable
                 MicrophoneFeedDevice = feed,
                 MicrophoneFeedDbfs = arguments.GetDouble("--mic-feed-dbfs", TestToneDbfs, -90, TestToneDbfs),
                 OthersCaptureDevice = othersCapture,
-                Options = options,
+                OthersFarEnd = farEnd,
+                Configuration = configuration,
                 GuardedDevices = guarded,
                 Unguarded = arguments.HasFlag("--unguarded"),
                 PassMicrophone = passMicrophone,
@@ -249,7 +263,7 @@ internal sealed class AudioRig : IAsyncDisposable
             output.WriteLine($"others at:  {OthersCaptureDevice.FriendlyName} (recorded to check the others output end to end)");
         }
 
-        output.WriteLine($"buffer:     {Options.BufferDuration.TotalMilliseconds} ms requested; microphone queue {Options.MicrophoneQueueDuration.TotalMilliseconds} ms");
+        output.WriteLine($"buffer:     {Configuration.BufferDuration.TotalMilliseconds} ms requested; microphone queue {Configuration.MicrophoneQueueDuration.TotalMilliseconds} ms");
         foreach (var (id, name, reason) in GuardedDevices)
         {
             var sessions = CaptureSessionGuard.ListSessions(_enumerator, id);
@@ -274,9 +288,10 @@ internal sealed class AudioRig : IAsyncDisposable
     /// playing to the same headset are not heard as glitches. It then holds everything the Lab plays,
     /// on every device. Otherwise the me device is recorded by loopback, with every program's sound.
     /// </param>
-    /// <param name="cancellationToken">Cancels opening the devices.</param>
+    /// <param name="output">Receives a line for every change of a device from now on.</param>
     /// <returns><see langword="null"/> when started, otherwise why the guard refused to start.</returns>
-    public async Task<string?> StartAsync(bool monitorOutputs, bool recordOwnSoundAtMe, CancellationToken cancellationToken)
+    /// <exception cref="InvalidOperationException">A device could not be opened.</exception>
+    public async Task<string?> StartAsync(bool monitorOutputs, bool recordOwnSoundAtMe, TextWriter output)
     {
         if (GuardedDevices.Count == 0 && !Unguarded)
         {
@@ -317,7 +332,21 @@ internal sealed class AudioRig : IAsyncDisposable
             }
         }
 
-        await Engine.StartAsync(Options, cancellationToken).ConfigureAwait(false);
+        Endpoints = new EndpointLog(output);
+        Engine.EndpointStatusChanged += (_, status) => Endpoints.Add(status);
+        await Engine.StartAsync(Configuration).ConfigureAwait(false);
+
+        // The engine goes on without a device that does not open; a test needs all of them.
+        foreach (var role in Enum.GetValues<EndpointRole>())
+        {
+            var status = Engine.GetEndpointStatus(role);
+            if ((status.State != EndpointState.Running && status.Problem != EndpointProblem.NotSelected)
+                || status.Problem == EndpointProblem.FeedbackUnchecked)
+            {
+                throw new InvalidOperationException(
+                    $"The {EndpointLog.Name(role)} device '{status.DeviceName}' is not ready: {EndpointLog.Describe(status)}.");
+            }
+        }
 
         if (monitorOutputs)
         {
@@ -330,11 +359,22 @@ internal sealed class AudioRig : IAsyncDisposable
                 : null;
             OthersMonitor = OthersCaptureDevice is not null
                 ? Start(SignalMonitor.StartCapture(OthersCaptureDevice))
-                : OutputsShareDevice ? null : Start(SignalMonitor.StartLoopback(OthersDevice));
+                : Start(SignalMonitor.StartLoopback(OthersDevice));
+            OthersSentMonitor = OthersCaptureDevice is not null ? Start(SignalMonitor.StartLoopback(OthersDevice)) : null;
         }
 
         return null;
     }
+
+    /// <summary>Plays a steady test tone on one output until it is stopped.</summary>
+    public VoiceId PlayTone(int frequencyHz, EndpointRole output) => Engine.PlaySound(
+        ToneGenerator.CreateLoopingTone(frequencyHz, TestToneDbfs, TimeSpan.FromSeconds(1)),
+        new PlayOptions
+        {
+            MeSend = output == EndpointRole.Me ? 1 : 0,
+            OthersSend = output == EndpointRole.Others ? 1 : 0,
+            Loop = true,
+        }).Voice;
 
     public async ValueTask DisposeAsync()
     {
@@ -376,6 +416,8 @@ internal sealed class AudioRig : IAsyncDisposable
 
         return matches;
     }
+
+    private static EndpointSelection Select(MMDevice device) => EndpointSelection.Device(device.ID, device.FriendlyName);
 
     private static MMDevice Keep(List<MMDevice> devices, MMDevice device)
     {
