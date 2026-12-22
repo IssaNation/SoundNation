@@ -195,7 +195,8 @@
       "soundnation.audio": {
         "type": "Project",
         "dependencies": {
-          "NAudio.Wasapi": "[3.4.0, )"
+          "NAudio.Wasapi": "[3.4.0, )",
+          "SoundNation.Core": "[0.0.1, )"
         }
       },
       "soundnation.core": {
