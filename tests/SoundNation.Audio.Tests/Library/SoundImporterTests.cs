@@ -137,6 +137,8 @@ public sealed class SoundImporterTests : LibraryTestBase
         var import = Importer().ImportAsync([Source("hung"), Source("a"), Source("b"), Source("c")], cancellationToken: Cancellation);
         await Decoder.WaitForStartsAsync(2);
 
+        // The clock moves for every file, so the second one, prepared beside the first, has to be done by then.
+        Assert.True(await EndsAsync(() => Cache.GetStatistics().LoadedSounds == 1));
         Clock.Advance(SoundCache.TimeLimit);
         var report = await import;
 
