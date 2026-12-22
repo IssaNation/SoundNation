@@ -71,7 +71,7 @@ internal sealed record EndpointAdvice(string Text, Severity Severity, EndpointAc
                 status.Role switch
                 {
                     EndpointRole.Me => $"You hear sounds on {name}.",
-                    EndpointRole.Others => $"Others hear you through {name}.",
+                    EndpointRole.Others => $"What others should hear goes to {name}.",
                     _ => $"{name} is on.",
                 },
                 Severity.None),

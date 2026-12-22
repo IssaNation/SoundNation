@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SoundNation.App.Setup;
+using SoundNation.App.Shell;
 using SoundNation.App.ViewModels;
 using SoundNation.App.Views.Pages;
 using SoundNation.Audio;
@@ -254,6 +255,26 @@ public sealed class SetupPageTests
         Assert.Null(bench.App.Services.Audio.Trial);
         Assert.True(bench.App.Engine.IsMicrophoneHeard);
         Assert.NotEqual(AppPage.Setup, ((MainWindowViewModel)bench.Window.DataContext!).Page);
+    }
+
+    [AvaloniaFact]
+    public async Task QuittingDuringASetupThatIsRunAgainOpensNoMicrophone()
+    {
+        using var bench = new SetupBench(SetupBench.Done);
+        await bench.ShowAsync(AppPage.Setup);
+        var viewModel = (MainWindowViewModel)bench.Window.DataContext!;
+        var host = new MainWindowHost(() => bench.Window, () => false, () => { });
+        host.Quitting += (_, _) => bench.App.Services.Audio.Dispose();
+        host.GetOrCreateWindow();
+        var calls = bench.App.Engine.Calls.Count;
+
+        bench.Window.Close();
+        viewModel.Dispose();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(host.IsQuitting);
+        Assert.False(bench.App.Engine.IsMicrophoneOpen);
+        Assert.DoesNotContain(bench.App.Engine.Calls.Skip(calls), call => call.StartsWith("Configure", StringComparison.Ordinal));
     }
 
     [AvaloniaFact]

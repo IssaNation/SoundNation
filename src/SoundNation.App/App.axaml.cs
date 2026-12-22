@@ -78,6 +78,10 @@ internal sealed partial class App : Application
             var services = new AppServices(
                 start.Info, start.Paths, settings, new AudioEngine(), catalog, new WindowDialogs(() => host.Window), message => log.Info(message));
             viewModel = new MainWindowViewModel(services);
+
+            // First of all: a page that is left gives back the devices it was trying out, and the saved
+            // microphone must not open for that moment.
+            host.Quitting += (_, _) => services.Audio.Dispose();
             WindowHost = host;
             TrayIcon.SetIcons(this, [AppTrayIcon.Create(start.Info.ProductName, icon, host, services)]);
 
