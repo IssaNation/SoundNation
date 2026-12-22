@@ -20,7 +20,18 @@
   <Border BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1">
     <ScrollViewer>
       <StackPanel Margin="16" Spacing="12">
-        <TextBlock x:Name="DeviceText" Classes="Secondary" Text="{Binding DeviceText}" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" IsVisible="{Binding HasOutputs}">
+          <TextBlock Text="{x:Static texts:Texts.Outputs_Output}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+          <ComboBox x:Name="OutputBox" Grid.Column="1" ItemsSource="{Binding Outputs}" SelectedItem="{Binding Output}" HorizontalAlignment="Stretch"
+                    DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{x:Static texts:Texts.Outputs_Output}">
+            <ComboBox.Styles>
+              <Style Selector="ComboBoxItem" x:DataType="shell:FlyoutOutput">
+                <Setter Property="IsEnabled" Value="{Binding CanUse}" />
+              </Style>
+            </ComboBox.Styles>
+          </ComboBox>
+        </Grid>
+        <TextBlock x:Name="DeviceText" Classes="Secondary" Text="{Binding DeviceText}" IsVisible="{Binding HasDeviceText}" />
 
         <WrapPanel x:Name="ProblemPanel" ItemSpacing="8" LineSpacing="4" IsVisible="{Binding !IsWorking}">
           <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" VerticalAlignment="Center"

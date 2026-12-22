@@ -49,6 +49,7 @@ public sealed class KeyboardTests
     [InlineData("restore", "Cancel")]
     [InlineData("delete backups", "Cancel")]
     [InlineData("feedback pair", "Cancel")]
+    [InlineData("rename device", "Name")]
     public async Task ADialogIsUsedWithTheKeyboard(string name, string start)
     {
         using var bench = await OpenAsync(name);
@@ -464,6 +465,18 @@ public sealed class KeyboardTests
                 bench.Take(check.App, check.Window);
                 bench.Focus<Button>("StartCheckButton");
                 Press(check.Window, Key.Enter);
+                return bench;
+
+            case "rename device":
+                app = bench.Use(new TestApp(SetupBench.Done));
+                app.Catalog.Devices = [SetupBench.Headphones];
+                await app.StartAsync();
+                await app.Services.Devices.Load();
+                bench.Show(app, AppPage.Devices);
+                app.Services.DeviceNames.Set(SetupBench.Headphones.Id, "My headset");
+                SoundboardDriver.Settle();
+                bench.Window.GetVisualDescendants().OfType<Button>().First(button => button is { Name: "RenameButton", IsEffectivelyVisible: true }).Focus(NavigationMethod.Tab);
+                bench.OpenDialog = () => Press(bench.Window, Key.Enter);
                 return bench;
 
             case "feedback pair":

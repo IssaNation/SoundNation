@@ -19,11 +19,15 @@ internal sealed partial class DevicesPageViewModel : PageViewModel
         ArgumentNullException.ThrowIfNull(services);
 
         _services = services;
-        Me = new(services, EndpointRole.Me, Texts.Common_YouHear);
-        Others = new(services, EndpointRole.Others, Texts.Common_OthersHear);
-        Microphone = new(services, EndpointRole.Microphone, Texts.Common_YourMicrophone);
+        Outputs = new(services);
+        Me = new(services, EndpointRole.Me, Texts.Common_YouHear, canRename: true);
+        Others = new(services, EndpointRole.Others, Texts.Common_OthersHear, canRename: true);
+        Microphone = new(services, EndpointRole.Microphone, Texts.Common_YourMicrophone, canRename: true);
         Check = new(services);
     }
+
+    /// <summary>Gets the devices the user switches between.</summary>
+    public OutputsCardViewModel Outputs { get; }
 
     /// <summary>Gets the device only the user hears.</summary>
     public DeviceChooserViewModel Me { get; }
@@ -51,6 +55,7 @@ internal sealed partial class DevicesPageViewModel : PageViewModel
     public override void OnNavigatedTo()
     {
         ChimeText = null;
+        Outputs.Open();
         _services.Devices.Changed += OnChanged;
         _services.Audio.StatusChanged += OnChanged;
         _services.Settings.Changed += OnChanged;
@@ -60,6 +65,7 @@ internal sealed partial class DevicesPageViewModel : PageViewModel
 
     public override void OnNavigatedFrom()
     {
+        Outputs.Close();
         _services.Devices.Changed -= OnChanged;
         _services.Audio.StatusChanged -= OnChanged;
         _services.Settings.Changed -= OnChanged;

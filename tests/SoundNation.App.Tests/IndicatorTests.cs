@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using SoundNation.App.Shell;
 using SoundNation.Audio;
 using SoundNation.Core.Hotkeys;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Mixer;
 using SoundNation.Core.Settings;
 
@@ -119,6 +120,33 @@ public sealed class IndicatorTests
         Assert.Equal(new(name, "Does not work now"), IndicatorContent.For(action, app.Services));
     }
 
+    [AvaloniaFact]
+    public async Task ASwitchOfTheOutputShowsWhereItWentOrWhyNot()
+    {
+        using var app = Create((HotkeyAction.SwitchOutput, "F8"));
+        var indicator = new Indicator(app.Services);
+        await app.Services.Devices.Load();
+        Press(app, "F8");
+        Assert.Equal(("Output", "No devices to switch between yet"), (indicator.Window!.NameText.Text, indicator.Window.ValueText.Text));
+
+        app.Settings.Save(settings => settings with
+        {
+            Outputs = new() { Order = [TestApp.Choose(SetupBench.Speakers), TestApp.Choose(SetupBench.Headphones)] },
+        });
+        app.Catalog.Devices = [SetupBench.Headphones, SetupBench.Speakers];
+        await app.Services.Devices.Load();
+        app.Services.DeviceNames.Set(SetupBench.Speakers.Id, "Desk");
+        Press(app, "F8");
+        await TestApp.WaitUntilAsync(() => !app.Services.Outputs.IsSwitching);
+        Assert.Equal("Desk", indicator.Window.ValueText.Text);
+
+        app.WindowsOutput.Refuses = true;
+        Press(app, "F8");
+        await TestApp.WaitUntilAsync(() => !app.Services.Outputs.IsSwitching);
+        Assert.Equal("Not switched", indicator.Window.ValueText.Text);
+        indicator.Window.Close();
+    }
+
     [AvaloniaTheory]
     [InlineData(HotkeyAction.StopAll)]
     [InlineData(HotkeyAction.Pause)]
@@ -129,7 +157,7 @@ public sealed class IndicatorTests
     }
 
     public static TheoryData<string, string> Pictures => new MatrixTheoryData<string, string>(
-        ["level", "muted", "balance", "end"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
+        ["level", "muted", "balance", "end", "output"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(Pictures))]
@@ -148,7 +176,8 @@ public sealed class IndicatorTests
             "end" => HotkeyAction.MuteEverything,
             _ => HotkeyAction.MediaLouder,
         };
-        window.Show(IndicatorContent.For(action, app.Services)!);
+        app.Names.Add(SetupBench.Speakers.Name);
+        window.Show(state == "output" ? new(Texts.Outputs_Output, SetupBench.Speakers.Name) : IndicatorContent.For(action, app.Services)!);
         using (var picture = TestApp.Capture(window))
         {
             PlayerBarTests.Themes.Keep(picture, $"indicator-{state}-{theme}");

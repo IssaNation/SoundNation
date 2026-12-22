@@ -1,15 +1,17 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
+using SoundNation.App.Setup;
 using SoundNation.Audio;
 using SoundNation.Core.Localization;
+using SoundNation.Core.Settings;
 
 namespace SoundNation.App.ViewModels.Pages;
 
 /// <summary>
 /// The list to choose one of the engine's devices from, and its state in words. A choice is used and saved at once.
 /// </summary>
-internal sealed partial class DeviceChooserViewModel(AppServices services, EndpointRole role, string title) : ViewModelBase
+internal sealed partial class DeviceChooserViewModel(AppServices services, EndpointRole role, string title, bool canRename = false) : ViewModelBase
 {
     private bool _isRefreshing;
 
@@ -22,7 +24,14 @@ internal sealed partial class DeviceChooserViewModel(AppServices services, Endpo
 
     /// <summary>Gets or sets the chosen one. The list sets <see langword="null"/> while its lines change.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRename), nameof(RenameName))]
     public partial DeviceChoice? Chosen { get; set; }
+
+    /// <summary>Gets a value indicating whether to offer another name for the chosen device.</summary>
+    public bool CanRename => canRename && Chosen?.Id is not null;
+
+    /// <summary>Gets the words on that button for a screen reader.</summary>
+    public string? RenameName => Texts.DeviceName_RenameNamed.With(services.DeviceNames.Of(Chosen?.Id, Chosen?.WindowsName));
 
     /// <summary>Gets the state of the device in words.</summary>
     [ObservableProperty]
@@ -71,6 +80,9 @@ internal sealed partial class DeviceChooserViewModel(AppServices services, Endpo
     [RelayCommand]
     private void Act() => services.Do(role, Status?.Action ?? EndpointAction.None);
 
+    [RelayCommand]
+    private Task RenameAsync() => Chosen is { Id: { } id, WindowsName: { } name } ? DeviceNameDialog.ShowAsync(services, id, name) : Task.CompletedTask;
+
     /// <summary>
     /// Allows the pair of devices all the same, after a question.
     /// </summary>
@@ -80,7 +92,7 @@ internal sealed partial class DeviceChooserViewModel(AppServices services, Endpo
         var before = services.Settings.Current.Audio;
         var isConfirmed = await services.Dialogs.ConfirmAsync(
             Texts.Device_UseAnywayTitle,
-            Texts.Device_UseAnywayText.With(before.Microphone?.Name, before.Others?.Name),
+            Texts.Device_UseAnywayText.With(NameOf(before.Microphone), NameOf(before.Others)),
             Texts.Device_UseAnyway);
 
         // The question was about these two devices.
@@ -89,5 +101,7 @@ internal sealed partial class DeviceChooserViewModel(AppServices services, Endpo
         {
             services.Audio.AllowFeedbackPair();
         }
+
+        string? NameOf(AudioDeviceChoice? device) => services.DeviceNames.Of(device?.DeviceId, device?.Name);
     }
 }

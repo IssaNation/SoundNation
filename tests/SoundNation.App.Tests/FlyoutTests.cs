@@ -13,6 +13,7 @@ using SoundNation.App.Shell;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
 using SoundNation.Core.Mixer;
+using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Tests;
 
@@ -159,6 +160,46 @@ public sealed class FlyoutTests
     }
 
     [AvaloniaFact]
+    public async Task WithAnOrderTheOutputCanBeChosen()
+    {
+        using var app = new TestApp(WithOrder(SetupBench.Speakers, SetupBench.HeadsetOut, SetupBench.Headphones));
+        app.Catalog.Devices = [SetupBench.Headphones, SetupBench.Speakers, SetupBench.CableInput, SetupBench.Microphone];
+        await app.StartAsync();
+        app.Services.DeviceNames.Set(SetupBench.Speakers.Id, "Desk");
+        var flyout = Create(app);
+        Click(flyout);
+        await TestApp.WaitUntilAsync(() => flyout.OutputBox.SelectedItem is not null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(
+            [("Desk", true), ("Headset (Buds Pro) (not connected)", false), ("Headphones (USB Audio)", true)],
+            flyout.OutputBox.Items.OfType<FlyoutOutput>().Select(output => (output.Name, output.CanUse)));
+        Assert.Equal("Headphones (USB Audio)", flyout.OutputBox.SelectedItem!.ToString());
+
+        // The choice says it already.
+        await TestApp.WaitUntilAsync(() => !flyout.DeviceText.IsVisible);
+        Assert.Empty(app.WindowsOutput.Changes);
+
+        flyout.OutputBox.SelectedIndex = 0;
+        await TestApp.WaitUntilAsync(() => app.Services.Outputs.CurrentId == SetupBench.Speakers.Id && !app.Services.Outputs.IsSwitching);
+        await app.Services.Devices.Load();
+        Assert.Equal("Desk", flyout.OutputBox.SelectedItem!.ToString());
+        Assert.Equal(SetupBench.Speakers.Id, app.Settings.Current.Audio.Me!.DeviceId);
+
+        // If Windows does not take it, it shows what is so.
+        app.WindowsOutput.Refuses = true;
+        flyout.OutputBox.SelectedIndex = 2;
+        await TestApp.WaitUntilAsync(() => !app.Services.Outputs.IsSwitching);
+        Assert.Equal("Desk", flyout.OutputBox.SelectedItem!.ToString());
+
+        // Another program has chosen one that is not in the order.
+        app.Catalog.Devices = [SetupBench.HeadsetIn with { Direction = AudioDeviceDirection.Render, Name = "Screen", IsDefault = true }, SetupBench.Speakers];
+        await app.Services.Devices.Load();
+        Assert.Equal("Screen", flyout.OutputBox.SelectedItem!.ToString());
+        Assert.True(flyout.DeviceText.IsVisible);
+        flyout.Close();
+    }
+
+    [AvaloniaFact]
     public void AMicrophoneThatIsOffCannotBeMuted()
     {
         using var app = new TestApp();
@@ -210,16 +251,17 @@ public sealed class FlyoutTests
     }
 
     public static TheoryData<string, string> Pictures => new MatrixTheoryData<string, string>(
-        ["usual", "muted", "problem"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
+        ["usual", "muted", "problem", "outputs"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(Pictures))]
     public async Task ItCanBeDrawn(string state, string theme)
     {
         using var language = PseudoLanguage.For(theme);
-        using var app = new TestApp(SetupBench.Done);
+        using var app = new TestApp(state == "outputs" ? WithOrder(SetupBench.Headphones, SetupBench.Speakers) : SetupBench.Done);
         app.Catalog.Devices = [SetupBench.Headphones, SetupBench.CableInput, SetupBench.Microphone];
         await app.StartAsync();
+        await app.Services.Devices.Load();
         app.Mixer.State = MixerState.Empty with
         {
             Channels = [new(80, false), MixLevel.Neutral, new(35, true), new(60, false)],
@@ -239,6 +281,8 @@ public sealed class FlyoutTests
 
         flyout.Close();
     }
+
+    private static AppSettings WithOrder(params AudioDeviceInfo[] devices) => SetupBench.Done with { Outputs = new() { Order = [.. devices.Select(TestApp.Choose)] } };
 
     private FlyoutWindow Create(TestApp app) => new(new(app.Services, _opened.Add), _clock);
 

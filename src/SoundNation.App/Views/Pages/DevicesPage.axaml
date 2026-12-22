@@ -5,6 +5,7 @@
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              xmlns:setup="using:SoundNation.App.Setup"
+             xmlns:pages="using:SoundNation.App.Views.Pages"
              x:Class="SoundNation.App.Views.Pages.DevicesPage"
              x:ClassModifier="internal"
              x:DataType="vm:DevicesPageViewModel"
@@ -18,6 +19,8 @@
       </Grid.ColumnDefinitions>
       <StackPanel Spacing="16">
         <TextBlock Text="{x:Static texts:Texts.Page_Devices}" Classes="PageTitle" />
+
+        <pages:OutputsCard DataContext="{Binding Outputs}" />
 
         <Border Classes="Card">
           <StackPanel Spacing="12">

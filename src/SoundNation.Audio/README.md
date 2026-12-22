@@ -21,7 +21,8 @@ The audio engine, the device catalog, the decoding of sound files, and the impor
   is what Windows is asked for; `OutputStatistics.BufferMilliseconds` shows what it granted. The
   defaults come from the measurements described in `AudioEngineConfiguration`.
 - The engine opens exactly the devices in `AudioEngineConfiguration`. It never falls back to a default
-  device and never touches device volume, mute or Windows' default devices.
+  device and never touches device volume, mute or Windows' default devices. Only `WindowsOutput`, which is
+  not part of the engine, changes the default device, when the user switches.
 - Starting, stopping and disposing take turns (one `SemaphoreSlim`, on the control side only). A
   stop or dispose that comes while a start is still opening devices waits for it and closes what it
   opened, and a start waits until a stop has closed everything. A cancelled stop still closes the

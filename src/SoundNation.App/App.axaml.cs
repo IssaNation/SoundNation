@@ -13,6 +13,7 @@ using SoundNation.App.Themes;
 using SoundNation.App.ViewModels;
 using SoundNation.App.Views;
 using SoundNation.Audio;
+using SoundNation.Audio.Outputs;
 using SoundNation.Audio.Sessions;
 using SoundNation.Core;
 using SoundNation.Core.Backups;
@@ -84,6 +85,7 @@ internal sealed partial class App : Application
                 StartWithWindows = WindowsStartup.Create(start.Info, start.Paths.Layout, AppContext.BaseDirectory, new StartupRegistry()),
                 IsElevated = ForegroundProcess.IsCurrentProcessElevated,
                 BackupReport = start.BackupReport,
+                WindowsOutput = new WindowsOutput(Environment.GetEnvironmentVariable(WindowsSessions.OnlyVariable), start.Log.Write),
                 Restarter = () =>
                 {
                     start.RequestRestart();

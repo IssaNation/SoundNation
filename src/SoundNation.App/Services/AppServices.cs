@@ -7,6 +7,7 @@ using SoundNation.Audio;
 using SoundNation.Core;
 using SoundNation.Core.Backups;
 using SoundNation.Core.Mixer;
+using SoundNation.Core.Outputs;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Updates;
 using SoundNation.Platform.Windows.Input;
@@ -64,15 +65,16 @@ internal sealed class AppServices
         // Before anything can open a device. It may mute the microphone in the settings.
         _guard = new(settings, [paths.SettingsDirectory, paths.LibraryDirectory], log.Write);
         StartNote = _guard.ApplyAtStart();
-        Audio = new(engine, settings, log.Write);
-        Poll = new(engine);
-        Devices = new(catalog, settings);
         DeviceNames = new(settings);
+        Audio = new(engine, settings, DeviceNames, log.Write);
+        Poll = new(engine);
+        Devices = new(catalog, settings, DeviceNames);
+        Outputs = new(Devices, DeviceNames, Audio, settings, Notices, () => WindowsOutput);
         PictureMaker = new(decoders.DrawPicture);
         Session = new(paths.LibraryDirectory, engine, settings, decoders.DecodeSound, PictureMaker, log.Write);
         SessionLog = new(log, engine, Session, TimeProvider.System);
         Playback = new(Session, engine, settings, Audio, Poll, Notices, () => NavigateTo(AppPage.Devices));
-        Hotkeys = new(hotkeys, settings, Session, Playback, Audio, () => Mixer, Notices, tone => tone.Play(engine), log.Write);
+        Hotkeys = new(hotkeys, settings, Session, Playback, Audio, () => Mixer, () => _ = Outputs.SwitchToNextAsync(), Notices, tone => tone.Play(engine), log.Write);
         Pictures = new(Session);
         Backups = new(paths.LibraryDirectory, paths.SettingsFilePath, log: log.Write);
     }
@@ -114,6 +116,12 @@ internal sealed class AppServices
 
     /// <summary>Gets the lists of devices.</summary>
     public DeviceLists Devices { get; }
+
+    /// <summary>Gets what changes Windows' default device, or <see langword="null"/> for nothing.</summary>
+    public IWindowsOutput? WindowsOutput { get; init; }
+
+    /// <summary>Gets what switches between the user's outputs.</summary>
+    public OutputControl Outputs { get; }
 
     /// <summary>Gets the names to show for devices.</summary>
     public DeviceNames DeviceNames { get; }
@@ -208,6 +216,7 @@ internal sealed class AppServices
         Audio.Start();
         Session.Open();
         Hotkeys.Start();
+        Outputs.Start();
     }
 
     /// <summary>
@@ -220,6 +229,7 @@ internal sealed class AppServices
     {
         // This saves the sliders, so it comes before the settings are waited for.
         Hotkeys.Dispose();
+        Outputs.Dispose();
         var mixer = Mixer as MixerControl;
         mixer?.Dispose();
         Audio.Dispose();

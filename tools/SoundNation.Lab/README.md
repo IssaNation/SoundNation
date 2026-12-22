@@ -267,6 +267,24 @@ being killed at rest and while a fader moves, and uninstalling after that. At th
 
 Exit codes: 0 all checks passed, 1 a check failed, 2 bad command line.
 
+## Output checks
+
+```
+SoundNation.Lab output show
+SoundNation.Lab output try --device <playback device> --yes-move-all-sound
+```
+
+`output show` prints the devices Windows plays to by default. It only reads.
+
+`output try` checks that SoundNation can switch the default device in this version of Windows, which nothing but a real
+switch can show. **The sound of every program on this PC moves to the device you name for two seconds**, and the device for
+calls too if it is the same as the default one. So never run it during a call or while others listen, and name a device on
+which sound is harmless. It then puts everything back, also after Ctrl+C or when its window is closed, but not if its
+process is killed: the devices it started with are printed first. It refuses while `SOUNDNATION_MIXER_ONLY` is set, if the
+device is the default already, and if Windows has different devices for multimedia and console.
+
+Exit codes: 0 switched and put back, 1 either of them failed, 2 bad command line, 3 refused, nothing was changed.
+
 ## Hotkey checks
 
 `SoundNation.Lab hotkeys`: prints every key and mouse-button event the global hotkey listener
