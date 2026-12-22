@@ -12,6 +12,9 @@ internal interface IEndpointHost
     /// <param name="onStopped">To be called when the stream ends by itself.</param>
     IEndpointStream Open(EndpointRole role, EndpointDescription description, EndpointTarget target, Action<Exception?> onStopped);
 
+    /// <summary>Takes note that <see cref="EndpointController.MayFeed"/> has a new answer.</summary>
+    void OnFeedbackChecked();
+
     /// <summary>Puts a new stream to use.</summary>
     void Publish(EndpointRole role, IEndpointStream stream);
 

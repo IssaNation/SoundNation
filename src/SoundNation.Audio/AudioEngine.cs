@@ -155,7 +155,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
                 _microphoneTotals = default;
                 _voiceBusTotals = default;
                 Volatile.Write(ref _running, true);
-                settled = Apply(configuration);
+                settled = Task.WhenAll(Apply(configuration));
             }
         }
         finally
@@ -185,7 +185,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
     {
         ArgumentNullException.ThrowIfNull(configuration);
         configuration.Validate();
-        var settled = await ChangeAsync(() => Apply(configuration), cancellationToken).ConfigureAwait(false);
+        var settled = await ChangeAsync(() => Task.WhenAll(Apply(configuration)), cancellationToken).ConfigureAwait(false);
         await settled.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -195,17 +195,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         ArgumentNullException.ThrowIfNull(selection);
         _ = ControllerOf(role);
         var settled = await ChangeAsync(
-            () =>
-            {
-                Adopt(_configuration.With(role, selection));
-                if (role == EndpointRole.Others)
-                {
-                    // Whether the microphone may be used depends on the others output.
-                    _ = ApplyTo(EndpointRole.Microphone);
-                }
-
-                return ApplyTo(role);
-            },
+            () => Apply(_configuration.With(role, selection), retry: role)[(int)role],
             cancellationToken).ConfigureAwait(false);
         return await settled.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -227,8 +217,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         lock (_gate)
         {
             ThrowIfStopped();
-            Adopt(_configuration with { VoiceSource = source });
-            _ = ApplyTo(EndpointRole.Microphone);
+            Apply(_configuration with { VoiceSource = source });
         }
     }
 
@@ -255,8 +244,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
             _transport = transport;
             if (_running)
             {
-                Adopt(_configuration);
-                _ = ApplyTo(EndpointRole.Microphone);
+                Apply(_configuration);
             }
         }
     }
@@ -367,7 +355,10 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
     {
         ValidateChannel(channel);
         ValidateGain(level);
-        _parameters.SetLevel(channel, level);
+        lock (_gate)
+        {
+            _parameters.SetLevel(channel, level);
+        }
     }
 
     /// <inheritdoc/>
@@ -403,7 +394,10 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         ValidateChannel(channel);
         ValidateOutputs(outputs);
         ValidateGain(level);
-        _parameters.SetSend(channel, outputs, level);
+        lock (_gate)
+        {
+            _parameters.SetSend(channel, outputs, level);
+        }
     }
 
     /// <inheritdoc/>
@@ -487,6 +481,15 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         var mixer = new OutputMixer(output, _parameters, Meters.For(output), RenderMonitor.WarmUpCallbacks);
         var stream = new OutputStream(description, _system.OpenRender(deviceId, target.Buffer), mixer, onStopped, _time);
         return Start(stream, stream.Start);
+    }
+
+    /// <inheritdoc/>
+    void IEndpointHost.OnFeedbackChecked()
+    {
+        lock (_gate)
+        {
+            ConnectVoice();
+        }
     }
 
     /// <inheritdoc/>
@@ -629,6 +632,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         await _transition.WaitAsync().ConfigureAwait(false);
         try
         {
+            Task closed;
             lock (_gate)
             {
                 if (!_running || (run ?? _run) != _run)
@@ -638,14 +642,19 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
 
                 Volatile.Write(ref _running, false);
                 _voices.StopForEngine();
+
+                // Closing joins the audio threads, which the controllers do on the pool.
+                closed = Task.WhenAll(
+                    _meController.ApplyAsync(EndpointTarget.Off),
+                    _othersController.ApplyAsync(EndpointTarget.Off),
+                    _microphoneController.ApplyAsync(EndpointTarget.Off),
+                    _externalVoice.SwitchAsync(null));
+
+                // The voice stops now, also when a driver keeps a controller from closing the microphone.
+                ConnectVoice();
             }
 
-            // Closing joins the audio threads, which the controllers do on the pool.
-            await Task.WhenAll(
-                _meController.ApplyAsync(EndpointTarget.Off),
-                _othersController.ApplyAsync(EndpointTarget.Off),
-                _microphoneController.ApplyAsync(EndpointTarget.Off),
-                _externalVoice.SwitchAsync(null)).ConfigureAwait(false);
+            await closed.ConfigureAwait(false);
             Meters.Clear();
             _events.Wake();
         }
@@ -655,14 +664,9 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         }
     }
 
-    private Task<EndpointStatus[]> Apply(AudioEngineConfiguration configuration)
-    {
-        Adopt(configuration);
-        return Task.WhenAll(ApplyTo(EndpointRole.Me), ApplyTo(EndpointRole.Others), ApplyTo(EndpointRole.Microphone));
-    }
-
-    // Takes over a configuration, except for what the controllers do with it. Under _gate.
-    private void Adopt(AudioEngineConfiguration configuration)
+    // Takes over a configuration. A device for which nothing changed is left alone: it may be one that hangs.
+    // Returns the tasks that complete when each device has settled, by role. Under _gate.
+    private Task<EndpointStatus>[] Apply(AudioEngineConfiguration configuration, EndpointRole? retry = null)
     {
         _configuration = configuration;
         if (_routing.Source != configuration.VoiceSource)
@@ -673,11 +677,20 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
 
         _ = _externalVoice.SwitchAsync(WantedTransport);
 
-        // A pair of devices that is no longer allowed must be silent at once, before anything is reopened.
-        ConnectVoice();
-    }
+        var settled = new Task<EndpointStatus>[_openedAt.Length];
+        for (var role = EndpointRole.Me; role <= EndpointRole.Microphone; role++)
+        {
+            settled[(int)role] = ControllerOf(role).ApplyAsync(TargetOf(role), retry == role);
+        }
 
-    private Task<EndpointStatus> ApplyTo(EndpointRole role) => ControllerOf(role).ApplyAsync(TargetOf(role));
+        // Devices that are no longer wanted, or not allowed together, must not carry the voice from now on,
+        // however long it takes to close them.
+        ConnectVoice();
+
+        // The voice bus has nobody to wake the pump, which polls it only while an external source is used.
+        _events.Wake();
+        return settled;
+    }
 
     private EndpointTarget TargetOf(EndpointRole role)
     {
@@ -705,17 +718,13 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
 
     // Gives each open output its own queue from the open microphone, or none. Every pair of streams gets
     // a new queue, so a stream that was given up can never write into, or read from, one that is in use.
-    // Under _gate.
+    // Others get one only from the microphone they are meant to hear. Under _gate.
     private void ConnectVoice()
     {
-        var allowed = _microphone is null || _others is null || MayFeed(_microphone.Description, _others.Description);
+        var mayFeedOthers = _microphone is not null && _others is not null
+            && _microphoneController.MayFeed(_microphone.Description.Device.Id, _others.Description.Device.Id);
         ConnectVoice(EndpointRole.Me, _microphone, ref _meVoice);
-        ConnectVoice(EndpointRole.Others, allowed ? _microphone : null, ref _othersVoice);
-        if (!allowed)
-        {
-            // Its controller closes the microphone, but it may not know yet which device others hear now.
-            _microphoneController.Retry();
-        }
+        ConnectVoice(EndpointRole.Others, mayFeedOthers ? _microphone : null, ref _othersVoice);
     }
 
     private void ConnectVoice(EndpointRole role, MicrophoneStream? wanted, ref MicrophoneStream? source)
@@ -752,15 +761,17 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         wanted.VoiceBus.SetTarget((int)role, ring);
     }
 
-    private bool MayFeed(EndpointDescription microphone, EndpointDescription others) =>
-        !microphone.IsSameDeviceAs(others)
-        || _configuration.AllowMicrophoneFromOthersDevice?.Is(microphone.Device.Id, others.Device.Id) == true;
-
+    // On Windows' own thread, which must not be held up. Nothing that holds _gate waits for Windows.
     private void OnDeviceChanged(string deviceId)
     {
         _meController.OnDeviceChanged(deviceId);
         _othersController.OnDeviceChanged(deviceId);
         _microphoneController.OnDeviceChanged(deviceId);
+        lock (_gate)
+        {
+            // If it is the microphone or the others output, they are checked again before others hear the voice.
+            ConnectVoice();
+        }
     }
 
     // What the open streams have counted, and the state of everything. Under _gate.

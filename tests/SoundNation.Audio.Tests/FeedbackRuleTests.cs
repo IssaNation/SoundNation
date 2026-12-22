@@ -1,3 +1,4 @@
+using NAudio.CoreAudioApi;
 using SoundNation.Audio.Tests.Fakes;
 using static SoundNation.Audio.Tests.Fakes.EngineBench;
 
@@ -102,6 +103,105 @@ public sealed class FeedbackRuleTests
     }
 
     [Fact]
+    public async Task ANameThatWindowsLearnsLaterCounts()
+    {
+        // The microphone was opened, and others selected, while its device had no name yet.
+        await using var bench = new EngineBench();
+        var cancellation = TestContext.Current.CancellationToken;
+        bench.CableFarEnd.DeviceName = null;
+        await bench.StartAsync(FarEndAsMicrophone with { Others = EndpointSelection.None });
+        bench.CableFarEnd.DeviceName = "Virtual Cable";
+        bench.CableFarEnd.DescribeGate.Hang();
+        try
+        {
+            await bench.Engine.SelectEndpointAsync(EndpointRole.Others, Configuration.Others, cancellation);
+            await WaitUntilAsync(() => bench.CableFarEnd.DescribeGate.IsBlocking, "The microphone was not checked.");
+
+            Assert.True(bench.System.Capture(CableOutput).IsRunning);
+            Assert.Equal(0f, HeardWhileSpeaking(bench, CableOutput));
+        }
+        finally
+        {
+            bench.CableFarEnd.DescribeGate.Release();
+        }
+
+        await WaitUntilAsync(() => bench.StateOf(EndpointRole.Microphone) == EndpointState.Blocked, "The microphone was not closed.");
+    }
+
+    [Theory]
+    [InlineData(CableInput)]
+    [InlineData(Microphone)]
+    public async Task OthersHearNoVoiceUntilAChangedDeviceHasBeenCheckedAgain(string changed)
+    {
+        await using var bench = new EngineBench();
+        await bench.StartAsync();
+        Assert.Equal(0.5f, bench.Run(50, voice: 0.5f)[^1], 3);
+
+        bench.System.RaiseChanged(changed);
+        bench.Tick(0.5f);
+        Assert.Equal(0f, TestAudio.Peak(bench.Run(20, voice: 0.5f)));
+
+        // It was something harmless.
+        await bench.AdvanceAsync(TimeSpan.FromMilliseconds(500));
+        Assert.Equal(0.5f, bench.Run(50, voice: 0.5f)[^1], 3);
+        Assert.Equal(3, bench.System.OpenCalls);
+        Assert.Equal(0, bench.Engine.GlitchCount);
+    }
+
+    [Fact]
+    public async Task AChangeDuringTheCheckMakesItsAnswerWorthless()
+    {
+        await using var bench = new EngineBench();
+        bench.CableDevice.DeviceName = "Something else";
+        await bench.StartAsync(FarEndAsMicrophone);
+        bench.CableDevice.DescribeGate.Hang();
+        try
+        {
+            bench.Engine.RetryEndpoint(EndpointRole.Microphone);
+            await WaitUntilAsync(() => bench.CableDevice.DescribeGate.IsBlocking, "The microphone was not checked.");
+            bench.System.RaiseChanged(CableInput);
+            bench.CableDevice.DescribeGate.Release();
+            await bench.SettleAsync();
+
+            Assert.Equal(EndpointState.Running, bench.StateOf(EndpointRole.Microphone));
+            Assert.Equal(0f, HeardWhileSpeaking(bench, CableOutput, ticks: 20));
+        }
+        finally
+        {
+            bench.CableDevice.DescribeGate.Release();
+        }
+    }
+
+    [Fact]
+    public async Task AMicrophoneThatCannotBeCheckedIsClosedRatherThanLeftSilent()
+    {
+        await using var bench = new EngineBench();
+        await bench.StartAsync(Configuration with { Others = EndpointSelection.None });
+        bench.MicrophoneDevice.DescribeGate.Hang();
+        try
+        {
+            await bench.Engine.SelectEndpointAsync(EndpointRole.Others, Configuration.Others, TestContext.Current.CancellationToken);
+            await WaitUntilAsync(() => bench.MicrophoneDevice.DescribeGate.IsBlocking, "The microphone was not checked.");
+            bench.Time.Advance(Endpoints.EndpointController.CallLimit);
+            await bench.SettleAsync();
+
+            Assert.Equal((EndpointState.Failed, EndpointProblem.Unresponsive), (bench.StateOf(EndpointRole.Microphone), bench.ProblemOf(EndpointRole.Microphone)));
+        }
+        finally
+        {
+            bench.MicrophoneDevice.DescribeGate.Release();
+        }
+    }
+
+    [Fact]
+    public void EveryPropertyThatTheRuleReadsIsWatched()
+    {
+        Assert.True(Wasapi.EndpointReader.IsDescribedBy(PropertyKeys.PKEY_DeviceInterface_FriendlyName));
+        Assert.True(Wasapi.EndpointReader.IsDescribedBy(PropertyKeys.PKEY_Device_FriendlyName));
+        Assert.False(Wasapi.EndpointReader.IsDescribedBy(PropertyKeys.PKEY_AudioEndpoint_GUID));
+    }
+
+    [Fact]
     public async Task DevicesWithoutANameAreNotTakenForTheSame()
     {
         await using var bench = new EngineBench();
@@ -124,5 +224,23 @@ public sealed class FeedbackRuleTests
         await bench.SettleAsync();
 
         Assert.Equal(EndpointState.Running, bench.StateOf(EndpointRole.Microphone));
+    }
+
+    // The loudest that others hear, after the first 10 ms in which what played before dies away.
+    private static float HeardWhileSpeaking(EngineBench bench, string microphoneId, int ticks = 50)
+    {
+        var microphone = bench.System.Capture(microphoneId);
+        var others = bench.System.Render(CableInput);
+        var heard = 0f;
+        for (var i = 0; i < ticks; i++)
+        {
+            var recordedFrom = Realtime.AudioClock.Now(bench.Time);
+            bench.Time.Advance(TimeSpan.FromMilliseconds(10));
+            microphone.Push(TestAudio.Constant(Block, 0.5f), recordedFrom);
+            var block = others.Pump();
+            heard = i == 0 ? 0f : Math.Max(heard, TestAudio.Peak(block));
+        }
+
+        return heard;
     }
 }

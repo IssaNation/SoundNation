@@ -28,11 +28,13 @@ internal static class EndpointReader
     }
 
     /// <summary>
-    /// Checks whether a changed property is a name or the shared-mode format. Volume changes raise the same
+    /// Checks whether a changed property is one that <see cref="Describe"/> reads: a name or the shared-mode format. Volume changes raise the same
     /// notification, many times a second while a slider moves.
     /// </summary>
     public static bool IsDescribedBy(PropertyKey key) =>
-        IsSameKey(key, PropertyKeys.PKEY_Device_FriendlyName) || IsSameKey(key, PropertyKeys.PKEY_AudioEngine_DeviceFormat);
+        IsSameKey(key, PropertyKeys.PKEY_Device_FriendlyName)
+        || IsSameKey(key, PropertyKeys.PKEY_DeviceInterface_FriendlyName)
+        || IsSameKey(key, PropertyKeys.PKEY_AudioEngine_DeviceFormat);
 
     private static (int SampleRate, int ChannelCount) ReadSharedModeFormat(PropertyStore properties)
     {
