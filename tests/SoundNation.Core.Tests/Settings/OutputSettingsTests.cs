@@ -19,6 +19,14 @@ public sealed class OutputSettingsTests
     }
 
     [Fact]
+    public void AnEmptyPlaceInTheOrderIsLeftOut()
+    {
+        var settings = JsonSerializer.Deserialize("""{ "outputs": { "order": [null, { "deviceId": "{A}" }, null] } }""", SettingsJsonContext.Default.AppSettings)!;
+
+        Assert.Equal("{A}", Assert.Single(settings.Outputs.Order).DeviceId);
+    }
+
+    [Fact]
     public void TheOrderAndTheNamesAreKept()
     {
         var settings = new AppSettings
