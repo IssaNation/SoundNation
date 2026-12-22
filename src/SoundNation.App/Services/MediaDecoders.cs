@@ -40,8 +40,9 @@ internal sealed class MediaDecoders : IDisposable
     /// <summary>
     /// Makes decoders that do the work in this process. Only for tests with files of their own.
     /// </summary>
-    public static MediaDecoders InThisProcess() => new(
-        new SoundFileDecoder().Decode,
+    /// <param name="decodeSound">What decodes sounds instead, for a test that has to say when it is done.</param>
+    public static MediaDecoders InThisProcess(SoundCache.DecodeFile? decodeSound = null) => new(
+        decodeSound ?? new SoundFileDecoder().Decode,
         (file, _) =>
         {
             var (problem, picture) = PictureDrawing.Draw(file);

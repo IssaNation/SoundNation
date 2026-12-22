@@ -1,7 +1,9 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using SoundNation.App.Services;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
+using SoundNation.Audio.Import;
 using SoundNation.Core.Library;
 
 namespace SoundNation.App.Tests;
@@ -336,17 +338,26 @@ public sealed class PlaybackTests
     [AvaloniaFact]
     public async Task APreviewAndASoundThatIsLoadedForEveryoneDoNotTakeEachOthersPlace()
     {
-        using var app = new TestApp();
+        // The file is read when the test says so.
+        using var isReadable = new ManualResetEventSlim(initialState: true);
+        var decoder = new SoundFileDecoder();
+        using var app = new TestApp(decoders: MediaDecoders.InThisProcess((file, name, options, cancellationToken) =>
+        {
+            isReadable.Wait(cancellationToken);
+            return decoder.Decode(file, name, options, cancellationToken);
+        }));
         await app.StartAsync();
         var sound = (await app.AddSoundsAsync("Airhorn"))[0];
         EmptyMemory(app);
         var playback = app.Services.Playback;
+        isReadable.Reset();
 
         playback.Press(sound);
         playback.Preview(sound);
         Assert.True(playback.IsLoading(sound) && playback.IsPreviewing(sound));
         playback.Preview(sound);
         Assert.True(playback.IsLoading(sound) && !playback.IsPreviewing(sound));
+        isReadable.Set();
         await TestApp.WaitUntilAsync(() => !playback.IsLoading(sound));
 
         Assert.True(
