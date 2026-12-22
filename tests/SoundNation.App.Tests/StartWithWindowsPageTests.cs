@@ -137,6 +137,20 @@ public sealed class StartWithWindowsPageTests
         Assert.DoesNotContain(bench.App.LogLines, line => line.Contains("secret", StringComparison.Ordinal));
     }
 
+    [AvaloniaFact]
+    public void APathThatWindowsWouldNotStartIsSaid()
+    {
+        using var app = new TestApp(programFolder: $@"C:\{new string('x', 250)}\current");
+        var startup = new StartupSettingsViewModel(app.Services);
+
+        startup.Refresh();
+        startup.IsOn = true;
+
+        Assert.False(startup.CanChange);
+        Assert.Contains("too long", startup.Note, StringComparison.Ordinal);
+        Assert.Null(app.Registry.Command);
+    }
+
     private static void Toggle(SetupBench bench, string name, bool value)
     {
         var toggle = bench.Find<ToggleSwitch>(name);

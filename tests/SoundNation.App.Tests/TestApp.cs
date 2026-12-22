@@ -45,13 +45,15 @@ internal sealed class TestApp : IDisposable
     /// <param name="directory">The data folder of an earlier run, to start again.</param>
     /// <param name="updates">Finds the updates; without it, the app is a copy that does not update itself.</param>
     /// <param name="isElevated">Whether the app says that it runs as administrator.</param>
+    /// <param name="programFolder">Where the installed program is.</param>
     public TestApp(
         AppSettings? settings = null,
         InMemorySettingsStore? store = null,
         SettingsLoadProblem loadProblem = SettingsLoadProblem.None,
         string? directory = null,
         FakeUpdateService? updates = null,
-        bool isElevated = false)
+        bool isElevated = false,
+        string programFolder = @"C:\Programs\SoundNation\current")
     {
         Store = store ?? new(settings ?? SetUp);
         Directory = directory ?? _directory.Path;
@@ -68,7 +70,7 @@ internal sealed class TestApp : IDisposable
         Services = new(TestViewModels.Info, paths, Settings, Engine, Catalog, Dialogs, Hotkeys, _log)
         {
             Updates = Updates,
-            StartWithWindows = WindowsStartup.Create(TestViewModels.Info, AppLayout.Installed, @"C:\Programs\SoundNation\current", Registry),
+            StartWithWindows = WindowsStartup.Create(TestViewModels.Info, AppLayout.Installed, programFolder, Registry),
             IsElevated = isElevated,
         };
     }
