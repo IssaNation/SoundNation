@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:hotkeys="using:SoundNation.App.Hotkeys"
+             x:Class="SoundNation.App.Hotkeys.HotkeyBox"
+             x:ClassModifier="internal"
+             x:DataType="hotkeys:HotkeyBoxViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock.Line">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+    </Style>
+
+    <!-- Looks like a field that cannot be typed in, and lights up while it listens. -->
+    <Style Selector="Border#Field">
+      <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Padding" Value="10,5" />
+      <Setter Property="MinHeight" Value="32" />
+    </Style>
+    <Style Selector="Border#Field.Capturing">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+    </Style>
+    <Style Selector="Border#Field.Empty > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="4">
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+      <Border x:Name="Field" Classes.Capturing="{Binding IsCapturing}" Classes.Empty="{Binding !HasHotkey}">
+        <TextBlock x:Name="ChordText" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+      </Border>
+      <Button x:Name="SetButton" Grid.Column="1" Content="{Binding SetText}" Click="OnSetClick" IsEnabled="{Binding CanEdit}" VerticalAlignment="Top"
+              MinWidth="76" AutomationProperties.Name="{Binding SetName}" AutomationProperties.HelpText="{Binding Obstacle}"
+              ToolTip.Tip="{Binding Obstacle}" ToolTip.ShowOnDisabled="True" />
+      <Button x:Name="ClearButton" Grid.Column="2" Content="Clear" Click="OnClearClick" IsEnabled="{Binding CanEdit}" IsVisible="{Binding CanClear}"
+              VerticalAlignment="Top" AutomationProperties.Name="{Binding ClearName}" />
+    </Grid>
+
+    <StackPanel IsVisible="{Binding HasHotkey}">
+      <!-- The tooltip is on the panel, because a disabled check box takes no pointer. -->
+      <Panel Background="Transparent" ToolTip.Tip="{Binding ReserveHint}" HorizontalAlignment="Left">
+        <CheckBox x:Name="ReservedBox" Content="Keep it from other programs" IsChecked="{Binding IsReserved}" IsEnabled="{Binding CanSetReserved}"
+                  AutomationProperties.Name="{Binding ReservedName}" AutomationProperties.HelpText="{Binding ReserveHint}" />
+      </Panel>
+      <TextBlock x:Name="ReserveHintText" Classes="Line" Text="{Binding ReserveHint}" IsVisible="{Binding IsDraft}" AutomationProperties.LiveSetting="Off" />
+    </StackPanel>
+
+    <TextBlock x:Name="NoteText" Classes="Line" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <TextBlock x:Name="WarningText" Classes="Line" Text="{Binding Warning}" IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  </StackPanel>
+
+</UserControl>
