@@ -28,6 +28,9 @@ public static partial class KnownCables
     // the user's real microphone.
     private const string MixerPrefix = "VB-Audio VoiceMeeter";
 
+    // Its other end is the microphone that Steam gives to games while streaming. It is no cable for the user.
+    private const string SteamMicrophone = "Steam Streaming Microphone";
+
     /// <summary>
     /// Checks whether a device belongs to a known virtual cable, or to a mixer program that acts as one.
     /// </summary>
@@ -48,6 +51,13 @@ public static partial class KnownCables
         ArgumentNullException.ThrowIfNull(device);
         return PlainCables.Contains(ProductOf(device), StringComparer.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// Checks whether what programs play on a device comes out of a microphone, so that it is probably somebody's voice.
+    /// </summary>
+    /// <param name="device">A playback device.</param>
+    public static bool FeedsMicrophone(AudioDeviceInfo device) =>
+        IsCable(device) || string.Equals(ProductOf(device), SteamMicrophone, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Suggests which device others should hear: the playback end of a known cable, simple cables first.
