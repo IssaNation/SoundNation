@@ -441,6 +441,15 @@ public sealed class SoundLibrary : IAsyncDisposable
         : board with { Items = board.Items.Add(new() { Sound = sound }) });
 
     /// <summary>
+    /// Takes a sound off a board, without touching the others. It stays in the library.
+    /// </summary>
+    /// <param name="id">The board.</param>
+    /// <param name="sound">The sound. Nothing happens if it is not on the board.</param>
+    /// <returns>Whether the library has the board.</returns>
+    public bool RemoveFromBoard(BoardId id, SoundId sound) => EditBoard(id, (_, board) =>
+        IndexOf(board, sound) is var index and >= 0 ? board with { Items = board.Items.RemoveAt(index) } : board);
+
+    /// <summary>
     /// Moves a sound to another place on a board, without touching the others. Sounds that were added in the
     /// meantime stay, which writing back a whole list read earlier would not ensure.
     /// </summary>

@@ -242,6 +242,25 @@ public sealed class LibraryLookTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task ASoundCanBeTakenOffABoardAlone()
+    {
+        await using var library = await OpenAsync();
+        var board = library.AddBoard();
+        var a = await AddAsync(library, "a");
+        var b = await AddAsync(library, "b");
+        library.SetBoardSounds(board.Id, [a.Id, b.Id]);
+
+        Assert.True(library.RemoveFromBoard(board.Id, a.Id));
+
+        Assert.Equal([b.Id], library.Snapshot.Boards[0].Items.Select(item => item.Sound));
+        Assert.True(library.Snapshot.TryGetSound(a.Id, out _));
+        var before = library.Snapshot;
+        Assert.True(library.RemoveFromBoard(board.Id, a.Id));
+        Assert.False(library.RemoveFromBoard(BoardId.New(), b.Id));
+        Assert.Same(before, library.Snapshot);
+    }
+
     private static byte[] Png(byte seed) => [.. PngStart, seed];
 
     private Task<SoundLibrary> OpenAsync() =>
