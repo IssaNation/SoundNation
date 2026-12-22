@@ -78,6 +78,9 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     /// <summary>Gets the tiles that show.</summary>
     public TileList Tiles { get; } = [];
 
+    /// <summary>Gets what plays and stops sounds.</summary>
+    public Playback Playback => _services.Playback;
+
     /// <summary>
     /// Gets or sets how the user picks files. The page sets it, because only a window can ask.
     /// </summary>
@@ -322,10 +325,12 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     /// <summary>
     /// Opens the dialog that changes a sound.
     /// </summary>
-    public Task EditAsync(TileViewModel tile)
+    /// <param name="tile">The sound.</param>
+    /// <param name="onPlaying">Whether to open it at the hotkey and how the sound plays.</param>
+    public Task EditAsync(TileViewModel tile, bool onPlaying = false)
     {
         ArgumentNullException.ThrowIfNull(tile);
-        return SoundEditor.ShowAsync(_services, tile.Id);
+        return SoundEditor.ShowAsync(_services, tile.Id, onPlaying);
     }
 
     /// <summary>
