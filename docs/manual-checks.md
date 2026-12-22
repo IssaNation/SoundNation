@@ -338,15 +338,16 @@ First, with nobody listening and quiet music in a browser. This moves the sound 
 
 | Check | What to do | Pass |
 |---|---|---|
-| The first switch | Run the two commands above with the headset as Windows' output. | The music moves to the speakers and comes back. The Lab says that Windows has the new device when read back at once, and at the end that everything is as it was. |
+| The first switch | Run the two commands above with the headset as Windows' output. | The music moves to the speakers and comes back. The Lab says that Windows has the new device when read back at once, and at the end that everything is as it was. A virtual cable as the device is refused. |
 | Interrupted | Run the second one again and press Ctrl+C while the music is on the speakers. Run it once more and close its window then. | Both times the music is back on the headset, and `output show` shows the same devices as before. |
 | Use now | On the page **Devices**, add both devices under **Your outputs** and press **Use now** at the speakers. Open Windows' sound settings. | The music moves, and Windows shows the speakers. **You hear** has moved with them if it was on the headset. |
-| Calls | In Windows, choose another device for calls (**More sound settings** > right-click > **Set as Default Communication Device**). Switch. Make both the same and switch again. | The first time the device for calls stays. The second time it goes along. |
+| Calls | In Windows, choose another device for calls (**More sound settings** > right-click > **Set as Default Communication Device**). Switch. Unplug the device for calls, switch again, and plug it in. Then make both the same and switch once more. | The device for calls stays the first time, and Windows gives calls back to it when it is plugged in. The last time it goes along. |
 | Hotkey | Give **Switch output** a key on the **Hotkeys** page, and press it several times in a game, also fast. | The sound moves each time, and the small bar shows the name of the device. The game keeps the keyboard and the mouse. After fast presses the last name shown is the device in use. |
 | Small mixer | Click the tray icon and choose the other device at the top. Do it with the keyboard too. | The list opens and the small mixer stays open. The sound moves. |
 | Hearing yourself | Hear yourself on the headset, with **You hear** on it too, and switch to the speakers. | Nothing howls. A message says that you no longer hear yourself. |
 | Follow this order | Put the headset first and turn on **Follow this order**. Unplug the headset, wait, and plug it in again. Do it with a Bluetooth headset too. | About two seconds after each change the sound is on the speakers, then on the headset, and a message says so. It does not jump back and forth. |
 | Your choice stays | With the order on and the headset in use, choose the speakers by hand and wait a minute. | They stay, until a device comes or goes. |
+| Your choice in Windows stays | With the order on and a third device, unplug the one in use and at once choose the third one in Windows. | It stays. If you were slower than two seconds, SoundNation may have switched before you, and your choice stays then too. |
 | A wireless headset | Turn a headset with a USB receiver off and on. | If Windows still shows it as connected, nothing is switched, as the page says. |
 | Another audio app | If you have SteelSeries Sonar, Wave Link, Razer Synapse or FxSound, open the page and switch. | One line names the app. If it switches back, SoundNation leaves it so. |
 | After the quit | Switch, and quit SoundNation. | Windows keeps the device. |

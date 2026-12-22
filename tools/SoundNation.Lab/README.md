@@ -286,10 +286,13 @@ SoundNation.Lab output try --device <playback device> --yes-move-all-sound
 switch can show. **The sound of every program on this PC moves to the device you name for two seconds**, and the device for
 calls too if it is the same as the default one. So never run it during a call or while others listen, and name a device on
 which sound is harmless. It then puts everything back, also after Ctrl+C or when its window is closed, but not if its
-process is killed: the devices it started with are printed first. It refuses while `SOUNDNATION_MIXER_ONLY` is set, if the
-device is the default already, and if Windows has different devices for multimedia and console.
+process is killed: the devices it started with are printed first. If somebody else changes one of the defaults during the
+two seconds, it leaves that one alone and says so. It refuses while `SOUNDNATION_MIXER_ONLY` is set, if the device is a
+virtual cable or anything else whose sound comes out of a microphone, if it is the default already, and if Windows has
+different devices for multimedia and console.
 
-Exit codes: 0 switched and put back, 1 either of them failed, 2 bad command line, 3 refused, nothing was changed.
+Exit codes: 0 all of it was switched and is back, as read from Windows, 1 anything else happened, 2 bad command line or
+no such device connected, 3 refused, nothing was changed.
 
 ## Hotkey checks
 
