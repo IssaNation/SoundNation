@@ -60,5 +60,27 @@ public sealed class LibraryTrimTests : IDisposable
         Assert.Equal(1, library.OpenReport.Repairs);
     }
 
+    [Theory]
+    [InlineData(1, 3.0, 0.5, 0.25, 1, 3, 0.5, 0.25)]
+    [InlineData(1, null, 0, 0, 1, 10, 0, 0)]
+    [InlineData(1, 99.0, 0, 0, 1, 10, 0, 0)]
+
+    // Nothing of it is in the sound.
+    [InlineData(10, null, 0, 0, 0, 10, 0, 0)]
+    [InlineData(12, 15.0, 1, 0, 0, 10, 1, 0)]
+
+    // Fades that are too long keep their proportion.
+    [InlineData(2, 5.0, 4, 2, 2, 5, 2, 1)]
+    [InlineData(0, null, 30, 0, 0, 10, 10, 0)]
+
+    // Not numbers, or the wrong way round.
+    [InlineData(double.NaN, double.PositiveInfinity, double.NaN, -1, 0, 10, 0, 0)]
+    [InlineData(4, 2.0, 0, 0, 4, 10, 0, 0)]
+    public void ATrimIsLimitedToTheSound(
+        double start, double? end, double fadeIn, double fadeOut, double fitStart, double fitEnd, double fitFadeIn, double fitFadeOut) =>
+        Assert.Equal(
+            new() { Start = fitStart, End = fitEnd, FadeIn = fitFadeIn, FadeOut = fitFadeOut },
+            new SoundTrim { Start = start, End = end, FadeIn = fadeIn, FadeOut = fadeOut }.FitTo(10));
+
     private Task<SoundLibrary> OpenAsync() => SoundLibrary.OpenAsync(_directory.Combine("Library"), cancellationToken: _cancellationToken);
 }

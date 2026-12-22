@@ -31,6 +31,28 @@ public sealed record SoundTrim
     public IDictionary<string, JsonElement>? UnknownKeys { get; internal set; }
 
     /// <summary>
+    /// Limits the times to what is there. If nothing of the part is, for example because the file was replaced by a
+    /// shorter one, that is the whole sound. Fades that are longer than the part together are shortened in proportion.
+    /// </summary>
+    /// <param name="length">The length of the sound in seconds.</param>
+    /// <returns>The part that plays, always with an <see cref="End"/>.</returns>
+    public SoundTrim FitTo(double length)
+    {
+        length = RepairTime(length);
+        var trim = Repair(this) ?? new();
+        var start = trim.Start;
+        var end = Math.Min(trim.End ?? length, length);
+        if (start >= end)
+        {
+            (start, end) = (0, length);
+        }
+
+        var fades = trim.FadeIn + trim.FadeOut;
+        var shorter = fades > end - start ? (end - start) / fades : 1;
+        return trim with { Start = start, End = end, FadeIn = trim.FadeIn * shorter, FadeOut = trim.FadeOut * shorter };
+    }
+
+    /// <summary>
     /// Brings the times into range.
     /// </summary>
     /// <returns>The trim, or <see langword="null"/> if it changes nothing about the sound.</returns>

@@ -84,6 +84,11 @@ answer comes. A new others output only needs a new check: it does not open a mic
 more fades out the oldest. `GetVoices` lists them without allocating. `EventRaised` reports each
 sound once when it has ended everywhere, with the reason, on a pool thread.
 
+`PlayOptions.Trim` plays a part of the clip, with a fade in and a fade out at its ends. The control side works it out in whole frames
+inside the clip (`ClipPart`) before a voice gets it. The voice counts its position from the start of the part, so
+positions, lengths, restarts and repeats are those of the part. The fades follow from the position, in straight lines, and a stop, pause or
+restart during one multiplies with it. A part that is not in the clip at all plays the whole clip.
+
 ## Who hears the voice, and how old it may be
 
 The others output decides at the moment it renders, from two things only: whether it is open to the voice
@@ -282,7 +287,7 @@ decoded in memory. `LibrarySoundPlayer` plays them on the engine.
   four times. After that the remaining threads go on, and once those hang too, loading fails at once
   until one of them ends or the program restarts. All are background threads, and closing the cache
   waits for none of them.
-- The player takes a sound's ID, works out the gain from the sound's volume, its loudness and the sound
+- The player takes a sound's ID and its trim, works out the gain from the sound's volume, its loudness and the sound
   settings (`PlaybackGain`), and answers at once: started, loading, or why not.
 - A sound that is not in memory is loaded first and **starts by itself only within half a second** of being
   asked for (`StartLimit`). If it takes longer it stays silent, and plays at once the next time. Stopping it, or asking
@@ -290,7 +295,8 @@ decoded in memory. `LibrarySoundPlayer` plays them on the engine.
 - Each sound has a number that goes to the engine as the `Tag` of its voices. So voices and events name
   their sound (`TryGetSound`), whichever comes first, the event or the answer of `Play`. Anything else that
   plays on the same engine leaves the tag at 0.
-- Removing a sound from the library stops its voices. A changed volume applies from the next time it is played.
+- Removing a sound from the library stops its voices. A changed volume or trim applies from the next time it is played.
+- The loudness is that of the whole file, also for a trimmed sound.
 
 `AudioSettingsMapping` turns the `audio` settings into an `AudioEngineConfiguration`, and sets the channels'
 levels, mutes and sends. Set the channels before the engine starts: a new engine's microphone is not muted, but the

@@ -176,7 +176,7 @@ internal sealed class Playback : IDisposable
     /// Plays a sound once for the user alone, or stops that again. Other sounds go on.
     /// </summary>
     /// <param name="id">The sound.</param>
-    /// <param name="likeThis">The sound with another volume or loudness choice, to try them before they are saved.</param>
+    /// <param name="likeThis">The sound with another volume, loudness choice or trim, to try them before they are saved.</param>
     public void Preview(SoundId id, Sound? likeThis = null)
     {
         if (IsPreviewing(id))

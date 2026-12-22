@@ -253,7 +253,7 @@ public sealed class OutputMixerTests
                 var voice = mixer.Voices[i % 4];
                 if (!voice.IsActive)
                 {
-                    voice.Begin(clip, 0.1f, loop: i % 8 == 0);
+                    voice.Begin(clip, 0.1f, loop: i % 8 == 0, part: i % 3 == 0 ? null : new(50, 600, 200, 300));
                 }
 
                 if (i % 40 == 0)

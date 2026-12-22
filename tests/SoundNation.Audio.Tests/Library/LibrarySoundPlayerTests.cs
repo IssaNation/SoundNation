@@ -286,6 +286,28 @@ public sealed class LibrarySoundPlayerTests : LibraryTestBase
         Assert.Equal(0.5 * Math.Pow(10, -6 / 20.0), bench.System.Render(Headphones).Pump()[^1], 4);
     }
 
+    [Fact]
+    public async Task ASoundPlaysItsPartAndAnotherOneCanBeTried()
+    {
+        await using var bench = await StartBenchAsync();
+        using var player = CreatePlayer(bench);
+        var sound = await LoadAsync("horn");
+        var whole = TimeSpan.FromSeconds((double)LongFrames / AudioEngineFormat.SampleRate);
+        Library.SetSoundTrim(sound.Id, new() { Start = 0.1, End = 0.2 });
+
+        player.Play(sound.Id);
+        player.Preview(sound.Id, sound with { Trim = new() { Start = 0.05, End = 0.1 } });
+        player.Preview(sound.Id);
+
+        // The trim of a sound that plays already does not change.
+        Library.SetSoundTrim(sound.Id, null);
+        player.Play(sound.Id);
+
+        Assert.Equal(
+            [TimeSpan.FromSeconds(0.1), TimeSpan.FromSeconds(0.05), TimeSpan.FromSeconds(0.1), whole],
+            player.GetVoices(sound.Id).Select(voice => voice.Duration));
+    }
+
     private static async Task<EngineBench> StartBenchAsync()
     {
         var bench = new EngineBench();
