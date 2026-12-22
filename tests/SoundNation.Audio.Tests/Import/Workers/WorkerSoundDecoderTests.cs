@@ -28,7 +28,8 @@ public sealed class WorkerSoundDecoderTests : IDisposable
         { "no kind", Message(0, []) },
         { "a second hello", Message(MessageKind.Hello, [WorkerProtocol.Version]) },
         { "a request", Message(MessageKind.DrawPicture, []) },
-        { "a picture", Message(MessageKind.Picture, new byte[100]) },
+        { "a picture", Header(MessageKind.Picture, 100) },
+        { "the start of a large request", Header(MessageKind.DrawPicture, WorkerProtocol.MaxPictureBytes) },
         { "half a header", [(byte)MessageKind.Samples, 0] },
         { "half a block", Block[..^400] },
         { "a block that is too large", Header(MessageKind.Samples, (WorkerProtocol.MaxSamples * sizeof(float)) + 8) },
@@ -69,7 +70,7 @@ public sealed class WorkerSoundDecoderTests : IDisposable
         var file = CorpusFiles.Read(name);
         var expected = CorpusFiles.Decode(file, "wrong.mp3");
 
-        var sound = Decode(file, "wrong.mp3", null, FakeWorkerProcess.Decoding);
+        var sound = Decode(file, "wrong.mp3", null, () => FakeWorkerProcess.Decoding());
 
         Assert.Equal(expected.Clip.ToArray(), sound.Clip.ToArray());
         Assert.Equal(expected.Analysis, sound.Analysis);
@@ -86,7 +87,7 @@ public sealed class WorkerSoundDecoderTests : IDisposable
         var file = CorpusFiles.ReadRefused(name);
         var expected = Assert.Throws<SoundDecodeException>(() => CorpusFiles.Decode(file));
 
-        var exception = Assert.Throws<SoundDecodeException>(() => Decode(file, null, null, FakeWorkerProcess.Decoding));
+        var exception = Assert.Throws<SoundDecodeException>(() => Decode(file, null, null, () => FakeWorkerProcess.Decoding()));
 
         Assert.Equal((expected.Failure, expected.Message), (exception.Failure, exception.Message));
         Assert.Single(_processes);
@@ -99,7 +100,7 @@ public sealed class WorkerSoundDecoderTests : IDisposable
         var file = CorpusFiles.Read("vorbis-44k.ogg");
         var expected = Assert.Throws<SoundDecodeException>(() => CorpusFiles.Decode(file, options: options));
 
-        var exception = Assert.Throws<SoundDecodeException>(() => Decode(file, null, options, FakeWorkerProcess.Decoding));
+        var exception = Assert.Throws<SoundDecodeException>(() => Decode(file, null, options, () => FakeWorkerProcess.Decoding()));
 
         Assert.Equal((SoundDecodeFailure.TooLong, expected.Message), (exception.Failure, exception.Message));
     }
@@ -164,6 +165,15 @@ public sealed class WorkerSoundDecoderTests : IDisposable
             answers.Write(Message(MessageKind.NoMemory, [])))));
 
         Assert.True(Assert.Single(_processes).IsDisposed);
+    }
+
+    [Fact]
+    public void AProcessThatCannotBeGivenAFileIsNotUsedAgain()
+    {
+        Assert.Throws<SoundDecodeException>(() => Decode([1], null, null, () => FakeWorkerProcess.Decoding(refusesFiles: true)));
+
+        Assert.Equal(2, _processes.Count);
+        Assert.All(_processes, process => Assert.True(process.IsDisposed));
     }
 
     [Fact]

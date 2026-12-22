@@ -31,8 +31,8 @@ public static class DecodeWorker
     /// <param name="requests">The pipe from the app.</param>
     /// <param name="answers">The pipe to the app.</param>
     /// <param name="openFile">Opens a file that the app has shared.</param>
-    /// <param name="drawPicture">Makes a small PNG of a picture's file, or returns none and a code that says why not.</param>
-    public static void Run(Stream requests, Stream answers, Func<long, Stream> openFile, Func<byte[], (byte Problem, byte[]? Png)> drawPicture)
+    /// <param name="drawPicture">Draws a picture's file small, or returns none and a code that says why not.</param>
+    public static void Run(Stream requests, Stream answers, Func<long, Stream> openFile, Func<byte[], (byte Problem, DrawnPicture? Picture)> drawPicture)
     {
         ArgumentNullException.ThrowIfNull(requests);
         ArgumentNullException.ThrowIfNull(answers);
@@ -88,16 +88,16 @@ public static class DecodeWorker
         }
     }
 
-    private static void DrawPicture(Stream answers, byte[] file, Func<byte[], (byte Problem, byte[]? Png)> drawPicture)
+    private static void DrawPicture(Stream answers, byte[] file, Func<byte[], (byte Problem, DrawnPicture? Picture)> drawPicture)
     {
-        var (problem, png) = drawPicture(file);
-        if (png is null)
+        var (problem, picture) = drawPicture(file);
+        if (picture is null)
         {
             WorkerProtocol.Write(answers, MessageKind.PictureRefused, [problem]);
         }
         else
         {
-            WorkerProtocol.Write(answers, MessageKind.Picture, png);
+            WorkerProtocol.Write(answers, MessageKind.Picture, WorkerProtocol.ForPicture(picture));
         }
     }
 

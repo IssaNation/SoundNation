@@ -17,6 +17,12 @@ public sealed class WorkerPool : IDisposable
     /// <summary>How long a process may take to start: far longer than on any PC on which it does.</summary>
     internal static readonly TimeSpan StartTime = TimeSpan.FromSeconds(30);
 
+    /// <summary>How long no process is started after none would start. A whole library may be waiting to be read.</summary>
+    internal static readonly TimeSpan PauseTime = TimeSpan.FromSeconds(10);
+
+    // How long closing waits for a process that is just being started: Windows takes some milliseconds.
+    private static readonly TimeSpan CloseTime = TimeSpan.FromSeconds(5);
+
     private readonly Func<bool, IWorkerProcess> _start;
     private readonly Action<string> _log;
     private readonly TimeProvider _clock;
@@ -25,16 +31,17 @@ public sealed class WorkerPool : IDisposable
     private readonly Lock _gate = new();
     private readonly HashSet<Worker> _all = [];
     private readonly List<Worker> _idle = [];
+    private int _starting;
+    private long? _failedToStart;
     private bool _disposed;
 
-    private volatile bool _keepsRights;
-    private volatile bool _hasFailedToStart;
+    private volatile bool _canRead;
 
     /// <summary>
     /// Creates the pool. It starts nothing yet.
     /// </summary>
-    /// <param name="start">Starts a process that runs <see cref="DecodeWorker"/>: without the rights of this one if
-    /// given <see langword="true"/>, else only with limits.</param>
+    /// <param name="start">Starts a process that runs <see cref="DecodeWorker"/>: one that can read next to nothing if
+    /// given <see langword="true"/>, else one that can read what the user can, but still change nothing.</param>
     /// <param name="log">Called with a line for each notable event.</param>
     /// <param name="clock">The clock; the system's unless given.</param>
     public WorkerPool(Func<bool, IWorkerProcess> start, Action<string>? log = null, TimeProvider? clock = null)
@@ -50,11 +57,17 @@ public sealed class WorkerPool : IDisposable
     /// </summary>
     public void Dispose()
     {
-        List<Worker> workers;
         lock (_gate)
         {
             _disposed = true;
             _idle.Clear();
+        }
+
+        // Those that are being started right now are not in the list yet, and no more will be.
+        SpinWait.SpinUntil(() => Volatile.Read(ref _starting) == 0, CloseTime);
+        List<Worker> workers;
+        lock (_gate)
+        {
             workers = [.. _all];
         }
 
@@ -108,6 +121,8 @@ public sealed class WorkerPool : IDisposable
 
     private Worker Take(bool startNew, CancellationToken cancellationToken)
     {
+        ThrowIfCancelled(cancellationToken);
+        bool isKnown;
         lock (_gate)
         {
             if (!startNew && _idle.Count > 0)
@@ -117,20 +132,34 @@ public sealed class WorkerPool : IDisposable
                 idle.IdleTimer?.Dispose();
                 return idle;
             }
+
+            isKnown = _failedToStart is not null;
+            if (_failedToStart is { } failed && _clock.GetElapsedTime(failed) < PauseTime)
+            {
+                throw new IOException("The process that decodes files could not be started a moment ago.");
+            }
         }
 
         try
         {
             var worker = StartWithFewestRights(cancellationToken);
-            _hasFailedToStart = false;
+            lock (_gate)
+            {
+                _failedToStart = null;
+            }
+
             return worker;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // Every sound of the library can come here, and one line is enough.
-            if (!_hasFailedToStart)
+            lock (_gate)
             {
-                _hasFailedToStart = true;
+                _failedToStart = _clock.GetTimestamp();
+            }
+
+            // One line until it works again is enough.
+            if (!isKnown)
+            {
                 _log($"The process that decodes files could not be started: {Describe(exception)}.");
             }
 
@@ -138,54 +167,94 @@ public sealed class WorkerPool : IDisposable
         }
     }
 
-    // Security software or a policy can keep a process without rights from starting. One with limits only is still far
-    // better than decoding here.
+    // Security software or a policy can keep a process that can read next to nothing from starting. One that can read
+    // still changes nothing. No file can bring this about: the process has not been given one yet.
     private Worker StartWithFewestRights(CancellationToken cancellationToken)
     {
-        if (_keepsRights)
+        if (_canRead)
         {
-            return Start(withoutRights: false, cancellationToken);
+            return Start(readsNothing: false, cancellationToken);
         }
 
         try
         {
-            return Start(withoutRights: true, cancellationToken);
+            return Start(readsNothing: true, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            var worker = Start(withoutRights: false, cancellationToken);
-            _keepsRights = true;
-            _log($"The process that decodes files only starts with the rights of the user: {Describe(exception)}.");
+            var worker = Start(readsNothing: false, cancellationToken);
+            _canRead = true;
+            _log($"The process that decodes files only starts if it can read the files of the user: {Describe(exception)}.");
             return worker;
         }
     }
 
-    private Worker Start(bool withoutRights, CancellationToken cancellationToken)
+    private Worker Start(bool readsNothing, CancellationToken cancellationToken)
     {
-        ThrowIfCancelled(cancellationToken);
-        var worker = new Worker(_start(withoutRights));
-        lock (_gate)
-        {
-            _all.Add(worker);
-        }
-
+        var worker = StartProcess(readsNothing, cancellationToken);
         try
         {
             // The pool can have been closed while the process was started. From here on, closing it finds the process.
             ThrowIfCancelled(cancellationToken);
-            using var limit = _clock.CreateTimer(_ => worker.Kill(), null, StartTime, Timeout.InfiniteTimeSpan);
+
+            // Whichever comes first counts, being ready or the time: the timer can still fire after it was disposed.
+            var isDecided = 0;
+            using var limit = _clock.CreateTimer(
+                _ =>
+                {
+                    if (Interlocked.Exchange(ref isDecided, 1) == 0)
+                    {
+                        worker.Kill();
+                    }
+                },
+                null,
+                StartTime,
+                Timeout.InfiniteTimeSpan);
             using (KillWhenCancelled(worker, cancellationToken))
             {
                 worker.WaitUntilReady();
             }
 
-            return worker;
+            return Interlocked.Exchange(ref isDecided, 1) == 0 ? worker : throw new WorkerFailedException("took too long to start");
         }
         catch (Exception)
         {
             GiveBack(worker);
             ThrowIfCancelled(cancellationToken);
             throw;
+        }
+    }
+
+    private Worker StartProcess(bool readsNothing, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            // Looked at together with the count, so that closing either prevents the start or waits for it.
+            if (_disposed)
+            {
+                throw Closed();
+            }
+
+            _starting++;
+        }
+
+        try
+        {
+            var worker = new Worker(_start(readsNothing));
+            lock (_gate)
+            {
+                _all.Add(worker);
+            }
+
+            return worker;
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _starting--;
+            }
         }
     }
 
@@ -197,30 +266,37 @@ public sealed class WorkerPool : IDisposable
             if (worker.IsReady && !_disposed)
             {
                 _idle.Add(worker);
-                worker.IdleTimer = _clock.CreateTimer(_ => EndIdle(worker), null, IdleTime, Timeout.InfiniteTimeSpan);
+                var time = ++worker.IdleTimes;
+                worker.IdleTimer = _clock.CreateTimer(_ => EndIdle(worker, time), null, IdleTime, Timeout.InfiniteTimeSpan);
                 return;
             }
-
-            _all.Remove(worker);
         }
 
-        worker.Dispose();
+        End(worker);
     }
 
-    private void EndIdle(Worker worker)
+    private void EndIdle(Worker worker, int time)
     {
         lock (_gate)
         {
-            // It can have been taken in this moment.
-            if (!_idle.Remove(worker))
+            // It can have been taken in this moment, and even be back already.
+            if (worker.IdleTimes != time || !_idle.Remove(worker))
             {
                 return;
             }
-
-            _all.Remove(worker);
         }
 
+        End(worker);
+    }
+
+    // It stays in the list until it is gone, so that closing the pool waits for it.
+    private void End(Worker worker)
+    {
         worker.Dispose();
+        lock (_gate)
+        {
+            _all.Remove(worker);
+        }
     }
 
     private void ThrowIfCancelled(CancellationToken cancellationToken)
@@ -230,8 +306,10 @@ public sealed class WorkerPool : IDisposable
         {
             if (_disposed)
             {
-                throw new OperationCanceledException("The processes that decode files are closed.");
+                throw Closed();
             }
         }
     }
+
+    private static OperationCanceledException Closed() => new("The processes that decode files are closed.");
 }

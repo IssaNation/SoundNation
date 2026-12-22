@@ -72,6 +72,11 @@ public sealed class WorkerSoundDecoder(WorkerPool pool)
             isEmpty = false;
         }
 
+        if (kind is not (MessageKind.SoundEnd or MessageKind.Refused or MessageKind.FileError or MessageKind.NoMemory))
+        {
+            throw WorkerFailedException.BadAnswer();
+        }
+
         var content = worker.ReadContent(length);
         switch (kind)
         {

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO.Pipelines;
 using Microsoft.Win32.SafeHandles;
 using SoundNation.Audio.Import.Workers;
@@ -10,6 +11,9 @@ namespace SoundNation.Audio.Tests.Import.Workers;
 /// </summary>
 internal sealed class FakeWorkerProcess : IWorkerProcess
 {
+    /// <summary>What <see cref="Decoding"/> draws, whatever it gets.</summary>
+    public static readonly DrawnPicture Picture = new(1, 2, [1, 2, 3, 4, 5, 6, 7, 8]);
+
     private readonly Pipe _requests = new(new(pauseWriterThreshold: 0));
     private readonly Pipe _answers = new(new(pauseWriterThreshold: 0));
     private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -38,10 +42,13 @@ internal sealed class FakeWorkerProcess : IWorkerProcess
 
     public bool IsDisposed { get; private set; }
 
+    /// <summary>Gets a value indicating whether it cannot be given a file, as one that has just ended.</summary>
+    public bool RefusesFiles { get; init; }
+
     /// <summary>
     /// Starts one that decodes, as the real one does.
     /// </summary>
-    public static FakeWorkerProcess Decoding() => new((requests, answers) => DecodeWorker.Run(requests, answers, OpenShared, _ => (0, [1, 2, 3])));
+    public static FakeWorkerProcess Decoding(bool refusesFiles = false) => new((requests, answers) => DecodeWorker.Run(requests, answers, OpenShared, _ => (0, Picture))) { RefusesFiles = refusesFiles };
 
     /// <summary>
     /// Starts one that says hello, waits for its first request and then does something else.
@@ -62,7 +69,7 @@ internal sealed class FakeWorkerProcess : IWorkerProcess
 
     public static void WaitForKill(Stream requests) => requests.CopyTo(Stream.Null);
 
-    public long Share(SafeFileHandle file) => file.DangerousGetHandle();
+    public long Share(SafeFileHandle file) => RefusesFiles ? throw new Win32Exception() : file.DangerousGetHandle();
 
     public void Kill()
     {

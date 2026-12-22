@@ -71,11 +71,11 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
     /// <param name="program">The full path of the program.</param>
     /// <param name="arguments">Its arguments. The handles of its two pipes follow them.</param>
     /// <param name="memoryLimitBytes">The most memory it may use.</param>
-    /// <param name="withoutRights">Whether to take its rights away too. A PC can have a reason not to start it like
-    /// that; then the limits remain.</param>
+    /// <param name="readsNothing">Whether it can read only what all users can. A PC can have a reason not to start it
+    /// like that. Otherwise it can read what the user can, but change nothing either.</param>
     /// <returns>The process, which may still fail to start up.</returns>
     /// <exception cref="Win32Exception">Windows did not start it.</exception>
-    public static WorkerProcess Start(string program, string arguments, long memoryLimitBytes, bool withoutRights)
+    public static WorkerProcess Start(string program, string arguments, long memoryLimitBytes, bool readsNothing)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(program);
         ArgumentException.ThrowIfNullOrWhiteSpace(arguments);
@@ -91,11 +91,7 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
             answers = new(PipeDirection.In, HandleInheritability.Inheritable, PipeBytes);
             var pipes = stackalloc nint[] { requests.ClientSafePipeHandle.DangerousGetHandle(), answers.ClientSafePipeHandle.DangerousGetHandle() };
             var commandLine = $"\"{program}\" {arguments} {pipes[0]} {pipes[1]}";
-            var process = Start(program, commandLine, pipes, job, withoutRights, isNative);
-
-            // Only the process may hold these ends: a pipe ends when nobody has its other end any more.
-            requests.DisposeLocalCopyOfClientHandle();
-            answers.DisposeLocalCopyOfClientHandle();
+            var process = Start(program, commandLine, pipes, job, readsNothing, isNative);
             return new((int)process.ProcessId, new(process.Process, ownsHandle: true), job, requests, answers);
         }
         catch
@@ -104,6 +100,13 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
             answers?.Dispose();
             job.Dispose();
             throw;
+        }
+        finally
+        {
+            // Only the process may hold these ends: a pipe ends when nobody has its other end any more. Closing the pipe
+            // does not close them.
+            requests?.DisposeLocalCopyOfClientHandle();
+            answers?.DisposeLocalCopyOfClientHandle();
         }
     }
 
@@ -198,7 +201,7 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
         }
     }
 
-    private static PROCESS_INFORMATION Start(string program, string commandLine, nint* pipes, SafeWaitHandle job, bool withoutRights, bool isNative)
+    private static PROCESS_INFORMATION Start(string program, string commandLine, nint* pipes, SafeWaitHandle job, bool readsNothing, bool isNative)
     {
         const int MaxAttributes = 4;
         nuint size = 0;
@@ -216,7 +219,7 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
             ThrowIfFailed(UpdateProcThreadAttribute(list, 0, AttributeHandleList, pipes, 2 * (nuint)sizeof(nint), null, null));
             var mitigations = isNative ? Mitigations | NoDynamicCode : Mitigations;
             uint noChildren = 1;
-            if (withoutRights)
+            if (readsNothing)
             {
                 ThrowIfFailed(UpdateProcThreadAttribute(list, 0, AttributeMitigationPolicy, &mitigations, sizeof(ulong), null, null));
                 ThrowIfFailed(UpdateProcThreadAttribute(list, 0, AttributeChildProcessPolicy, &noChildren, sizeof(uint), null, null));
@@ -224,24 +227,17 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
 
             // Without the flag the pointer would turn into the busy one for a few seconds.
             var startup = new STARTUPINFOEXW { Size = (uint)sizeof(STARTUPINFOEXW), Flags = StartfForceOffFeedback, AttributeList = list };
-            const uint Flags = ExtendedStartupInfoPresent | NormalPriorityClass;
+            const uint Flags = ExtendedStartupInfoPresent | NormalPriorityClass | CreateUnicodeEnvironment;
 
             // Not in the folder this process works in, which it would keep in use.
-            fixed (char* application = program, arguments = (commandLine + '\0').ToCharArray(), folder = Environment.SystemDirectory)
+            fixed (char* application = program, arguments = (commandLine + '\0').ToCharArray(), folder = Environment.SystemDirectory, environment = WorkerEnvironment.Create())
             {
-                PROCESS_INFORMATION process;
-                if (!withoutRights)
+                var needsLoan = readsNothing && isNative;
+                using var token = WorkerToken.Create(needsLoan ? WorkerReach.NothingOfTheUser : WorkerReach.AllOfTheUser);
+                ThrowIfFailed(CreateProcessAsUser(token, application, arguments, null, null, true, Flags | (needsLoan ? CreateSuspended : 0), environment, folder, &startup, out var process));
+                if (needsLoan)
                 {
-                    ThrowIfFailed(CreateProcess(application, arguments, null, null, true, Flags, null, folder, &startup, out process));
-                }
-                else
-                {
-                    using var token = WorkerToken.Create(isNative ? WorkerReach.NothingOfTheUser : WorkerReach.AllOfTheUser);
-                    ThrowIfFailed(CreateProcessAsUser(token, application, arguments, null, null, true, Flags | (isNative ? CreateSuspended : 0), null, folder, &startup, out process));
-                    if (isNative)
-                    {
-                        LendRights(process);
-                    }
+                    LendRights(process);
                 }
 
                 CloseHandle(process.Thread);

@@ -26,8 +26,8 @@ with an extension SoundNation advertises; a file you name is always tried. `--wr
 was decoded as 32-bit float WAV files, to listen to or compare. `--worker` has the given SoundNation
 program decode in a process of its own, as the app does, and also prints the most memory that process
 used. It takes a new process for each file, so the times include its start. `--json` prints JSON
-instead. The exit code is 1 when a file could not be decoded, or when the process only started with the
-rights of the user. Neither command opens an audio device.
+instead. The exit code is 1 when a file could not be decoded, or when the process only started so
+that it can read the files of the user. Neither command opens an audio device.
 
 ### Sound libraries
 

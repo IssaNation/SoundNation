@@ -1,7 +1,7 @@
 namespace SoundNation.Audio.Import.Workers;
 
 /// <summary>
-/// Has another process make small PNG files of pictures, as <see cref="WorkerSoundDecoder"/> does for sounds. What the
+/// Has another process draw pictures small, as <see cref="WorkerSoundDecoder"/> does for sounds. What the
 /// process does with a picture is up to the app that starts it.
 /// </summary>
 /// <param name="pool">The processes.</param>
@@ -15,18 +15,18 @@ public sealed class WorkerPictureDrawer(WorkerPool pool)
     /// </summary>
     /// <param name="file">The picture's file, of at most <see cref="MaxFileBytes"/>.</param>
     /// <param name="cancellationToken">Stops it at once.</param>
-    /// <returns>The PNG file, of which only the size was checked. Without one, the code that says why, or
+    /// <returns>The picture, whose size was checked. Without one, the code that says why, or
     /// <see langword="null"/> if the picture made two processes fail.</returns>
     /// <exception cref="OperationCanceledException">It was cancelled.</exception>
     /// <exception cref="IOException">No process could be started.</exception>
-    public (byte? Problem, byte[]? Png) Draw(byte[] file, CancellationToken cancellationToken)
+    public (byte? Problem, DrawnPicture? Picture) Draw(byte[] file, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(file.Length, MaxFileBytes, nameof(file));
 
         try
         {
-            return pool.Run<(byte?, byte[]?)>(
+            return pool.Run(
                 worker =>
                 {
                     worker.Send(MessageKind.DrawPicture, file);
@@ -37,8 +37,9 @@ public sealed class WorkerPictureDrawer(WorkerPool pool)
                     }
 
                     var content = worker.ReadContent(length);
+                    (byte?, DrawnPicture?) answer = kind == MessageKind.Picture ? (null, WorkerProtocol.ReadPicture(content)) : (content[0], null);
                     worker.Finish();
-                    return kind == MessageKind.Picture ? (null, content) : (content[0], null);
+                    return answer;
                 },
                 cancellationToken);
         }

@@ -15,15 +15,18 @@ namespace SoundNation.Audio.Import.Workers;
 internal static class WorkerProtocol
 {
     /// <summary>Grows with each change here. Both sides are the same program, except in the Lab.</summary>
-    public const byte Version = 1;
+    public const byte Version = 2;
 
     public const int HeaderBytes = 5;
 
     /// <summary>The largest picture file to draw.</summary>
     public const int MaxPictureBytes = 20 * 1024 * 1024;
 
-    /// <summary>The largest PNG that comes back: 256 x 256 pixels that cannot be compressed, and some room.</summary>
-    public const int MaxPngBytes = 512 * 1024;
+    /// <summary>The width and the height before the pixels of a picture.</summary>
+    public const int PictureSizeBytes = 4;
+
+    /// <summary>The largest picture that comes back.</summary>
+    public const int MaxDrawnBytes = PictureSizeBytes + (DrawnPicture.MaxSide * DrawnPicture.MaxSide * DrawnPicture.PixelBytes);
 
     /// <summary>The most samples in one message.</summary>
     public const int MaxSamples = 16 * 1024;
@@ -44,7 +47,7 @@ internal static class WorkerProtocol
         MessageKind.Refused => (6, 6 + (MaxDetailLength * 3)),
         MessageKind.FileError => (4, 4),
         MessageKind.NoMemory => (0, 0),
-        MessageKind.Picture => (1, MaxPngBytes),
+        MessageKind.Picture => (PictureSizeBytes + DrawnPicture.PixelBytes, MaxDrawnBytes),
         MessageKind.PictureRefused => (1, 1),
         _ => (0, -1),
     };
@@ -73,6 +76,26 @@ internal static class WorkerProtocol
 
     public static (long File, TimeSpan MaxDuration) ReadForSound(ReadOnlySpan<byte> content) =>
         (BinaryPrimitives.ReadInt64LittleEndian(content), TimeSpan.FromTicks(BinaryPrimitives.ReadInt64LittleEndian(content[8..])));
+
+    public static byte[] ForPicture(DrawnPicture picture)
+    {
+        var content = new byte[PictureSizeBytes + picture.Pixels.Length];
+        BinaryPrimitives.WriteUInt16LittleEndian(content, (ushort)picture.Width);
+        BinaryPrimitives.WriteUInt16LittleEndian(content.AsSpan(2), (ushort)picture.Height);
+        picture.Pixels.CopyTo(content, PictureSizeBytes);
+        return content;
+    }
+
+    /// <exception cref="WorkerFailedException">It makes no sense.</exception>
+    public static DrawnPicture ReadPicture(ReadOnlySpan<byte> content)
+    {
+        var width = BinaryPrimitives.ReadUInt16LittleEndian(content);
+        var height = BinaryPrimitives.ReadUInt16LittleEndian(content[2..]);
+        var pixels = content[PictureSizeBytes..];
+        return width is > 0 and <= DrawnPicture.MaxSide && height is > 0 and <= DrawnPicture.MaxSide && pixels.Length == width * height * DrawnPicture.PixelBytes
+            ? new(width, height, pixels.ToArray())
+            : throw WorkerFailedException.BadAnswer();
+    }
 
     public static byte[] ForSoundEnd(SoundFileDecoder.SourceInfo info)
     {

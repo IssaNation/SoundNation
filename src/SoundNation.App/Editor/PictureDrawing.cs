@@ -1,10 +1,12 @@
+using System.Runtime.InteropServices;
 using SkiaSharp;
+using SoundNation.Audio.Import.Workers;
 
 namespace SoundNation.App.Editor;
 
 /// <summary>
-/// Draws a picture small and upright, as a PNG file. It runs in a process of its own, because the picture can come from
-/// anywhere.
+/// Draws a picture small and upright. That runs in a process of its own, because the picture can come from anywhere. Only
+/// the pixels come back, and the app itself makes the file to store.
 /// </summary>
 /// <remarks>The width and height in the picture's header are checked before anything is decoded.</remarks>
 internal static class PictureDrawing
@@ -13,14 +15,14 @@ internal static class PictureDrawing
     public const int MaxSourcePixels = 8192;
 
     /// <summary>The largest width and height of the result.</summary>
-    public const int MaxPixels = 256;
+    public const int MaxPixels = DrawnPicture.MaxSide;
 
     /// <summary>
-    /// Makes the PNG file.
+    /// Draws the picture.
     /// </summary>
     /// <param name="file">The picture's file.</param>
-    /// <returns>The PNG file, or the problem.</returns>
-    public static (PictureProblem Problem, byte[]? Png) Draw(byte[] file)
+    /// <returns>The small picture, or the problem.</returns>
+    public static (PictureProblem Problem, DrawnPicture? Picture) Draw(byte[] file)
     {
         // This reads the header only. The codec owns the stream.
         using var codec = SKCodec.Create(new SKMemoryStream(file), out var outcome);
@@ -43,7 +45,7 @@ internal static class PictureDrawing
         // Some formats can be decoded smaller right away. Twice the size that is needed keeps it sharp.
         var decoded = codec.GetScaledDimensions(Math.Min(1f, 2f * MaxPixels / Math.Max(width, height)));
         using var colors = SKColorSpace.CreateSrgb();
-        var info = new SKImageInfo(decoded.Width, decoded.Height, SKColorType.Bgra8888, SKAlphaType.Premul, colors);
+        var info = Info(decoded.Width, decoded.Height, colors);
         using var bitmap = new SKBitmap();
         if (!bitmap.TryAllocPixels(info))
         {
@@ -55,10 +57,25 @@ internal static class PictureDrawing
             return (PictureProblem.Damaged, null);
         }
 
-        return Encode(bitmap, codec.EncodedOrigin) is { } png ? (PictureProblem.None, png) : (PictureProblem.NoMemory, null);
+        return Shrink(bitmap, codec.EncodedOrigin) is { } picture ? (PictureProblem.None, picture) : (PictureProblem.NoMemory, null);
     }
 
-    private static byte[]? Encode(SKBitmap bitmap, SKEncodedOrigin origin)
+    /// <summary>
+    /// Makes the PNG file of a small picture.
+    /// </summary>
+    /// <param name="picture">The picture.</param>
+    /// <returns>The file.</returns>
+    public static byte[] ToPng(DrawnPicture picture)
+    {
+        using var colors = SKColorSpace.CreateSrgb();
+        using var image = SKImage.FromPixelCopy(Info(picture.Width, picture.Height, colors), picture.Pixels);
+        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+        return png.ToArray();
+    }
+
+    private static SKImageInfo Info(int width, int height, SKColorSpace colors) => new(width, height, SKColorType.Bgra8888, SKAlphaType.Premul, colors);
+
+    private static DrawnPicture? Shrink(SKBitmap bitmap, SKEncodedOrigin origin)
     {
         // Phones store photos as the sensor saw them, with a note of how to turn them.
         var isOnItsSide = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
@@ -67,7 +84,8 @@ internal static class PictureDrawing
         var height = Math.Max(1, (int)MathF.Round(bitmap.Height * scale));
         var target = isOnItsSide ? new SKSizeI(height, width) : new SKSizeI(width, height);
 
-        using var surface = SKSurface.Create(new SKImageInfo(target.Width, target.Height, SKColorType.Bgra8888, SKAlphaType.Premul, bitmap.ColorSpace));
+        var info = Info(target.Width, target.Height, bitmap.ColorSpace);
+        using var surface = SKSurface.Create(info);
         if (surface is null)
         {
             return null;
@@ -79,9 +97,16 @@ internal static class PictureDrawing
         using var pixels = bitmap.PeekPixels();
         using var image = SKImage.FromPixels(pixels);
         surface.Canvas.DrawImage(image, new SKRect(0, 0, width, height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
-        using var result = surface.Snapshot();
-        using var png = result.Encode(SKEncodedImageFormat.Png, 100);
-        return png.ToArray();
+        var result = new byte[info.BytesSize];
+        var handle = GCHandle.Alloc(result, GCHandleType.Pinned);
+        try
+        {
+            return surface.ReadPixels(info, handle.AddrOfPinnedObject(), info.RowBytes, 0, 0) ? new(target.Width, target.Height, result) : null;
+        }
+        finally
+        {
+            handle.Free();
+        }
     }
 
     // From the stored picture to the upright one, whose size is given.

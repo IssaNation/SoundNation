@@ -67,14 +67,15 @@ UI (Avalonia) ─────────────┼─ commands ─► audi
 
 ## Files from strangers
 
-Built. The app never decodes a sound file or a picture itself. It starts its own program again with `--decode-worker`, and that process gets one file after the other. A file that crashes a decoder, hangs it or takes it over costs that file and not the app or a call.
+Built. The app never decodes a sound file or a picture itself. It starts its own program again with `--decode-worker`, and that process gets one file after the other. A file that crashes a decoder or hangs it costs that file and not the app or a call, and one that takes it over is kept inside.
 
-- **The fences** are in `Platform.Windows/Workers`. A job object ends the process with the app, however that ends, lets it start no other process, limits its memory (512 MB for sounds, 1.5 GB for pictures) and keeps it from the clipboard and other windows. Its token has no privileges, low integrity, and only the rights that every user of the PC has: it can read Windows' own files, but nothing in the user's profile folder. Windows also refuses it memory that is both written and run.
+- **The fences** are in `Platform.Windows/Workers`. A job object ends the process with the app, however that ends, lets it start no other process, limits its memory (512 MB for sounds, 1.5 GB for pictures) and keeps it from the clipboard and other windows. Its token has no privileges, low integrity, and only the rights that every user of the PC has: it can read Windows' own files and others that are open to everybody, but not the user's profile folder. It gets none of the user's environment variables. Windows also refuses it memory that is both written and run.
 - The program itself is in the profile folder when it is installed. So the first thread may still read it while it loads, and gives that right back before the process gets any file.
 - A build that is not native reads and compiles its own code while it runs. There the process can read what the user can, but not change it.
-- **What it gets and gives.** It gets a read-only handle to each file, never its name, and sends back samples, or a small PNG. The app checks the size and kind of every answer, counts and corrects the samples, and makes the messages itself. See [SoundNation.Audio](../src/SoundNation.Audio/README.md).
+- **What it gets and gives.** It gets a read-only handle to each file, never its name, and sends back samples, or the pixels of a small picture. The app checks the size and kind of every answer, counts and corrects the samples, makes the PNG file it stores from the pixels, and writes the messages itself. See [SoundNation.Audio](../src/SoundNation.Audio/README.md).
 - **Its life.** It starts when it is needed and ends after 10 seconds without work, or at once when the user cancels, the time is up, or the app quits. There are at most two for sounds, and another for pictures.
-- On a PC that does not start such a process without rights, the job's limits remain, and `app.log` has a line about it. If no process starts at all, files cannot be read.
+- **What remains.** A process is used for several files, because starting one for each would make a sound that is not in memory start later. So one that was taken over could read and change what it decodes until it ends. It cannot reach the files on the disk with that.
+- Some security software or a policy may keep such a process from starting. Then the app starts one that can read what the user can, but still change nothing, also when the app itself runs as administrator. `app.log` has a line about it. No file can cause this, because it is decided before the process gets one. If no process starts at all, files cannot be read.
 
 ## Channels with sends
 

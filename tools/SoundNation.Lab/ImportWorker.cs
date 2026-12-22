@@ -16,18 +16,18 @@ internal sealed class ImportWorker : IDisposable
     public ImportWorker(string program, Action<string> log)
     {
         _pool = new(
-            withoutRights =>
+            readsNothing =>
             {
-                HasRights = !withoutRights;
-                return _process = WorkerProcess.Start(program, $"{DecodeWorker.Switch} {DecodeWorker.Sounds}", DecodeWorker.SoundMemoryBytes, withoutRights);
+                CanRead = !readsNothing;
+                return _process = WorkerProcess.Start(program, $"{DecodeWorker.Switch} {DecodeWorker.Sounds}", DecodeWorker.SoundMemoryBytes, readsNothing);
             },
             log);
         _decoder = new(_pool);
     }
 
-    /// <summary>Gets a value indicating whether the process only started with the rights of the user. Then files are
-    /// still decoded, but a fence is missing.</summary>
-    public bool HasRights { get; private set; }
+    /// <summary>Gets a value indicating whether the process only started so that it can read the user's files. Then
+    /// files are still decoded, but a fence is missing.</summary>
+    public bool CanRead { get; private set; }
 
     /// <summary>Gets the most memory that the process used, or <see langword="null"/> if it is gone or never started.</summary>
     public long? PeakMemoryBytes

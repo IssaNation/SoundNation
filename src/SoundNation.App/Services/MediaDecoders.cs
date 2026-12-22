@@ -21,7 +21,7 @@ internal sealed class MediaDecoders : IDisposable
 
     private readonly WorkerPool[] _pools;
 
-    private MediaDecoders(SoundCache.DecodeFile decodeSound, Func<byte[], CancellationToken, byte[]> drawPicture, params WorkerPool[] pools)
+    private MediaDecoders(SoundCache.DecodeFile decodeSound, Func<byte[], CancellationToken, DrawnPicture> drawPicture, params WorkerPool[] pools)
     {
         DecodeSound = decodeSound;
         DrawPicture = drawPicture;
@@ -32,10 +32,10 @@ internal sealed class MediaDecoders : IDisposable
     public SoundCache.DecodeFile DecodeSound { get; }
 
     /// <summary>
-    /// Gets what makes a small PNG of a picture's file. It blocks until that is done, and throws a
-    /// <see cref="PictureException"/> if it cannot be. What it returns was not checked.
+    /// Gets what draws a picture's file small. It blocks until that is done, and throws a <see cref="PictureException"/>
+    /// if it cannot be.
     /// </summary>
-    public Func<byte[], CancellationToken, byte[]> DrawPicture { get; }
+    public Func<byte[], CancellationToken, DrawnPicture> DrawPicture { get; }
 
     /// <summary>
     /// Makes decoders that do the work in this process. Only for tests with files of their own.
@@ -44,8 +44,8 @@ internal sealed class MediaDecoders : IDisposable
         new SoundFileDecoder().Decode,
         (file, _) =>
         {
-            var (problem, png) = PictureDrawing.Draw(file);
-            return png ?? throw Refuse(problem);
+            var (problem, picture) = PictureDrawing.Draw(file);
+            return picture ?? throw Refuse(problem);
         });
 
     /// <summary>
@@ -62,8 +62,8 @@ internal sealed class MediaDecoders : IDisposable
         var drawer = new WorkerPictureDrawer(pictures);
         return new(new WorkerSoundDecoder(sounds).Decode, (file, cancellationToken) => Draw(drawer, file, log, cancellationToken), sounds, pictures);
 
-        Func<bool, WorkerProcess> Start(string kind, long memoryBytes) => withoutRights =>
-            WorkerProcess.Start(program, $"{DecodeWorker.Switch} {kind}", memoryBytes, withoutRights);
+        Func<bool, WorkerProcess> Start(string kind, long memoryBytes) => readsNothing =>
+            WorkerProcess.Start(program, $"{DecodeWorker.Switch} {kind}", memoryBytes, readsNothing);
     }
 
     /// <summary>
@@ -71,14 +71,14 @@ internal sealed class MediaDecoders : IDisposable
     /// </summary>
     public void Dispose() => Array.ForEach(_pools, pool => pool.Dispose());
 
-    private static byte[] Draw(WorkerPictureDrawer drawer, byte[] file, Action<string> log, CancellationToken cancellationToken)
+    private static DrawnPicture Draw(WorkerPictureDrawer drawer, byte[] file, Action<string> log, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(PictureTimeLimit);
         try
         {
-            var (problem, png) = drawer.Draw(file, limit.Token);
-            return png ?? throw Refuse((PictureProblem?)problem ?? PictureProblem.Damaged);
+            var (problem, picture) = drawer.Draw(file, limit.Token);
+            return picture ?? throw Refuse((PictureProblem?)problem ?? PictureProblem.Damaged);
         }
         catch (OperationCanceledException) when (limit.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {

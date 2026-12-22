@@ -1,6 +1,5 @@
 using SoundNation.App.Services;
 using SoundNation.Audio.Import.Workers;
-using SoundNation.Core.Library;
 using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Editor;
@@ -10,12 +9,12 @@ namespace SoundNation.App.Editor;
 /// </summary>
 /// <remarks>
 /// <para>The file can come from anywhere, so this process only reads its bytes, and another one draws it: see
-/// <see cref="MediaDecoders"/>. What comes back is checked before it is used. All work is done on the thread pool, one
+/// <see cref="MediaDecoders"/>. All work is done on the thread pool, one
 /// picture at a time, because a large one takes a few hundred megabytes while it is decoded.</para>
 /// <para>The PNG has only the pixels: nothing else that was in the file, such as where a photo was taken.</para>
 /// </remarks>
 /// <param name="draw">Draws a picture; see <see cref="MediaDecoders.DrawPicture"/>.</param>
-internal sealed class PictureMaker(Func<byte[], CancellationToken, byte[]> draw)
+internal sealed class PictureMaker(Func<byte[], CancellationToken, DrawnPicture> draw)
 {
     /// <summary>The largest file that is read.</summary>
     public const int MaxFileBytes = WorkerPictureDrawer.MaxFileBytes;
@@ -43,9 +42,8 @@ internal sealed class PictureMaker(Func<byte[], CancellationToken, byte[]> draw)
         await OneAtATime.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            // A process that was taken over by the picture could send anything.
-            var png = draw(file, cancellationToken);
-            return SmallPng.IsAllowed(png) ? png : throw new PictureException(Texts.Picture_Damaged);
+            // The file to store is made here, so nothing in it comes from the process that drew but colours.
+            return PictureDrawing.ToPng(draw(file, cancellationToken));
         }
         finally
         {

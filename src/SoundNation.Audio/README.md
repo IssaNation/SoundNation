@@ -251,8 +251,8 @@ takes, so never call it on the UI thread or an audio thread.
 ### In a process of its own (`Import/Workers`)
 
 A crafted file can crash a decoder, hang it, or take it over. So the app starts its own program again with
-`--decode-worker`, and that process does nothing but detect, decode and convert. It costs one file, not the app or a
-call.
+`--decode-worker`, and that process does nothing but detect, decode and convert. A crash costs one file, not the app
+or a call.
 
 - `DecodeWorker` is the work of that process, `WorkerSoundDecoder` and `WorkerPictureDrawer` are the app's side, and
   `WorkerPool` starts and ends processes. How a process is started and fenced in is `WorkerProcess` in
@@ -262,15 +262,16 @@ call.
   blocks of samples, and at the end the format, or a code for what is wrong.
 - **Nothing it sends is trusted.** Every kind has the smallest limit for its length that works, checked before memory is
   taken. The app counts the frames itself, corrects samples that are not numbers or far too loud, collects them and
-  measures the loudness. Messages for the user are made in the app from codes and numbers. Only a short
+  measures the loudness. A picture comes as pixels, not as a file that would have to be decoded. Messages for the user are made in the app from codes and numbers. Only a short
   technical detail for the log is text, without control characters.
 - A process that ends or gives a bad answer is replaced once. If the second one fails too, the file counts as damaged.
 - Cancelling, the time limit and closing the app end the process at once.
 - A process starts when it is needed, is used for one file after the other, and ends after 10 seconds without work. There are
   at most two for sounds, one for each thread of the cache. Pictures have another, so that a process for sounds never
   loads the library that draws.
-- If a process does not start without rights, it is started with limits only, and the log says so. If that fails too, files cannot
-  be read. The app never decodes one itself.
+- If a process that can read next to nothing does not start, one is started that can read what the user can, but change
+  nothing, and the log says so. If that fails too, files cannot be read, and nothing is started again for 10 seconds. The
+  app never decodes one itself.
 
 `LoudnessMeter` follows ITU-R BS.1770-5: integrated loudness, and true peak with four-times
 oversampling. It measures the part of the sound between the first and the last sample above

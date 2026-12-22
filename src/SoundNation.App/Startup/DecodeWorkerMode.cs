@@ -60,8 +60,8 @@ internal static class DecodeWorkerMode
         using var output = new AnonymousPipeClientStream(PipeDirection.Out, OpenPipe(answers));
         DecodeWorker.Run(input, output, WorkerSide.OpenShared, file =>
         {
-            var (problem, png) = PictureDrawing.Draw(file);
-            return ((byte)problem, png);
+            var (problem, picture) = PictureDrawing.Draw(file);
+            return ((byte)problem, picture);
         });
     }
 

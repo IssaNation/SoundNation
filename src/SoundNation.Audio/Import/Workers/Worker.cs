@@ -24,6 +24,9 @@ internal sealed class Worker(IWorkerProcess process) : IDisposable
     /// <summary>Gets or sets what ends it when it has had nothing to do for a while.</summary>
     public ITimer? IdleTimer { get; set; }
 
+    /// <summary>Gets or sets how often it has had nothing to do, which tells the timers apart.</summary>
+    public int IdleTimes { get; set; }
+
     /// <summary>
     /// Ends the process. Whoever waits for its answer gets a <see cref="WorkerFailedException"/> a moment later.
     /// </summary>
@@ -64,6 +67,7 @@ internal sealed class Worker(IWorkerProcess process) : IDisposable
         }
         catch (Exception exception) when (exception is Win32Exception or ObjectDisposedException)
         {
+            _isBusy = true;
             throw Ended(exception);
         }
     }

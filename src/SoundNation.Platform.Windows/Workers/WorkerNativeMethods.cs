@@ -37,6 +37,7 @@ internal static unsafe partial class WorkerNativeMethods
 
     public const uint CreateSuspended = 0x00000004;
     public const uint NormalPriorityClass = 0x00000020;
+    public const uint CreateUnicodeEnvironment = 0x00000400;
     public const uint ExtendedStartupInfoPresent = 0x00080000;
     public const uint StartfForceOffFeedback = 0x00000080;
 
@@ -119,20 +120,6 @@ internal static unsafe partial class WorkerNativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool CreateProcessAsUser(
         SafeAccessTokenHandle token,
-        char* application,
-        char* commandLine,
-        void* processAttributes,
-        void* threadAttributes,
-        [MarshalAs(UnmanagedType.Bool)] bool inheritHandles,
-        uint flags,
-        void* environment,
-        char* currentDirectory,
-        STARTUPINFOEXW* startup,
-        out PROCESS_INFORMATION process);
-
-    [LibraryImport("kernel32.dll", EntryPoint = "CreateProcessW", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool CreateProcess(
         char* application,
         char* commandLine,
         void* processAttributes,

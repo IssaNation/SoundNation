@@ -29,7 +29,7 @@ internal enum MessageKind : byte
     /// <summary>It took more memory than the process may use, or than there is.</summary>
     NoMemory,
 
-    /// <summary>The picture as a PNG file.</summary>
+    /// <summary>The picture, drawn small: its width, its height and its pixels.</summary>
     Picture,
 
     /// <summary>The picture cannot be drawn. With a code that the app chose.</summary>

@@ -28,8 +28,8 @@ public sealed class WorkerPoolTests : IDisposable
     [Fact]
     public void AProcessIsUsedAgain()
     {
-        Assert.Equal([1, 2, 3], Draw());
-        Assert.Equal([1, 2, 3], Draw());
+        Assert.Equal(FakeWorkerProcess.Picture.Pixels, Draw());
+        Assert.Equal(FakeWorkerProcess.Picture.Pixels, Draw());
 
         Assert.Single(_processes);
     }
@@ -92,23 +92,23 @@ public sealed class WorkerPoolTests : IDisposable
     }
 
     [Fact]
-    public void AProcessThatOnlyStartsWithItsRightsHasThem()
+    public void AProcessThatOnlyStartsIfItCanReadCan()
     {
-        _start = withoutRights => withoutRights ? new((_, _) => { }) : FakeWorkerProcess.Decoding();
+        _start = readsNothing => readsNothing ? new((_, _) => { }) : FakeWorkerProcess.Decoding();
 
         Draw();
         _clock.Advance(WorkerPool.IdleTime);
         Draw();
 
-        // The second time it is not even tried without them.
+        // The second time the other way is not even tried.
         Assert.Equal(3, _processes.Count);
-        Assert.Contains("only starts with the rights of the user", Assert.Single(_log), StringComparison.Ordinal);
+        Assert.Contains("only starts if it can read the files of the user", Assert.Single(_log), StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task AProcessThatNeverGetsReadyIsGivenUp()
     {
-        _start = withoutRights => withoutRights ? FakeWorkerProcess.Silent() : FakeWorkerProcess.Decoding();
+        _start = readsNothing => readsNothing ? FakeWorkerProcess.Silent() : FakeWorkerProcess.Decoding();
         var drawing = Task.Run(Draw, TestContext.Current.CancellationToken);
 
         // Until the time is up for the first one, and no further: the second one needs a moment too.
@@ -118,7 +118,7 @@ public sealed class WorkerPoolTests : IDisposable
             await Task.Yield();
         }
 
-        Assert.Equal([1, 2, 3], await drawing);
+        Assert.Equal(FakeWorkerProcess.Picture.Pixels, await drawing);
         Assert.True(_processes[0].IsDisposed);
 
         bool IsFirstKilled()
@@ -136,11 +136,45 @@ public sealed class WorkerPoolTests : IDisposable
         _start = _ => new((_, _) => { });
 
         Assert.Throws<IOException>(Draw);
+        Assert.Equal(2, _processes.Count);
+
+        // A whole library that waits does not try again and again.
         Assert.Throws<IOException>(Draw);
+        Assert.Equal(2, _processes.Count);
+
+        _clock.Advance(WorkerPool.PauseTime);
+        Assert.Throws<IOException>(Draw);
+        Assert.Equal(4, _processes.Count);
         Assert.Contains("could not be started", Assert.Single(_log), StringComparison.Ordinal);
 
         _start = _ => FakeWorkerProcess.Decoding();
-        Assert.Equal([1, 2, 3], Draw());
+        _clock.Advance(WorkerPool.PauseTime);
+        Assert.Equal(FakeWorkerProcess.Picture.Pixels, Draw());
+    }
+
+    [Fact]
+    public async Task ClosingWaitsForAProcessThatIsBeingStarted()
+    {
+        using var isStarting = new ManualResetEventSlim();
+        using var goOn = new ManualResetEventSlim();
+        _start = _ =>
+        {
+            isStarting.Set();
+            goOn.Wait(TestContext.Current.CancellationToken);
+            return FakeWorkerProcess.Decoding();
+        };
+        var drawing = Task.Run(Draw, TestContext.Current.CancellationToken);
+        isStarting.Wait(TestContext.Current.CancellationToken);
+
+        var closing = Task.Run(_pool.Dispose, TestContext.Current.CancellationToken);
+
+        // Long enough that closing is over if it does not wait.
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.False(closing.IsCompleted);
+        goOn.Set();
+        await closing;
+        Assert.True(Assert.Single(_processes).IsDisposed);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => drawing);
     }
 
     [Fact]
@@ -154,7 +188,7 @@ public sealed class WorkerPoolTests : IDisposable
     [Theory]
     [InlineData(MessageKind.Samples, 800)]
     [InlineData(MessageKind.Picture, 0)]
-    [InlineData(MessageKind.Picture, WorkerProtocol.MaxPngBytes + 1)]
+    [InlineData(MessageKind.Picture, WorkerProtocol.MaxDrawnBytes + 1)]
     [InlineData(MessageKind.Picture, int.MaxValue)]
     [InlineData(MessageKind.Picture, -1)]
     [InlineData(MessageKind.PictureRefused, 2)]
@@ -171,9 +205,24 @@ public sealed class WorkerPoolTests : IDisposable
         Assert.Equal(2, _processes.Count);
     }
 
-    private FakeWorkerProcess Start(bool withoutRights)
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    [InlineData(257, 1)]
+    [InlineData(1, 257)]
+    [InlineData(1, 2)]
+    [InlineData(ushort.MaxValue, ushort.MaxValue)]
+    public void APictureOfAnotherSizeThanItSaysIsNone(int width, int height)
     {
-        var process = _start(withoutRights);
+        _start = _ => FakeWorkerProcess.Answering(answers =>
+            WorkerProtocol.Write(answers, MessageKind.Picture, WorkerProtocol.ForPicture(new(width, height, new byte[4]))));
+
+        Assert.Equal((null, null), new WorkerPictureDrawer(_pool).Draw([1], CancellationToken.None));
+    }
+
+    private FakeWorkerProcess Start(bool readsNothing)
+    {
+        var process = _start(readsNothing);
         lock (_processes)
         {
             _processes.Add(process);
@@ -182,5 +231,5 @@ public sealed class WorkerPoolTests : IDisposable
         return process;
     }
 
-    private byte[]? Draw() => new WorkerPictureDrawer(_pool).Draw([1], CancellationToken.None).Png;
+    private byte[]? Draw() => new WorkerPictureDrawer(_pool).Draw([1], CancellationToken.None).Picture?.Pixels;
 }

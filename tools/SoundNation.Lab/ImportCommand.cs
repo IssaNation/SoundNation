@@ -61,7 +61,7 @@ internal static class ImportCommand
                 WorkerPeakBytes = worker?.PeakMemoryBytes,
             };
             reports.Add(report);
-            hadRights |= worker is { HasRights: true };
+            hadRights |= worker is { CanRead: true };
             if (!json)
             {
                 Print(report, output);
@@ -80,7 +80,7 @@ internal static class ImportCommand
 
         if (hadRights)
         {
-            error.WriteLine("The process that decodes files did not start without the rights of the user.");
+            error.WriteLine("The process that decodes files only started so that it can read the files of the user.");
         }
 
         return failures == 0 && !hadRights ? LabCommandLine.Success : Failed;

@@ -53,7 +53,7 @@ public sealed class DecodeWorkerTests : IDisposable
     public void AFileThatKillsTheProcessCostsOnlyThatFile()
     {
         var starts = 0;
-        using var pool = new WorkerPool(withoutRights => new DyingProcess(Start(withoutRights), diesAtFile: ++starts <= 2), _log.Add);
+        using var pool = new WorkerPool(readsNothing => new DyingProcess(Start(readsNothing), diesAtFile: ++starts <= 2), _log.Add);
         var decoder = new WorkerSoundDecoder(pool);
         var file = Path.Combine(Corpus, "Supported", "vorbis-44k.ogg");
 
@@ -69,11 +69,11 @@ public sealed class DecodeWorkerTests : IDisposable
     {
         // The largest picture needs 256 MB for its pixels alone.
         var picture = PictureMakerTests.Encode(8192, 8192, SKEncodedImageFormat.Png);
-        using var pool = new WorkerPool(withoutRights => Start(withoutRights, DecodeWorker.Pictures, memoryBytes: 200 << 20), _log.Add);
+        using var pool = new WorkerPool(readsNothing => Start(readsNothing, DecodeWorker.Pictures, memoryBytes: 200 << 20), _log.Add);
         var drawer = new WorkerPictureDrawer(pool);
 
-        Assert.Null(drawer.Draw(picture, TestContext.Current.CancellationToken).Png);
-        Assert.NotNull(drawer.Draw(PictureMakerTests.Encode(100, 100, SKEncodedImageFormat.Png), TestContext.Current.CancellationToken).Png);
+        Assert.Null(drawer.Draw(picture, TestContext.Current.CancellationToken).Picture);
+        Assert.NotNull(drawer.Draw(PictureMakerTests.Encode(100, 100, SKEncodedImageFormat.Png), TestContext.Current.CancellationToken).Picture);
     }
 
     [Fact]
@@ -142,10 +142,12 @@ public sealed class DecodeWorkerTests : IDisposable
         await Task.Delay(Limit, TestContext.Current.CancellationToken);
     }
 
-    [Fact]
-    public unsafe void AProcessHasNextToNoRights()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public unsafe void AProcessCanChangeNothing(bool readsNothing)
     {
-        using var process = Start();
+        using var process = Start(readsNothing);
         using var watched = Process.GetProcessById(process.Id);
         Assert.True(OpenProcessToken(watched.Handle, TokenQuery, out var token));
         using (token)
@@ -180,8 +182,8 @@ public sealed class DecodeWorkerTests : IDisposable
         Assert.Empty(_log);
     }
 
-    private static WorkerProcess Start(bool withoutRights = true, string kind = DecodeWorker.Sounds, long memoryBytes = DecodeWorker.SoundMemoryBytes) =>
-        WorkerProcess.Start(Program, $"{DecodeWorker.Switch} {kind}", memoryBytes, withoutRights);
+    private static WorkerProcess Start(bool readsNothing = true, string kind = DecodeWorker.Sounds, long memoryBytes = DecodeWorker.SoundMemoryBytes) =>
+        WorkerProcess.Start(Program, $"{DecodeWorker.Switch} {kind}", memoryBytes, readsNothing);
 
     private static void ReadHello(WorkerProcess process) => process.Answers.ReadExactly(new byte[6]);
 
