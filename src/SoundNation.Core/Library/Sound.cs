@@ -61,6 +61,9 @@ public sealed record Sound
     [JsonIgnore]
     public SoundPlaySettings EffectivePlay => Play ?? SoundPlaySettings.Default;
 
+    /// <summary>Gets which part of the file plays, or <see langword="null"/> for all of it without fades.</summary>
+    public SoundTrim? Trim { get; init; }
+
     /// <summary>Gets the sound's hotkey, or <see langword="null"/> if it has none.</summary>
     public HotkeySetting? Hotkey { get; init; }
 

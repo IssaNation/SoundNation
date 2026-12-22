@@ -59,6 +59,7 @@ SoundNation copies every sound you import, so moving or deleting the original do
         "stopOthers": false,
         "muteMicrophone": true
       },
+      "trim": { "start": 0.2, "end": 4.75, "fadeIn": 0, "fadeOut": 0.5 },
       "hotkey": { "keys": "Ctrl+Numpad1", "reserved": false },
       "addedUtc": "2026-12-21T10:15:00+00:00"
     }
@@ -94,6 +95,9 @@ SoundNation copies every sound you import, so moving or deleting the original do
 | `sounds[].play.audience` | Who hears it: `Everyone`, `Me` or `Others`. `Everyone` if left out, `Me` if not known to this version, so that others never hear what was not meant for them |
 | `sounds[].play.stopOthers` | Whether all other sounds stop when it starts |
 | `sounds[].play.muteMicrophone` | Whether the microphone is silent while others hear the sound |
+| `sounds[].trim` | Which part of the file plays. Left out for all of it. The file itself is never changed |
+| `sounds[].trim.start`, `.end` | Where the sound starts and ends, in seconds from the start of the file. `end` is left out for the end of the file |
+| `sounds[].trim.fadeIn`, `.fadeOut` | How long the sound fades in from its start and out to its end, in seconds |
 | `sounds[].hotkey` | The sound's hotkey. Left out if it has none |
 | `sounds[].hotkey.keys` | The modifiers and the key, or a mouse button, such as `F6`, `Ctrl+Alt+Numpad1` or `Mouse4`. A key is named after its place on a US keyboard. A text this version cannot read is kept and counts as no hotkey |
 | `sounds[].hotkey.reserved` | Whether Windows is asked to keep the key from other programs. Ignored for keys where it cannot |

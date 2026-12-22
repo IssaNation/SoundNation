@@ -301,6 +301,15 @@ public sealed class SoundLibrary : IAsyncDisposable
     }
 
     /// <summary>
+    /// Sets which part of a sound plays, and its fades.
+    /// </summary>
+    /// <param name="id">The sound.</param>
+    /// <param name="trim">The part. Times out of range are brought into it. <see langword="null"/> for all of it.</param>
+    /// <returns>Whether the library has the sound.</returns>
+    public bool SetSoundTrim(SoundId id, SoundTrim? trim) =>
+        EditSound(id, LibraryChangeKind.SoundsEdited, (_, sound) => sound with { Trim = SoundTrim.Repair(trim) });
+
+    /// <summary>
     /// Sets a sound's hotkey. Whether something else has the same one is not looked at.
     /// </summary>
     /// <param name="id">The sound.</param>
