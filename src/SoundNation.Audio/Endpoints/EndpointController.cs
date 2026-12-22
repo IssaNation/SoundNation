@@ -286,9 +286,17 @@ internal sealed class EndpointController
                 evaluate |= await CheckPairAsync(target, pairVersion).ConfigureAwait(false);
             }
 
-            if (evaluate)
+            if (evaluate && !await EvaluateAsync(target).ConfigureAwait(false))
             {
-                await EvaluateAsync(target).ConfigureAwait(false);
+                // A change has overtaken the check of the pair. It is made again first.
+                lock (_gate)
+                {
+                    _checkPairNow = true;
+                    _evaluateNow = true;
+                    _waiting.InsertRange(0, settled);
+                }
+
+                continue;
             }
 
             UpdateRunningProblem(target);
@@ -412,20 +420,24 @@ internal sealed class EndpointController
     private DateTimeOffset? ToTime(long? due) => due is { } at ? _time.GetUtcNow() + TimeSpan.FromTicks(at - Now()) : null;
 
     /// <summary>Compares what is wanted with what is there, and closes and opens as needed.</summary>
-    private async Task EvaluateAsync(EndpointTarget target)
+    /// <returns>
+    /// <see langword="false"/> when the microphone would have to be opened, and nothing is known about whether it
+    /// may be. Nothing has been done then.
+    /// </returns>
+    private async Task<bool> EvaluateAsync(EndpointTarget target)
     {
         if (target.Device.DeviceId is null)
         {
             await CloseAsync().ConfigureAwait(false);
             SetStatus(target, null, EndpointState.Off, target.OffReason);
-            return;
+            return true;
         }
 
         if (target.Refusal != EndpointProblem.None)
         {
             await CloseAsync().ConfigureAwait(false);
             SetStatus(target, null, EndpointState.Blocked, target.Refusal);
-            return;
+            return true;
         }
 
         var keep = _stream is not null && _streamTarget!.OpensSameStreamAs(target);
@@ -449,19 +461,28 @@ internal sealed class EndpointController
                 Fail(target, null, exception);
             }
 
-            return;
+            return true;
         }
 
-        if (problem is EndpointProblem.None or EndpointProblem.NotPresent && IsLoop())
+        if (problem is EndpointProblem.None or EndpointProblem.NotPresent)
         {
-            problem = EndpointProblem.FeedbackLoop;
+            // Read once, so that a change that comes now cannot turn a refusal into nothing known.
+            var pair = Pair;
+            if (pair == PairCheck.Loop)
+            {
+                problem = EndpointProblem.FeedbackLoop;
+            }
+            else if (pair == PairCheck.Unchecked && target.HasPair && !keep)
+            {
+                return false;
+            }
         }
 
         if (keep && problem is EndpointProblem.None or EndpointProblem.Unresponsive)
         {
             // Nothing to change. If Windows took the stream away, the stream itself reports it.
             SetRunning(target, description ?? _stream!.Description);
-            return;
+            return true;
         }
 
         await CloseAsync().ConfigureAwait(false);
@@ -482,13 +503,18 @@ internal sealed class EndpointController
                 SetStatus(target, description, EndpointState.Blocked, problem);
                 break;
         }
+
+        return true;
     }
 
-    private bool IsLoop()
+    private PairCheck Pair
     {
-        lock (_gate)
+        get
         {
-            return _pair == PairCheck.Loop;
+            lock (_gate)
+            {
+                return _pair;
+            }
         }
     }
 

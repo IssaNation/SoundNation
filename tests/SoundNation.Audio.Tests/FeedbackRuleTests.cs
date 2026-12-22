@@ -358,9 +358,9 @@ public sealed class FeedbackRuleTests
         bench.MicrophoneDevice.DescribeGate.Hang();
         try
         {
-            var first = bench.System.Render(CableInput);
-            first.Lose();
-            await WaitUntilAsync(() => first.IsDisposed, "The lost output was not closed.");
+            bench.System.Render(CableInput).Lose();
+            await bench.SettleAsync();
+            Assert.Equal(EndpointState.Waiting, bench.StateOf(EndpointRole.Others));
             bench.Time.Advance(TimeSpan.FromSeconds(1));
             await WaitUntilAsync(() => bench.StateOf(EndpointRole.Others) == EndpointState.Running, "The output did not come back.");
 
@@ -373,6 +373,22 @@ public sealed class FeedbackRuleTests
         }
 
         await WaitUntilAsync(() => bench.StateOf(EndpointRole.Microphone) == EndpointState.Blocked, "The microphone was not closed.");
+    }
+
+    [Fact]
+    public async Task TheFarEndIsNotOpenedWhenTheOthersOutputOpensDuringItsCheck()
+    {
+        await using var bench = new EngineBench();
+        bench.CableFarEnd.DescribeGate.Hang();
+        var start = bench.Engine.StartAsync(FarEndAsMicrophone, TestContext.Current.CancellationToken);
+        await WaitUntilAsync(() => bench.CableFarEnd.DescribeGate.IsBlocking, "The microphone was not checked.");
+        await WaitUntilAsync(() => bench.StateOf(EndpointRole.Others) == EndpointState.Running, "The others output waited.");
+
+        bench.CableFarEnd.DescribeGate.Release();
+        await start;
+
+        Assert.Equal(EndpointProblem.FeedbackLoop, bench.ProblemOf(EndpointRole.Microphone));
+        Assert.Empty(bench.System.StreamsOf(CableOutput));
     }
 
     [Fact]
