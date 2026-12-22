@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using SoundNation.Audio;
 using SoundNation.Audio.Import;
+using SoundNation.Audio.Library;
 using SoundNation.Core.Library;
 
 namespace SoundNation.Lab;
@@ -20,20 +21,27 @@ internal static class ImportCommand
     {
         List<string> files;
         string? wavFolder;
+        string? program;
         bool json;
         try
         {
             // Files and folders come first, then the options.
             var paths = args.TakeWhile(arg => !arg.StartsWith("--", StringComparison.Ordinal)).ToList();
-            var options = LabArguments.Parse(args.Skip(paths.Count), ["--write-wav"], ["--json"]);
+            var options = LabArguments.Parse(args.Skip(paths.Count), ["--write-wav", "--worker"], ["--json"]);
             files = FindFiles(paths);
             wavFolder = options.GetValue("--write-wav");
+            program = options.GetValue("--worker") is { } path ? Path.GetFullPath(path) : null;
+            if (program is not null && !File.Exists(program))
+            {
+                throw new LabUsageException($"There is no program '{program}'.");
+            }
+
             json = options.HasFlag("--json");
         }
         catch (LabUsageException exception)
         {
             error.WriteLine(exception.Message);
-            error.WriteLine("Usage: SoundNation.Lab import <files|folders> [--write-wav <folder>] [--json]");
+            error.WriteLine("Usage: SoundNation.Lab import <files|folders> [--write-wav <folder>] [--worker <SoundNation.exe>] [--json]");
             return LabCommandLine.UsageError;
         }
 
@@ -43,10 +51,17 @@ internal static class ImportCommand
         }
 
         var reports = new List<ImportReport>();
+        var hadRights = false;
         foreach (var file in files)
         {
-            var report = Import(file, wavFolder);
+            // A new process for each file: the most memory that one has used says nothing about its second file.
+            using var worker = program is null ? null : new ImportWorker(program, line => error.WriteLine($"log: {line}"));
+            var report = Import(file, wavFolder, worker is null ? new SoundFileDecoder().Decode : worker.Decode) with
+            {
+                WorkerPeakBytes = worker?.PeakMemoryBytes,
+            };
             reports.Add(report);
+            hadRights |= worker is { HasRights: true };
             if (!json)
             {
                 Print(report, output);
@@ -63,7 +78,12 @@ internal static class ImportCommand
             output.WriteLine($"{reports.Count} files, {failures} failed.");
         }
 
-        return failures == 0 ? LabCommandLine.Success : Failed;
+        if (hadRights)
+        {
+            error.WriteLine("The process that decodes files did not start without the rights of the user.");
+        }
+
+        return failures == 0 && !hadRights ? LabCommandLine.Success : Failed;
     }
 
     // A file given by name is always tried. From a folder only files with a sound's extension are.
@@ -91,7 +111,7 @@ internal static class ImportCommand
         return files.Count > 0 ? files : throw new LabUsageException("No sound files given.");
     }
 
-    private static ImportReport Import(string file, string? wavFolder)
+    private static ImportReport Import(string file, string? wavFolder, SoundCache.DecodeFile decode)
     {
         var stopwatch = Stopwatch.StartNew();
         DetectedFormat? format = null;
@@ -99,7 +119,7 @@ internal static class ImportCommand
         {
             using var stream = File.OpenRead(file);
             format = SoundFormatDetector.Detect(stream);
-            var sound = new SoundFileDecoder().Decode(stream, file);
+            var sound = decode(stream, file, null, CancellationToken.None);
             var elapsed = stopwatch.Elapsed.TotalMilliseconds;
             if (wavFolder is not null)
             {
@@ -160,6 +180,11 @@ internal static class ImportCommand
             {
                 output.WriteLine($"    {report.Detail}");
             }
+        }
+
+        if (report.WorkerPeakBytes is { } peak)
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  worker: {peak / 1048576.0:0.0} MB at most"));
         }
 
         foreach (var warning in report.Warnings)

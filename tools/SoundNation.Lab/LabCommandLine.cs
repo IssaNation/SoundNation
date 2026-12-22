@@ -33,9 +33,10 @@ internal static class LabCommandLine
                     it arrives at the other end. Exit code 0 only if it was heard.
           audio-sessions <recording device>
                     List the programs recording from a device. Read-only.
-          import <files|folders> [--write-wav <folder>] [--json]
+          import <files|folders> [--write-wav <folder>] [--worker <SoundNation.exe>] [--json]
                     Decode and measure sound files as the app does: format, length,
                     loudness, gain and warnings. Exit code 1 if a file failed.
+                    --worker decodes in a process of that program and shows its memory.
           library import|list|load|relink ... --library <folder>
                     Import into a sound library, list it, load it into memory with times
                     and memory use, or look for missing files. Never uses your own library.

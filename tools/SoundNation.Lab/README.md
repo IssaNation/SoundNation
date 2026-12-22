@@ -17,14 +17,17 @@ such as the two ends of a virtual cable; the engine refuses to use such a pair a
 `decoders` lists the audio decoders Windows has, and whether MP3, AAC, ALAC and FLAC files can be read.
 
 ```
-SoundNation.Lab import <file or folder>... [--write-wav <folder>] [--json]
+SoundNation.Lab import <file or folder>... [--write-wav <folder>] [--worker <SoundNation.exe>] [--json]
 ```
 
 decodes files as the app does and prints for each one its format, length, loudness, true peak,
 playback gain, warnings and the time it took. In a folder, and the folders in it, it takes the files
 with an extension SoundNation advertises; a file you name is always tried. `--write-wav` saves what
-was decoded as 32-bit float WAV files, to listen to or compare. `--json` prints JSON instead. The exit
-code is 1 when a file could not be decoded. Neither command opens an audio device.
+was decoded as 32-bit float WAV files, to listen to or compare. `--worker` has the given SoundNation
+program decode in a process of its own, as the app does, and also prints the most memory that process
+used. It takes a new process for each file, so the times include its start. `--json` prints JSON
+instead. The exit code is 1 when a file could not be decoded, or when the process only started with the
+rights of the user. Neither command opens an audio device.
 
 ### Sound libraries
 
