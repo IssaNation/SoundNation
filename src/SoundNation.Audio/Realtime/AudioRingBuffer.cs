@@ -17,6 +17,10 @@ internal sealed class AudioRingBuffer
     private long _read;
     private bool _readerClosed;
 
+    // The voice session of what the writer writes now, and where in the stream that session starts.
+    private int _session;
+    private long _sessionStart;
+
     public AudioRingBuffer(int capacityFrames)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(capacityFrames, 1);
@@ -41,6 +45,41 @@ internal sealed class AudioRingBuffer
     /// Marks the ring as no longer read, for example because the output reading it has stopped. Any thread.
     /// </summary>
     public void CloseReader() => Volatile.Write(ref _readerClosed, true);
+
+    /// <summary>
+    /// Gets the voice session of the frames being written. Exact on the writer thread; a snapshot elsewhere.
+    /// </summary>
+    public int Session => Volatile.Read(ref _session);
+
+    /// <summary>
+    /// Marks everything written so far as belonging to an older voice session. Writer thread only.
+    /// </summary>
+    public void MarkSession(int session)
+    {
+        // The position first: a reader that sees the new session then sees its start, or a later one.
+        Volatile.Write(ref _sessionStart, _written);
+        Volatile.Write(ref _session, session);
+    }
+
+    /// <summary>
+    /// Discards every frame written before <paramref name="session"/> began. Reader thread only.
+    /// </summary>
+    /// <returns><see langword="false"/> while the writer has not reached that session.</returns>
+    public bool TryEnterSession(int session)
+    {
+        if (Volatile.Read(ref _session) != session)
+        {
+            return false;
+        }
+
+        var start = Volatile.Read(ref _sessionStart);
+        if (start > _read)
+        {
+            Volatile.Write(ref _read, start);
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// Writes as many whole frames as fit. Writer thread only.

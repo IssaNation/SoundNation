@@ -154,7 +154,7 @@ public sealed class DriftCorrectorTests
     }
 
     [Fact]
-    public void WhenTheQueueRunsDryItCountsOneUnderrunAndRefills()
+    public void WhenTheQueueRunsDryItFadesOutAndCountsOneUnderrunOnceAudioResumes()
     {
         var ring = new AudioRingBuffer(Target + 20000);
         var corrector = new DriftCorrector(ring, Target, MaxBlock);
@@ -163,20 +163,107 @@ public sealed class DriftCorrectorTests
         corrector.Read(output);
 
         // The microphone stops: the queue drains, then stays empty.
+        var largestStep = 0f;
+        var last = TestAudio.Left(output, Packet - 1);
         for (var i = 0; i < 10; i++)
         {
             corrector.Read(output);
+            for (var frame = 0; frame < Packet; frame++)
+            {
+                largestStep = Math.Max(largestStep, Math.Abs(TestAudio.Left(output, frame) - last));
+                last = TestAudio.Left(output, frame);
+            }
         }
 
-        Assert.Equal(1, corrector.Underruns);
+        Assert.True(largestStep < 0.002f, $"The sound was cut off with a step of {largestStep}.");
         Assert.False(corrector.IsRunning);
         Assert.All(output, sample => Assert.Equal(0f, sample));
+
+        // Nothing has resumed, so this may be a microphone that is gone: not a glitch yet.
+        Assert.Equal(0, corrector.Underruns);
 
         ring.Write(TestAudio.Constant(Target, 0.25f));
         corrector.Read(output);
 
         Assert.True(corrector.IsRunning);
         Assert.Equal(1, corrector.Underruns);
+        Assert.True(TestAudio.Left(output, 0) < 0.01f, "Audio must fade back in.");
+        Assert.Equal(0.25f, TestAudio.Left(output, Packet - 1), 3);
+    }
+
+    [Fact]
+    public void ANewSessionSilencesTheQueueAtOnceAndDropsEverythingFromBefore()
+    {
+        const float Old = 0.5f;
+        const float New = 0.25f;
+        var session = new VoiceSession();
+        session.Begin(0);
+        var ring = new AudioRingBuffer(Target + 20000);
+        ring.MarkSession(session.Id);
+        var corrector = new DriftCorrector(ring, Target, MaxBlock, session: session);
+        var output = new float[2 * Packet];
+        ring.Write(TestAudio.Constant(Target + Packet, Old));
+        corrector.Read(output);
+        Assert.Equal(Old, TestAudio.Left(output, Packet - 1), 3);
+
+        // Two changes in a row, as a quick mute and unmute, before the writer has noticed either.
+        session.Begin(0);
+        session.Begin(0);
+        ring.Write(TestAudio.Constant(5 * Packet, Old));
+        corrector.Read(output);
+        AssertOnlyFadesOut(output, Old);
+        for (var i = 0; i < 5; i++)
+        {
+            corrector.Read(output);
+            Assert.Equal(0f, TestAudio.Peak(output));
+        }
+
+        // The writer notices: only what it writes from here on is played.
+        ring.MarkSession(session.Id);
+        ring.Write(TestAudio.Constant(Target, New));
+        corrector.Read(output);
+
+        Assert.Equal(New, TestAudio.Peak(output), 3);
+        Assert.Equal(0, corrector.Underruns);
+        Assert.Equal(0, corrector.Resyncs);
+    }
+
+    [Fact]
+    public void AnInaudibleReadKeepsTheQueueLevelWithoutPlayingAnything()
+    {
+        var ring = new AudioRingBuffer(Target + 20000);
+        var corrector = new DriftCorrector(ring, Target, MaxBlock);
+        var output = new float[2 * Packet];
+        ring.Write(TestAudio.Constant(Target, 0.5f));
+
+        for (var i = 0; i < 1000; i++)
+        {
+            ring.Write(TestAudio.Constant(Packet, 0.5f));
+            Assert.False(corrector.Read(output, audible: false));
+        }
+
+        Assert.Equal(0f, TestAudio.Peak(output));
+        Assert.InRange(corrector.SmoothedLevelFrames, Target - 10, Target + 10);
+        ring.Write(TestAudio.Constant(Packet, 0.5f));
+        Assert.True(corrector.Read(output));
+        Assert.Equal(0.5f, TestAudio.Left(output, Packet - 1), 3);
+        Assert.Equal(0, corrector.Underruns);
+    }
+
+    [Fact]
+    public void ARetiredQueueOnlyFadesOut()
+    {
+        var ring = new AudioRingBuffer(Target + 20000);
+        var corrector = new DriftCorrector(ring, Target, MaxBlock);
+        var output = new float[2 * Packet];
+        ring.Write(TestAudio.Constant(10000, 0.5f));
+        corrector.Read(output);
+
+        corrector.Retire();
+        corrector.Read(output);
+
+        AssertOnlyFadesOut(output, 0.5f);
+        Assert.True(corrector.HasFadedOut);
     }
 
     [Fact]
@@ -254,6 +341,17 @@ public sealed class DriftCorrectorTests
         });
 
         Assert.Equal(0, allocated);
+    }
+
+    // The last sample played dies away within 5 ms; nothing else is heard.
+    private static void AssertOnlyFadesOut(float[] output, float from)
+    {
+        var fade = TestAudio.Rate * 5 / 1000;
+        for (var frame = 0; frame < output.Length / 2; frame++)
+        {
+            var expected = frame < fade ? from * (fade - 1 - frame) / fade : 0f;
+            Assert.Equal(expected, TestAudio.Left(output, frame), 2);
+        }
     }
 
     // Two simulated clocks: the microphone delivers a packet every 10 ms of its own clock, with random
