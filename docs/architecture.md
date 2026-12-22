@@ -2,7 +2,7 @@
 
 This page explains how SoundNation is put together. It summarizes sections 3 and 5 of the [plan](PLAN.md), which has the reasons behind each choice.
 
-**Much of this is planned, not built.** Milestones M0 and M1 built the first slices: the audio engine, the hotkey listener, the updater, the data folders, and the window with its tray icon. M2 is under way: the app runs the engine and the sound library, and its pages are still simple. The window does not use the hotkeys yet. The mixer, the change journal and the voice changer do not exist yet. Each section says which parts are built.
+**Much of this is planned, not built.** Milestones M0 to M2 built the audio engine, the sound library, the hotkey listener, the updater, the data folders, and the app window with its soundboard, microphone, device, settings and setup pages. The window does not use the hotkeys yet. The mixer, the change journal and the voice changer do not exist yet. Each section says which parts are built.
 
 ## Projects and layers
 
@@ -161,11 +161,11 @@ The microphone has rules without exceptions, each with a test:
 - No device is opened before the user has done the setup or chosen a device by hand. A microphone that is being tried in the setup is muted.
 - If the settings could not be read, or the last mute or "off" could not be saved, the microphone starts silent and the user is told. `MicrophoneGuard` remembers a change that could not be saved in a small file, `microphone-silenced`, beside the settings or, if that folder takes no file, in the library's folder. The file can only silence the microphone, and is deleted once the settings are saved.
 
-**The setup** (`SetupPageViewModel`, four steps) keeps its choices to itself until its last button saves them all at once. A device is open only while it is tried, as a `Trial`: the headphones for the test sound, the microphone after "Turn on and test", the cable during its test. Another step, Skip, another page, and minimising, hiding or closing the window end that at once. Whether people should hear the user is asked each time and never answered for them; only a yes, together with a device for others, unmutes the microphone at the end. When the setup is run again, the saved devices rest until it is left.
+**The setup** (`SetupPageViewModel`, four steps) keeps its choices to itself until its last button saves them all at once. A device is open only while it is tried, as a `Trial`: the headphones for the test sound, the microphone after "Turn on and test", the cable during its test. Another step, Skip, another page, and minimising, hiding or closing the window end that at once. Whether people should hear the user is asked each time and never answered for them; only a yes, together with a device for others, unmutes the microphone at the end. When the setup is run again, the saved devices rest until it is left, also while the window is hidden.
 
 **The test of the cable** (`CableRouteTest`, shown by `CableCheckViewModel` in the setup and on the Devices page) records by itself only from known virtual cables. A headset looks to Windows like a cable, and its other end is a real microphone. See [SoundNation.Audio](../src/SoundNation.Audio/README.md).
 
-Quitting takes at most five seconds and needs no UI thread, which is blocked meanwhile. Sounds stop and imports are cancelled; then the library is saved and closed while the engine closes its devices and the settings are saved. A step that hangs is left behind and noted in the log.
+Quitting takes at most five seconds, plus two for an update that waits, and needs no UI thread, which is blocked meanwhile. Sounds stop and imports are cancelled; then the library is saved and closed while the engine closes its devices and the settings are saved. A step that hangs is left behind and noted in the log.
 
 ## Hotkeys
 

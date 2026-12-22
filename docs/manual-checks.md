@@ -1,4 +1,4 @@
-# Hand checks for milestones M0 and M1
+# Hand checks for milestones M0 to M2
 
 The automated tests and the agents' own runs covered what a program can check by itself, on virtual devices and with simulated clicks. The checks below need a person, your real headset and microphone, and a real game. Each one says why it matters, what to run, what to do and what counts as a pass. If a check fails, copy the console text (or take a screenshot) and send it in.
 
@@ -78,7 +78,7 @@ The `heard at me` count comes from a recording of everything the Lab plays, the 
 
 ### 1c. Devices with different sample rates
 
-**Why:** every device the engine was measured on ran at 48 kHz. Many headsets and microphones run at 44.1 or 96 kHz or, over Bluetooth, at 16 kHz. Windows then converts the sound, and the engine must stay clean all the same. **Milestone M1 is not accepted until this check has passed.**
+**Why:** every device the engine was measured on ran at 48 kHz. Many headsets and microphones run at 44.1 or 96 kHz or, over Bluetooth, at 16 kHz. Windows then converts the sound, and the engine must stay clean all the same. **This is the one check of milestone M1 that is still open.**
 
 1. Run `.\artifacts\lab\SoundNation.Lab.exe devices` and look at the `format` lines of your headset and microphone. If one of them is not at 48000 Hz, go to step 3.
 2. Otherwise change one: Windows **Settings > System > Sound**, click the headset, and under **Output settings > Format** pick a 44100 or 96000 Hz entry. Note the old one, to put it back afterwards.
@@ -178,3 +178,20 @@ It is the real app, so it saves its settings in `%APPDATA%\SoundNation`. At its 
 | Low-impact mode | In **Settings**, turn on **Low-impact mode**. Quit from the tray and start the app again. Turn it off afterwards. | After the restart the window background is solid, without the see-through Mica tint. Everything else looks and works the same. |
 
 If you have a Windows 10 PC, start the app there once: its background should be solid, as Windows 10 has no Mica.
+
+## 4. The soundboard
+
+**Why:** the pages were tested by a program, with simulated clicks and drops, and once in the real window through Windows' accessibility interface. Real drags, the Windows emoji panel and a real headset, microphone and call need a person.
+
+Run the setup for real first: start the app and go through its four steps (or press **Run setup again** on the **Devices** page). The test tone in step 4 goes into the cable, so people in a call hear it.
+
+| Check | What to do | Pass |
+|---|---|---|
+| Setup | Go through all four steps with your headset, microphone and cable. In step 2 press **Turn on and test** and speak. In step 4 press **Play the test tone**. | You hear the test sound in step 1. The meter moves when you speak. The tone is reported as heard. Nobody hears your voice before you finish the last step. |
+| A real call | Choose **CABLE Output** as the microphone in Discord, join a call with a friend, speak and play sounds. | Your friend hears both, without echo or clicks. Note whether the texts of step 4 match the names in Discord's settings. |
+| Headset off | While a sound plays, turn off or unplug the headset, wait 10 seconds and turn it on again. | The player says what is wrong, and you hear the sounds again by themselves within a few seconds. |
+| Drop files | Drag a few sound files, then a folder, then a text file from File Explorer onto the board. | The sounds are added. The text file is named with a reason why it was not. |
+| Reorder | On a board of your own, drag a tile to another place, also past the edge of the visible part. Drag a tile onto another board's tab. | The other tiles make room, the board scrolls, and the order is still there after a restart. |
+| Editor | Right-click a sound, choose to edit it, and change its name, colour and volume. Pick an emoji with Win+period, then a picture, then paste a picture from the clipboard. Press **Save**. | The preview shows each change, and the tile shows them after **Save**. |
+| Two screens | If you have screens with different scaling, drag the window from one to the other. | Text and tiles stay sharp and in proportion. |
+| Narrator | With Narrator on, move through the tiles, play one, and open the editor. | Each tile is read with its name and whether it plays. Every button in the editor has a name. |
