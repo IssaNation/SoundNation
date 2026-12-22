@@ -436,6 +436,100 @@ public sealed class EndpointRecoveryTests
     }
 
     [Fact]
+    public async Task AChangeToOneDeviceDoesNotTryAnotherThatHangsAgain()
+    {
+        await using var bench = new EngineBench();
+        var cancellation = TestContext.Current.CancellationToken;
+        bench.HeadphonesDevice.OpenGate.Hang();
+        try
+        {
+            var start = bench.Engine.StartAsync(Configuration, cancellation);
+            await WaitUntilAsync(() => bench.HeadphonesDevice.OpenGate.IsBlocking && bench.System.OpenCalls == 3, "Nothing was opened.");
+            bench.Time.Advance(EndpointController.CallLimit);
+            await start;
+
+            // A new name to show is no reason either.
+            await bench.Engine.ConfigureAsync(
+                Configuration with { Others = EndpointSelection.None, Me = EndpointSelection.Device(Headphones, "New name") }, cancellation);
+            bench.Engine.SetVoiceSource(VoiceSource.None);
+            await bench.SettleAsync();
+
+            Assert.Equal(3, bench.System.OpenCalls);
+            Assert.Equal(EndpointProblem.Unresponsive, bench.ProblemOf(EndpointRole.Me));
+            Assert.Equal(EndpointState.Off, bench.StateOf(EndpointRole.Others));
+        }
+        finally
+        {
+            bench.HeadphonesDevice.OpenGate.Release();
+        }
+
+        // Selecting the same device again is a request to try it.
+        var status = await bench.Engine.SelectEndpointAsync(EndpointRole.Me, Configuration.Me, cancellation);
+        Assert.Equal(EndpointState.Running, status.State);
+    }
+
+    [Fact]
+    public async Task AMicrophoneThatIsNoLongerWantedWhenItOpensIsNeverUsed()
+    {
+        await using var bench = new EngineBench();
+        await bench.StartAsync(Configuration with { Microphone = EndpointSelection.None });
+        var next = bench.System.Add(new FakeEndpoint("next", "Next", "Next", AudioDeviceDirection.Capture));
+        bench.MicrophoneDevice.OpenGate.Hang();
+        next.DescribeGate.Hang();
+        try
+        {
+            var first = Select(bench, EndpointRole.Microphone, Microphone);
+            await WaitUntilAsync(() => bench.MicrophoneDevice.OpenGate.IsBlocking, "The first one was not opened.");
+            var second = Select(bench, EndpointRole.Microphone, "next");
+            bench.MicrophoneDevice.OpenGate.Release();
+            await first;
+            await WaitUntilAsync(() => next.DescribeGate.IsBlocking, "The second one was not looked at.");
+
+            Assert.True(bench.System.Capture(Microphone).IsDisposed);
+            Assert.Equal(0f, TestAudio.Peak(bench.Run(50, voice: 0.5f)));
+
+            next.DescribeGate.Release();
+            Assert.Equal((EndpointState.Running, "next"), ((await second).State, (await second).DeviceId));
+            await bench.SettleAsync();
+            Assert.DoesNotContain(bench.Statuses, status => status is { State: EndpointState.Running, DeviceId: Microphone });
+        }
+        finally
+        {
+            bench.MicrophoneDevice.OpenGate.Release();
+            next.DescribeGate.Release();
+        }
+    }
+
+    [Theory]
+    [InlineData(EndpointRole.Microphone, AudioDeviceDirection.Capture)]
+    [InlineData(EndpointRole.Others, AudioDeviceDirection.Render)]
+    public async Task ADeviceThatIsReplacedCarriesNoVoiceFromThatMomentOn(EndpointRole role, AudioDeviceDirection direction)
+    {
+        await using var bench = new EngineBench();
+        await bench.StartAsync();
+        bench.Run(50, voice: 0.5f);
+        var next = bench.System.Add(new FakeEndpoint("next", "Next", "Next", direction));
+        next.DescribeGate.Hang();
+        try
+        {
+            // The old one stays open while Windows is slow to say what the new one is.
+            var select = Select(bench, role, "next");
+            await WaitUntilAsync(() => next.DescribeGate.IsBlocking, "The new device was not looked at.");
+            Assert.All(bench.System.Streams, stream => Assert.True(stream.IsRunning));
+            bench.Tick(0.5f);
+
+            Assert.Equal(0f, TestAudio.Peak(bench.Run(50, voice: 0.5f)));
+
+            next.DescribeGate.Release();
+            Assert.Equal(EndpointState.Running, (await select).State);
+        }
+        finally
+        {
+            next.DescribeGate.Release();
+        }
+    }
+
+    [Fact]
     public async Task CountersGoOnAcrossReopenedStreams()
     {
         await using var bench = new EngineBench();
@@ -468,4 +562,7 @@ public sealed class EndpointRecoveryTests
         Assert.Equal(5, bench.Engine.GetStatistics().Others.Callbacks);
         Assert.True(bench.Engine.GetStatistics().IsRunning);
     }
+
+    private static Task<EndpointStatus> Select(EngineBench bench, EndpointRole role, string deviceId) =>
+        bench.Engine.SelectEndpointAsync(role, EndpointSelection.Device(deviceId), TestContext.Current.CancellationToken);
 }

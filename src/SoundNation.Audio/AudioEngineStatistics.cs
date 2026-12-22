@@ -22,7 +22,7 @@ public readonly record struct AudioEngineStatistics
 
     /// <summary>
     /// Gets the total number of audible glitches: output underruns, microphone queue underruns and
-    /// resyncs, capture overruns and discontinuities, and gaps in an external voice source.
+    /// resyncs, capture overruns and discontinuities, and gaps and resyncs of an external voice source.
     /// </summary>
     /// <remarks>
     /// A gap counts when the audio goes on after it. A device that went away, or a voice changer that
@@ -34,5 +34,5 @@ public readonly record struct AudioEngineStatistics
         + Me.MicrophoneQueue.Underruns + Others.MicrophoneQueue.Underruns
         + Me.MicrophoneQueue.Resyncs + Others.MicrophoneQueue.Resyncs
         + Microphone.Overruns + Microphone.Discontinuities
-        + VoiceBus.Gaps;
+        + VoiceBus.Gaps + VoiceBus.Resyncs;
 }

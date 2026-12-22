@@ -97,7 +97,9 @@ public interface IAudioEngine : IAsyncDisposable
     /// <param name="role">Which device.</param>
     /// <param name="selection">The new device, or none.</param>
     /// <param name="cancellationToken">Stops waiting; the change is made all the same.</param>
-    /// <returns>The device's status once it has settled.</returns>
+    /// <returns>
+    /// The device's status once it has settled, or what it is at the time when a later change took its place.
+    /// </returns>
     /// <exception cref="InvalidOperationException">The engine is not running.</exception>
     Task<EndpointStatus> SelectEndpointAsync(EndpointRole role, EndpointSelection selection, CancellationToken cancellationToken = default);
 
@@ -126,7 +128,7 @@ public interface IAudioEngine : IAsyncDisposable
     /// while it runs with that source.
     /// </summary>
     /// <param name="transport">The connection to the voice changer, or <see langword="null"/> for none.</param>
-    /// <exception cref="ArgumentException">The transport declares a chunk size or latency out of range.</exception>
+    /// <exception cref="ArgumentException">The transport declares a chunk size or latency out of range, or a latency shorter than a chunk.</exception>
     void SetExternalVoiceTransport(IExternalVoiceTransport? transport);
 
     /// <summary>
@@ -190,7 +192,8 @@ public interface IAudioEngine : IAsyncDisposable
     int GetVoices(Span<VoiceInfo> destination);
 
     /// <summary>
-    /// Sets a channel's level (its fader), applied to both of its sends.
+    /// Sets a channel's level (its fader), applied to both of its sends. For the microphone, zero counts as
+    /// muted: nothing said before the level comes up again is heard after it.
     /// </summary>
     /// <param name="channel">The channel.</param>
     /// <param name="level">The linear level, from 0 to 16; 1 is unity.</param>
@@ -205,7 +208,8 @@ public interface IAudioEngine : IAsyncDisposable
     void SetChannelMuted(EngineChannel channel, bool muted);
 
     /// <summary>
-    /// Sets how much of a channel goes to one or both outputs.
+    /// Sets how much of a channel goes to one or both outputs. Nothing said while the microphone's send to
+    /// others was zero reaches them after it comes up again.
     /// </summary>
     /// <param name="channel">The channel.</param>
     /// <param name="outputs">The outputs whose send to set.</param>

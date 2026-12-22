@@ -26,14 +26,28 @@ internal sealed class VoiceSession
     /// <summary>Gets the current session's number.</summary>
     public int Id => Volatile.Read(ref _id);
 
-    /// <summary>Gets when the current session began, on the <see cref="AudioClock"/>.</summary>
+    /// <summary>Gets when the current session began, on the <see cref="AudioClock"/>. It never goes back.</summary>
     public long StartedAt => Volatile.Read(ref _startedAt);
 
     /// <summary>Begins a new session. Any thread; it neither locks nor allocates.</summary>
+    /// <param name="now">The time, on the <see cref="AudioClock"/>.</param>
     public void Begin(long now)
     {
+        // Two threads can begin sessions at once, and the one with the older time can come last. The
+        // later time stands, or speech from between the two would count as part of the session.
+        var startedAt = Volatile.Read(ref _startedAt);
+        while (startedAt < now)
+        {
+            var seen = Interlocked.CompareExchange(ref _startedAt, now, startedAt);
+            if (seen == startedAt)
+            {
+                break;
+            }
+
+            startedAt = seen;
+        }
+
         // The time first: whoever sees the new number then sees a time at least as new.
-        Volatile.Write(ref _startedAt, now);
         Interlocked.Increment(ref _id);
     }
 }

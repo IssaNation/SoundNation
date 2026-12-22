@@ -13,7 +13,7 @@ internal static class TimeLimit
     /// <param name="work">The blocking call.</param>
     /// <param name="limit">How long to wait.</param>
     /// <param name="time">The clock.</param>
-    /// <param name="onLateResult">Gets a result that arrives after the wait was given up, to dispose of it.</param>
+    /// <param name="onLateResult">Gets a result that arrives after the wait was given up, to dispose of it. Runs on the pool, and nothing waits for it.</param>
     /// <returns>Whether the call came back in time, and its result.</returns>
     public static async Task<(bool Completed, T? Result)> RunAsync<T>(Func<T> work, TimeSpan limit, TimeProvider time, Action<T>? onLateResult = null)
     {
@@ -26,7 +26,9 @@ internal static class TimeLimit
             return (true, await running.ConfigureAwait(false));
         }
 
-        _ = FinishLateAsync(running, onLateResult);
+        // On the pool also when the call has come back by now: disposing of its result can hang too, and
+        // must not hold up the caller.
+        _ = Task.Run(() => FinishLateAsync(running, onLateResult), CancellationToken.None);
         return (false, default);
     }
 

@@ -17,6 +17,6 @@ public enum EngineEventKind
     /// <summary>The voice changer delivers again after a stall, or after it did not respond.</summary>
     VoiceBusRecovered,
 
-    /// <summary>The voice changer has not answered a new session within the latency it declared plus two seconds.</summary>
+    /// <summary>The voice changer has not answered in time since a new session began: for the latency it declared plus two seconds, there was no answer or only outdated ones.</summary>
     VoiceBusNotResponding,
 }

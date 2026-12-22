@@ -21,7 +21,11 @@ public sealed class ExternalVoiceTests
     public async Task AHealthyVoiceChangerPlaysWithoutAGapWhateverItsChunkSize(int chunkBlocks)
     {
         // Each chunk takes 30 ms, and some 10 ms more or less than the first one did.
-        var transport = new FakeVoiceTransport(chunkBlocks) { ProcessingTicks = chunk => 3 + (((chunk + 1) % 3) - 1) };
+        var transport = new FakeVoiceTransport(chunkBlocks)
+        {
+            ProcessingTicks = chunk => 3 + (((chunk + 1) % 3) - 1),
+            MaxLatency = TimeSpan.FromMilliseconds((chunkBlocks * 10) + 50),
+        };
         await using var bench = await StartAsync(transport);
 
         var heard = bench.Run(2000, Spoken);
@@ -96,8 +100,12 @@ public sealed class ExternalVoiceTests
         bench.Run(300, Spoken);
 
         var bus = bench.Engine.GetStatistics().VoiceBus;
-        Assert.InRange(bus.LateBlocks, 1, 8);
-        Assert.Equal(1, bus.Gaps);
+        Assert.InRange(bus.LateBlocks, 1, 10);
+        Assert.Equal(bus.MissingBlocks, bus.LateBlocks);
+
+        // One hiccup is one glitch: the blocks that had missed their time are not also excess.
+        Assert.Equal((1L, 0L), (bus.Gaps, bus.Resyncs));
+        Assert.Equal(1, bench.Engine.GlitchCount);
         Assert.InRange(bus.LatencyMilliseconds, 10, 60);
     }
 
@@ -118,6 +126,94 @@ public sealed class ExternalVoiceTests
         var bus = bench.Engine.GetStatistics().VoiceBus;
         Assert.Equal(VoiceBusState.ExternalStalled, bus.State);
         Assert.True(bus.InputBlocksDropped > 0, "The input queue holds two seconds; the rest is dropped.");
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(200)]
+    [InlineData(400)]
+    public async Task OneThatWasStuckFromTheStartDoesNotPlayWhatWasSaidMeanwhile(int stuckTicks)
+    {
+        var transport = new FakeVoiceTransport(chunkBlocks: 10) { IsFrozen = true };
+        await using var bench = await StartAsync(transport);
+        bench.Run(stuckTicks - 60, 0.8f);
+        bench.Run(60, Spoken);
+
+        transport.IsFrozen = false;
+        var heard = bench.Run(100, Spoken);
+        await bench.AdvanceAsync(TimeSpan.FromMilliseconds(50));
+
+        Assert.InRange(TestAudio.Peak(heard), Changed - 0.001f, Changed + 0.001f);
+        Assert.Equal(Changed, heard[^1], 3);
+        var statistics = bench.Engine.GetStatistics();
+        Assert.InRange(statistics.VoiceBus.LatencyMilliseconds, 100, 200);
+        Assert.Equal(0, statistics.GlitchCount);
+        EngineEventKind[] expected = stuckTicks > 250 ? [EngineEventKind.VoiceBusNotResponding, EngineEventKind.VoiceBusRecovered] : [];
+        Assert.Equal(expected, bench.Events.Select(raised => raised.Kind));
+    }
+
+    [Fact]
+    public async Task OneThatIsAlwaysSlowerThanItSaysIsReportedAndNotHeard()
+    {
+        var transport = new FakeVoiceTransport { MaxLatency = TimeSpan.FromMilliseconds(100), ProcessingTicks = _ => 50 };
+        await using var bench = await StartAsync(transport);
+
+        Assert.Equal(0f, TestAudio.Peak(bench.Run(1000, Spoken)));
+        await bench.SettleAsync();
+
+        Assert.Equal(EngineEventKind.VoiceBusNotResponding, Assert.Single(bench.Events).Kind);
+        Assert.Equal(VoiceBusState.ExternalStalled, bench.Engine.GetStatistics().VoiceBus.State);
+    }
+
+    [Fact]
+    public async Task WhatWasOnItsWayWhenThePcWentToSleepIsNotHeardWhenItWakes()
+    {
+        var transport = new FakeVoiceTransport(chunkBlocks: 20);
+        await using var bench = await StartAsync(transport);
+        bench.Run(105, 0.8f);
+
+        bench.Time.Advance(TimeSpan.FromHours(1));
+        bench.Tick(Spoken);
+        var heard = bench.Run(100, Spoken);
+
+        Assert.InRange(TestAudio.Peak(heard), Changed - 0.001f, Changed + 0.001f);
+        Assert.Equal(1, bench.Engine.GlitchCount);
+    }
+
+    [Fact]
+    public async Task ExcessThatIsDroppedIsAGlitch()
+    {
+        // It gets faster, so that more and more is waiting.
+        var transport = new FakeVoiceTransport(chunkBlocks: 10) { ProcessingTicks = chunk => chunk < 2 ? 8 : 1 };
+        await using var bench = await StartAsync(transport);
+        bench.Run(13);
+        bench.Run(4, 0.8f);
+
+        Assert.Equal(0f, TestAudio.Peak(bench.Run(83)));
+
+        var statistics = bench.Engine.GetStatistics();
+        Assert.Equal((1L, 0L), (statistics.VoiceBus.Resyncs, statistics.VoiceBus.Gaps));
+        Assert.Equal(1, statistics.GlitchCount);
+    }
+
+    [Fact]
+    public async Task AStallIsReportedAlsoWhenTheMicrophoneWasRunningBeforeItWasUsed()
+    {
+        var transport = new FakeVoiceTransport(chunkBlocks: 10);
+        await using var bench = new EngineBench { AfterMicrophone = transport.Tick };
+        bench.Engine.SetExternalVoiceTransport(transport);
+        await bench.StartAsync();
+        bench.Run(10);
+        await bench.SettleAsync();
+
+        bench.Engine.SetVoiceSource(VoiceSource.External);
+        await bench.SettleAsync();
+        bench.Run(70, Spoken);
+        transport.IsFrozen = true;
+        bench.Run(60, Spoken);
+        await bench.AdvanceAsync(TimeSpan.FromMilliseconds(50));
+
+        Assert.Equal(EngineEventKind.VoiceBusStalled, Assert.Single(bench.Events).Kind);
     }
 
     [Fact]
@@ -303,6 +399,7 @@ public sealed class ExternalVoiceTests
     [InlineData(24480, 100)]
     [InlineData(480, 0)]
     [InlineData(480, 1001)]
+    [InlineData(9600, 199)]
     public async Task ATimingThatCannotWorkIsRejected(int chunkFrames, int latencyMilliseconds)
     {
         await using var bench = new EngineBench();

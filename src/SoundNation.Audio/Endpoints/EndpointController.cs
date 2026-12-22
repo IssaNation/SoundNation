@@ -49,6 +49,7 @@ internal sealed class EndpointController
     private readonly Lock _gate = new();
     private EndpointTarget _target = EndpointTarget.Off;
     private List<TaskCompletionSource<EndpointStatus>> _waiting = [];
+    private TaskCompletionSource<EndpointStatus>? _lastRequest;
     private bool _evaluateNow;
     private bool _forgetFailures;
     private long? _firstChangeAt;
@@ -56,6 +57,9 @@ internal sealed class EndpointController
     private (long Generation, Exception? Exception)? _stopped;
     private bool _ending;
     private EndpointStatus _status;
+
+    // Whether the wanted microphone and others output are known to be separate devices, as they are now.
+    private bool _pairChecked;
 
     // Touched only by the loop.
     private IEndpointStream? _stream;
@@ -93,13 +97,23 @@ internal sealed class EndpointController
     public bool IsIdle => _signal.IsWaiting;
 
     /// <summary>Sets what the device should be.</summary>
+    /// <param name="target">What is wanted.</param>
+    /// <param name="retry">Whether to try again even if that is what was wanted before. A driver that hangs may cost a thread each time.</param>
     /// <returns>The status once the controller has acted on it: running, or not, and why.</returns>
-    public Task<EndpointStatus> ApplyAsync(EndpointTarget target)
+    public Task<EndpointStatus> ApplyAsync(EndpointTarget target, bool retry = false)
     {
         var settled = new TaskCompletionSource<EndpointStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_gate)
         {
+            var isNew = !target.AsksTheSameAs(_target);
+            _pairChecked &= target.IsSamePairAs(_target);
             _target = target;
+            if (!isNew && !retry)
+            {
+                return _lastRequest is { Task.IsCompleted: false } last ? last.Task : Task.FromResult(_status);
+            }
+
+            _lastRequest = settled;
             _waiting.Add(settled);
             _evaluateNow = true;
             _forgetFailures = true;
@@ -121,6 +135,18 @@ internal sealed class EndpointController
         _signal.Set();
     }
 
+    /// <summary>
+    /// Checks whether this microphone may be heard on this others output. That takes a check of both that
+    /// is still up to date, for exactly the devices that are wanted now; while there is none, it may not.
+    /// </summary>
+    public bool MayFeed(string microphoneId, string othersId)
+    {
+        lock (_gate)
+        {
+            return _pairChecked && _target.IsPair(microphoneId, othersId);
+        }
+    }
+
     /// <summary>Takes a device change from Windows. Called on Windows' own thread, so it only makes a note.</summary>
     public void OnDeviceChanged(string deviceId)
     {
@@ -137,6 +163,9 @@ internal sealed class EndpointController
             _firstChangeAt ??= now;
             _dueAt = Math.Min(now + Settle.Ticks, _firstChangeAt.Value + MaxSettle.Ticks);
             _forgetFailures = true;
+
+            // It may have a new name.
+            _pairChecked = false;
         }
 
         _signal.Set();
@@ -250,7 +279,10 @@ internal sealed class EndpointController
             return;
         }
 
-        if (keep && problem is (EndpointProblem.None or EndpointProblem.Unresponsive))
+        // An open microphone whose device does not answer stays only if it is already known to be safe. Left
+        // open it would look as if it worked, while others hear nothing.
+        SetPairChecked(target, problem);
+        if (keep && (problem == EndpointProblem.None || (problem == EndpointProblem.Unresponsive && IsKnownSafe(target))))
         {
             // Nothing to change. If Windows took the stream away, the stream itself reports it.
             SetStatus(target, description ?? _stream!.Description, EndpointState.Running, EndpointProblem.None);
@@ -274,6 +306,39 @@ internal sealed class EndpointController
             default:
                 SetStatus(target, description, EndpointState.Blocked, problem);
                 break;
+        }
+    }
+
+    private void SetPairChecked(EndpointTarget target, EndpointProblem problem)
+    {
+        lock (_gate)
+        {
+            if (problem == EndpointProblem.Unresponsive
+                || (problem == EndpointProblem.None && (_firstChangeAt is not null || !target.IsSamePairAs(_target))))
+            {
+                // No answer, or one that a change has overtaken; that change is looked at next.
+                return;
+            }
+
+            _pairChecked = problem == EndpointProblem.None;
+        }
+
+        _host.OnFeedbackChecked();
+    }
+
+    private bool IsKnownSafe(EndpointTarget target)
+    {
+        lock (_gate)
+        {
+            return target.OthersId is null || _pairChecked;
+        }
+    }
+
+    private bool IsStillWanted(EndpointTarget target)
+    {
+        lock (_gate)
+        {
+            return target.OpensSameStreamAs(_target);
         }
     }
 
@@ -318,6 +383,13 @@ internal sealed class EndpointController
             if (!completed)
             {
                 SetStatus(target, description, EndpointState.Failed, EndpointProblem.Unresponsive, change: EndpointChange.OpenFailed);
+                return;
+            }
+
+            if (!IsStillWanted(target))
+            {
+                // Something else was asked for while this one was opening, and that is what comes next.
+                await DisposeAsync(stream!).ConfigureAwait(false);
                 return;
             }
 
@@ -386,19 +458,21 @@ internal sealed class EndpointController
 
         _stream = null;
         _host.Retire(_role, stream);
-        var closed = false;
+        var closed = await DisposeAsync(stream).ConfigureAwait(false);
+        _host.Closed(_role, stream, abandoned: !closed);
+    }
+
+    /// <returns>Whether it closed in time.</returns>
+    private async Task<bool> DisposeAsync(IEndpointStream stream)
+    {
         try
         {
-            closed = await TimeLimit.RunAsync(stream.Dispose, CallLimit, _time).ConfigureAwait(false);
+            return await TimeLimit.RunAsync(stream.Dispose, CallLimit, _time).ConfigureAwait(false);
         }
         catch (Exception)
         {
             // A device that disappeared fails to close; there is nothing left to release.
-            closed = true;
-        }
-        finally
-        {
-            _host.Closed(_role, stream, abandoned: !closed);
+            return true;
         }
     }
 

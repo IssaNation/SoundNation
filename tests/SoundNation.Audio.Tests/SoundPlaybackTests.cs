@@ -31,6 +31,32 @@ public sealed class SoundPlaybackTests
         Assert.Equal(0, bench.Engine.ActiveVoiceCount);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASoundThatWasOverBeforeTheStopIsReportedAsFinished(bool engineStops)
+    {
+        await using var bench = new EngineBench();
+        await bench.StartAsync();
+        var voice = bench.Engine.PlaySound(TestAudio.ConstantClip(100, 0.1f)).Voice;
+        await bench.SettleAsync();
+
+        // It ends here, and is not collected before the stop.
+        bench.Tick();
+        if (engineStops)
+        {
+            await bench.Engine.StopAsync(TestContext.Current.CancellationToken);
+        }
+        else
+        {
+            bench.Engine.StopSound(voice);
+        }
+
+        await bench.AdvanceAsync(Moment);
+
+        Assert.Equal(VoiceEndReason.Finished, Assert.Single(bench.Events).Reason);
+    }
+
     [Fact]
     public async Task ASendOfZeroKeepsASoundOffThatOutput()
     {
