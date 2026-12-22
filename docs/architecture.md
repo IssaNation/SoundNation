@@ -2,7 +2,7 @@
 
 This page explains how SoundNation is put together. It summarizes sections 3 and 5 of the [plan](PLAN.md), which has the reasons behind each choice.
 
-**Much of this is planned, not built.** Milestones M0 to M3 built the audio engine, the sound library, hotkeys and play modes, the updater, the data folders, and the app window with its soundboard, microphone, device, hotkey, settings and setup pages. Milestone M6 added the mixer for other apps: its page, the small one at the tray icon, its hotkeys and its change journal. The voice changer does not exist yet. Each section says which parts are built.
+**Much of this is planned, not built.** Milestones M0 to M3 built the audio engine, the sound library, hotkeys and play modes, the updater, the data folders, and the app window with its soundboard, microphone, device, hotkey, settings and setup pages. Milestone M6 added the mixer for other apps: its page, the small one at the tray icon, its hotkeys and its change journal. M7 added the output device of each app. The voice changer does not exist yet. Each section says which parts are built.
 
 ## Projects and layers
 
@@ -101,19 +101,19 @@ The rules cover our own code. NAudio, which calls it, may once grow a buffer on 
 
 ## Changes to Windows audio are journaled and reversible
 
-Built for the volume and mute of apps, the only things SoundNation changes in Windows. What comes later, such as an app's output device or the default device, has to keep the same rules.
+Built for the volume, the mute and the output device of apps. What comes later has to keep the same rules.
 
 SoundNation must never leave the PC silent or on the wrong device.
 
 - Every change SoundNation makes to Windows' own audio state is written to a journal before it is made.
-- Things are put back on quit, on the next start after a crash, on uninstall, and when the user asks for it (`IMixer.RestoreAsync`). A value is put back only if it is still the one SoundNation wrote, so changes you made yourself are kept.
+- Things are put back on quit, on the next start after a crash, on uninstall, and when the user asks for it (`IMixer.RestoreAsync`). Only the device of an app stays on a quit and a start, because the user chose it to stay. A value is put back only if it is still the one SoundNation wrote, so changes you made yourself are kept.
 - A muted microphone is never unmuted automatically.
 - Anything that moves audio, such as switching the default device or sending an app to another device, happens only when you ask for it.
 - Each recovery path is tested by killing the app, not assumed to work.
 
 ## Mixer
 
-Built. It sets the volume and mute that Windows keeps for each program on each device (an audio session). Nothing is routed, and no device's own volume is touched.
+Built. It sets the volume and mute that Windows keeps for each program on each device (an audio session), and [the device that a program plays on](#the-device-of-an-app). No device's own volume is touched.
 
 - **`SessionMixer`** (Core) decides what to write. It knows no Windows, thread or timer, so its tests can stop it at every step.
 - **`MixerThread`** (Core) is the one thread that runs it and owns every COM object. Windows' callbacks and the UI only leave work for it.
@@ -136,15 +136,38 @@ Windows makes this harder in two ways, both measured:
 
 **Meters:** Windows gives the level of an app before its volume and mute (measured), so `SessionMixer` multiplies it by the volume. A meter shows what you hear.
 
-**Quitting** puts everything back in a step of its own that needs no UI thread. **Uninstalling** does so from the journal (`MixerRecovery`), for at most five seconds, and never stops the uninstall.
+**Quitting** puts all volumes and mutes back in a step of its own that needs no UI thread. **Uninstalling** does so from the journal (`MixerRecovery`), for at most five seconds, and never stops the uninstall.
 
-What cannot be put right:
+What cannot be put right about volumes:
 
 - A program that ended after SoundNation crashed keeps the changed volume until both run again. If SoundNation is uninstalled before that, it stays, and is set in Windows' volume mixer.
 - A program that starts within 5 seconds after SoundNation quit can get the changed volume, because Windows has not stored the original yet. The same goes for a power cut in these seconds. SoundNation puts it right only if it starts again within 6 seconds.
 - A volume that the user sets after a crash and that lies within the noted range looks like SoundNation's own.
 
 `SOUNDNATION_MIXER_ONLY`, a list of program file names with `;` between them, limits the mixer to these programs. Set it when you try a build, so that your own programs are left alone. `SoundNation.Lab mixer try` checks all of this in Windows on a silent process of its own.
+
+### The device of an app
+
+Windows keeps a device for each program file and each of its three kinds of sound, also while neither the program nor SoundNation runs. Its own volume mixer changes it through an interface that is not documented (`WindowsAppDevices`). Where a Windows does not have it, the app says so and opens Windows' volume mixer instead.
+
+**Windows owns the truth.** `DeviceMixer` (Core, on the mixer's thread) writes only when the user chooses a device or wants the old one back. Nothing is enforced, so a choice made in Windows always stays. Nobody tells when it changes, so Windows is asked again when an app's card or the list of changes opens.
+
+**The notes**, `mixer-devices.json`, have for each program the device from before SoundNation's first change and the one it chose. These are the rules:
+
+- All three values are read before the first is written. If one cannot be read, nothing is written and no note is touched.
+- The note is on the disk before Windows is told. Afterwards Windows is asked what it has; only that is shown.
+- The first original stays through any number of choices. A note goes when Windows has the original again, when it has a device that SoundNation did not choose, when the user keeps the device, or when the program is gone from the PC.
+- **Restore** gives each program its original. If that cannot be done now, because the program has no sound or the old device is not connected, the note is marked and it is done as soon as it can be.
+- An uninstall does the same for programs that have sound at that moment. For the others the chosen device stays.
+
+Measured, and the reason for some of the code:
+
+- Windows knows a program only by a process that has or had a session. A choice for one process reaches all processes of the file at once.
+- It takes only a device that is connected.
+- While the device that a program has is not connected, the interface says that it has the default, and Windows goes back to the device later. So "the default" is believed only if Windows has nothing stored for the program in the registry, which is only read.
+- A stream that follows the default moves within a second. An app that chooses its device itself stays, which is found by looking two seconds later.
+
+A device that feeds a microphone is never offered. A program that is updated into another folder is a new program for Windows and for the notes.
 
 ## Where user data lives
 
@@ -155,7 +178,7 @@ Built: the folders (`Core/Paths`), the settings file (`Core/Settings`) and the l
 | Settings | `%APPDATA%\SoundNation\settings.json` |
 | Sound library and boards | `%LOCALAPPDATA%\SoundNation\Library` |
 | Backups of the settings file and the library file | `%LOCALAPPDATA%\SoundNation\Backups` |
-| What the mixer changed in Windows | `%LOCALAPPDATA%\SoundNation\mixer-journal.json`, never in a backup |
+| What the mixer changed in Windows | `%LOCALAPPDATA%\SoundNation\mixer-journal.json` for volumes and `mixer-devices.json` for devices, never in a backup |
 | Logs | `%LOCALAPPDATA%\SoundNation\Logs` |
 | Everything, in the portable copy | a `data` folder beside `SoundNation.exe` |
 
