@@ -46,7 +46,7 @@ public sealed class SingleInstance : IDisposable
         var scopedName = ScopedName(applicationId);
         _pipeName = scopedName;
         _mutexName = $@"Local\{scopedName}";
-        Claim();
+        Claim(TimeSpan.Zero);
     }
 
     /// <summary>
@@ -65,14 +65,15 @@ public sealed class SingleInstance : IDisposable
     /// Tries once more to claim the slot, for a copy that is not the first one. It succeeds when the
     /// first copy has gone since, for example when it was exiting and so could not be activated.
     /// </summary>
+    /// <param name="timeout">How long to wait for the first copy to go. Not at all by default.</param>
     /// <returns><see langword="true"/> when this copy is now the first copy.</returns>
-    public bool TryClaimSlot()
+    public bool TryClaimSlot(TimeSpan timeout = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (!IsFirstInstance)
         {
-            Claim();
+            Claim(timeout);
         }
 
         return IsFirstInstance;
@@ -197,7 +198,7 @@ public sealed class SingleInstance : IDisposable
         return process.SessionId;
     }
 
-    private void Claim()
+    private void Claim(TimeSpan timeout)
     {
         try
         {
@@ -222,7 +223,7 @@ public sealed class SingleInstance : IDisposable
             bool claimed;
             try
             {
-                claimed = mutex.WaitOne(0);
+                claimed = mutex.WaitOne(timeout);
             }
             catch (AbandonedMutexException)
             {
