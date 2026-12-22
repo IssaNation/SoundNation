@@ -20,6 +20,8 @@
       <Color x:Key="SystemAccentColorDark2">#84C6FF</Color>
       <Color x:Key="SystemAccentColorDark3">#84C6FF</Color>
 
+      <!-- Over Mica, which alone would colour the frame like the wallpaper. -->
+      <SolidColorBrush x:Key="MicaTintBrush" Color="#D919212C" />
       <SolidColorBrush x:Key="MeterTrackBrush" Color="#536170" />
       <SolidColorBrush x:Key="MeterSignalBrush" Color="#65E1B7" />
       <SolidColorBrush x:Key="MeterHighBrush" Color="#F4C071" />
@@ -43,6 +45,7 @@
       <Color x:Key="SystemAccentColorDark2">#0068AC</Color>
       <Color x:Key="SystemAccentColorDark3">#0068AC</Color>
 
+      <SolidColorBrush x:Key="MicaTintBrush" Color="#D9E4EDF8" />
       <SolidColorBrush x:Key="MeterTrackBrush" Color="#98AABB" />
       <SolidColorBrush x:Key="MeterSignalBrush" Color="#008160" />
       <SolidColorBrush x:Key="MeterHighBrush" Color="#AC6B00" />
@@ -58,6 +61,7 @@
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+      <SolidColorBrush x:Key="MicaTintBrush" Color="{DynamicResource SystemColorWindowColor}" />
       <SolidColorBrush x:Key="MeterTrackBrush" Color="{DynamicResource SystemColorGrayTextColor}" />
       <SolidColorBrush x:Key="MeterSignalBrush" Color="{DynamicResource SystemColorHighlightColor}" />
       <SolidColorBrush x:Key="MeterHighBrush" Color="{DynamicResource SystemColorHighlightColor}" />

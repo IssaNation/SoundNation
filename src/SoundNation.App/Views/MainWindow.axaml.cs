@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Media;
 using Avalonia.Threading;
 using FluentAvalonia.UI.Controls;
 using SoundNation.App.ViewModels;
@@ -107,12 +106,12 @@ internal sealed partial class MainWindow : Window
 
     private void UpdateBackground()
     {
-        // Mica shows only through a transparent background. Anywhere Mica is not applied, Avalonia
+        // Mica shows only through a background that is not solid. Anywhere Mica is not applied, Avalonia
         // reports another level, and the window falls back to the theme's solid background (which
         // follows light and dark) rather than to a see-through or white one.
         if (ActualTransparencyLevel == WindowTransparencyLevel.Mica)
         {
-            Background = Brushes.Transparent;
+            Bind(BackgroundProperty, this.GetResourceObservable("MicaTintBrush"));
         }
         else
         {
