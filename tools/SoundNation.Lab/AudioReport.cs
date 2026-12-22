@@ -22,13 +22,13 @@ internal static class AudioReport
     public static void WriteOutput(TextWriter output, string name, OutputStatistics statistics)
     {
         output.WriteLine(
-            $"{name,-11} {(statistics.IsPlaying ? "playing" : "STOPPED")}{(statistics.Error is { } error ? $" ({error})" : string.Empty)}; " +
+            $"{name,-11} {Endpoint(statistics.Endpoint)}; " +
             $"buffer {Ms(statistics.BufferMilliseconds)} ms, period {Ms(statistics.PeriodMilliseconds)} ms; " +
             $"write-to-endpoint latency {Ms(statistics.LatencyMilliseconds)} ms ({Ms(statistics.MinLatencyMilliseconds)} to {Ms(statistics.MaxLatencyMilliseconds)})");
         output.WriteLine(
             $"{string.Empty,-11} callbacks {statistics.Callbacks}, underruns {statistics.Underruns}, late {statistics.LateCallbacks} " +
             $"(longest gap {Ms(statistics.MaxCallbackIntervalMilliseconds)} ms), least headroom {Ms(statistics.MinHeadroomMilliseconds)} ms; " +
-            $"voices {statistics.ActiveVoices}, rejected {statistics.VoicesRejected}, commands dropped {statistics.CommandsDropped}; " +
+            $"voices {statistics.ActiveVoices}; " +
             $"audio thread priority {Priority(statistics.AudioThreadPriority)}, allocated {statistics.AudioThreadAllocatedBytes} B");
         var queue = statistics.MicrophoneQueue;
         if (queue.IsRunning || queue.TargetMilliseconds > 0)
@@ -43,7 +43,7 @@ internal static class AudioReport
     public static void WriteMicrophone(TextWriter output, MicrophoneStatistics statistics)
     {
         output.WriteLine(
-            $"{"microphone",-11} {(statistics.IsCapturing ? "capturing" : "STOPPED")}{(statistics.Error is { } error ? $" ({error})" : string.Empty)}; " +
+            $"{"microphone",-11} {Endpoint(statistics.Endpoint)}; " +
             $"packets {statistics.Packets}, discontinuities {statistics.Discontinuities}, overruns {statistics.Overruns} " +
             $"({statistics.DroppedFrames} frames dropped), longest gap {Ms(statistics.MaxPacketIntervalMilliseconds)} ms; " +
             $"position jumps {statistics.PositionJumps} (a diagnostic, not counted as glitches); " +
@@ -58,6 +58,9 @@ internal static class AudioReport
             $"{name,-11} {monitor.Description}: {tones}; {analyzer.LevelBlocks / 10.0:F1} s measured, glitches {analyzer.Glitches}{GlitchTimes(analyzer)}, " +
             $"largest prediction error {analyzer.MaxErrorRatio * 100:F2} % of peak, recording discontinuities {monitor.Discontinuities}");
     }
+
+    private static string Endpoint(EndpointStatistics endpoint) =>
+        $"{EndpointLog.Describe(endpoint.Status)}, lost {endpoint.Losses}x, open failures {endpoint.OpenFailures}";
 
     // Where the glitches were, in seconds from the start of the analysis.
     private static string GlitchTimes(ToneAnalyzer analyzer) => analyzer.Glitches switch

@@ -1,9 +1,9 @@
 namespace SoundNation.Audio;
 
 /// <summary>
-/// The devices an <see cref="IAudioEngine"/> uses, by <see cref="AudioDeviceInfo.Id"/>, and its buffer sizes.
+/// What an <see cref="IAudioEngine"/> runs with: its devices, the source of the voice, and its buffer sizes.
 /// </summary>
-public sealed record AudioEngineOptions
+public sealed record AudioEngineConfiguration
 {
     /// <summary>
     /// The output buffer duration used unless another is given: 40 ms. NAudio's own default of
@@ -38,20 +38,26 @@ public sealed record AudioEngineOptions
     /// <summary>The longest accepted <see cref="MicrophoneQueueDuration"/>.</summary>
     public static readonly TimeSpan MaxMicrophoneQueueDuration = TimeSpan.FromMilliseconds(200);
 
-    /// <summary>
-    /// Gets the render endpoint for what others hear, normally the input side of a virtual cable.
-    /// </summary>
-    public required string OthersDeviceId { get; init; }
+    /// <summary>Gets the playback device for what you hear, normally your headphones.</summary>
+    public EndpointSelection Me { get; init; } = EndpointSelection.None;
+
+    /// <summary>Gets the playback device for what others hear, normally the input side of a virtual cable.</summary>
+    public EndpointSelection Others { get; init; } = EndpointSelection.None;
+
+    /// <summary>Gets the recording device for your voice.</summary>
+    public EndpointSelection Microphone { get; init; } = EndpointSelection.None;
+
+    /// <summary>Gets what feeds the voice bus.</summary>
+    public VoiceSource VoiceSource { get; init; } = VoiceSource.Microphone;
 
     /// <summary>
-    /// Gets the render endpoint for what you hear, normally your headphones.
+    /// Gets a microphone and an others output that may be used together although they belong to the same
+    /// Windows device, or <see langword="null"/>. Without it such a microphone is refused
+    /// (<see cref="EndpointProblem.FeedbackLoop"/>), because it is usually the far end of the cable that
+    /// others hear. The check compares device names, so it can also hit a headset that is both; this
+    /// is the way to allow that.
     /// </summary>
-    public required string MeDeviceId { get; init; }
-
-    /// <summary>
-    /// Gets the capture endpoint passed through to others, or <see langword="null"/> for no microphone.
-    /// </summary>
-    public string? MicrophoneDeviceId { get; init; }
+    public DevicePair? AllowMicrophoneFromOthersDevice { get; init; }
 
     /// <summary>
     /// Gets the WASAPI buffer duration for each output device: roughly the output latency. Larger
@@ -70,16 +76,18 @@ public sealed record AudioEngineOptions
     public TimeSpan MicrophoneQueueDuration { get; init; } = DefaultMicrophoneQueueDuration;
 
     /// <summary>
-    /// Checks that every value is in range.
+    /// Checks that every value is in range. Whether the devices exist is not checked: a missing one is
+    /// not an error, the engine waits for it.
     /// </summary>
-    /// <exception cref="ArgumentException">A device ID is empty or a duration is out of range.</exception>
+    /// <exception cref="ArgumentException">A selection is missing, or a value is out of range.</exception>
     public void Validate()
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(MeDeviceId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(OthersDeviceId);
-        if (MicrophoneDeviceId is not null)
+        ArgumentNullException.ThrowIfNull(Me);
+        ArgumentNullException.ThrowIfNull(Others);
+        ArgumentNullException.ThrowIfNull(Microphone);
+        if (!Enum.IsDefined(VoiceSource))
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(MicrophoneDeviceId);
+            throw new ArgumentException($"Unknown voice source {VoiceSource}.");
         }
 
         if (BufferDuration < MinBufferDuration || BufferDuration > MaxBufferDuration)
@@ -94,4 +102,18 @@ public sealed record AudioEngineOptions
                 $"The microphone queue duration must be between {MinMicrophoneQueueDuration.TotalMilliseconds} and {MaxMicrophoneQueueDuration.TotalMilliseconds} ms.");
         }
     }
+
+    internal EndpointSelection For(EndpointRole role) => role switch
+    {
+        EndpointRole.Me => Me,
+        EndpointRole.Others => Others,
+        _ => Microphone,
+    };
+
+    internal AudioEngineConfiguration With(EndpointRole role, EndpointSelection selection) => role switch
+    {
+        EndpointRole.Me => this with { Me = selection },
+        EndpointRole.Others => this with { Others = selection },
+        _ => this with { Microphone = selection },
+    };
 }

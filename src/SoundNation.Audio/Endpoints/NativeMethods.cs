@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace SoundNation.Audio.Wasapi;
+namespace SoundNation.Audio.Endpoints;
 
 /// <summary>
 /// Win32 functions, bound with source-generated marshalling so they are Native AOT-safe.

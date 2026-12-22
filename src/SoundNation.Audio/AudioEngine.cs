@@ -1,51 +1,108 @@
+using System.Runtime.CompilerServices;
+using SoundNation.Audio.Endpoints;
 using SoundNation.Audio.Mixing;
+using SoundNation.Audio.Realtime;
+using SoundNation.Audio.VoiceInput;
 using SoundNation.Audio.Wasapi;
 
 namespace SoundNation.Audio;
 
 /// <summary>
 /// The audio engine on WASAPI shared mode through NAudio: two outputs, each on its own device clock,
-/// audio thread and limiter, with the microphone passed through drift-corrected queues.
+/// audio thread and limiter, with the voice passed through drift-corrected queues.
 /// </summary>
 /// <remarks>
-/// It opens exactly the devices named in <see cref="AudioEngineOptions"/> and never falls back to a
-/// default device, never changes a device's volume, and never changes Windows' default devices.
+/// It opens exactly the devices named in its <see cref="AudioEngineConfiguration"/> and never falls back
+/// to another one, never changes a device's volume, and never changes Windows' default devices.
 /// The real-time rules its audio threads follow are in the project README.
 /// </remarks>
-public sealed class AudioEngine : IAudioEngine
+public sealed class AudioEngine : IAudioEngine, IEndpointHost
 {
     /// <summary>The highest accepted linear gain, level or send: 16, which is +24 dB.</summary>
     public const float MaxGain = 16f;
 
-    private readonly Func<AudioEngineOptions, MixerParameters, AudioEngineMeters, IEngineSession> _openSession;
+    private const int MaxExternalChunkFrames = VoiceBlockFormat.SampleRate / 2;
+    private static readonly TimeSpan MaxExternalLatency = TimeSpan.FromSeconds(1);
 
-    // Starting, stopping and disposing take turns: each waits for the one before it to finish, so a
-    // stop that comes while a start is opening devices closes what that start opened, and a start
-    // never overlaps a session that is still closing. The audio threads never take it.
+    private static readonly TimeSpan MinFade = TimeSpan.FromMilliseconds(1);
+    private static readonly TimeSpan MaxFade = TimeSpan.FromSeconds(2);
+
+    // A voice queue reserves room for a stall this long beyond its target before audio is dropped.
+    private static readonly TimeSpan QueueHeadroom = TimeSpan.FromMilliseconds(250);
+
+    // The capture buffer only bounds how much can pile up while the thread is stalled; event mode still
+    // delivers every device period, so a long one adds no delay.
+    private static readonly TimeSpan MinCaptureBuffer = TimeSpan.FromMilliseconds(100);
+
+    private readonly IEndpointSystem _system;
+    private readonly TimeProvider _time;
+    private readonly MixerParameters _parameters = new();
+    private readonly VoiceRouting _routing = new();
+    private readonly ExternalVoiceHost _externalVoice;
+    private readonly EndpointController _meController;
+    private readonly EndpointController _othersController;
+    private readonly EndpointController _microphoneController;
+    private readonly EventPump _events;
+
+    // Starting, stopping, configuring and disposing take turns. A start holds it only until it has told
+    // the controllers what to open, so that a stop need not wait for a device that hangs.
     private readonly SemaphoreSlim _transition = new(1, 1);
 
-    // Serializes publishing the session and sending commands. The audio threads never take it; to
-    // them this side is a single producer.
+    // Guards everything below. It is held only for moments, never during a driver call, and the audio
+    // threads never take it; to them the control side is a single writer.
     private readonly Lock _gate = new();
-    private readonly MixerParameters _parameters = new();
-    private IEngineSession? _session;
+    private readonly VoiceRegistry _voices = new();
+    private readonly long?[] _openedAt = new long?[3];
+    private AudioEngineConfiguration _configuration = new();
+    private IExternalVoiceTransport? _transport;
+    private long _run;
+    private bool _running;
     private bool _disposed;
-    private long _lastVoiceId;
+
+    // The streams in use, and the microphone stream that each output's voice queue comes from.
+    private OutputStream? _me;
+    private OutputStream? _others;
+    private MicrophoneStream? _microphone;
+    private MicrophoneStream? _meVoice;
+    private MicrophoneStream? _othersVoice;
+
+    // The counters of closed streams and queues. After a reset, less what the open ones had counted.
+    private OutputStatistics _meTotals;
+    private OutputStatistics _othersTotals;
+    private MicrophoneStatistics _microphoneTotals;
+    private VoiceBusStatistics _voiceBusTotals;
 
     /// <summary>Creates an engine. It opens no device until <see cref="StartAsync"/>.</summary>
     public AudioEngine()
-        : this(EngineSession.Open)
+        : this(new WasapiEndpointSystem(), TimeProvider.System)
     {
     }
 
-    /// <summary>Creates an engine that opens its devices with <paramref name="openSession"/>, for tests.</summary>
-    internal AudioEngine(Func<AudioEngineOptions, MixerParameters, AudioEngineMeters, IEngineSession> openSession)
+    /// <summary>Creates an engine on other devices and another clock, for tests.</summary>
+    internal AudioEngine(IEndpointSystem system, TimeProvider time)
     {
-        _openSession = openSession;
+        _system = system;
+        _time = time;
+        _externalVoice = new ExternalVoiceHost(_routing, time);
+        _meController = new EndpointController(EndpointRole.Me, system, this, time);
+        _othersController = new EndpointController(EndpointRole.Others, system, this, time);
+        _microphoneController = new EndpointController(EndpointRole.Microphone, system, this, time);
+        _events = new EventPump(
+            CollectEvents,
+            status => EndpointStatusChanged?.Invoke(this, status),
+            engineEvent => EventRaised?.Invoke(this, engineEvent),
+            time);
+        system.DeviceChanged += OnDeviceChanged;
     }
 
     /// <inheritdoc/>
-    public bool IsRunning => Volatile.Read(ref _session) is not null;
+    public event EventHandler<EndpointStatus>? EndpointStatusChanged;
+
+    /// <inheritdoc/>
+    public event EventHandler<EngineEvent>? EventRaised;
+
+    /// <inheritdoc/>
+    public bool IsRunning => Volatile.Read(ref _running);
 
     /// <inheritdoc/>
     public long GlitchCount => GetStatistics().GlitchCount;
@@ -54,39 +111,66 @@ public sealed class AudioEngine : IAudioEngine
     public AudioEngineMeters Meters { get; } = new();
 
     /// <inheritdoc/>
-    public async Task StartAsync(AudioEngineOptions options, CancellationToken cancellationToken = default)
+    public int ActiveVoiceCount
     {
-        ArgumentNullException.ThrowIfNull(options);
-        options.Validate();
+        get
+        {
+            lock (_gate)
+            {
+                return _voices.Count;
+            }
+        }
+    }
+
+    /// <summary>Gets a value indicating whether every device and event has been dealt with for now, for tests.</summary>
+    internal bool IsIdle => _meController.IsIdle && _othersController.IsIdle && _microphoneController.IsIdle
+        && _externalVoice.IsIdle && _events.IsIdle;
+
+    private IExternalVoiceTransport? WantedTransport =>
+        _running && _configuration.VoiceSource == VoiceSource.External ? _transport : null;
+
+    /// <inheritdoc/>
+    public async Task StartAsync(AudioEngineConfiguration configuration, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        configuration.Validate();
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
 
         await _transition.WaitAsync(cancellationToken).ConfigureAwait(false);
+        long run;
+        Task settled;
         try
         {
-            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
-            if (_session is not null)
-            {
-                throw new InvalidOperationException("The audio engine is already running.");
-            }
-
-            // Opening devices makes blocking COM calls; keep them off the caller's (UI) thread. Once
-            // opening has begun it runs to the end, so that whatever it opens is closed again here.
-            var session = await Task.Run(() => _openSession(options, _parameters, Meters), cancellationToken)
-                .ConfigureAwait(false);
-            if (cancellationToken.IsCancellationRequested)
-            {
-                await CloseAsync(session).ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-
             lock (_gate)
             {
-                Volatile.Write(ref _session, session);
+                ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
+                if (_running)
+                {
+                    throw new InvalidOperationException("The audio engine is already running.");
+                }
+
+                run = ++_run;
+                _meTotals = default;
+                _othersTotals = default;
+                _microphoneTotals = default;
+                _voiceBusTotals = default;
+                Volatile.Write(ref _running, true);
+                settled = Apply(configuration);
             }
         }
         finally
         {
             _transition.Release();
+        }
+
+        try
+        {
+            await settled.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            await StopCoreAsync(run).ConfigureAwait(false);
+            throw;
         }
     }
 
@@ -97,49 +181,184 @@ public sealed class AudioEngine : IAudioEngine
         StopCoreAsync().WaitAsync(cancellationToken);
 
     /// <inheritdoc/>
-    public VoiceId PlaySound(SoundClip clip, AudioOutputs outputs = AudioOutputs.Both, float gain = 1f, bool repeat = false)
+    public async Task ConfigureAsync(AudioEngineConfiguration configuration, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(clip);
-        ValidateOutputs(outputs);
-        ValidateGain(gain);
-        if (outputs == AudioOutputs.None)
+        ArgumentNullException.ThrowIfNull(configuration);
+        configuration.Validate();
+        var settled = await ChangeAsync(() => Apply(configuration), cancellationToken).ConfigureAwait(false);
+        await settled.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    public async Task<EndpointStatus> SelectEndpointAsync(EndpointRole role, EndpointSelection selection, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(selection);
+        _ = ControllerOf(role);
+        var settled = await ChangeAsync(
+            () =>
+            {
+                Adopt(_configuration.With(role, selection));
+                if (role == EndpointRole.Others)
+                {
+                    // Whether the microphone may be used depends on the others output.
+                    _ = ApplyTo(EndpointRole.Microphone);
+                }
+
+                return ApplyTo(role);
+            },
+            cancellationToken).ConfigureAwait(false);
+        return await settled.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    public void RetryEndpoint(EndpointRole role) => ControllerOf(role).Retry();
+
+    /// <inheritdoc/>
+    public EndpointStatus GetEndpointStatus(EndpointRole role) => ControllerOf(role).Status;
+
+    /// <inheritdoc/>
+    public void SetVoiceSource(VoiceSource source)
+    {
+        if (!Enum.IsDefined(source))
         {
-            return VoiceId.None;
+            throw new ArgumentOutOfRangeException(nameof(source), source, "Unknown voice source.");
         }
 
         lock (_gate)
         {
-            if (_session is not { } session)
+            ThrowIfStopped();
+            Adopt(_configuration with { VoiceSource = source });
+            _ = ApplyTo(EndpointRole.Microphone);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void SetExternalVoiceTransport(IExternalVoiceTransport? transport)
+    {
+        if (transport is not null)
+        {
+            var chunk = transport.ChunkFrames;
+            if (chunk is < VoiceBlockFormat.FrameCount or > MaxExternalChunkFrames || chunk % VoiceBlockFormat.FrameCount != 0)
             {
-                return VoiceId.None;
+                throw new ArgumentException(
+                    $"The chunk must be a multiple of {VoiceBlockFormat.FrameCount} samples, up to {MaxExternalChunkFrames}.", nameof(transport));
             }
 
-            var voice = new VoiceId(++_lastVoiceId);
-            session.Send(new EngineCommand(EngineCommandKind.Play, voice, clip, gain, repeat), outputs);
-            return voice;
-        }
-    }
-
-    /// <inheritdoc/>
-    public void StopSound(VoiceId voice)
-    {
-        if (voice.IsNone)
-        {
-            return;
+            if (transport.MaxLatency <= TimeSpan.Zero || transport.MaxLatency > MaxExternalLatency)
+            {
+                throw new ArgumentException("The latency must be above zero and at most one second.", nameof(transport));
+            }
         }
 
         lock (_gate)
         {
-            _session?.Send(new EngineCommand(EngineCommandKind.Stop, voice), AudioOutputs.Both);
+            _transport = transport;
+            if (_running)
+            {
+                Adopt(_configuration);
+                _ = ApplyTo(EndpointRole.Microphone);
+            }
         }
     }
 
     /// <inheritdoc/>
-    public void StopAllSounds()
+    public void ResetVoiceBus() => _routing.Session.Begin(AudioClock.Now(_time));
+
+    /// <inheritdoc/>
+    public PlayResult PlaySound(SoundClip clip, PlayOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        options ??= PlayOptions.Default;
+        options.Validate();
+        if (clip.FrameCount == 0)
+        {
+            return new PlayResult(VoiceId.None, AudioOutputs.None, PlayRefusal.EmptyClip);
+        }
+
+        PlayResult result;
+        lock (_gate)
+        {
+            if (!_running)
+            {
+                return new PlayResult(VoiceId.None, AudioOutputs.None, PlayRefusal.EngineStopped);
+            }
+
+            // Sounds that ended a moment ago hold their places until they are collected.
+            CollectVoices();
+            result = _voices.Play(
+                clip,
+                options,
+                _me is { IsPlaying: true } me ? me.Mixer : null,
+                _others is { IsPlaying: true } others ? others.Mixer : null);
+        }
+
+        _events.Wake();
+        return result;
+    }
+
+    /// <inheritdoc/>
+    public void StopSound(VoiceId voice, TimeSpan? fadeOut = null)
+    {
+        var frames = ToFadeFrames(fadeOut);
+        lock (_gate)
+        {
+            _voices.Stop(voice, frames);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void StopAllSounds(TimeSpan? fadeOut = null)
+    {
+        var frames = ToFadeFrames(fadeOut);
+        lock (_gate)
+        {
+            _voices.StopAll(frames);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void PauseSound(VoiceId voice)
     {
         lock (_gate)
         {
-            _session?.Send(new EngineCommand(EngineCommandKind.StopAll, VoiceId.None), AudioOutputs.Both);
+            _voices.Pause(voice);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void ResumeSound(VoiceId voice)
+    {
+        lock (_gate)
+        {
+            _voices.Resume(voice);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void RestartSound(VoiceId voice)
+    {
+        lock (_gate)
+        {
+            _voices.Restart(voice);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void SetSoundGain(VoiceId voice, float gain)
+    {
+        ValidateGain(gain);
+        lock (_gate)
+        {
+            _voices.SetGain(voice, gain);
+        }
+    }
+
+    /// <inheritdoc/>
+    public int GetVoices(Span<VoiceInfo> destination)
+    {
+        lock (_gate)
+        {
+            return _voices.GetVoices(destination);
         }
     }
 
@@ -155,7 +374,27 @@ public sealed class AudioEngine : IAudioEngine
     public void SetChannelMuted(EngineChannel channel, bool muted)
     {
         ValidateChannel(channel);
-        _parameters.SetMuted(channel, muted);
+        lock (_gate)
+        {
+            if (_parameters.IsMuted(channel) == muted)
+            {
+                return;
+            }
+
+            // Both a mute and an unmute drop the voice that is on its way to the outputs, so that nothing
+            // said before the unmute is heard after it. The new session comes before the unmute, so that
+            // no output can lift the mute while it still plays the old one.
+            if (channel == EngineChannel.Microphone && !muted)
+            {
+                ResetVoiceBus();
+            }
+
+            _parameters.SetMuted(channel, muted);
+            if (channel == EngineChannel.Microphone && muted)
+            {
+                ResetVoiceBus();
+            }
+        }
     }
 
     /// <inheritdoc/>
@@ -168,38 +407,215 @@ public sealed class AudioEngine : IAudioEngine
     }
 
     /// <inheritdoc/>
-    public AudioEngineStatistics GetStatistics() => Volatile.Read(ref _session)?.GetStatistics() ?? default;
+    public AudioEngineStatistics GetStatistics()
+    {
+        lock (_gate)
+        {
+            var open = ReadOpenStreams();
+            return open with
+            {
+                Me = open.Me.Add(_meTotals),
+                Others = open.Others.Add(_othersTotals),
+                Microphone = open.Microphone.Add(_microphoneTotals),
+                VoiceBus = open.VoiceBus.Add(_voiceBusTotals),
+            };
+        }
+    }
 
     /// <inheritdoc/>
-    public void ResetMinMaxStatistics() => Volatile.Read(ref _session)?.ResetWindows();
+    public void ResetMinMaxStatistics()
+    {
+        lock (_gate)
+        {
+            _me?.ResetWindows();
+            _others?.ResetWindows();
+            _microphone?.ResetWindows();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void ResetStatistics()
+    {
+        lock (_gate)
+        {
+            // The counters belong to the audio threads, so they are not set back; what they have counted
+            // so far is taken off from now on.
+            var open = ReadOpenStreams();
+            _meTotals = default(OutputStatistics).Add(open.Me, -1);
+            _othersTotals = default(OutputStatistics).Add(open.Others, -1);
+            _microphoneTotals = default(MicrophoneStatistics).Add(open.Microphone, -1);
+            _voiceBusTotals = default(VoiceBusStatistics).Add(open.VoiceBus, -1);
+        }
+
+        ResetMinMaxStatistics();
+    }
 
     /// <summary>
-    /// Stops the engine for good: waits for a start or stop in progress, then closes the devices.
+    /// Stops the engine for good and closes the devices.
     /// </summary>
     /// <returns>A task that completes when the devices are closed.</returns>
     public async ValueTask DisposeAsync()
     {
-        // From here on nothing new starts; a start already opening devices finishes first, and what
-        // it opened is closed below with the rest.
+        // From here on nothing new starts.
         Volatile.Write(ref _disposed, true);
         await StopCoreAsync().ConfigureAwait(false);
+        _system.DeviceChanged -= OnDeviceChanged;
+        EndpointController[] controllers = [_meController, _othersController, _microphoneController];
+        foreach (var controller in controllers)
+        {
+            controller.End();
+        }
+
+        await Task.WhenAll(controllers.Select(controller => controller.Completion)).ConfigureAwait(false);
+        await TimeLimit.RunAsync(_system.Dispose, EndpointController.CallLimit, _time).ConfigureAwait(false);
+        _events.Complete();
     }
 
-    private async Task StopCoreAsync()
+    /// <inheritdoc/>
+    IEndpointStream IEndpointHost.Open(EndpointRole role, EndpointDescription description, EndpointTarget target, Action<Exception?> onStopped)
     {
-        await _transition.WaitAsync().ConfigureAwait(false);
+        var deviceId = description.Device.Id;
+        if (role == EndpointRole.Microphone)
+        {
+            var bus = new VoiceBus(_routing, _parameters, Meters.Voice, _time);
+            var microphone = new MicrophoneStream(
+                description, _system.OpenCapture(deviceId, target.Buffer), bus, Meters.Microphone, onStopped, _time);
+            return Start(microphone, microphone.Start);
+        }
+
+        var output = OutputOf(role);
+        var mixer = new OutputMixer(output, _parameters, Meters.For(output), RenderMonitor.WarmUpCallbacks);
+        var stream = new OutputStream(description, _system.OpenRender(deviceId, target.Buffer), mixer, onStopped, _time);
+        return Start(stream, stream.Start);
+    }
+
+    /// <inheritdoc/>
+    void IEndpointHost.Publish(EndpointRole role, IEndpointStream stream)
+    {
+        lock (_gate)
+        {
+            _openedAt[(int)role] = _time.GetTimestamp();
+            if (role == EndpointRole.Microphone)
+            {
+                _microphone = (MicrophoneStream)stream;
+                ResetVoiceBus();
+                ConnectVoice();
+                _microphone.Attach();
+            }
+            else
+            {
+                StreamOf(role) = (OutputStream)stream;
+                ConnectVoice();
+            }
+        }
+
+        _events.Wake();
+    }
+
+    /// <inheritdoc/>
+    void IEndpointHost.Retire(EndpointRole role, IEndpointStream stream)
+    {
+        lock (_gate)
+        {
+            if (stream is MicrophoneStream microphone)
+            {
+                microphone.Detach();
+                DrainVoiceBusEvents();
+                _microphone = null;
+                ConnectVoice();
+                _microphoneTotals = _microphoneTotals.Add(microphone.GetStatistics() with { Endpoint = TakeRunningTime(role) });
+                _voiceBusTotals = _voiceBusTotals.Add(microphone.VoiceBus.GetStatistics());
+            }
+            else
+            {
+                var output = (OutputStream)stream;
+                _voices.Detach(output.Mixer);
+                StreamOf(role) = null;
+                ConnectVoice();
+                TotalsOf(role) = TotalsOf(role).Add(output.GetStatistics() with { Endpoint = TakeRunningTime(role) });
+            }
+        }
+
+        _events.Wake();
+    }
+
+    /// <inheritdoc/>
+    void IEndpointHost.Closed(EndpointRole role, IEndpointStream stream, bool abandoned)
+    {
+        if (role != EndpointRole.Microphone)
+        {
+            Meters.For(OutputOf(role)).Clear();
+            return;
+        }
+
+        Meters.Microphone.Clear();
+        Meters.Voice.Clear();
+        lock (_gate)
+        {
+            if (abandoned && WantedTransport is { } transport)
+            {
+                // The old capture thread may be stuck while it hands over a block; a new link keeps it out.
+                _ = _externalVoice.SwitchAsync(transport, restart: true);
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    void IEndpointHost.OnStatusChanged(in EndpointStatus status, EndpointChange change)
+    {
+        var counted = new EndpointStatistics
+        {
+            Opens = change == EndpointChange.Opened ? 1 : 0,
+            Losses = change == EndpointChange.Lost ? 1 : 0,
+            OpenFailures = change == EndpointChange.OpenFailed ? 1 : 0,
+        };
+        lock (_gate)
+        {
+            if (status.Role == EndpointRole.Microphone)
+            {
+                _microphoneTotals = _microphoneTotals.Add(new MicrophoneStatistics { Endpoint = counted });
+            }
+            else
+            {
+                TotalsOf(status.Role) = TotalsOf(status.Role).Add(new OutputStatistics { Endpoint = counted });
+            }
+        }
+
+        _events.Post(status);
+    }
+
+    internal static void ValidateGain(float gain, [CallerArgumentExpression(nameof(gain))] string? name = null)
+    {
+        if (!(gain is >= 0f and <= MaxGain))
+        {
+            throw new ArgumentOutOfRangeException(name, gain, $"Must be between 0 and {MaxGain}.");
+        }
+    }
+
+    private static IEndpointStream Start(IEndpointStream stream, Action start)
+    {
         try
         {
-            IEngineSession? session;
+            start();
+            return stream;
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
+    }
+
+    // Makes a change under both locks, and hands back the task that completes when the devices have settled.
+    private async Task<Task<T>> ChangeAsync<T>(Func<Task<T>> change, CancellationToken cancellationToken)
+    {
+        await _transition.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
             lock (_gate)
             {
-                session = _session;
-                Volatile.Write(ref _session, null);
-            }
-
-            if (session is not null)
-            {
-                await CloseAsync(session).ConfigureAwait(false);
+                ThrowIfStopped();
+                return change();
             }
         }
         finally
@@ -208,26 +624,264 @@ public sealed class AudioEngine : IAudioEngine
         }
     }
 
-    private async Task CloseAsync(IEngineSession session)
+    private async Task StopCoreAsync(long? run = null)
     {
+        await _transition.WaitAsync().ConfigureAwait(false);
         try
         {
-            // Closing joins the audio threads; keep it off the caller's thread.
-            await Task.Run(session.Dispose, CancellationToken.None).ConfigureAwait(false);
+            lock (_gate)
+            {
+                if (!_running || (run ?? _run) != _run)
+                {
+                    return;
+                }
+
+                Volatile.Write(ref _running, false);
+                _voices.StopForEngine();
+            }
+
+            // Closing joins the audio threads, which the controllers do on the pool.
+            await Task.WhenAll(
+                _meController.ApplyAsync(EndpointTarget.Off),
+                _othersController.ApplyAsync(EndpointTarget.Off),
+                _microphoneController.ApplyAsync(EndpointTarget.Off),
+                _externalVoice.SwitchAsync(null)).ConfigureAwait(false);
+            Meters.Clear();
+            _events.Wake();
         }
         finally
         {
-            // The audio threads have stopped writing to the meters.
-            Meters.Clear();
+            _transition.Release();
         }
     }
 
-    private static void ValidateGain(float gain, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(gain))] string? name = null)
+    private Task<EndpointStatus[]> Apply(AudioEngineConfiguration configuration)
     {
-        if (!(gain is >= 0f and <= MaxGain))
+        Adopt(configuration);
+        return Task.WhenAll(ApplyTo(EndpointRole.Me), ApplyTo(EndpointRole.Others), ApplyTo(EndpointRole.Microphone));
+    }
+
+    // Takes over a configuration, except for what the controllers do with it. Under _gate.
+    private void Adopt(AudioEngineConfiguration configuration)
+    {
+        _configuration = configuration;
+        if (_routing.Source != configuration.VoiceSource)
         {
-            throw new ArgumentOutOfRangeException(name, gain, $"Must be between 0 and {MaxGain}.");
+            _routing.Source = configuration.VoiceSource;
+            ResetVoiceBus();
         }
+
+        _ = _externalVoice.SwitchAsync(WantedTransport);
+
+        // A pair of devices that is no longer allowed must be silent at once, before anything is reopened.
+        ConnectVoice();
+    }
+
+    private Task<EndpointStatus> ApplyTo(EndpointRole role) => ControllerOf(role).ApplyAsync(TargetOf(role));
+
+    private EndpointTarget TargetOf(EndpointRole role)
+    {
+        var configuration = _configuration;
+        var selection = configuration.For(role);
+        if (role != EndpointRole.Microphone)
+        {
+            return new EndpointTarget(selection, EndpointProblem.NotSelected, configuration.BufferDuration);
+        }
+
+        // A muted microphone stays open, so that an unmute is instant. Only a source that does not use it
+        // closes it.
+        var used = configuration.VoiceSource == VoiceSource.Microphone || WantedTransport is not null;
+        var buffer = TimeSpan.FromTicks(Math.Max(MinCaptureBuffer.Ticks, configuration.BufferDuration.Ticks * 2));
+        return new EndpointTarget(
+            used ? selection : EndpointSelection.None,
+            selection.IsNone ? EndpointProblem.NotSelected : EndpointProblem.VoiceSourceNone,
+            buffer)
+        {
+            Queue = configuration.MicrophoneQueueDuration,
+            OthersId = configuration.Others.DeviceId,
+            AllowedPair = configuration.AllowMicrophoneFromOthersDevice,
+        };
+    }
+
+    // Gives each open output its own queue from the open microphone, or none. Every pair of streams gets
+    // a new queue, so a stream that was given up can never write into, or read from, one that is in use.
+    // Under _gate.
+    private void ConnectVoice()
+    {
+        var allowed = _microphone is null || _others is null || MayFeed(_microphone.Description, _others.Description);
+        ConnectVoice(EndpointRole.Me, _microphone, ref _meVoice);
+        ConnectVoice(EndpointRole.Others, allowed ? _microphone : null, ref _othersVoice);
+        if (!allowed)
+        {
+            // Its controller closes the microphone, but it may not know yet which device others hear now.
+            _microphoneController.Retry();
+        }
+    }
+
+    private void ConnectVoice(EndpointRole role, MicrophoneStream? wanted, ref MicrophoneStream? source)
+    {
+        var output = StreamOf(role);
+        if (output is null)
+        {
+            wanted = null;
+        }
+
+        if (wanted == source)
+        {
+            return;
+        }
+
+        source?.VoiceBus.SetTarget((int)role, null);
+        source = wanted;
+        if (output is null)
+        {
+            // It is closing, and its queue's counters go into the totals with the rest of it.
+            return;
+        }
+
+        TotalsOf(role) = TotalsOf(role).Add(new OutputStatistics { MicrophoneQueue = OutputStream.Describe(output.VoiceQueue) });
+        if (wanted is null)
+        {
+            output.SetVoiceQueue(null);
+            return;
+        }
+
+        var targetFrames = AudioEngineFormat.ToFrames(_configuration.MicrophoneQueueDuration);
+        var ring = new AudioRingBuffer(targetFrames + AudioEngineFormat.ToFrames(QueueHeadroom) + OutputMixer.MaxBlockFrames);
+        output.SetVoiceQueue(new DriftCorrector(ring, targetFrames, OutputMixer.MaxBlockFrames, session: _routing.Session));
+        wanted.VoiceBus.SetTarget((int)role, ring);
+    }
+
+    private bool MayFeed(EndpointDescription microphone, EndpointDescription others) =>
+        !microphone.IsSameDeviceAs(others)
+        || _configuration.AllowMicrophoneFromOthersDevice?.Is(microphone.Device.Id, others.Device.Id) == true;
+
+    private void OnDeviceChanged(string deviceId)
+    {
+        _meController.OnDeviceChanged(deviceId);
+        _othersController.OnDeviceChanged(deviceId);
+        _microphoneController.OnDeviceChanged(deviceId);
+    }
+
+    // What the open streams have counted, and the state of everything. Under _gate.
+    private AudioEngineStatistics ReadOpenStreams()
+    {
+        var bus = _microphone?.VoiceBus.GetStatistics() ?? new VoiceBusStatistics { LatencyMilliseconds = double.NaN };
+        var health = _externalVoice.Health;
+        return new AudioEngineStatistics
+        {
+            IsRunning = _running,
+            Me = (_me?.GetStatistics() ?? OutputStatistics.Closed) with { Endpoint = ReadEndpoint(EndpointRole.Me) },
+            Others = (_others?.GetStatistics() ?? OutputStatistics.Closed) with { Endpoint = ReadEndpoint(EndpointRole.Others) },
+            Microphone = (_microphone?.GetStatistics() ?? MicrophoneStatistics.Closed) with { Endpoint = ReadEndpoint(EndpointRole.Microphone) },
+            VoiceBus = bus with
+            {
+                Source = _configuration.VoiceSource,
+                State = ReadVoiceBusState(bus.State),
+                Session = (uint)_routing.Session.Id,
+                Health = health?.Health ?? default,
+                HealthDetail = health?.Detail,
+            },
+        };
+    }
+
+    private VoiceBusState ReadVoiceBusState(VoiceBusState external) => _configuration.VoiceSource switch
+    {
+        _ when !_running => VoiceBusState.Off,
+        VoiceSource.None => VoiceBusState.Off,
+        VoiceSource.External when _routing.Link is null => VoiceBusState.ExternalMissing,
+        _ when _microphone is null => VoiceBusState.NoMicrophone,
+        VoiceSource.Microphone => VoiceBusState.Microphone,
+        _ => external,
+    };
+
+    private EndpointStatistics ReadEndpoint(EndpointRole role) => new()
+    {
+        Status = ControllerOf(role).Status,
+        RunningTime = _openedAt[(int)role] is { } openedAt ? _time.GetElapsedTime(openedAt) : TimeSpan.Zero,
+    };
+
+    private EndpointStatistics TakeRunningTime(EndpointRole role)
+    {
+        var endpoint = ReadEndpoint(role);
+        _openedAt[(int)role] = null;
+        return endpoint;
+    }
+
+    // Runs on the event pump. Returns whether more may come without anybody saying so.
+    private bool CollectEvents()
+    {
+        lock (_gate)
+        {
+            CollectVoices();
+            DrainVoiceBusEvents();
+            return _voices.Count > 0 || (_microphone is not null && WantedTransport is not null);
+        }
+    }
+
+    private void CollectVoices() => _voices.Collect((voice, tag, reason) =>
+        _events.Post(new EngineEvent(EngineEventKind.VoiceEnded, voice, tag, reason)));
+
+    private void DrainVoiceBusEvents()
+    {
+        while (_microphone is not null && _microphone.VoiceBus.Events.TryDequeue(out var kind))
+        {
+            _events.Post(new EngineEvent(kind));
+        }
+    }
+
+    private void ThrowIfStopped()
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
+        if (!_running)
+        {
+            throw new InvalidOperationException("The audio engine is not running.");
+        }
+    }
+
+    private EndpointController ControllerOf(EndpointRole role) => role switch
+    {
+        EndpointRole.Me => _meController,
+        EndpointRole.Others => _othersController,
+        EndpointRole.Microphone => _microphoneController,
+        _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Unknown endpoint."),
+    };
+
+    private ref OutputStream? StreamOf(EndpointRole role)
+    {
+        if (role == EndpointRole.Me)
+        {
+            return ref _me;
+        }
+
+        return ref _others;
+    }
+
+    private ref OutputStatistics TotalsOf(EndpointRole role)
+    {
+        if (role == EndpointRole.Me)
+        {
+            return ref _meTotals;
+        }
+
+        return ref _othersTotals;
+    }
+
+    private static AudioOutputs OutputOf(EndpointRole role) => role == EndpointRole.Me ? AudioOutputs.Me : AudioOutputs.Others;
+
+    private static int ToFadeFrames(TimeSpan? fadeOut)
+    {
+        if (fadeOut is not { } fade)
+        {
+            return VoicePool.FadeOutFrames;
+        }
+
+        if (fade < MinFade || fade > MaxFade)
+        {
+            throw new ArgumentOutOfRangeException(nameof(fadeOut), fade, "Must be between 1 millisecond and 2 seconds.");
+        }
+
+        return AudioEngineFormat.ToFrames(fade);
     }
 
     private static void ValidateOutputs(AudioOutputs outputs)

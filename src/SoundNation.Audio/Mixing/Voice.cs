@@ -1,103 +1,228 @@
 namespace SoundNation.Audio.Mixing;
 
 /// <summary>
-/// One playing instance of a clip on one output: its position, gain and fade. The pool creates
-/// all voices up front and reuses them, so starting a sound never allocates.
+/// One slot for a sound playing on one output: its position, gain and fade. The slots are created up
+/// front and reused, so starting a sound never allocates.
 /// </summary>
+/// <remarks>
+/// <para>
+/// The control side and the audio thread share a slot without a lock or a queue. The control side owns
+/// a slot until <see cref="Begin"/> hands it over; the audio thread then owns it until it publishes that
+/// the sound has ended (<see cref="HasEnded"/>). The end is a state and not a message, so it cannot be
+/// lost, and the control side does not reuse the slot before it has seen it.
+/// </para>
+/// <para>
+/// While the audio thread owns the slot, the control side only writes what it wants: playing, paused or
+/// stopped, a gain, a restart. The audio thread reads that at its next block. A thousand changes
+/// between two blocks cost no more than the last one, so no request can be crowded out by others.
+/// </para>
+/// </remarks>
 internal sealed class Voice
 {
     private const int Channels = AudioEngineFormat.ChannelCount;
 
+    private const int PhaseFree = 0;
+    private const int PhaseLive = 1;
+    private const int PhaseEnded = 2;
+
+    private const int RequestPlay = 0;
+    private const int RequestPause = 1;
+    private const int RequestStop = 2;
+
+    // Written by the control side, read by the audio thread.
+    private int _request;
+    private int _stopFadeFrames;
+    private float _targetGain;
+    private int _restarts;
+
+    // Handed back and forth.
+    private int _phase;
+
+    // Owned by the audio thread while the phase is live, by the control side otherwise.
     private float[] _samples = [];
     private int _frameCount;
-    private int _position;
-    private float _gain;
     private bool _loop;
+    private int _position;
     private float _envelope;
-    private float _envelopeStep;
-    private bool _stopping;
+    private int _restartsDone;
+    private bool _rewinding;
+    private float _gain;
+    private float _gainGoal;
+    private float _gainStep;
+    private int _gainRampRemaining;
+    private bool _endedByItself;
 
-    public bool IsActive { get; private set; }
+    // Written by the audio thread, read by anyone.
+    private int _publishedPosition;
 
-    public VoiceId Id { get; private set; }
+    /// <summary>Gets a value indicating whether the audio thread is playing, fading or holding this sound.</summary>
+    public bool IsActive => Volatile.Read(ref _phase) == PhaseLive;
 
-    public void Start(VoiceId id, SoundClip clip, float gain, bool loop, int fadeInFrames)
+    /// <summary>Gets a value indicating whether the audio thread is done with this sound.</summary>
+    public bool HasEnded => Volatile.Read(ref _phase) == PhaseEnded;
+
+    /// <summary>Gets a value indicating whether the sound reached its end, rather than being stopped. Valid once it has ended.</summary>
+    public bool EndedByItself => _endedByItself;
+
+    /// <summary>Gets a value indicating whether the sound ended before it saw the latest restart. Valid once it has ended.</summary>
+    public bool MissedRestart => _restarts != _restartsDone;
+
+    /// <summary>Gets the position in the clip, in frames.</summary>
+    public int Position => Volatile.Read(ref _publishedPosition);
+
+    /// <summary>Hands the slot to the audio thread with a sound to play. Control side only, and not while it is active.</summary>
+    public void Begin(SoundClip clip, float gain, bool loop)
     {
-        Id = id;
         _samples = clip.Samples;
         _frameCount = clip.FrameCount;
-        _position = 0;
-        _gain = gain;
         _loop = loop;
+        _position = 0;
         _envelope = 0f;
-        _envelopeStep = 1f / Math.Max(1, fadeInFrames);
-        _stopping = false;
-        IsActive = _frameCount > 0;
+        _rewinding = false;
+        _gain = gain;
+        _gainGoal = gain;
+        _gainRampRemaining = 0;
+        _endedByItself = false;
+        _request = RequestPlay;
+        _targetGain = gain;
+        _restarts = 0;
+        _restartsDone = 0;
+        Volatile.Write(ref _publishedPosition, 0);
+
+        // Published last: the audio thread touches nothing above before it sees this.
+        Volatile.Write(ref _phase, PhaseLive);
     }
 
-    /// <summary>Starts a fade to silence from wherever the envelope is; the voice ends when it reaches zero.</summary>
-    public void Stop(int fadeOutFrames)
+    /// <summary>Makes an ended slot available again. Control side only.</summary>
+    public void Free() => Volatile.Write(ref _phase, PhaseFree);
+
+    /// <summary>Fades the sound out and ends it. Control side only.</summary>
+    public void Stop(int fadeFrames)
     {
-        if (!IsActive || _stopping)
-        {
-            return;
-        }
-
-        _stopping = true;
-        _envelopeStep = _envelope / Math.Max(1, fadeOutFrames);
-        if (_envelope <= 0f)
-        {
-            Release();
-        }
+        _stopFadeFrames = Math.Max(1, fadeFrames);
+        Volatile.Write(ref _request, RequestStop);
     }
 
-    /// <summary>Adds this voice's next frames to <paramref name="destination"/> (interleaved stereo).</summary>
+    /// <summary>Fades out and holds the position. Control side only; not after <see cref="Stop"/>.</summary>
+    public void Pause() => Volatile.Write(ref _request, RequestPause);
+
+    /// <summary>Fades in again from the held position. Control side only; not after <see cref="Stop"/>.</summary>
+    public void Resume() => Volatile.Write(ref _request, RequestPlay);
+
+    /// <summary>Fades out briefly and plays from the start. Control side only; not after <see cref="Stop"/>.</summary>
+    public void Restart()
+    {
+        Volatile.Write(ref _restarts, _restarts + 1);
+        Volatile.Write(ref _request, RequestPlay);
+    }
+
+    /// <summary>Moves to a new gain over 10 ms. Control side only.</summary>
+    public void SetGain(float gain) => Volatile.Write(ref _targetGain, gain);
+
+    /// <summary>
+    /// Adds the sound's next frames to <paramref name="destination"/> (interleaved stereo). Audio thread
+    /// only, and only while the slot is active.
+    /// </summary>
     public void MixInto(Span<float> destination)
     {
+        // The request before the restarts: a restart also asks to play, and must not be missed when it
+        // follows a pause.
+        var request = Volatile.Read(ref _request);
+        var restarts = Volatile.Read(ref _restarts);
+        if (restarts != _restartsDone)
+        {
+            _restartsDone = restarts;
+            _rewinding = true;
+        }
+
+        FollowGain(Volatile.Read(ref _targetGain));
+        var fall = 1f / (request == RequestStop ? _stopFadeFrames : _rewinding ? VoicePool.FadeInFrames : VoicePool.FadeOutFrames);
+        const float Rise = 1f / VoicePool.FadeInFrames;
+
         var frames = destination.Length / Channels;
         var samples = _samples;
         for (var frame = 0; frame < frames; frame++)
         {
+            if (request == RequestPlay && !_rewinding)
+            {
+                _envelope = Math.Min(1f, _envelope + Rise);
+            }
+            else
+            {
+                _envelope -= fall;
+                if (_envelope <= 0f)
+                {
+                    _envelope = 0f;
+                    if (request == RequestStop)
+                    {
+                        End(byItself: false);
+                        return;
+                    }
+
+                    if (_rewinding)
+                    {
+                        _rewinding = false;
+                        _position = 0;
+                    }
+
+                    if (request == RequestPause)
+                    {
+                        break;
+                    }
+
+                    _envelope = Rise;
+                }
+            }
+
             if (_position >= _frameCount)
             {
                 if (!_loop)
                 {
-                    Release();
+                    End(byItself: true);
                     return;
                 }
 
                 _position = 0;
             }
 
-            if (_stopping)
+            if (_gainRampRemaining > 0)
             {
-                _envelope -= _envelopeStep;
-                if (_envelope <= 0f)
-                {
-                    Release();
-                    return;
-                }
-            }
-            else if (_envelope < 1f)
-            {
-                _envelope = Math.Min(1f, _envelope + _envelopeStep);
+                _gain = --_gainRampRemaining == 0 ? _gainGoal : _gain + _gainStep;
             }
 
             var gain = _gain * _envelope;
+            var left = _frameCount - _position;
+            if (!_loop && left < VoicePool.TailFadeFrames)
+            {
+                // A clip cut off in the middle of a wave would click at its end.
+                gain *= (float)left / VoicePool.TailFadeFrames;
+            }
+
             var at = _position * Channels;
             destination[frame * Channels] += samples[at] * gain;
             destination[(frame * Channels) + 1] += samples[at + 1] * gain;
             _position++;
         }
+
+        Volatile.Write(ref _publishedPosition, _position);
     }
 
-    private void Release()
+    private void FollowGain(float target)
     {
-        IsActive = false;
-        Id = VoiceId.None;
+        if (target != _gainGoal)
+        {
+            _gainGoal = target;
+            _gainRampRemaining = VoicePool.GainRampFrames;
+            _gainStep = (target - _gain) / VoicePool.GainRampFrames;
+        }
+    }
 
+    private void End(bool byItself)
+    {
         // Let a clip that is no longer playing be collected.
         _samples = [];
-        _frameCount = 0;
+        _endedByItself = byItself;
+        Volatile.Write(ref _publishedPosition, _position);
+        Volatile.Write(ref _phase, PhaseEnded);
     }
 }

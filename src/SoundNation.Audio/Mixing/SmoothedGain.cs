@@ -16,6 +16,9 @@ internal sealed class SmoothedGain
     /// <summary>Gets the gain reached at the end of the last block.</summary>
     public float Current { get; private set; }
 
+    /// <summary>Jumps to a gain. Only for when nothing is playing, so that the jump cannot be heard.</summary>
+    public void Reset(float gain) => Current = gain;
+
     /// <summary>
     /// Adds <paramref name="source"/> times the gain to <paramref name="destination"/>, ramping from
     /// the current gain to <paramref name="target"/> over the block.

@@ -1,52 +1,47 @@
-using SoundNation.Audio.Mixing;
-using SoundNation.Audio.Wasapi;
+using SoundNation.Audio.Tests.Fakes;
+using static SoundNation.Audio.Tests.Fakes.EngineBench;
 
 namespace SoundNation.Audio.Tests;
 
 /// <summary>
-/// Engine behavior that needs no audio device. Nothing here opens a stream: starting and stopping
-/// are checked against stand-in sessions.
+/// Starting, stopping and the checks on every argument.
 /// </summary>
 public sealed class AudioEngineTests
 {
     private static readonly SoundClip Clip = TestAudio.ConstantClip(100, 0.1f);
-    private static readonly AudioEngineOptions Options = new() { MeDeviceId = "me", OthersDeviceId = "others" };
-
-    // How long a stand-in waits to be released before the test fails rather than hangs.
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     [Fact]
-    public async Task ASoundPlayedWhileStoppedIsNotStarted()
+    public async Task AStoppedEngineRefusesSoundsAndChanges()
     {
         await using var engine = new AudioEngine();
+        var cancellation = TestContext.Current.CancellationToken;
 
-        Assert.Equal(VoiceId.None, engine.PlaySound(Clip));
-        Assert.False(engine.IsRunning);
-    }
-
-    [Fact]
-    public async Task StoppingSoundsWhileStoppedDoesNothing()
-    {
-        await using var engine = new AudioEngine();
-
+        Assert.Equal(new PlayResult(VoiceId.None, AudioOutputs.None, PlayRefusal.EngineStopped), engine.PlaySound(Clip));
         engine.StopSound(new VoiceId(5));
         engine.StopAllSounds();
-        await engine.StopAsync(TestContext.Current.CancellationToken);
+        await engine.StopAsync(cancellation);
 
+        Assert.Throws<InvalidOperationException>(() => engine.SetVoiceSource(VoiceSource.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => engine.ConfigureAsync(Configuration, cancellation));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => engine.SelectEndpointAsync(EndpointRole.Me, EndpointSelection.None, cancellation));
         Assert.False(engine.IsRunning);
     }
 
     [Fact]
-    public async Task StatisticsWhileStoppedAreEmpty()
+    public async Task StatisticsBeforeAStartAreEmpty()
     {
         await using var engine = new AudioEngine();
 
         var statistics = engine.GetStatistics();
         engine.ResetMinMaxStatistics();
+        engine.ResetStatistics();
 
         Assert.False(statistics.IsRunning);
         Assert.Equal(0, statistics.GlitchCount);
         Assert.Equal(0, engine.GlitchCount);
+        Assert.Equal(EndpointState.Off, engine.GetEndpointStatus(EndpointRole.Others).State);
+        Assert.Equal(VoiceBusState.Off, statistics.VoiceBus.State);
     }
 
     [Theory]
@@ -58,302 +53,211 @@ public sealed class AudioEngineTests
     {
         await using var engine = new AudioEngine();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => engine.PlaySound(Clip, gain: gain));
+        Assert.Throws<ArgumentOutOfRangeException>(() => engine.PlaySound(Clip, new PlayOptions { Gain = gain }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => engine.PlaySound(Clip, new PlayOptions { MeSend = gain }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => engine.PlaySound(Clip, new PlayOptions { OthersSend = gain }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => engine.SetSoundGain(new VoiceId(1), gain));
         Assert.Throws<ArgumentOutOfRangeException>(() => engine.SetChannelLevel(EngineChannel.Sounds, gain));
         Assert.Throws<ArgumentOutOfRangeException>(() => engine.SetSendLevel(EngineChannel.Microphone, AudioOutputs.Me, gain));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    [InlineData(2001)]
+    public async Task FadesOutOfRangeAreRejected(int milliseconds)
+    {
+        await using var engine = new AudioEngine();
+        var fade = TimeSpan.FromMilliseconds(milliseconds);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => engine.StopSound(new VoiceId(1), fade));
+        Assert.Throws<ArgumentOutOfRangeException>(() => engine.StopAllSounds(fade));
+    }
+
     [Fact]
-    public async Task UnknownChannelsAndOutputsAreRejected()
+    public async Task UnknownValuesAreRejected()
     {
         await using var engine = new AudioEngine();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => engine.PlaySound(Clip, (AudioOutputs)4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => engine.SetSendLevel(EngineChannel.Sounds, (AudioOutputs)4, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => engine.SetChannelMuted((EngineChannel)7, true));
+        Assert.Throws<ArgumentOutOfRangeException>(() => engine.SetVoiceSource((VoiceSource)7));
+        Assert.Throws<ArgumentOutOfRangeException>(() => engine.RetryEndpoint((EndpointRole)7));
         Assert.Throws<ArgumentNullException>(() => engine.PlaySound(null!));
     }
 
-    [Fact]
-    public async Task SettingsAreAcceptedWhileStopped()
-    {
-        await using var engine = new AudioEngine();
-
-        engine.SetChannelLevel(EngineChannel.Microphone, 0.5f);
-        engine.SetChannelMuted(EngineChannel.Sounds, true);
-        engine.SetSendLevel(EngineChannel.Sounds, AudioOutputs.Both, 2f);
-
-        Assert.False(engine.IsRunning);
-    }
-
     [Theory]
-    [InlineData(5)]
-    [InlineData(600)]
+    [InlineData(9)]
+    [InlineData(501)]
     public async Task BufferDurationsOutOfRangeAreRejected(int milliseconds)
     {
         await using var engine = new AudioEngine();
-        var options = new AudioEngineOptions
-        {
-            MeDeviceId = "me",
-            OthersDeviceId = "others",
-            BufferDuration = TimeSpan.FromMilliseconds(milliseconds),
-        };
+        var configuration = Configuration with { BufferDuration = TimeSpan.FromMilliseconds(milliseconds) };
 
-        await Assert.ThrowsAsync<ArgumentException>(() => engine.StartAsync(options, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ArgumentException>(() => engine.StartAsync(configuration, TestContext.Current.CancellationToken));
     }
 
     [Theory]
     [InlineData(5)]
-    [InlineData(20)]
     [InlineData(24)]
     [InlineData(201)]
     public void MicrophoneQueuesThatCannotWorkAreRejected(int milliseconds)
     {
-        var options = Options with { MicrophoneQueueDuration = TimeSpan.FromMilliseconds(milliseconds) };
+        var configuration = Configuration with { MicrophoneQueueDuration = TimeSpan.FromMilliseconds(milliseconds) };
 
-        Assert.Throws<ArgumentException>(options.Validate);
+        Assert.Throws<ArgumentException>(configuration.Validate);
     }
 
     [Fact]
     public void TheShortestAcceptedMicrophoneQueueIsLongerThanAnOutputRequestAndAPacket()
     {
         // A 10 ms device period plus a 10 ms microphone packet, with room for jitter.
-        Assert.Equal(TimeSpan.FromMilliseconds(25), AudioEngineOptions.MinMicrophoneQueueDuration);
-        (Options with { MicrophoneQueueDuration = AudioEngineOptions.MinMicrophoneQueueDuration }).Validate();
-    }
-
-    [Fact]
-    public async Task AnUnknownDeviceFailsToStartAndLeavesTheEngineStopped()
-    {
-        // Works with or without the Windows audio service: either way nothing can be opened.
-        await using var engine = new AudioEngine();
-        var options = new AudioEngineOptions
-        {
-            MeDeviceId = "{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}",
-            OthersDeviceId = "{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}",
-        };
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => engine.StartAsync(options, TestContext.Current.CancellationToken));
-        Assert.False(engine.IsRunning);
-    }
-
-    [Fact]
-    public async Task ADisposedEngineCannotStart()
-    {
-        var engine = new AudioEngine();
-        await engine.DisposeAsync();
-        var options = new AudioEngineOptions { MeDeviceId = "me", OthersDeviceId = "others" };
-
-        await Assert.ThrowsAsync<ObjectDisposedException>(() => engine.StartAsync(options, TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public async Task StartingTwiceIsRejected()
-    {
-        var devices = new FakeDevices();
-        await using var engine = devices.CreateEngine();
-        await engine.StartAsync(Options, TestContext.Current.CancellationToken);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => engine.StartAsync(Options, TestContext.Current.CancellationToken));
-        Assert.True(engine.IsRunning);
-        Assert.Single(devices.Sessions);
-    }
-
-    [Fact]
-    public async Task AStopDuringAStartWaitsForItAndClosesWhatItOpened()
-    {
-        var cancellation = TestContext.Current.CancellationToken;
-        var devices = new FakeDevices();
-        await using var engine = devices.CreateEngine();
-        devices.HoldOpening();
-
-        var start = engine.StartAsync(Options, cancellation);
-        await devices.WaitUntilOpeningAsync();
-        var stop = engine.StopAsync(cancellation);
-
-        Assert.False(stop.IsCompleted);
-        devices.ReleaseOpening();
-        await start;
-        await stop;
-
-        var session = Assert.Single(devices.Sessions);
-        Assert.True(session.IsDisposed);
-        Assert.False(engine.IsRunning);
-        Assert.Equal(0f, engine.Meters.Me.Peak);
-
-        // The engine is not stuck: the next start opens a new session.
-        await engine.StartAsync(Options, cancellation);
-        Assert.True(engine.IsRunning);
-        Assert.Equal(2, devices.Sessions.Count);
-    }
-
-    [Fact]
-    public async Task ADisposeDuringAStartClosesWhatItOpenedBeforeItReturns()
-    {
-        var cancellation = TestContext.Current.CancellationToken;
-        var devices = new FakeDevices();
-        var engine = devices.CreateEngine();
-        devices.HoldOpening();
-
-        var start = engine.StartAsync(Options, cancellation);
-        await devices.WaitUntilOpeningAsync();
-        var dispose = engine.DisposeAsync().AsTask();
-
-        Assert.False(dispose.IsCompleted);
-        devices.ReleaseOpening();
-        await dispose;
-
-        await start;
-        Assert.True(Assert.Single(devices.Sessions).IsDisposed);
-        Assert.False(engine.IsRunning);
-        Assert.Equal(0f, engine.Meters.Me.Peak);
-        await Assert.ThrowsAsync<ObjectDisposedException>(() => engine.StartAsync(Options, cancellation));
-        Assert.Single(devices.Sessions);
-    }
-
-    [Fact]
-    public async Task AStopWithACancelledTokenStillClosesTheDevicesBeforeTheNextStart()
-    {
-        var cancellation = TestContext.Current.CancellationToken;
-        var devices = new FakeDevices();
-        await using var engine = devices.CreateEngine();
-        await engine.StartAsync(Options, cancellation);
-        var first = Assert.Single(devices.Sessions);
-        first.HoldClosing();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.StopAsync(new CancellationToken(canceled: true)));
-        Assert.False(engine.IsRunning);
-
-        // The next start waits until the first session has closed and the meters are cleared.
-        var start = engine.StartAsync(Options, cancellation);
-        Assert.False(start.IsCompleted);
-        first.ReleaseClosing();
-        await start;
-
-        Assert.True(first.IsDisposed);
-        var second = devices.Sessions[1];
-        Assert.True(second.FirstWasClosedWhenOpened);
-        Assert.Equal(0f, second.MePeakWhenOpened);
-        Assert.True(engine.IsRunning);
-    }
-
-    [Fact]
-    public async Task AStartCancelledWhileOpeningClosesWhatItOpened()
-    {
-        var devices = new FakeDevices();
-        await using var engine = devices.CreateEngine();
-        using var cancel = new CancellationTokenSource();
-        devices.HoldOpening();
-
-        var start = engine.StartAsync(Options, cancel.Token);
-        await devices.WaitUntilOpeningAsync();
-        await cancel.CancelAsync();
-        devices.ReleaseOpening();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start);
-        Assert.True(Assert.Single(devices.Sessions).IsDisposed);
-        Assert.False(engine.IsRunning);
-        Assert.Equal(0f, engine.Meters.Me.Peak);
-
-        await engine.StartAsync(Options, TestContext.Current.CancellationToken);
-        Assert.True(engine.IsRunning);
+        Assert.Equal(TimeSpan.FromMilliseconds(25), AudioEngineConfiguration.MinMicrophoneQueueDuration);
+        (Configuration with { MicrophoneQueueDuration = AudioEngineConfiguration.MinMicrophoneQueueDuration }).Validate();
     }
 
     [Fact]
     public void TheDefaultsAreTheDocumentedOnes()
     {
-        var options = new AudioEngineOptions { MeDeviceId = "me", OthersDeviceId = "others" };
+        var configuration = new AudioEngineConfiguration();
 
-        Assert.Equal(AudioEngineOptions.DefaultBufferDuration, options.BufferDuration);
-        Assert.Equal(AudioEngineOptions.DefaultMicrophoneQueueDuration, options.MicrophoneQueueDuration);
-        Assert.Null(options.MicrophoneDeviceId);
-        options.Validate();
+        Assert.Equal(AudioEngineConfiguration.DefaultBufferDuration, configuration.BufferDuration);
+        Assert.Equal(AudioEngineConfiguration.DefaultMicrophoneQueueDuration, configuration.MicrophoneQueueDuration);
+        Assert.True(configuration.Me.IsNone && configuration.Others.IsNone && configuration.Microphone.IsNone);
+        Assert.Equal(VoiceSource.Microphone, configuration.VoiceSource);
+        configuration.Validate();
     }
 
-    private static TaskCompletionSource Released()
+    [Fact]
+    public async Task UnknownDevicesAreAStateAndNotAnException()
     {
-        var released = new TaskCompletionSource();
-        released.SetResult();
-        return released;
+        // On the real Windows, with or without the audio service: either way nothing is opened.
+        await using var engine = new AudioEngine();
+        var unknown = EndpointSelection.Device("{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}", "Gone");
+
+        await engine.StartAsync(new AudioEngineConfiguration { Me = unknown, Others = unknown }, TestContext.Current.CancellationToken);
+
+        Assert.True(engine.IsRunning);
+        var status = engine.GetEndpointStatus(EndpointRole.Me);
+        Assert.NotEqual(EndpointState.Running, status.State);
+        Assert.NotEqual(EndpointProblem.None, status.Problem);
+        Assert.Equal("Gone", status.DeviceName);
+        Assert.Equal(EndpointProblem.NotSelected, engine.GetEndpointStatus(EndpointRole.Microphone).Problem);
+        Assert.Equal(PlayRefusal.NoOutput, engine.PlaySound(Clip).Refusal);
     }
 
-    /// <summary>
-    /// Stands in for the devices: each start gets a <see cref="FakeSession"/>, and opening can be held
-    /// up to put a stop or dispose in the middle of a start.
-    /// </summary>
-    private sealed class FakeDevices
+    [Fact]
+    public async Task ADisposedEngineCannotStart()
     {
-        private readonly TaskCompletionSource _opening = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly List<FakeSession> _sessions = [];
-        private TaskCompletionSource _mayOpen = Released();
+        var bench = new EngineBench();
+        await bench.DisposeAsync();
+        await bench.DisposeAsync();
 
-        public IReadOnlyList<FakeSession> Sessions
-        {
-            get
-            {
-                lock (_sessions)
-                {
-                    return [.. _sessions];
-                }
-            }
-        }
-
-        public AudioEngine CreateEngine() => new((_, _, meters) => Open(meters));
-
-        public void HoldOpening() => _mayOpen = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public void ReleaseOpening() => _mayOpen.SetResult();
-
-        public Task WaitUntilOpeningAsync() => _opening.Task.WaitAsync(Timeout);
-
-        private FakeSession Open(AudioEngineMeters meters)
-        {
-            _opening.TrySetResult();
-            Assert.True(_mayOpen.Task.Wait(Timeout), "Opening was held for too long.");
-            lock (_sessions)
-            {
-                var session = new FakeSession
-                {
-                    FirstWasClosedWhenOpened = _sessions.Count > 0 && _sessions[0].IsDisposed,
-                    MePeakWhenOpened = meters.Me.Peak,
-                };
-                _sessions.Add(session);
-
-                // As a running output would: the meter shows a level until the engine clears it.
-                meters.Me.Update(0.5f, 480);
-                return session;
-            }
-        }
+        Assert.True(bench.System.IsDisposed);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => bench.Engine.StartAsync(Configuration, TestContext.Current.CancellationToken));
     }
 
-    private sealed class FakeSession : IEngineSession
+    [Fact]
+    public async Task StartingTwiceIsRejected()
     {
-        private TaskCompletionSource _mayClose = Released();
-        private bool _disposed;
+        await using var bench = new EngineBench();
+        await bench.StartAsync();
 
-        public bool IsDisposed => Volatile.Read(ref _disposed);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => bench.Engine.StartAsync(Configuration, TestContext.Current.CancellationToken));
 
-        public bool FirstWasClosedWhenOpened { get; init; }
+        Assert.True(bench.Engine.IsRunning);
+        Assert.Equal(3, bench.System.OpenCalls);
+    }
 
-        public float MePeakWhenOpened { get; init; }
+    [Fact]
+    public async Task AStopClosesEverythingAndTheEngineCanStartAgain()
+    {
+        await using var bench = new EngineBench();
+        await bench.StartAsync();
+        bench.Engine.PlaySound(TestAudio.ConstantClip(48000, 0.5f));
+        bench.Run(10, voice: 0.5f);
+        Assert.NotEqual(0f, bench.Engine.Meters.Me.Peak);
 
-        public void HoldClosing() => _mayClose = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await bench.Engine.StopAsync(TestContext.Current.CancellationToken);
+        await bench.SettleAsync();
 
-        public void ReleaseClosing() => _mayClose.SetResult();
+        Assert.False(bench.Engine.IsRunning);
+        Assert.All(bench.System.Streams, stream => Assert.True(stream.IsDisposed));
+        Assert.All(Enum.GetValues<EndpointRole>(), role => Assert.Equal(EndpointState.Off, bench.StateOf(role)));
+        Assert.Equal(0f, bench.Engine.Meters.Me.Peak);
+        Assert.Equal(0f, bench.Engine.Meters.Voice.Peak);
+        Assert.Equal(VoiceEndReason.EngineStopped, Assert.Single(bench.Events).Reason);
+        Assert.Equal(11, bench.Engine.GetStatistics().Me.Callbacks);
 
-        public void Send(in EngineCommand command, AudioOutputs outputs)
-        {
-        }
+        await bench.StartAsync();
+        Assert.Equal(6, bench.System.Streams.Count);
+        Assert.Equal(1, bench.Engine.GetStatistics().Me.Callbacks);
+    }
 
-        public AudioEngineStatistics GetStatistics() => new() { IsRunning = true };
+    [Fact]
+    public async Task AStopDuringAStartClosesWhatItOpened()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        await using var bench = new EngineBench();
+        bench.HeadphonesDevice.OpenGate.Hang();
+        var start = bench.Engine.StartAsync(Configuration, cancellation);
+        await WaitUntilAsync(() => bench.HeadphonesDevice.OpenGate.IsBlocking, "Nothing was opened.");
 
-        public void ResetWindows()
-        {
-        }
+        var stop = bench.Engine.StopAsync(cancellation);
+        Assert.False(stop.IsCompleted);
+        bench.HeadphonesDevice.OpenGate.Release();
+        await start;
+        await stop;
 
-        public void Dispose()
-        {
-            Assert.True(_mayClose.Task.Wait(Timeout), "Closing was held for too long.");
-            Volatile.Write(ref _disposed, true);
-        }
+        Assert.False(bench.Engine.IsRunning);
+        Assert.All(bench.System.Streams, stream => Assert.True(stream.IsDisposed));
+    }
+
+    [Fact]
+    public async Task ACancelledStartClosesWhatItOpened()
+    {
+        await using var bench = new EngineBench();
+        using var cancel = new CancellationTokenSource();
+        bench.HeadphonesDevice.OpenGate.Hang();
+        var start = bench.Engine.StartAsync(Configuration, cancel.Token);
+        await WaitUntilAsync(() => bench.HeadphonesDevice.OpenGate.IsBlocking, "Nothing was opened.");
+
+        await cancel.CancelAsync();
+        bench.HeadphonesDevice.OpenGate.Release();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start);
+        Assert.False(bench.Engine.IsRunning);
+        Assert.All(bench.System.Streams, stream => Assert.True(stream.IsDisposed));
+        await bench.StartAsync();
+        Assert.True(bench.Engine.IsRunning);
+    }
+
+    [Fact]
+    public async Task AStopWithACancelledTokenStillClosesTheDevicesBeforeTheNextStart()
+    {
+        await using var bench = new EngineBench();
+        await bench.StartAsync();
+        bench.HeadphonesDevice.CloseGate.Hang();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => bench.Engine.StopAsync(new CancellationToken(canceled: true)));
+        var start = bench.Engine.StartAsync(Configuration, TestContext.Current.CancellationToken);
+        await WaitUntilAsync(() => bench.HeadphonesDevice.CloseGate.IsBlocking, "The headphones were not closed.");
+        Assert.False(start.IsCompleted);
+        Assert.Single(bench.System.StreamsOf(Headphones));
+        bench.HeadphonesDevice.CloseGate.Release();
+        await start;
+
+        Assert.Equal([true, false], bench.System.StreamsOf(Headphones).Select(stream => stream.IsDisposed));
+    }
+
+    [Fact]
+    public async Task AHandlerThatThrowsDoesNotStopTheEvents()
+    {
+        await using var bench = new EngineBench();
+        bench.Engine.EndpointStatusChanged += (_, _) => throw new InvalidOperationException("A bad handler.");
+
+        await bench.StartAsync();
+
+        Assert.Equal(3, bench.Statuses.Count(status => status.State == EndpointState.Running));
     }
 }

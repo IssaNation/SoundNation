@@ -36,7 +36,7 @@ internal sealed class SoakOutputExtremes
             $"{name,-11} buffer {AudioReport.Ms(final.BufferMilliseconds)} ms; callbacks {final.Callbacks}, underruns {final.Underruns}, " +
             $"late {final.LateCallbacks} (longest gap {AudioReport.Ms(_maxInterval)} ms), least headroom {AudioReport.Ms(_minHeadroom)} ms; " +
             $"write-to-endpoint latency {AudioReport.Ms(_minLatency)} to {AudioReport.Ms(_maxLatency)} ms; " +
-            $"audio thread priority {final.AudioThreadPriority}, allocated {final.AudioThreadAllocatedBytes} B; commands dropped {final.CommandsDropped}");
+            $"audio thread priority {final.AudioThreadPriority}, allocated {final.AudioThreadAllocatedBytes} B; opened {final.Endpoint.Opens}x, lost {final.Endpoint.Losses}x");
         if (!double.IsNaN(_minQueue))
         {
             var queue = final.MicrophoneQueue;

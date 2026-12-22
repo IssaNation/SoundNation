@@ -8,7 +8,9 @@ namespace SoundNation.Lab;
 /// <c>audio-check</c>: a short automated self-test of the engine on real devices. It plays a
 /// different quiet tone to each output (and passes a fed tone through the microphone if asked),
 /// records what reached each device, and checks levels, continuity, glitch counters, audio-thread
-/// allocations and priority. Then it times short pulses from <c>PlaySound</c> to the device.
+/// allocations and priority. While the others tone goes on, it pauses the me tone and closes and
+/// reopens the me device. Then it offers the cable's far end as the microphone, which must be refused,
+/// and times short pulses from <c>PlaySound</c> to the device.
 /// </summary>
 internal static class AudioCheckCommand
 {
@@ -17,6 +19,14 @@ internal static class AudioCheckCommand
 
     private const int LatencyPulses = 5;
     private const int PulseToneHz = 2000;
+
+    // The fewest 100 ms blocks with the tone in a short check; the analyzer skips the first few.
+    private const int ShortCheckBlocks = 4;
+
+    private static readonly TimeSpan ShortCheckTime = TimeSpan.FromSeconds(1);
+
+    // Longer than a fade plus the delay to the recording.
+    private static readonly TimeSpan ChangeTime = TimeSpan.FromMilliseconds(500);
 
     private static readonly string[] ValueOptions = [.. AudioRig.ValueOptions, "--seconds"];
 
@@ -29,7 +39,7 @@ internal static class AudioCheckCommand
         rig.Describe(output);
         output.WriteLine();
 
-        if (await rig.StartAsync(monitorOutputs: true, recordOwnSoundAtMe: false, CancellationToken.None) is { } refusal)
+        if (await rig.StartAsync(monitorOutputs: true, recordOwnSoundAtMe: false, output) is { } refusal)
         {
             error.WriteLine($"Refused: {refusal}. Nothing was played.");
             return AudioCommands.Refused;
@@ -64,8 +74,8 @@ internal static class AudioCheckCommand
             var meAnalyzer = meTones.Count <= 2 ? new ToneAnalyzer(meTones) : null;
             var othersAnalyzer = rig.OthersMonitor is null ? null : new ToneAnalyzer(othersTones);
             var microphoneSourceAnalyzer = rig.MicrophoneMonitor is null ? null : new ToneAnalyzer([AudioRig.MicrophoneToneHz]);
-            engine.PlaySound(ToneGenerator.CreateLoopingTone(MeToneHz, AudioRig.TestToneDbfs, TimeSpan.FromSeconds(1)), AudioOutputs.Me, repeat: true);
-            engine.PlaySound(ToneGenerator.CreateLoopingTone(OthersToneHz, AudioRig.TestToneDbfs, TimeSpan.FromSeconds(1)), AudioOutputs.Others, repeat: true);
+            var meVoice = rig.PlayTone(MeToneHz, EndpointRole.Me);
+            rig.PlayTone(OthersToneHz, EndpointRole.Others);
             output.WriteLine($"Playing {MeToneHz} Hz to me and {OthersToneHz} Hz to others at {AudioRig.TestToneDbfs} dBFS for {seconds} s...");
 
             // The recordings are checked from the steady state on: the devices, the recordings
@@ -78,12 +88,28 @@ internal static class AudioCheckCommand
 
             var statistics = engine.GetStatistics();
             rig.MeMonitor.Analyze(null);
+
+            // Others is recorded and checked right through both of these.
+            var changes = new List<(string Name, bool Passed)>();
+            if (rig.OutputsRecordedTogether)
+            {
+                output.WriteLine("Pausing a sound and reopening me are not checked: one recording holds both outputs.");
+            }
+            else
+            {
+                await CheckPauseAsync(rig, meVoice, changes, output, stop);
+                await CheckReopenAsync(rig, changes, output, stop);
+            }
+
             rig.OthersMonitor?.Analyze(null);
             rig.MicrophoneMonitor?.Analyze(null);
 
-            // Latency: silence everything, then time short pulses from PlaySound to the device.
             engine.StopAllSounds();
             engine.SetChannelMuted(EngineChannel.Microphone, true);
+            await CheckFarEndRefusedAsync(rig, changes, output, stop);
+            var glitchesAfterChanges = engine.GlitchCount;
+
+            // Latency: everything is silent; time short pulses from PlaySound to the device.
             await Task.Delay(TimeSpan.FromMilliseconds(300), stop);
             var (meDelays, othersDelays) = await MeasurePlayLatencyAsync(rig, stop);
 
@@ -158,6 +184,8 @@ internal static class AudioCheckCommand
                 checks.Add(("others carries the microphone at the expected level (within 3 dB)", Math.Abs(level - rig.ExpectedMicrophoneDbfs) <= 3));
             }
 
+            checks.AddRange(changes);
+            checks.Add(("none of these changes counted as a glitch", glitchesAfterChanges == statistics.GlitchCount));
             checks.Add(("every latency pulse arrived", meDelays.Count == LatencyPulses && (rig.OutputsRecordedTogether || othersDelays.Count == LatencyPulses)));
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
@@ -196,6 +224,82 @@ internal static class AudioCheckCommand
         await Task.Delay(TimeSpan.FromMilliseconds(500), stop);
     }
 
+    private static async Task CheckPauseAsync(AudioRig rig, VoiceId voice, List<(string Name, bool Passed)> checks, TextWriter output, CancellationToken stop)
+    {
+        output.WriteLine("Pausing and resuming the me tone...");
+        rig.Engine.PauseSound(voice);
+        await Task.Delay(ChangeTime, stop);
+        var paused = StateOf(rig.Engine, voice);
+        var silence = await AnalyzeMeAsync(rig, stop);
+
+        rig.Engine.ResumeSound(voice);
+        await Task.Delay(ChangeTime, stop);
+        var resumed = StateOf(rig.Engine, voice);
+        var tone = await AnalyzeMeAsync(rig, stop);
+
+        checks.Add(("a paused sound is silent", paused == VoicePlayState.Paused && silence.FramesAnalyzed > 0 && silence.PeakDbfs < -80));
+        checks.Add(("a resumed sound plays whole again", resumed == VoicePlayState.Playing && SignalPassed(tone, ShortCheckBlocks, 1)));
+    }
+
+    private static async Task CheckReopenAsync(AudioRig rig, List<(string Name, bool Passed)> checks, TextWriter output, CancellationToken stop)
+    {
+        output.WriteLine("Closing and reopening me while others plays on...");
+        var closed = await rig.Engine.SelectEndpointAsync(EndpointRole.Me, EndpointSelection.None, stop);
+        await Task.Delay(ChangeTime, stop);
+        var reopened = await rig.Engine.SelectEndpointAsync(EndpointRole.Me, rig.Configuration.Me, stop);
+
+        // The tone ended with the device; it does not come back seconds later on its own.
+        rig.PlayTone(MeToneHz, EndpointRole.Me);
+        await Task.Delay(AudioRig.SettleTime, stop);
+        var tone = await AnalyzeMeAsync(rig, stop);
+
+        checks.Add(("me closes and opens again on its own", closed.State == EndpointState.Off && reopened.State == EndpointState.Running));
+        checks.Add(("me plays whole after it", SignalPassed(tone, ShortCheckBlocks, 1)));
+    }
+
+    private static async Task CheckFarEndRefusedAsync(AudioRig rig, List<(string Name, bool Passed)> checks, TextWriter output, CancellationToken stop)
+    {
+        if (rig.OthersFarEnd is not { } farEnd)
+        {
+            output.WriteLine("The feedback rule is not checked: the others device has no recording end.");
+            return;
+        }
+
+        output.WriteLine($"Offering '{farEnd.LastKnownName}', the far end of others, as the microphone...");
+        var refused = await rig.Engine.SelectEndpointAsync(EndpointRole.Microphone, farEnd, stop);
+        checks.Add(("the far end of others is refused as the microphone", refused is { State: EndpointState.Blocked, Problem: EndpointProblem.FeedbackLoop }));
+
+        var restored = await rig.Engine.SelectEndpointAsync(EndpointRole.Microphone, rig.Configuration.Microphone, stop);
+        if (!rig.Configuration.Microphone.IsNone)
+        {
+            checks.Add(("the microphone opens again after it", restored.State == EndpointState.Running));
+        }
+    }
+
+    // Records me for a second.
+    private static async Task<ToneAnalyzer> AnalyzeMeAsync(AudioRig rig, CancellationToken stop)
+    {
+        var analyzer = new ToneAnalyzer([MeToneHz]);
+        rig.MeMonitor!.Analyze(analyzer);
+        await Task.Delay(ShortCheckTime, stop);
+        rig.MeMonitor.Analyze(null);
+        return analyzer;
+    }
+
+    private static VoicePlayState? StateOf(AudioEngine engine, VoiceId voice)
+    {
+        Span<VoiceInfo> voices = stackalloc VoiceInfo[48];
+        foreach (ref readonly var info in voices[..engine.GetVoices(voices)])
+        {
+            if (info.Voice == voice)
+            {
+                return info.State;
+            }
+        }
+
+        return null;
+    }
+
     private static bool SignalPassed(ToneAnalyzer analyzer, int expectedBlocks, int tonesAtTestLevel, long sourceGlitches = 0)
     {
         var levelsOk = Enumerable.Range(0, tonesAtTestLevel).All(index => Math.Abs(analyzer.ToneLevelDbfs(index) - AudioRig.TestToneDbfs) <= 1);
@@ -212,7 +316,7 @@ internal static class AudioCheckCommand
             var started = Stopwatch.GetTimestamp();
             rig.MeMonitor!.ArmOnset(started);
             rig.OthersMonitor?.ArmOnset(started);
-            rig.Engine.PlaySound(pulse, AudioOutputs.Both);
+            rig.Engine.PlaySound(pulse);
             await Task.Delay(TimeSpan.FromMilliseconds(400), stop);
             if (rig.MeMonitor.TryGetOnset(out var meDelay))
             {

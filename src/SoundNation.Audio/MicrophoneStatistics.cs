@@ -4,7 +4,8 @@ namespace SoundNation.Audio;
 /// Counters for the microphone capture stream.
 /// </summary>
 /// <remarks>
-/// Maximum values cover the time since the engine started or since the last
+/// Counters cover the time since the engine started or since <see cref="IAudioEngine.ResetStatistics"/>,
+/// however often the microphone was reopened. Maximum values cover the current stream, since the last
 /// <see cref="IAudioEngine.ResetMinMaxStatistics"/>.
 /// </remarks>
 public readonly record struct MicrophoneStatistics
@@ -12,8 +13,8 @@ public readonly record struct MicrophoneStatistics
     /// <summary>Gets a value indicating whether the microphone is being captured.</summary>
     public bool IsCapturing { get; init; }
 
-    /// <summary>Gets why capture stopped on its own, such as a device that was unplugged, or <see langword="null"/>.</summary>
-    public string? Error { get; init; }
+    /// <summary>Gets the device's state, and how often it was opened and lost.</summary>
+    public EndpointStatistics Endpoint { get; init; }
 
     /// <summary>Gets the number of audio packets received from the device; empty ones are ignored.</summary>
     public long Packets { get; init; }
@@ -49,4 +50,23 @@ public readonly record struct MicrophoneStatistics
 
     /// <summary>Gets the capture thread's Windows priority, or <see cref="int.MinValue"/> before the first packet.</summary>
     public int AudioThreadPriority { get; init; }
+
+    /// <summary>The statistics of a microphone without a stream.</summary>
+    internal static readonly MicrophoneStatistics Closed = new()
+    {
+        MaxPacketIntervalMilliseconds = double.NaN,
+        AudioThreadPriority = int.MinValue,
+    };
+
+    /// <summary>Adds the counters of <paramref name="other"/>; everything else stays.</summary>
+    internal MicrophoneStatistics Add(in MicrophoneStatistics other, int sign = 1) => this with
+    {
+        Endpoint = Endpoint.Add(other.Endpoint, sign),
+        Packets = Packets + (sign * other.Packets),
+        Discontinuities = Discontinuities + (sign * other.Discontinuities),
+        PositionJumps = PositionJumps + (sign * other.PositionJumps),
+        Overruns = Overruns + (sign * other.Overruns),
+        DroppedFrames = DroppedFrames + (sign * other.DroppedFrames),
+        AudioThreadAllocatedBytes = AudioThreadAllocatedBytes + (sign * other.AudioThreadAllocatedBytes),
+    };
 }

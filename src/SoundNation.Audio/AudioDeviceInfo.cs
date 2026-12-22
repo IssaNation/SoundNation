@@ -13,4 +13,12 @@ public sealed record AudioDeviceInfo(
     string Name,
     AudioDeviceDirection Direction,
     int SampleRate,
-    int ChannelCount);
+    int ChannelCount)
+{
+    /// <summary>
+    /// Gets the name of the device behind the endpoint, for example "USB Audio", or <see langword="null"/>
+    /// when Windows does not report one. The endpoints of one device share it, such as a headset's
+    /// earphones and microphone or both ends of a virtual cable.
+    /// </summary>
+    public string? DeviceName { get; init; }
+}
