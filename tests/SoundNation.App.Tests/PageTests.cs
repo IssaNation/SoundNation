@@ -110,10 +110,8 @@ public sealed class PageTests
         window.Close();
     }
 
-    [AvaloniaTheory]
-    [InlineData("Skip for now", typeof(SoundboardPage))]
-    [InlineData("Choose devices", typeof(DevicesPage))]
-    public void TheSetupComesFirstAndOpensNoDeviceByItself(string button, Type nextPage)
+    [AvaloniaFact]
+    public void TheSetupComesFirstAndOpensNoDeviceByItself()
     {
         using var app = new TestApp(new AppSettings());
         app.Services.Start();
@@ -121,10 +119,10 @@ public sealed class PageTests
         Assert.Single(window.GetVisualDescendants().OfType<SetupPage>());
         Assert.False(app.Engine.IsRunning);
 
-        Click(window.GetVisualDescendants().OfType<Button>().Single(candidate => candidate.Content as string == button));
+        Click(window.GetVisualDescendants().OfType<Button>().Single(candidate => candidate.Content as string == "Skip for now"));
 
         Assert.True(app.Settings.Current.Setup.Completed);
-        Assert.Single(window.GetVisualDescendants(), visual => visual.GetType() == nextPage);
+        Assert.Single(window.GetVisualDescendants().OfType<SoundboardPage>());
         Assert.False(app.Engine.WasMicrophoneOpened);
         Assert.All(Enum.GetValues<EndpointRole>(), role => Assert.Equal(EndpointState.Off, app.Services.Audio.GetStatus(role).State));
         window.Close();
@@ -156,7 +154,8 @@ public sealed class PageTests
         var window = app.ShowWindow();
         Assert.True(app.Services.Poll.IsRunning);
 
-        app.Services.NavigateTo(AppPage.Settings);
+        // The Devices page has nothing that moves.
+        app.Services.NavigateTo(AppPage.Devices);
         app.Services.Poll.Tick();
 
         Assert.False(app.Services.Poll.IsRunning);

@@ -296,6 +296,20 @@ decoded in memory. `LibrarySoundPlayer` plays them on the engine.
 levels, mutes and sends. Set the channels before the engine starts: a new engine's microphone is not muted, but the
 settings mute it by default.
 
+## Does the cable work? (`CableRouteTest`)
+
+Proves that others can hear the sounds: a tone of one second at -30 dBFS goes to others only, and the test listens for it at the
+cable's recording end, first without the tone and then with it. People in a call hear the tone, so the app says so before.
+
+A headset looks to Windows exactly like a cable, with the same device name on both ends, and its recording end is a real microphone.
+So `KnownCables` holds a short list of products, matched by the device name their driver reports and never by the endpoint's name, which users can
+change. By itself the test records only from a cable on that list with exactly one recording end, and checks that again right before it opens it.
+For everything else, VoiceMeeter included because its outputs can carry the user's microphone, it answers `OtherEndNotFound` until the user
+picks the end. The app suggests a known cable as the device for others, which records nothing.
+
+Every wait has a limit, and any change to either device ends the test. What comes in is measured, never kept. To run it on real devices, use
+`SoundNation.Lab cable-test`, which first makes sure that nobody else records from the cable.
+
 ## Not done yet
 
 - Every device this was measured on runs at 48 kHz. Devices at other rates are converted by Windows and

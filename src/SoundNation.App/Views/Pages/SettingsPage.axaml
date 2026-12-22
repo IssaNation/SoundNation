@@ -7,6 +7,25 @@
              AutomationProperties.Name="Settings"
              AutomationProperties.LandmarkType="Main">
 
+  <UserControl.Styles>
+    <!-- One setting: what it does on the left, its control on the right. -->
+    <Style Selector="Grid.Setting > StackPanel">
+      <Setter Property="Spacing" Value="2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Grid.Setting > ToggleSwitch">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="OnContent" Value="On" />
+      <Setter Property="OffContent" Value="Off" />
+    </Style>
+    <Style Selector="Grid.Setting > ComboBox">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Width" Value="240" />
+    </Style>
+  </UserControl.Styles>
+
   <ScrollViewer>
     <Grid Margin="28,24,28,28">
       <Grid.ColumnDefinitions>
@@ -15,38 +34,85 @@
       <StackPanel Spacing="16">
         <TextBlock Text="Settings" Classes="PageTitle" />
 
-        <TextBlock Text="Window" Classes="SectionTitle" />
+        <TextBlock Text="General" Classes="SectionTitle" />
         <Border Classes="Card">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
-            <StackPanel Spacing="2" VerticalAlignment="Center">
-              <TextBlock Text="Keep running in the notification area when the window is closed" TextWrapping="Wrap" />
-              <TextBlock Classes="Secondary"
-                         Text="Open SoundNation again, or quit it, from its icon in the notification area. When this is off, closing the window quits SoundNation." />
-            </StackPanel>
-            <ToggleSwitch Grid.Column="1" x:Name="CloseToTraySwitch" VerticalAlignment="Center" OnContent="On" OffContent="Off"
-                          IsChecked="{Binding CloseToTray}"
-                          AutomationProperties.Name="Keep running in the notification area when the window is closed" />
-          </Grid>
+          <StackPanel Spacing="20">
+            <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+              <StackPanel>
+                <TextBlock Text="Keep running in the notification area when the window is closed" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary"
+                           Text="Open SoundNation again, or quit it, from its icon in the notification area. When this is off, closing the window quits SoundNation." />
+              </StackPanel>
+              <ToggleSwitch x:Name="CloseToTraySwitch" IsChecked="{Binding CloseToTray}"
+                            AutomationProperties.Name="Keep running in the notification area when the window is closed" />
+            </Grid>
+            <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+              <StackPanel>
+                <TextBlock Text="Low-impact mode" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary"
+                           Text="Draws the window on the processor instead of the graphics card, so SoundNation uses no graphics memory while you play. Takes effect the next time SoundNation starts." />
+              </StackPanel>
+              <ToggleSwitch x:Name="LowImpactModeSwitch" IsChecked="{Binding LowImpactMode}" AutomationProperties.Name="Low-impact mode"
+                            AutomationProperties.HelpText="Takes effect the next time SoundNation starts." />
+            </Grid>
+          </StackPanel>
         </Border>
+
+        <TextBlock Text="Sounds" Classes="SectionTitle" />
         <Border Classes="Card">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
-            <StackPanel Spacing="2" VerticalAlignment="Center">
-              <TextBlock Text="Low-impact mode" TextWrapping="Wrap" />
-              <TextBlock Classes="Secondary"
-                         Text="Draws the window on the processor instead of the graphics card, so SoundNation uses no graphics memory while you play. Takes effect the next time SoundNation starts." />
-            </StackPanel>
-            <ToggleSwitch Grid.Column="1" x:Name="LowImpactModeSwitch" VerticalAlignment="Center" OnContent="On" OffContent="Off"
-                          IsChecked="{Binding LowImpactMode}"
-                          AutomationProperties.Name="Low-impact mode"
-                          AutomationProperties.HelpText="Takes effect the next time SoundNation starts." />
-          </Grid>
+          <StackPanel Spacing="20">
+            <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+              <StackPanel>
+                <TextBlock Text="Make all sounds about equally loud" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="Turns loud sounds down and quiet ones up. The files stay as they are. You can change it for a single sound when you edit it." />
+              </StackPanel>
+              <ToggleSwitch x:Name="NormalizeSwitch" IsChecked="{Binding Normalize}" AutomationProperties.Name="Make all sounds about equally loud" />
+            </Grid>
+            <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+              <StackPanel>
+                <TextBlock Text="How loud" />
+                <TextBlock Classes="Secondary" Text="From the next time a sound is played." />
+              </StackPanel>
+              <ComboBox x:Name="LoudnessBox" ItemsSource="{Binding LoudnessChoices}" SelectedItem="{Binding Loudness}" IsEnabled="{Binding Normalize}"
+                        AutomationProperties.Name="How loud" />
+            </Grid>
+            <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+              <StackPanel>
+                <TextBlock Text="Memory for sounds" />
+                <TextBlock Classes="Secondary" Text="Sounds in memory play at once. 1 GB holds about 45 minutes of sound." />
+              </StackPanel>
+              <ComboBox x:Name="MemoryBox" ItemsSource="{Binding MemoryChoices}" SelectedItem="{Binding Memory}" AutomationProperties.Name="Memory for sounds" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <TextBlock Text="Audio" Classes="SectionTitle" />
+        <Border Classes="Card">
+          <StackPanel Spacing="12">
+            <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+              <StackPanel>
+                <TextBlock Text="Buffer" />
+                <TextBlock Classes="Secondary" Text="Raise it if the sound crackles or has gaps. A change interrupts the sound for a moment." />
+              </StackPanel>
+              <ComboBox x:Name="BufferBox" ItemsSource="{Binding BufferChoices}" SelectedItem="{Binding Buffer}" AutomationProperties.Name="Buffer" />
+            </Grid>
+            <TextBlock x:Name="GlitchText" Classes="Secondary" Text="{Binding GlitchText}" />
+          </StackPanel>
         </Border>
 
         <TextBlock Text="About" Classes="SectionTitle" />
-        <TextBlock x:Name="VersionText">
-          <Run Text="{Binding ProductName, Mode=OneWay}" />
-          <Run Text="{Binding Version, Mode=OneWay}" />
-        </TextBlock>
+        <Border Classes="Card">
+          <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel>
+              <TextBlock x:Name="VersionText">
+                <Run Text="{Binding ProductName, Mode=OneWay}" />
+                <Run Text="{Binding Version, Mode=OneWay}" />
+              </TextBlock>
+              <TextBlock Classes="Secondary" Text="Your sounds and settings stay on this PC." />
+            </StackPanel>
+            <Button x:Name="DataFolderButton" Grid.Column="1" Content="Open data folder" Command="{Binding OpenDataFolderCommand}" VerticalAlignment="Center" />
+          </Grid>
+        </Border>
       </StackPanel>
     </Grid>
   </ScrollViewer>
