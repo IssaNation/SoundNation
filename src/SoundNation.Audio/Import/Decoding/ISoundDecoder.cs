@@ -4,8 +4,8 @@ namespace SoundNation.Audio.Import.Decoding;
 /// Reads one file as 32-bit float samples at the file's own rate and channel count.
 /// </summary>
 /// <remarks>
-/// A decoder gets a stream, never a path, and returns samples, never a clip. So it can later run in a
-/// separate process without changing.
+/// A decoder gets a stream, never a path, and returns samples, never a clip. So it runs just as well in a process of
+/// its own: see <see cref="Workers.DecodeWorker"/>.
 /// </remarks>
 internal interface ISoundDecoder : IDisposable
 {

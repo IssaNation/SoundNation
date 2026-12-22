@@ -19,7 +19,5 @@ public sealed record DetectedFormat(string Name, SoundDecoderKind Decoder, long 
     internal string? RequiredCodec { get; init; }
 
     // Why the file is refused, when Decoder is None.
-    internal SoundDecodeFailure Refusal { get; init; }
-
-    internal string? RefusalMessage { get; init; }
+    internal DecodeProblem Refusal { get; init; }
 }

@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using SoundNation.Core.Localization;
 
 namespace SoundNation.Audio.Import;
 
@@ -32,6 +31,11 @@ public static class SoundFormatDetector
     private static readonly DetectedFormat Matroska = Windows("WebM", null, null, ".webm", ".mka", ".mkv");
 
     /// <summary>
+    /// Gets all formats that can be decoded. Processes that decode name a format by its place here.
+    /// </summary>
+    internal static IReadOnlyList<DetectedFormat> Decodable { get; } = [Wave, Vorbis, Opus, Mp3, Aac, Flac, Mp4, OtherMpeg, OtherWave, Asf, Matroska];
+
+    /// <summary>
     /// Gets the file name extensions of the formats SoundNation advertises, in lower case with the dot.
     /// Use it to pick the sound files in a folder; whether one can be read depends on its contents.
     /// </summary>
@@ -61,7 +65,7 @@ public static class SoundFormatDetector
         var length = stream.Length;
         if (length == 0)
         {
-            return Refuse("empty file", SoundDecodeFailure.NoAudio, Texts.File_Empty);
+            return Refuse("empty file", DecodeProblem.Empty);
         }
 
         var buffer = new byte[(int)Math.Min(ProbeLength, length)];
@@ -90,7 +94,7 @@ public static class SoundFormatDetector
         var format = MatchSignature(head);
         return format is not null
             ? format with { AudioOffset = offset }
-            : FindFrames(head, 0, offset, length) ?? (tagged ? NothingAfterTag() : Refuse("unknown file", SoundDecodeFailure.NotAudio, Texts.File_NotRecognized));
+            : FindFrames(head, 0, offset, length) ?? (tagged ? NothingAfterTag() : Refuse("unknown file", DecodeProblem.NotRecognized));
     }
 
     private static DetectedFormat? MatchSignature(ReadOnlySpan<byte> head)
@@ -120,7 +124,7 @@ public static class SoundFormatDetector
             // HEIC and AVIF pictures use the same container as MP4.
             var brand = head[8..12];
             return brand.StartsWith("hei"u8) || brand.StartsWith("hev"u8) || brand.StartsWith("avi"u8) || brand.SequenceEqual("mif1"u8)
-                ? NotASound("HEIC or AVIF image", Texts.File_IsHeicImage)
+                ? Refuse("HEIC or AVIF image", DecodeProblem.HeicImage)
                 : Mp4;
         }
 
@@ -136,12 +140,12 @@ public static class SoundFormatDetector
 
         if (HasForm(head, "FORM"u8, "AIFF"u8) || HasForm(head, "FORM"u8, "AIFC"u8))
         {
-            return Refuse("AIFF", SoundDecodeFailure.UnsupportedFormat, Texts.File_Aiff);
+            return Refuse("AIFF", DecodeProblem.Aiff);
         }
 
         if (head.StartsWith("MThd"u8))
         {
-            return Refuse("MIDI", SoundDecodeFailure.NotAudio, Texts.File_Midi);
+            return Refuse("MIDI", DecodeProblem.Midi);
         }
 
         return MatchOtherFile(head);
@@ -152,13 +156,13 @@ public static class SoundFormatDetector
     {
         return true switch
         {
-            _ when head.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47]) => NotASound("PNG image", Texts.File_IsImage.With("PNG")),
-            _ when head.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]) => NotASound("JPEG image", Texts.File_IsImage.With("JPEG")),
-            _ when head.StartsWith("GIF8"u8) => NotASound("GIF image", Texts.File_IsImage.With("GIF")),
-            _ when HasForm(head, "RIFF"u8, "WEBP"u8) => NotASound("WebP image", Texts.File_IsImage.With("WebP")),
-            _ when HasForm(head, "RIFF"u8, "AVI "u8) => NotASound("AVI video", Texts.File_IsAviVideo),
-            _ when head.StartsWith((ReadOnlySpan<byte>)[0x50, 0x4B, 0x03, 0x04]) => NotASound("ZIP archive or Office document", Texts.File_IsArchive),
-            _ when head.StartsWith("%PDF"u8) => NotASound("PDF document", Texts.File_IsPdf),
+            _ when head.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47]) => Refuse("PNG image", DecodeProblem.PngImage),
+            _ when head.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]) => Refuse("JPEG image", DecodeProblem.JpegImage),
+            _ when head.StartsWith("GIF8"u8) => Refuse("GIF image", DecodeProblem.GifImage),
+            _ when HasForm(head, "RIFF"u8, "WEBP"u8) => Refuse("WebP image", DecodeProblem.WebPImage),
+            _ when HasForm(head, "RIFF"u8, "AVI "u8) => Refuse("AVI video", DecodeProblem.AviVideo),
+            _ when head.StartsWith((ReadOnlySpan<byte>)[0x50, 0x4B, 0x03, 0x04]) => Refuse("ZIP archive or Office document", DecodeProblem.Archive),
+            _ when head.StartsWith("%PDF"u8) => Refuse("PDF document", DecodeProblem.Pdf),
             _ => null,
         };
     }
@@ -209,8 +213,8 @@ public static class SoundFormatDetector
         }
 
         return packet.StartsWith("\u007FFLAC"u8)
-            ? Refuse("FLAC in Ogg", SoundDecodeFailure.UnsupportedFormat, Texts.File_OggFlac)
-            : Refuse("Ogg", SoundDecodeFailure.UnsupportedFormat, Texts.File_OtherOgg);
+            ? Refuse("FLAC in Ogg", DecodeProblem.OggFlac)
+            : Refuse("Ogg", DecodeProblem.OtherOgg);
     }
 
     // The whole length of an ID3v2 tag, or null when its header is not valid.
@@ -331,10 +335,7 @@ public static class SoundFormatDetector
     private static DetectedFormat Windows(string name, string? mediaType, string? requiredCodec, params string[] extensions) =>
         new(name, SoundDecoderKind.MediaFoundation) { MediaType = mediaType, RequiredCodec = requiredCodec, Extensions = extensions };
 
-    private static DetectedFormat NothingAfterTag() => Refuse("MP3", SoundDecodeFailure.Damaged, Texts.File_TagWithoutSound);
+    private static DetectedFormat NothingAfterTag() => Refuse("MP3", DecodeProblem.TagWithoutSound);
 
-    private static DetectedFormat NotASound(string name, string message) => Refuse(name, SoundDecodeFailure.NotAudio, message);
-
-    private static DetectedFormat Refuse(string name, SoundDecodeFailure failure, string message) =>
-        new(name, SoundDecoderKind.None) { Refusal = failure, RefusalMessage = message };
+    private static DetectedFormat Refuse(string name, DecodeProblem problem) => new(name, SoundDecoderKind.None) { Refusal = problem };
 }

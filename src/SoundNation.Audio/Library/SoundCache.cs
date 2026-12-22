@@ -18,9 +18,10 @@ namespace SoundNation.Audio.Library;
 /// <para>The cache follows the library: added and relinked sounds are loaded if there is room, and
 /// removed ones are dropped. What decoding finds out about a file goes back into the library: its
 /// state, and its measurements when they were missing or out of date.</para>
-/// <para>A decoder can hang on a crafted file, and a hung thread cannot be stopped. So a file that takes
-/// longer than <see cref="TimeLimit"/> is reported as failed and its thread is left behind while another
-/// takes over. After <see cref="MaxStuckThreads"/> of those the hung threads are no longer replaced, and
+/// <para>A file that takes longer than <see cref="TimeLimit"/> is reported as failed. If a decoder in another
+/// process hangs, cancelling ends that process, and the thread is free again a moment later. A disk or a network
+/// folder can also hang, and nothing stops a thread that waits for one. So the thread is left behind while
+/// another takes over. After <see cref="MaxStuckThreads"/> of those the hung threads are no longer replaced, and
 /// once none is left to work, loading fails at once instead of waiting forever. All are background
 /// threads, so they never keep the program from closing.</para>
 /// </remarks>
@@ -70,8 +71,10 @@ public sealed class SoundCache : IDisposable
     /// <param name="memoryBudgetBytes">How much memory the samples may take, normally
     /// <see cref="Core.Settings.SoundSettings.EffectiveMemoryBudgetBytes"/>.</param>
     /// <param name="log">Called with a line for each notable event. The lines hold no paths and no sound names.</param>
-    public SoundCache(SoundLibrary library, long memoryBudgetBytes, Action<string>? log = null)
-        : this(library, memoryBudgetBytes, log, new SoundFileDecoder().Decode, TimeProvider.System)
+    /// <param name="decode">Decodes a file. By default this process does it, which is not safe for files from strangers:
+    /// <see cref="Import.Workers.WorkerSoundDecoder"/> is.</param>
+    public SoundCache(SoundLibrary library, long memoryBudgetBytes, Action<string>? log = null, DecodeFile? decode = null)
+        : this(library, memoryBudgetBytes, log, decode ?? new SoundFileDecoder().Decode, TimeProvider.System)
     {
     }
 
@@ -90,7 +93,12 @@ public sealed class SoundCache : IDisposable
     }
 
     /// <summary>Decodes a file, as <see cref="SoundFileDecoder.Decode"/> does.</summary>
-    internal delegate DecodedSound DecodeFile(Stream file, string? fileName, SoundDecodeOptions? options, CancellationToken cancellationToken);
+    /// <param name="file">The file, a <see cref="FileStream"/>.</param>
+    /// <param name="fileName">The file's name.</param>
+    /// <param name="options">How to decode.</param>
+    /// <param name="cancellationToken">Stops the decoding.</param>
+    /// <returns>The decoded sound.</returns>
+    public delegate DecodedSound DecodeFile(Stream file, string? fileName, SoundDecodeOptions? options, CancellationToken cancellationToken);
 
     // In the order they are served.
     private enum LoadPriority
@@ -194,7 +202,7 @@ public sealed class SoundCache : IDisposable
 
     /// <summary>
     /// Drops every sound and stops loading. It does not wait for the decoding threads: they end on their
-    /// own, and a hung one ends with the program.
+    /// own, and one that waits for a hung disk ends with the program.
     /// </summary>
     public void Dispose()
     {
@@ -349,7 +357,7 @@ public sealed class SoundCache : IDisposable
                 return load;
             }
 
-            // A file that hangs its decoder would only hang another one.
+            // A file that hangs one thread would only hang another one.
             if (MaxThreadsNow() == 0 || _stuck.Any(stuck => stuck.Media.Sha256 == media.Sha256))
             {
                 load.Completion.SetResult(TimedOut());
@@ -626,8 +634,8 @@ public sealed class SoundCache : IDisposable
         return Convert.ToHexStringLower(hash.GetHashAndReset()) == media.Sha256;
     }
 
-    // The time is up. The decoder is asked to stop, which helps if it still reads the file, but nobody
-    // waits for it any longer.
+    // The time is up. Cancelling ends the decoder, and if it was that which hung, the thread is back in a moment. But
+    // nobody waits for it any longer.
     private void GiveUp(Load load)
     {
         lock (_gate)

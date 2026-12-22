@@ -89,7 +89,7 @@ internal static class SoundConverter
 
         if (decoder.DamagedFrames > 0)
         {
-            warnings.Add(DecodeMessages.DamagedPartsReplaced(TimeSpan.FromSeconds((double)decoder.DamagedFrames / decoder.SampleRate)));
+            warnings.Add(DecodeMessages.DamagedPartsReplaced(decoder.DamagedFrames * 1000 / decoder.SampleRate));
         }
 
         if (decoder.HasMoreStreams)
