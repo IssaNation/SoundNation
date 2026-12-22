@@ -11,6 +11,7 @@
       <Color x:Key="TextFillColorPrimary">#F3F6FC</Color>
       <Color x:Key="TextFillColorSecondary">#ADBACB</Color>
       <Color x:Key="TextFillColorTertiary">#93A1B3</Color>
+      <Color x:Key="TextOnAccentFillColorSelectedText">#101820</Color>
       <Color x:Key="ControlFillColorDefault">#2B3440</Color>
       <Color x:Key="ControlFillColorSecondary">#354150</Color>
       <Color x:Key="ControlFillColorTertiary">#262F3A</Color>
