@@ -65,6 +65,24 @@ public sealed record AppSettings
     } = new();
 
     /// <summary>
+    /// Gets how the main window was left. A missing section reads as nothing set.
+    /// </summary>
+    public WindowSettings Window
+    {
+        get;
+        init => field = value ?? new();
+    } = new();
+
+    /// <summary>
+    /// Gets whether the first-run setup was done. A missing section reads as not done.
+    /// </summary>
+    public SetupSettings Setup
+    {
+        get;
+        init => field = value ?? new();
+    } = new();
+
+    /// <summary>
     /// Gets the keys this build does not know, kept so that saving does not delete settings
     /// written by a newer build. A <see langword="with"/> copy keeps them.
     /// </summary>

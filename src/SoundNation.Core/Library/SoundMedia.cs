@@ -9,8 +9,6 @@ namespace SoundNation.Core.Library;
 /// </summary>
 public sealed record SoundMedia
 {
-    private const int HashLength = 64;
-
     /// <summary>Gets the SHA-256 of the file's content: 64 lower-case hexadecimal digits.</summary>
     public string Sha256 { get; init; } = "";
 
@@ -33,8 +31,7 @@ public sealed record SoundMedia
     /// </summary>
     [JsonIgnore]
     public bool IsValid =>
-        Sha256 is { Length: HashLength }
-        && Sha256.All(char.IsAsciiHexDigitLower)
+        ContentFolder.IsHash(Sha256)
         && Extension is not null
         && MediaFormats.Normalize(Extension) == Extension
         && ByteLength >= 0;

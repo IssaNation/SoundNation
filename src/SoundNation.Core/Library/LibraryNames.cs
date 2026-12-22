@@ -66,6 +66,13 @@ internal static class LibraryNames
         Clean(name) is { Length: > 0 } cleaned ? cleaned : string.Create(CultureInfo.InvariantCulture, $"Board {index + 1}");
 
     /// <summary>
+    /// Gets the first character, as people count them, or <see langword="null"/> if there is none. An emoji
+    /// can be a sequence of many code points.
+    /// </summary>
+    public static string? ForEmoji(string? text) =>
+        Clean(text) is { Length: > 0 } cleaned ? StringInfo.GetNextTextElement(cleaned) : null;
+
+    /// <summary>
     /// Gets the name of an imported file without any folder, or <see langword="null"/> if none is left.
     /// </summary>
     public static string? ForFile(string? fileName) =>

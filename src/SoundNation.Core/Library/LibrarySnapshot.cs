@@ -75,4 +75,9 @@ public sealed class LibrarySnapshot
     /// Tells whether a sound uses this media file.
     /// </summary>
     internal bool Uses(SoundMedia media) => Sounds.Any(sound => sound.Media?.FileName == media.FileName);
+
+    /// <summary>
+    /// Tells whether a sound has this picture.
+    /// </summary>
+    internal bool Uses(SoundImage image) => Sounds.Any(sound => sound.Image?.Sha256 == image.Sha256);
 }

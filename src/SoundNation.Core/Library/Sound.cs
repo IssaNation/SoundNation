@@ -32,6 +32,24 @@ public sealed record Sound
     /// <summary>Gets whether to even out this sound's loudness, or <see langword="null"/> to follow the settings.</summary>
     public bool? Normalize { get; init; }
 
+    /// <summary>Gets whether the sound is one of the user's favorites. <see langword="null"/> means no.</summary>
+    public bool? IsFavorite { get; init; }
+
+    /// <summary>
+    /// Gets the name of the sound's colour in <see cref="SoundPalette"/>, or <see langword="null"/> for an
+    /// automatic one. Use <see cref="SoundPalette.ColorOf"/> to show it: a newer build may know more names.
+    /// </summary>
+    public string? Color { get; init; }
+
+    /// <summary>
+    /// Gets the emoji shown for the sound, at most one character as people count them, or
+    /// <see langword="null"/>. A picture goes before it; without both, the name's first letter is shown.
+    /// </summary>
+    public string? Emoji { get; init; }
+
+    /// <summary>Gets the picture shown for the sound, or <see langword="null"/>.</summary>
+    public SoundImage? Image { get; init; }
+
     /// <summary>Gets when the sound was added.</summary>
     public DateTimeOffset? AddedUtc { get; init; }
 
