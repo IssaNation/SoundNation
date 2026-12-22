@@ -23,7 +23,7 @@
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" IsVisible="{Binding HasOutputs}">
           <TextBlock Text="{x:Static texts:Texts.Outputs_Output}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
           <ComboBox x:Name="OutputBox" Grid.Column="1" ItemsSource="{Binding Outputs}" SelectedItem="{Binding Output}" HorizontalAlignment="Stretch"
-                    DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{x:Static texts:Texts.Outputs_Output}">
+                    DisplayMemberBinding="{Binding Name}" ToolTip.Tip="{Binding Output.Name}" AutomationProperties.Name="{x:Static texts:Texts.Outputs_Output}">
             <ComboBox.Styles>
               <Style Selector="ComboBoxItem" x:DataType="shell:FlyoutOutput">
                 <Setter Property="IsEnabled" Value="{Binding CanUse}" />
