@@ -40,9 +40,9 @@ internal static class AudioCommands
             error.WriteLine("Run 'SoundNation.Lab help' for the options.");
             exitCode = LabCommandLine.UsageError;
         }
-        catch (InvalidOperationException exception)
+        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            // The engine could not open a device; it has already closed whatever it had opened.
+            // The engine could not open a device, or a library's file failed. What was open is closed already.
             error.WriteLine(exception.Message);
             exitCode = Failed;
         }

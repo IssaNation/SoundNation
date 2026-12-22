@@ -85,7 +85,8 @@ internal static class LibraryCommands
         }
     }
 
-    private static string LibraryFolder(string path)
+    /// <summary>Gets the full path of a library folder from the command line, and refuses the user's own library.</summary>
+    internal static string LibraryFolder(string path)
     {
         var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         var own = AppPaths.ForCurrentProcess(AppInfo.FromAssembly(typeof(AppInfo).Assembly).ProductName).LibraryDirectory;
@@ -177,7 +178,7 @@ internal static class LibraryCommands
     private static async Task<int> LoadAsync(SoundLibrary library, int budgetMb, TextWriter output)
     {
         var sounds = library.Snapshot.Sounds;
-        var before = PrivateBytes();
+        var before = ProcessUsage.Read().PrivateBytes;
         using var cache = new SoundCache(library, (long)budgetMb << 20, line => output.WriteLine($"log: {line}"));
 
         var stopwatch = Stopwatch.StartNew();
@@ -193,7 +194,7 @@ internal static class LibraryCommands
         }
 
         var statistics = cache.GetStatistics();
-        var after = PrivateBytes();
+        var after = ProcessUsage.Read().PrivateBytes;
         GC.Collect();
         output.WriteLine($"{results.Count(result => result.Outcome == SoundLoadOutcome.Loaded)} of {sounds.Length} sounds loaded, {statistics.LoadedSounds} files.");
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Decode time   {statistics.DecodeTime.TotalMilliseconds,8:0} ms, all threads together"));
@@ -201,7 +202,7 @@ internal static class LibraryCommands
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Loaded bytes  {Megabytes(statistics.LoadedBytes),8:0.0} MB of {budgetMb} MB"));
         output.WriteLine(string.Create(
             CultureInfo.InvariantCulture,
-            $"Private bytes {Megabytes(after),8:0.0} MB, {Megabytes(before):0.0} MB before loading, {Megabytes(PrivateBytes()):0.0} MB after a garbage collection"));
+            $"Private bytes {Megabytes(after),8:0.0} MB, {Megabytes(before):0.0} MB before loading, {Megabytes(ProcessUsage.Read().PrivateBytes):0.0} MB after a garbage collection"));
         return results.All(result => result.Outcome is SoundLoadOutcome.Loaded or SoundLoadOutcome.NoRoom) ? LabCommandLine.Success : Failed;
     }
 
@@ -213,10 +214,4 @@ internal static class LibraryCommands
     }
 
     private static double Megabytes(long bytes) => bytes / (double)(1 << 20);
-
-    private static long PrivateBytes()
-    {
-        using var process = Process.GetCurrentProcess();
-        return process.PrivateMemorySize64;
-    }
 }

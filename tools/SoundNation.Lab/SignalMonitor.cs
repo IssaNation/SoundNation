@@ -21,6 +21,8 @@ internal sealed class SignalMonitor : IDisposable
 
     private readonly WasapiRecorder _recorder;
     private ToneAnalyzer? _analyzer;
+    private float[]? _kept;
+    private int _keptSamples;
     private long _armedAt;
     private long _onsetAt;
     private long _packets;
@@ -68,6 +70,20 @@ internal sealed class SignalMonitor : IDisposable
 
     /// <summary>Starts (or with <see langword="null"/>, stops) feeding the recording to an analyzer.</summary>
     public void Analyze(ToneAnalyzer? analyzer) => Volatile.Write(ref _analyzer, analyzer);
+
+    /// <summary>Starts keeping what is recorded, up to a length.</summary>
+    public void StartKeeping(TimeSpan duration)
+    {
+        Volatile.Write(ref _keptSamples, 0);
+        Volatile.Write(ref _kept, new float[AudioEngineFormat.ToFrames(duration) * AudioEngineFormat.ChannelCount]);
+    }
+
+    /// <summary>Stops keeping, and gets what was kept since <see cref="StartKeeping"/>.</summary>
+    public ReadOnlySpan<float> TakeKept()
+    {
+        var kept = Interlocked.Exchange(ref _kept, null);
+        return kept.AsSpan(0, Volatile.Read(ref _keptSamples));
+    }
 
     /// <summary>Starts waiting for the next sound; <see cref="TryGetOnset"/> reports when it arrived.</summary>
     /// <param name="timestamp">The <see cref="Stopwatch"/> time the sound was started.</param>
@@ -124,6 +140,12 @@ internal sealed class SignalMonitor : IDisposable
     {
         var samples = MemoryMarshal.Cast<byte, float>(buffer);
         Volatile.Read(ref _analyzer)?.Process(samples);
+        if (Volatile.Read(ref _kept) is { } kept)
+        {
+            var length = Math.Min(samples.Length, kept.Length - _keptSamples);
+            samples[..length].CopyTo(kept.AsSpan(_keptSamples));
+            Volatile.Write(ref _keptSamples, _keptSamples + length);
+        }
 
         if ((flags & AudioClientBufferFlags.DataDiscontinuity) != 0 && _packets > 0)
         {
