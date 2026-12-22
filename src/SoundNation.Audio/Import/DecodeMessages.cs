@@ -21,6 +21,30 @@ internal static class DecodeMessages
 
     public const string Midi = "This is a MIDI file. It holds notes, not recorded sound.";
 
+    public const string UnknownExtension = "SoundNation does not import this kind of file.";
+
+    public const string FileMissing = "This file does not exist any more or cannot be reached.";
+
+    public const string FileTooLarge = "This file is larger than 2 GB. SoundNation does not import files that large.";
+
+    public const string ContentChanged = "The library's copy of this sound is damaged. Choose its original file again to restore it.";
+
+    public const string TimedOut = "Reading this file took too long, so SoundNation gave up on it.";
+
+    // The low half of the HResult is the Windows error code.
+    private const int SharingViolation = 32;
+    private const int LockViolation = 33;
+    private const int DiskFull = 112;
+
+    public static string FileError(Exception exception) => (exception, exception.HResult & 0xFFFF) switch
+    {
+        (UnauthorizedAccessException, _) => "Windows denied access to this file.",
+        (IOException, SharingViolation or LockViolation) => "Another program is using this file.",
+        (IOException, DiskFull) => "There is not enough free disk space for a copy of this file.",
+        (OutOfMemoryException, _) => "There is not enough free memory for this sound.",
+        _ => "This file could not be read or copied.",
+    };
+
     public static string NotASound(string name) => $"This is a {name}, not a sound.";
 
     public static SoundDecodeException Refused(DetectedFormat format) =>

@@ -144,6 +144,31 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         }
     }
 
+    /// <summary>
+    /// Deletes the temporary files of saves that were killed before they finished. Call it only when no
+    /// other process can be saving the document.
+    /// </summary>
+    public void DeleteAbandonedTempFiles()
+    {
+        try
+        {
+            // The dot belongs to every temporary name, so the document itself never matches.
+            foreach (var path in Directory.GetFiles(Path.GetDirectoryName(FilePath)!, $"{Path.GetFileName(FilePath)}.*{TempSuffix}"))
+            {
+                // Only the names a save gives, never a file someone else put here.
+                var id = path.AsSpan(FilePath.Length + 1, Math.Max(0, path.Length - FilePath.Length - 1 - TempSuffix.Length));
+                if (Guid.TryParseExact(id, "N", out _))
+                {
+                    File.Delete(path);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Harmless: the next open tries again.
+        }
+    }
+
     public void Dispose() => _gate.Dispose();
 
     private void ReportKept(string? keptAs)

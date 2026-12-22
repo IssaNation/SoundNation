@@ -587,6 +587,7 @@ public sealed class SoundLibrary : IAsyncDisposable
             var deleted = 0;
             if (reason == LibraryReadOnlyReason.None)
             {
+                store.DeleteAbandonedTempFiles();
                 var isClean = load.Outcome == DocumentLoadOutcome.Loaded && repairs == 0;
                 var used = isClean ? await FindUsedMediaAsync(document, store, cancellationToken).ConfigureAwait(false) : null;
                 deleted = library.Media.Sweep(used is null ? null : media => used.Contains(media.FileName));

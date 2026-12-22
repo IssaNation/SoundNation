@@ -515,6 +515,31 @@ public sealed class SoundLibraryTests : IDisposable
     }
 
     [Fact]
+    public async Task WhatAKilledSaveLeftIsDeletedByTheCopyThatOwnsTheLibrary()
+    {
+        await CreateWithSoundAsync("horn");
+        var abandoned = $"{_path}.{Guid.NewGuid():N}.tmp";
+        string[] foreign = [_path + ".tmp", _path + ".mine.tmp", Path.Combine(_folder, $"other.json.{Guid.NewGuid():N}.tmp")];
+        await using (await OpenAsync())
+        {
+            foreach (var path in foreign.Append(abandoned))
+            {
+                await File.WriteAllTextAsync(path, "{", _cancellationToken);
+            }
+
+            // It could be a save the first copy is making right now.
+            await using var second = await OpenAsync();
+            Assert.Equal(LibraryReadOnlyReason.InUseElsewhere, second.ReadOnlyReason);
+            Assert.True(File.Exists(abandoned));
+        }
+
+        await using var library = await OpenAsync();
+
+        Assert.False(File.Exists(abandoned));
+        Assert.All(foreign, path => Assert.True(File.Exists(path)));
+    }
+
+    [Fact]
     public async Task NothingIsSweptAfterAResetNorAtLaterOpens()
     {
         var sound = await CreateWithSoundAsync("horn");

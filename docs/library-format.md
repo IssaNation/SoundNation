@@ -13,6 +13,7 @@ The library folder is `%LOCALAPPDATA%\SoundNation\Library`, or `data\Library` be
 | `library.json` | The sounds and boards |
 | `library.json.bak` | The save before the last one. Used when `library.json` is missing or unreadable |
 | `library.json.unreadable-<UTC time>` | A file that could not be read, kept for you to repair. An unreadable `.bak` is kept the same way |
+| `library.json.<id>.tmp` | A save in progress. One left by a save that was killed is deleted when the library is next opened |
 | `library.lock` | Exists while SoundNation has the library open, so that a second copy only reads it |
 | `Media\<sha256><extension>` | The imported sound files, each named by the SHA-256 of its content |
 
