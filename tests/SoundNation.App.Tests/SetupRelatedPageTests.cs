@@ -7,6 +7,8 @@ using SoundNation.App.Controls;
 using SoundNation.App.ViewModels;
 using SoundNation.App.ViewModels.Pages;
 using SoundNation.Audio;
+using SoundNation.Core.Hotkeys;
+using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Tests;
 
@@ -158,6 +160,52 @@ public sealed class SetupRelatedPageTests
 
         bench.Find<ToggleSwitch>("HearSelfSwitch").IsChecked = false;
         Assert.Equal(0, channel.Me);
+    }
+
+    [AvaloniaFact]
+    public async Task HearingOneselfFollowsItsHotkeyWhileThePageIsOpen()
+    {
+        using var bench = new SetupBench(SetupBench.Done);
+        bench.App.Services.Hotkeys.Set(HotkeyAction.HearYourself, HotkeySetting.For(Chord.Parse("F7")));
+        await bench.ShowAsync(AppPage.Microphone);
+        var toggle = bench.Find<ToggleSwitch>("HearSelfSwitch");
+
+        Press();
+        Assert.True(toggle.IsChecked);
+        Assert.True(bench.Find<LevelSlider>("OwnLevelSlider").IsEffectivelyVisible);
+        Press();
+        Assert.False(toggle.IsChecked);
+
+        // At 0 the slider stays, and the hotkey turns it up again.
+        toggle.IsChecked = true;
+        bench.Find<LevelSlider>("OwnLevelSlider").Level = 0;
+        Assert.True(toggle.IsChecked);
+        Press();
+        Assert.True(toggle.IsChecked);
+        Assert.Equal(1, bench.App.Engine.Channels[EngineChannel.Microphone].Me);
+
+        void Press()
+        {
+            bench.App.Hotkeys.Press("F7");
+            bench.App.Hotkeys.Release("F7");
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheMicrophonePageSaysWhenASoundMutesTheMicrophone()
+    {
+        using var bench = new SetupBench(SetupBench.Done);
+        await bench.ShowAsync(AppPage.Microphone);
+        var page = (MicrophonePageViewModel)bench.Page;
+
+        bench.App.Services.Audio.SilencedBySound = true;
+        Assert.Equal("Others do not hear you while a sound plays that mutes your microphone.", page.OthersHear);
+        Assert.False(page.IsHeard);
+        Assert.False(page.IsMuted);
+
+        bench.App.Services.Audio.SilencedBySound = false;
+        Assert.True(page.IsHeard);
     }
 
     [AvaloniaFact]

@@ -22,7 +22,7 @@ public sealed class SetupScreenshotTests
         "setup-1", "setup-1-headset-missing", "setup-2", "setup-2-testing", "setup-3", "setup-3-no-cable", "setup-3-feedback",
         "setup-4", "setup-4-heard", "setup-4-not-heard", "setup-4-only-for-me",
         "devices", "devices-no-cable", "devices-headset-missing", "devices-feedback", "devices-heard", "devices-not-heard", "devices-unknown-end",
-        "microphone", "microphone-muted", "microphone-off", "microphone-no-cable", "settings",
+        "microphone", "microphone-muted", "microphone-off", "microphone-no-cable", "microphone-silenced", "settings",
     ];
 
     private static string? Folder =>
@@ -105,6 +105,7 @@ public sealed class SetupScreenshotTests
             page.IsMuted = state == "microphone-muted";
             page.HearsSelf = state == "microphone";
             page.IsOn = state != "microphone-off";
+            bench.App.Services.Audio.SilencedBySound = state == "microphone-silenced";
         }
     }
 
