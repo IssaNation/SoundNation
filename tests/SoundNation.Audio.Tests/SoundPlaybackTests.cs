@@ -197,7 +197,7 @@ public sealed class SoundPlaybackTests
     {
         await using var bench = new EngineBench();
         await bench.StartAsync();
-        var samples = PlayAndForget(bench);
+        var clip = PlayAndForget(bench);
         bench.Run(5);
         await bench.AdvanceAsync(Moment);
 
@@ -205,7 +205,27 @@ public sealed class SoundPlaybackTests
         GC.WaitForPendingFinalizers();
         GC.Collect();
 
-        Assert.False(samples.IsAlive);
+        Assert.False(clip.IsAlive);
+    }
+
+    [Fact]
+    public async Task ASoundKeepsItsSamplesWhileItPlays()
+    {
+        await using var bench = new EngineBench();
+        await bench.StartAsync();
+        var clip = PlayAndForget(bench, frames: 20_000);
+        var heard = bench.System.Render(Headphones).Pump(2000);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        // Memory that was freed by mistake would be given out again here, and be heard.
+        var others = Enumerable.Range(0, 50).Select(_ => TestAudio.ConstantClip(20_000, 0.7f)).ToList();
+        heard = bench.System.Render(Headphones).Pump(2000);
+
+        Assert.True(clip.IsAlive);
+        Assert.All(Enumerable.Range(0, 2000), frame => Assert.Equal(0.1f, TestAudio.Left(heard, frame), 3));
+        GC.KeepAlive(others);
     }
 
     [Fact]
@@ -224,11 +244,11 @@ public sealed class SoundPlaybackTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference PlayAndForget(EngineBench bench)
+    private static WeakReference PlayAndForget(EngineBench bench, int frames = 1000)
     {
-        var clip = TestAudio.ConstantClip(1000, 0.1f);
+        var clip = TestAudio.ConstantClip(frames, 0.1f);
         bench.Engine.PlaySound(clip);
-        return new WeakReference(clip.Samples);
+        return new WeakReference(clip);
     }
 
     private static VoiceInfo Single(EngineBench bench)

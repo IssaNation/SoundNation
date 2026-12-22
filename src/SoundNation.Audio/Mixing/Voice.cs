@@ -39,7 +39,7 @@ internal sealed class Voice
     private int _phase;
 
     // Owned by the audio thread while the phase is live, by the control side otherwise.
-    private float[] _samples = [];
+    private SoundClip? _clip;
     private int _frameCount;
     private bool _loop;
     private int _position;
@@ -73,7 +73,7 @@ internal sealed class Voice
     /// <summary>Hands the slot to the audio thread with a sound to play. Control side only, and not while it is active.</summary>
     public void Begin(SoundClip clip, float gain, bool loop)
     {
-        _samples = clip.Samples;
+        _clip = clip;
         _frameCount = clip.FrameCount;
         _loop = loop;
         _position = 0;
@@ -140,7 +140,8 @@ internal sealed class Voice
         const float Rise = 1f / VoicePool.FadeInFrames;
 
         var frames = destination.Length / Channels;
-        var samples = _samples;
+        var clip = _clip!;
+        var samples = clip.Samples.Span;
         for (var frame = 0; frame < frames; frame++)
         {
             if (_rewinding && !_loop && _position >= _frameCount)
@@ -211,6 +212,8 @@ internal sealed class Voice
             _position++;
         }
 
+        GC.KeepAlive(clip);
+
         if (!_loop && !_rewinding && _position >= _frameCount)
         {
             // It has played to its end, even if a stop comes before the next block.
@@ -234,7 +237,7 @@ internal sealed class Voice
     private void End(bool byItself)
     {
         // Let a clip that is no longer playing be collected.
-        _samples = [];
+        _clip = null;
         _endedByItself = byItself;
         Volatile.Write(ref _publishedPosition, _position);
         Volatile.Write(ref _phase, PhaseEnded);

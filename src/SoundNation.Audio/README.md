@@ -155,6 +155,12 @@ threads:
 - **No logging, no I/O, no `await`, no waiting** on anything except the device event NAudio waits on.
 - **No exceptions on the normal path.** Bad input is rejected on the control side before it is sent.
 
+A collection still happens now and then, and it stops the audio threads too. It lasts until **every** .NET
+thread of the program has reached a safe point, and a thread that gets no processor time does not reach
+one. With all processors busy and the program at normal priority, that took up to 4.3 seconds; at "above
+normal" it took at most 12 ms. So a program that uses this engine should raise its priority at the start:
+the app and the Lab call `ProcessPriority.Raise()`.
+
 How the control side talks to the audio threads without breaking those rules:
 
 - **Sounds** are not started or stopped by messages. Each of the 48 voice slots of an output (32
@@ -261,7 +267,10 @@ decoded in memory. `LibrarySoundPlayer` plays them on the engine.
   everything else; imports come next, and `PreloadAsync` last.
 - A file's hash is checked before it is decoded. What was found out goes into the library: that a file
   is missing, damaged or not supported, and new measurements when there were none or old ones.
-- Up to two threads decode, at below-normal priority. They end when there is nothing to do.
+- Up to two threads decode, at below-normal priority within the program. They end when there is nothing to do.
+- The samples are in memory outside the garbage collector's (`SampleBuffer`). As arrays, the program grew
+  from 320 MB to 1,220 MB when a 270 MB library was loaded eight times; now it stays at 320 MB. The memory
+  is freed when nothing refers to the clip any more, also no voice that plays it.
 - The memory budget covers the clips and what the files being decoded are expected to need. The length
   is known from the last decoding; for a new file it is a guess from the file's size. Playing a sound
   drops those not played for longest. Loading ahead and importing never drop anything. A sound larger

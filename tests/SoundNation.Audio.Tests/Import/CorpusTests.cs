@@ -99,8 +99,8 @@ public sealed class CorpusTests
                 new[] { (500, 0.2), (900, 0.2 * 0.70710678), (1100, 0.2 * 0.70710678) },
                 new[] { (700, 0.2), (900, 0.2 * 0.70710678), (1300, 0.2 * 0.70710678) }),
         };
-        CheckTones(clip.Samples, 0, left, (int)analysis.AudibleStartFrame);
-        CheckTones(clip.Samples, 1, right, (int)analysis.AudibleStartFrame);
+        CheckTones(clip.ToArray(), 0, left, (int)analysis.AudibleStartFrame);
+        CheckTones(clip.ToArray(), 1, right, (int)analysis.AudibleStartFrame);
     }
 
     // The expected tones are there at their level, and every other one, the LFE's included, is not.

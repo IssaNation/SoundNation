@@ -2,57 +2,24 @@ namespace SoundNation.Audio.Import.Decoding;
 
 /// <summary>
 /// Collects the converted sound in memory. It grows with what is written, so a file never decides how
-/// much is allocated; a caller that knows the length avoids the final copy.
+/// much is allocated; a caller that knows the length avoids the growing.
 /// </summary>
 internal sealed class MemorySink : IStereoFrameSink
 {
-    // 1 s of stereo, 384 KB.
-    private const int BlockLength = AudioEngineFormat.SampleRate * AudioEngineFormat.ChannelCount;
-
-    private readonly List<float[]> _full = [];
-    private float[] _current;
-    private int _used;
+    private readonly SampleBuffer _samples;
 
     public MemorySink(long? expectedFrames)
     {
-        _current = new float[expectedFrames is > 0 ? checked((int)(expectedFrames.Value * AudioEngineFormat.ChannelCount)) : BlockLength];
+        var frames = expectedFrames is > 0 ? expectedFrames.Value : AudioEngineFormat.SampleRate;
+        _samples = new SampleBuffer(checked((int)(frames * AudioEngineFormat.ChannelCount)));
     }
 
-    public void Write(ReadOnlySpan<float> interleavedStereo)
-    {
-        while (!interleavedStereo.IsEmpty)
-        {
-            if (_used == _current.Length)
-            {
-                _full.Add(_current);
-                _current = new float[BlockLength];
-                _used = 0;
-            }
-
-            var count = Math.Min(interleavedStereo.Length, _current.Length - _used);
-            interleavedStereo[..count].CopyTo(_current.AsSpan(_used));
-            _used += count;
-            interleavedStereo = interleavedStereo[count..];
-        }
-    }
+    public void Write(ReadOnlySpan<float> interleavedStereo) => _samples.Append(interleavedStereo);
 
     /// <summary>Hands over the samples. The sink must not be used afterwards.</summary>
-    public float[] ToArray()
+    public SampleBuffer Finish()
     {
-        if (_full.Count == 0 && _used == _current.Length)
-        {
-            return _current;
-        }
-
-        var result = new float[_full.Sum(block => (long)block.Length) + _used];
-        var at = 0;
-        foreach (var block in _full)
-        {
-            block.CopyTo(result, at);
-            at += block.Length;
-        }
-
-        _current.AsSpan(0, _used).CopyTo(result.AsSpan(at));
-        return result;
+        _samples.Trim();
+        return _samples;
     }
 }

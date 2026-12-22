@@ -42,7 +42,7 @@ public static class ToneGenerator
         var samples = new float[frames * AudioEngineFormat.ChannelCount];
         var phase = 0.0;
         FillSine(samples, frequencyHz, DbfsToLinear(peakDbfs), ref phase);
-        return SoundClip.FromOwnedSamples(samples);
+        return SoundClip.FromInterleavedStereo(samples);
     }
 
     /// <summary>
@@ -78,7 +78,7 @@ public static class ToneGenerator
             }
         }
 
-        return SoundClip.FromOwnedSamples(samples);
+        return SoundClip.FromInterleavedStereo(samples);
     }
 
     /// <summary>

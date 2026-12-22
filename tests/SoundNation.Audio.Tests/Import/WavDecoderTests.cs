@@ -11,12 +11,12 @@ public sealed class WavDecoderTests
         var clip = Decode(WavFile.FromShorts([16384, -32768, 0, 32767])).Clip;
 
         Assert.Equal(2, clip.FrameCount);
-        Assert.Equal([0.5f, -1f, 0f, 32767f / 32768f], clip.Samples);
+        Assert.Equal([0.5f, -1f, 0f, 32767f / 32768f], clip.ToArray());
     }
 
     [Fact]
     public void MonoIsCopiedToBothChannels() =>
-        Assert.Equal([0.25f, 0.25f, -0.25f, -0.25f], Decode(WavFile.FromShorts([8192, -8192], channels: 1)).Clip.Samples);
+        Assert.Equal([0.25f, 0.25f, -0.25f, -0.25f], Decode(WavFile.FromShorts([8192, -8192], channels: 1)).Clip.ToArray());
 
     [Fact]
     public void TwentyFourBitPcmKeepsItsSign()
@@ -24,7 +24,7 @@ public sealed class WavDecoderTests
         // 0x400000 is +0.5 and 0xC00000 is -0.5 in 24-bit two's complement.
         byte[] data = [0x00, 0x00, 0x40, 0x00, 0x00, 0xC0];
 
-        Assert.Equal([0.5f, -0.5f], Decode(WavFile.Create(tag: 1, channels: 2, bits: 24, data)).Clip.Samples);
+        Assert.Equal([0.5f, -0.5f], Decode(WavFile.Create(tag: 1, channels: 2, bits: 24, data)).Clip.ToArray());
     }
 
     [Fact]
@@ -32,12 +32,12 @@ public sealed class WavDecoderTests
     {
         byte[] data = [0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x80];
 
-        Assert.Equal([0.5f, -1f], Decode(WavFile.Create(tag: 1, channels: 2, bits: 32, data)).Clip.Samples);
+        Assert.Equal([0.5f, -1f], Decode(WavFile.Create(tag: 1, channels: 2, bits: 32, data)).Clip.ToArray());
     }
 
     [Fact]
     public void EightBitPcmIsUnsigned() =>
-        Assert.Equal([0f, 0.5f], Decode(WavFile.Create(tag: 1, channels: 2, bits: 8, [128, 192])).Clip.Samples);
+        Assert.Equal([0f, 0.5f], Decode(WavFile.Create(tag: 1, channels: 2, bits: 8, [128, 192])).Clip.ToArray());
 
     [Fact]
     public void SixtyFourBitFloatIsRead()
@@ -46,7 +46,7 @@ public sealed class WavDecoderTests
         BinaryPrimitives.WriteDoubleLittleEndian(data, 0.75);
         BinaryPrimitives.WriteDoubleLittleEndian(data.AsSpan(8), -0.125);
 
-        Assert.Equal([0.75f, -0.125f], Decode(WavFile.Create(tag: 3, channels: 2, bits: 64, data)).Clip.Samples);
+        Assert.Equal([0.75f, -0.125f], Decode(WavFile.Create(tag: 3, channels: 2, bits: 64, data)).Clip.ToArray());
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class WavDecoderTests
     {
         var sound = Decode(WavFile.FromFloats([0.75f, float.NaN, float.PositiveInfinity, 1e38f, -100f, 2f]));
 
-        Assert.Equal([0.75f, 0f, 0f, 16f, -16f, 2f], sound.Clip.Samples);
+        Assert.Equal([0.75f, 0f, 0f, 16f, -16f, 2f], sound.Clip.ToArray());
         Assert.Equal(SoundDecodeWarningKind.SamplesCorrected, Assert.Single(sound.Warnings).Kind);
     }
 
@@ -63,7 +63,7 @@ public sealed class WavDecoderTests
     {
         var file = WavFile.Create(tag: 0xFFFE, channels: 2, bits: 16, [0x00, 0x40, 0x00, 0x40], subFormat: 1);
 
-        Assert.Equal([0.5f, 0.5f], Decode(file).Clip.Samples);
+        Assert.Equal([0.5f, 0.5f], Decode(file).Clip.ToArray());
     }
 
     [Fact]
@@ -72,12 +72,12 @@ public sealed class WavDecoderTests
         // Left, right and LFE (0xB), where three channels without a mask would mean left, right, center.
         var file = WavFile.Create(tag: 0xFFFE, channels: 3, bits: 16, [0x00, 0x20, 0x00, 0x10, 0x00, 0x40], subFormat: 1, channelMask: 0xB);
 
-        Assert.Equal([0.25f, 0.125f], Decode(file).Clip.Samples);
+        Assert.Equal([0.25f, 0.125f], Decode(file).Clip.ToArray());
     }
 
     [Fact]
     public void UnknownChunksBeforeTheDataAreSkipped() =>
-        Assert.Equal([0.5f, 0f], Decode(WavFile.Create(tag: 1, channels: 2, bits: 16, [0x00, 0x40, 0, 0], extraChunk: true)).Clip.Samples);
+        Assert.Equal([0.5f, 0f], Decode(WavFile.Create(tag: 1, channels: 2, bits: 16, [0x00, 0x40, 0, 0], extraChunk: true)).Clip.ToArray());
 
     [Fact]
     public void ATruncatedFileKeepsItsWholeFramesWithAWarning()
@@ -117,7 +117,7 @@ public sealed class WavDecoderTests
         var sound = Decode(WavFile.Create(tag: 1, channels: 2, bits: 16, data, dataLength: dataLength));
 
         Assert.Equal(1200, sound.Clip.FrameCount);
-        Assert.Equal(0.5f, sound.Clip.Samples[^1]);
+        Assert.Equal(0.5f, sound.Clip.ToArray()[^1]);
         Assert.Empty(sound.Warnings);
     }
 

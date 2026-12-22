@@ -12,7 +12,7 @@ public sealed class SoundConverterTests
     {
         var samples = Enumerable.Range(0, 100_000).Select(i => (float)Math.Sin(i)).ToArray();
 
-        Assert.Equal(samples, Convert(new FakeDecoder(samples) { MaxFramesPerRead = 77 }).Samples);
+        Assert.Equal(samples, Convert(new FakeDecoder(samples) { MaxFramesPerRead = 77 }).ToArray());
     }
 
     [Theory]
@@ -30,7 +30,7 @@ public sealed class SoundConverterTests
         const float Scale = 1 / 64f;
         var frame = Enumerable.Range(0, channels).Select(channel => (1 << channel) * Scale).ToArray();
 
-        var stereo = Convert(new FakeDecoder(frame, channels)).Samples;
+        var stereo = Convert(new FakeDecoder(frame, channels)).ToArray();
 
         Assert.Equal(expected[0] * Scale, stereo[0], 1e-5);
         Assert.Equal(expected[1] * Scale, stereo[1], 1e-5);
@@ -63,7 +63,7 @@ public sealed class SoundConverterTests
     {
         var clip = Convert(new FakeDecoder(Tone(sampleRate, frequency, sampleRate * 2), sampleRate: sampleRate));
 
-        var (levelDb, snrDb) = SineFit.Measure(clip.Samples, 0, frequency, 24_000, 48_000);
+        var (levelDb, snrDb) = SineFit.Measure(clip.ToArray(), 0, frequency, 24_000, 48_000);
 
         Assert.Equal(20 * Math.Log10(0.5), levelDb, 0.1);
         Assert.True(snrDb >= minSnrDb, $"SNR {snrDb:F1} dB");
@@ -87,7 +87,7 @@ public sealed class SoundConverterTests
 
         var clip = Convert(new FakeDecoder(samples, sampleRate: 44_100));
 
-        Assert.Equal(24_000, Enumerable.Range(0, clip.FrameCount).MaxBy(frame => clip.Samples[2 * frame]));
+        Assert.Equal(24_000, Enumerable.Range(0, clip.FrameCount).MaxBy(frame => clip.ToArray()[2 * frame]));
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class SoundConverterTests
         var warnings = SoundConverter.Convert(decoder, sink, Minute, null, CancellationToken.None);
 
         Assert.Equal(SoundDecodeWarningKind.EndedEarly, Assert.Single(warnings).Kind);
-        Assert.Equal(200, sink.ToArray().Length);
+        Assert.Equal(200, sink.Finish().Length);
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public sealed class SoundConverterTests
             sink.Write(samples.AsSpan(at, Math.Min(30_000, samples.Length - at)));
         }
 
-        Assert.Equal(samples, sink.ToArray());
+        Assert.Equal(samples, SoundClip.FromOwnedSamples(sink.Finish()).ToArray());
     }
 
     private static float[] Tone(int sampleRate, double frequency, int frames)
@@ -178,6 +178,6 @@ public sealed class SoundConverterTests
     {
         var sink = new MemorySink(null);
         SoundConverter.Convert(decoder, sink, maxDuration ?? Minute, null, CancellationToken.None);
-        return SoundClip.FromOwnedSamples(sink.ToArray());
+        return SoundClip.FromOwnedSamples(sink.Finish());
     }
 }

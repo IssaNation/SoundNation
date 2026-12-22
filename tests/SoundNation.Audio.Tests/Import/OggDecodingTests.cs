@@ -15,7 +15,7 @@ public sealed class OggDecodingTests
 
     [Fact]
     public void PagesCanBeCutDifferently() =>
-        Assert.Equal(CorpusFiles.Decode(Opus).Clip.Samples, Decode(OggFile.OnePacketPerPage(Opus)).Clip.Samples);
+        Assert.Equal(CorpusFiles.Decode(Opus).Clip.ToArray(), Decode(OggFile.OnePacketPerPage(Opus)).Clip.ToArray());
 
     [Fact]
     public void ALostPageBecomesSilenceOfTheSameLength()
@@ -45,7 +45,7 @@ public sealed class OggDecodingTests
         var sound = Decode(pages);
 
         Assert.Empty(sound.Warnings);
-        Assert.Equal(CorpusFiles.Decode(Opus).Clip.Samples, sound.Clip.Samples);
+        Assert.Equal(CorpusFiles.Decode(Opus).Clip.ToArray(), sound.Clip.ToArray());
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class OggDecodingTests
         var sound = Decode(OggFile.OnePacketPerPage(Opus, startGranule: 1_000_000));
 
         Assert.Empty(sound.Warnings);
-        Assert.Equal(CorpusFiles.Decode(Opus).Clip.Samples, sound.Clip.Samples);
+        Assert.Equal(CorpusFiles.Decode(Opus).Clip.ToArray(), sound.Clip.ToArray());
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public sealed class OggDecodingTests
             SetPosition(page, BitConverter.ToInt64(page, 6) + 1_000_000);
         }
 
-        Assert.Equal(CorpusFiles.Decode(CorpusFiles.Read("vorbis-44k.ogg")).Clip.Samples, Decode(pages).Clip.Samples);
+        Assert.Equal(CorpusFiles.Decode(CorpusFiles.Read("vorbis-44k.ogg")).Clip.ToArray(), Decode(pages).Clip.ToArray());
     }
 
     [Theory]
@@ -215,8 +215,8 @@ public sealed class OggDecodingTests
         const int From = (30 * PacketFrames) - PreSkip;
         Assert.Equal(48_000, sound.Clip.FrameCount);
         Assert.Equal(SoundDecodeWarningKind.DamagedPartsReplaced, Assert.Single(sound.Warnings).Kind);
-        Assert.Equal(0f, TestAudio.Peak(sound.Clip.Samples.AsSpan(2 * From, 2 * PacketFrames)));
-        Assert.True(TestAudio.Peak(sound.Clip.Samples.AsSpan(2 * (From - PacketFrames), 2 * PacketFrames)) > 0.4f);
-        Assert.True(TestAudio.Peak(sound.Clip.Samples.AsSpan(2 * (From + PacketFrames), 2 * PacketFrames)) > 0.3f);
+        Assert.Equal(0f, TestAudio.Peak(sound.Clip.ToArray().AsSpan(2 * From, 2 * PacketFrames)));
+        Assert.True(TestAudio.Peak(sound.Clip.ToArray().AsSpan(2 * (From - PacketFrames), 2 * PacketFrames)) > 0.4f);
+        Assert.True(TestAudio.Peak(sound.Clip.ToArray().AsSpan(2 * (From + PacketFrames), 2 * PacketFrames)) > 0.3f);
     }
 }

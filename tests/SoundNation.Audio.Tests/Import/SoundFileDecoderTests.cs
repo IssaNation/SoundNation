@@ -137,10 +137,10 @@ public sealed class SoundFileDecoderTests
         string[] names = ["mp3-cbr-44k.mp3", "aac-44k.m4a", "opus-stereo.opus", "vorbis-44k.ogg"];
         var files = names.Where(name => !name.EndsWith(".m4a", StringComparison.Ordinal) || MediaFoundationSupport.CanDecode("AAC"))
             .Select(CorpusFiles.Read).ToArray();
-        var alone = files.Select(file => CorpusFiles.Decode(file).Clip.Samples).ToArray();
+        var alone = files.Select(file => CorpusFiles.Decode(file).Clip.ToArray()).ToArray();
 
         Parallel.For(0, 40, new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = TestContext.Current.CancellationToken }, i =>
-            Assert.Equal(alone[i % files.Length], CorpusFiles.Decode(files[i % files.Length]).Clip.Samples));
+            Assert.Equal(alone[i % files.Length], CorpusFiles.Decode(files[i % files.Length]).Clip.ToArray()));
     }
 
     private static WatchedStream Open(string name)

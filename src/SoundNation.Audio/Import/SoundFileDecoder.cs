@@ -103,7 +103,7 @@ public sealed class SoundFileDecoder
         // A decoder can also take a failed read for the end of the file.
         ThrowIfInterrupted(source, cancellationToken);
 
-        var clip = SoundClip.FromOwnedSamples(sink.ToArray());
+        var clip = SoundClip.FromOwnedSamples(sink.Finish());
         if (clip.Duration > LongSound)
         {
             warnings.Add(DecodeMessages.LongSound(clip.Duration, (long)clip.Samples.Length * sizeof(float)));
@@ -156,7 +156,8 @@ public sealed class SoundFileDecoder
 
     private static SoundAnalysis Analyze(SoundClip clip, DetectedFormat format, int sampleRate, int channels, CancellationToken cancellationToken)
     {
-        var loudness = LoudnessMeter.Measure(clip.Samples, cancellationToken);
+        var loudness = LoudnessMeter.Measure(clip.Samples.Span, cancellationToken);
+        GC.KeepAlive(clip);
         return new SoundAnalysis
         {
             FrameCount = clip.FrameCount,

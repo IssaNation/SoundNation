@@ -19,7 +19,7 @@ public sealed class VorbisSetupHeaderTests
         var sound = CorpusFiles.Decode(VorbisFile(bits => WriteSetup(bits, WriteSmallBook)));
 
         Assert.True(sound.Clip.FrameCount > 0);
-        Assert.Equal(0f, TestAudio.Peak(sound.Clip.Samples));
+        Assert.Equal(0f, TestAudio.Peak(sound.Clip.ToArray()));
     }
 
     [Theory]

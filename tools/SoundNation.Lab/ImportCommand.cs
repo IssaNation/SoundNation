@@ -188,7 +188,7 @@ internal static class ImportCommand
         writer.Write((short)32);
         writer.Write("data"u8);
         writer.Write(dataLength);
-        foreach (var sample in clip.InterleavedStereo)
+        foreach (var sample in clip.ToArray())
         {
             writer.Write(sample);
         }

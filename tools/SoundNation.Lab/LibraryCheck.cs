@@ -47,7 +47,7 @@ internal static class LibraryCheck
                 continue;
             }
 
-            var source = ToneMeasurement.Of(clip.InterleavedStereo, ToneHz);
+            var source = ToneMeasurement.Of(clip.ToArray(), ToneHz);
             var gainDb = ToneGenerator.LinearToDbfs(LabLibrary.GainOf(sound));
 
             rig.MeMonitor!.StartKeeping(RecordingTime);

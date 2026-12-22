@@ -12,7 +12,7 @@ public sealed class ToneAnalyzerTests
 
         for (var i = 0; i < 5; i++)
         {
-            analyzer.Process(clip.Samples);
+            analyzer.Process(clip.ToArray());
         }
 
         Assert.Equal(0, analyzer.Glitches);
@@ -121,12 +121,12 @@ public sealed class ToneAnalyzerTests
         var clip = ToneGenerator.CreatePulse(1000, -30, TimeSpan.FromMilliseconds(250), TimeSpan.FromSeconds(1));
         var analyzer = new ToneAnalyzer([1000]);
 
-        analyzer.Process(clip.Samples);
-        analyzer.Process(clip.Samples);
+        analyzer.Process(clip.ToArray());
+        analyzer.Process(clip.ToArray());
 
         Assert.Equal(48000, clip.FrameCount);
-        Assert.Equal(0f, clip.Samples[0]);
-        Assert.Equal(0f, clip.Samples[2 * 30000]);
+        Assert.Equal(0f, clip.ToArray()[0]);
+        Assert.Equal(0f, clip.ToArray()[2 * 30000]);
         Assert.Equal(0, analyzer.Glitches);
     }
 

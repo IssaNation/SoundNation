@@ -63,6 +63,7 @@ internal static class Program
             return 0;
         }
 
+        ProcessPriority.Raise();
         updater.Start();
 
         // Requests are accepted only after setup, once Avalonia's dispatcher exists to receive them.
