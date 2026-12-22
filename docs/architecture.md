@@ -2,7 +2,7 @@
 
 This page explains how SoundNation is put together. It summarizes sections 3 and 5 of the [plan](PLAN.md), which has the reasons behind each choice.
 
-**Much of this is planned, not built.** Milestones M0 to M2 built the audio engine, the sound library, the hotkey listener, the updater, the data folders, and the app window with its soundboard, microphone, device, settings and setup pages. The window does not use the hotkeys yet. The mixer, the change journal and the voice changer do not exist yet. Each section says which parts are built.
+**Much of this is planned, not built.** Milestones M0 to M3 built the audio engine, the sound library, hotkeys and play modes, the updater, the data folders, and the app window with its soundboard, microphone, device, hotkey, settings and setup pages. The mixer, the change journal and the voice changer do not exist yet. Each section says which parts are built.
 
 ## Projects and layers
 
@@ -139,7 +139,7 @@ Built.
 4. The updater: an update downloaded earlier, but not installed because the app did not quit normally, is installed now, before any window opens. Then the background checks start.
 5. Avalonia, the services and the window. The window shows at once; the library opens and the audio devices start in the background, also with `--minimized`. After the window closes, a downloaded update is installed once the program has exited.
 
-The tray icon's menu has Open, Mute microphone, Stop all sounds and Quit. With "close to tray" on, closing the window hides it; a hidden window draws nothing. `--minimized` starts with only the tray icon. The window asks Windows for the Mica backdrop and uses a solid background where Mica is not available, as in low-impact mode. It opens with the size it had last, but never larger than the screen, and always in the middle of it.
+The tray icon's menu has Open, Mute microphone, Hotkeys, Stop all sounds and Quit. With "close to tray" on, closing the window hides it; a hidden window draws nothing. `--minimized` starts with only the tray icon. The window asks Windows for the Mica backdrop and uses a solid background where Mica is not available, as in low-impact mode. It opens with the size it had last, but never larger than the screen, and always in the middle of it.
 
 The look is called Harbor. `Themes/Harbor.axaml` has the accent and the app's own brushes for dark, light and Windows' contrast themes, and `Themes/FluentColors.axaml` the colours that FluentAvalonia's controls are drawn with. Pages use brushes from there and never a colour, so a contrast theme shows the user's own colours everywhere.
 
@@ -148,8 +148,9 @@ The look is called Harbor. `Themes/Harbor.axaml` has the accent and the app's ow
 Built. `App.axaml.cs` is the only place that chooses implementations. It makes one `AppServices`, which every page's view model gets; there is no container and no message bus. The services belong to the UI thread, and none of them waits there.
 
 - **`SoundSession`** opens the library in the background and keeps it with its cache, player and importer. The library's events come on any thread and can overtake each other, so they only ask for one new look at its current state.
-- **`Playback`** plays, stops and pauses sounds, and says in a short notice why one did not play.
-- **`AudioControl`** is the only code that changes the engine's devices, voice source, levels and mutes. It follows the settings. Sliders reach the engine at once and are saved half a second after they rest.
+- **`Playback`** plays, stops and pauses sounds, and says in a short notice why one did not play. A click on a tile and a hotkey do the same: what a press does to a sound that already plays, who hears it, whether it repeats, and what it stops or mutes, are settings of the sound. Listening to a sound alone is apart from that and never reaches others.
+- **`HotkeyService`** keeps the hotkey listener in step with the settings and the library, and does what a hotkey is for. See [Hotkeys](#hotkeys).
+- **`AudioControl`** is the only code that changes the engine's devices, voice source, levels and mutes. It follows the settings. While a sound plays that asks for it, it keeps the microphone silent without changing the user's own mute. Sliders reach the engine at once and are saved half a second after they rest.
 - **`LivePoll`** is the one timer behind progress and meters. It stops while the window is hidden or minimised, and when nothing can move.
 - **`DeviceLists`**, **`SoundPictures`**, **`Notices`** and **`IDialogs`** are what the pages share besides.
 
@@ -169,13 +170,17 @@ Quitting takes at most five seconds, plus two for an update that waits, and need
 
 ## Hotkeys
 
-Built in Core and Platform.Windows, and tried out with `SoundNation.Lab hotkeys`. The app does not use them yet (M3).
+Built. The listener is in Core and Platform.Windows, and can be tried out with `SoundNation.Lab hotkeys`; the app's part is in `App/Hotkeys`.
 
 - A dedicated thread reads keyboard input, and mouse buttons only while a mouse hotkey is bound, through Raw Input. Keys still reach the game; nothing is loaded into it.
 - A key is identified by its scan code, so a hotkey means the same physical key on every keyboard layout.
 - Only modifier keys and keys bound to an action are tracked. Nothing records or logs other keys.
 - A held hotkey is released if its key-up may have been lost (a focus change, the lock screen, a device change), after checking the real key state.
 - A hotkey can optionally be reserved through Windows (`RegisterHotKey`), so the game does not also get it. Windows reports a reserved press only by its virtual key, so only keys whose virtual key is their own in every layout can be reserved: F1 to F24, the keypad keys other than Enter, Pause, and the media and volume keys. Any other hotkey is watched only.
+- A sound's hotkey is stored with the sound, and those of the program (stop all, mute, hear yourself, hotkeys off or on) in the settings. A hotkey belongs to one thing: giving it to another takes it from the first. If a file has one twice, the program's own wins, then the sound that was added first.
+- The keyboard is not listened to before there is a hotkey, or the user is choosing one. Turned off, only the hotkey that turns them on again works.
+- To choose a hotkey, the user presses it. The listener reports it, and no hotkey works meanwhile. `HotkeyBox` takes the keys and extra mouse buttons from the window for that time, and until the last one is let go, so that they do nothing else. It stops waiting when the user turns to anything else: a click, another window, minimising, another page.
+- Windows hides keys from SoundNation while a program that runs as administrator is in front. The Hotkeys page names that program. Reserved hotkeys work there too.
 
 ## Updates
 

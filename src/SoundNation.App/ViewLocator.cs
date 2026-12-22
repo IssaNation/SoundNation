@@ -17,6 +17,7 @@ internal sealed class ViewLocator : IDataTemplate
         SoundboardPageViewModel => new SoundboardPage(),
         MicrophonePageViewModel => new MicrophonePage(),
         DevicesPageViewModel => new DevicesPage(),
+        HotkeysPageViewModel => new HotkeysPage(),
         SettingsPageViewModel => new SettingsPage(),
         SetupPageViewModel => new SetupPage(),
         _ => new TextBlock { Text = $"No view for {param?.GetType().Name}" },

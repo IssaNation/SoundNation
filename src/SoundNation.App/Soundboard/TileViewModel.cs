@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
+using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Library;
 
 namespace SoundNation.App.Soundboard;
@@ -54,6 +55,9 @@ internal sealed partial class TileViewModel : ViewModelBase
 
     /// <summary>Gets a value indicating whether the sound is one of the user's favorites.</summary>
     public bool IsFavorite => Sound.IsFavorite == true;
+
+    /// <summary>Gets the sound's hotkey, which can be empty.</summary>
+    public Chord Hotkey => Sound.Hotkey?.Chord ?? default;
 
     /// <summary>Gets how much of the sound has played, from 0 to 1.</summary>
     public double Progress { get; private set; }

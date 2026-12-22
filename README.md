@@ -2,13 +2,13 @@
 
 SoundNation is a free, open-source audio app for Windows that is being built as a soundboard and a sound mixer in one program. It will need no account and no internet connection.
 
-**Status: pre-alpha.** Nothing has been released yet and there is no download. The soundboard works when you build it from source. Its hotkeys, the mixer and the voice changer do not exist yet.
+**Status: pre-alpha.** Nothing has been released yet and there is no download. The soundboard works when you build it from source. The mixer and the voice changer do not exist yet.
 
 ## What it will do
 
 What works today is named as such. The rest is planned.
 
-- **Soundboard (partly built).** Play sound clips into your microphone feed, so people in Discord or a game hear them, and into your own headphones at the same time. This works, with boards, favorites, search, pictures and a guided setup. Global hotkeys, several play modes, and an open sound-pack format are planned.
+- **Soundboard (partly built).** Play sound clips into your microphone feed, so people in Discord or a game hear them, and into your own headphones at the same time. This works, with boards, favorites, search, pictures, global hotkeys, several play modes and a guided setup. A trim editor and an open sound-pack format are planned.
 - **Mixer (planned).** Balance game, chat and media audio, set the volume of each app, switch output devices, and clean up your microphone with a noise gate, compressor, EQ and noise suppression.
 - **Voice changer (planned, later).** A voice changer that runs on your own PC, with no online service. It comes after the soundboard and the mixer.
 
@@ -41,7 +41,7 @@ dotnet run --project src\SoundNation.App
 
 ## Roadmap
 
-The plan and its milestones are in [docs/PLAN.md](docs/PLAN.md). Milestones M0 to M2 are done: the foundations, the audio engine with the sound library, and the app window. Next is M3, hotkeys and play modes. The first public beta is milestone M5.
+The plan and its milestones are in [docs/PLAN.md](docs/PLAN.md). Milestones M0 to M3 are done: the foundations, the audio engine with the sound library, the app window, and hotkeys with play modes. Next is M4: updates in the app, start with Windows, a trim editor, sound packs, backups and diagnostics. The first public beta is milestone M5.
 
 ## Contributing
 

@@ -77,13 +77,19 @@ internal sealed class Playback : IDisposable
     /// <summary>
     /// Gets whether a sound was asked for and is still being loaded. It starts by itself if that is quick.
     /// </summary>
-    public bool IsLoading(SoundId id) => _loading.ContainsKey((id, false));
+    public bool IsLoading(SoundId id, bool isPreview = false) => _loading.ContainsKey((id, isPreview));
+
+    /// <summary>
+    /// Gets whether a sound plays, is paused or is about to start, other than to try it out.
+    /// </summary>
+    public bool IsPlaying(SoundId id) =>
+        IsLoading(id) || Voices(id).Any(voice => !LibrarySoundPlayer.IsPreview(voice.Tag));
 
     /// <summary>
     /// Gets whether a sound plays for the user alone, to try it out, or is about to.
     /// </summary>
     public bool IsPreviewing(SoundId id) =>
-        _loading.ContainsKey((id, true)) || Voices(id).Any(voice => LibrarySoundPlayer.IsPreview(voice.Tag));
+        IsLoading(id, isPreview: true) || Voices(id).Any(voice => LibrarySoundPlayer.IsPreview(voice.Tag));
 
     /// <summary>
     /// Does what a click on a sound's tile or a press of its hotkey does. What that is while the sound plays,

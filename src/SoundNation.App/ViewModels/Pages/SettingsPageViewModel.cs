@@ -66,6 +66,13 @@ internal sealed partial class SettingsPageViewModel : PageViewModel
         set => _services.Settings.Save(settings => settings with { LowImpactMode = value });
     }
 
+    /// <summary>Gets or sets a value indicating whether a sound that starts stops the one that plays.</summary>
+    public bool OneAtATime
+    {
+        get => _services.Settings.Current.Sounds.OneAtATime;
+        set => SaveSounds(sounds => sounds with { OneAtATime = value });
+    }
+
     /// <summary>Gets or sets a value indicating whether sounds are made about equally loud.</summary>
     public bool Normalize
     {

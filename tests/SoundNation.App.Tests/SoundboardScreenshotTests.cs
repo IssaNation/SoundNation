@@ -3,6 +3,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using FluentAvalonia.Styling;
 using SoundNation.Audio;
+using SoundNation.Core.Hotkeys;
 
 namespace SoundNation.App.Tests;
 
@@ -66,6 +67,11 @@ public sealed class SoundboardScreenshotTests
                     library.SetSoundLook(id, sound.Color, sound.Emoji, null);
                 }
 
+                foreach (var (index, chord) in (IEnumerable<(int, string)>)[(0, "F6"), (1, "Ctrl+F6"), (2, "Numpad3"), (5, "Ctrl+Shift+Alt+PageDown"), (7, "Mouse4"), (12, "K")])
+                {
+                    library.SetSoundHotkey(ids[index], HotkeySetting.For(Chord.Parse(chord)));
+                }
+
                 library.SetSoundFavorite(ids[1], true);
                 library.SetSoundFavorite(ids[7], true);
                 library.SetBoardSounds(library.AddBoard("Reactions").Id, ids);
@@ -92,6 +98,9 @@ public sealed class SoundboardScreenshotTests
             var voices = new VoiceInfo[1];
             app.Engine.GetVoices(voices);
             app.Engine.Move(voices[0].Voice, voices[0].Duration * 0.4);
+            app.Services.Playback.Play(driver.Id("Applause"));
+            app.Engine.GetVoices(voices = new VoiceInfo[2]);
+            app.Services.Playback.Pause(voices[1].Voice);
         }
 
         Prepare(driver, state);

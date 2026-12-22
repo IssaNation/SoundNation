@@ -38,6 +38,17 @@ internal static class HotkeyText
     }
 
     /// <summary>
+    /// Gets a chord as short as it can still be told, for a tile: "Ctrl+Num 1", "Mouse 4".
+    /// </summary>
+    /// <param name="chord">The chord.</param>
+    /// <returns>The text; empty for an empty chord.</returns>
+    public static string FormatShort(Chord chord)
+    {
+        var text = Format(chord).Replace(" + ", "+", StringComparison.Ordinal);
+        return chord.IsMouse && text.IndexOf(" (", StringComparison.Ordinal) is > 0 and var end ? text[..end] : text;
+    }
+
+    /// <summary>
     /// Gets why a chord is likely to fire by accident.
     /// </summary>
     /// <param name="chord">The chord.</param>

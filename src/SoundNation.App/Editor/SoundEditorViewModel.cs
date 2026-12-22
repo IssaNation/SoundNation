@@ -1,6 +1,9 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SoundNation.App.Hotkeys;
 using SoundNation.App.Services;
 using SoundNation.App.ViewModels;
 using SoundNation.Core.Library;
@@ -17,6 +20,9 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     public const double MinVolumeDb = -30;
     public const double MaxVolumeDb = PlaybackGain.MaxVolumeDb;
 
+    /// <summary>The <see cref="PageIndex"/> of the tab with the hotkey and all about playing.</summary>
+    public const int PlayingPage = 1;
+
     private static readonly bool?[] NormalizeChoices = [null, true, false];
 
     private readonly AppServices _services;
@@ -26,6 +32,9 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     // The picture chosen here. The library deletes it again if no sound has it when this is disposed.
     private StoredImage? _stored;
     private CancellationTokenSource? _reading;
+
+    // Whether the user asked to listen and nothing came of it yet.
+    private bool _isListenAsked;
 
     public SoundEditorViewModel(AppServices services, Sound sound)
     {
@@ -38,6 +47,13 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
         VolumeDb = _shownVolume = Math.Clamp(sound.VolumeDb, MinVolumeDb, MaxVolumeDb);
         NormalizeIndex = Array.IndexOf(NormalizeChoices, sound.Normalize);
         ColorIndex = sound.Color is null ? 0 : SoundPalette.Names.IndexOf(sound.Color) + 1;
+        var play = sound.EffectivePlay;
+        ModeIndex = (int)play.Mode;
+        AudienceIndex = (int)play.Audience;
+        Loop = play.Loop;
+        StopOthers = play.StopOthers;
+        MuteMicrophone = play.MuteMicrophone;
+        Hotkey = new(services, sound.Id, isDraft: true);
         Emoji = sound.Emoji ?? "";
         Image = sound.Image;
         Boards = [.. services.Session.Snapshot.Boards.Select(board => new EditorBoard(board, sound.Id))];
@@ -45,7 +61,15 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
         NamePlaceholder = Path.GetFileNameWithoutExtension(sound.Media?.OriginalFileName) is { Length: > 0 } fileName ? fileName : "Sound";
         FileName = sound.Media?.OriginalFileName ?? "No file";
         FileDetails = DescribeFile(sound, services.Session.Library?.GetMediaState(sound.Id) ?? MediaState.Unknown);
+        services.Hotkeys.Changed += OnHotkeysChanged;
+        services.Playback.Changed += OnPlaybackChanged;
+        services.Playback.LoadingChanged += OnLoadingChanged;
+        services.Notices.PropertyChanged += OnNoticesPropertyChanged;
     }
+
+    /// <summary>Gets or sets the tab: 0 for what the sound is, <see cref="PlayingPage"/> for how it plays.</summary>
+    [ObservableProperty]
+    public partial int PageIndex { get; set; }
 
     /// <summary>Gets the sound's name as it was when the editor opened.</summary>
     public string OriginalName => _original.Name;
@@ -82,6 +106,50 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     public partial int NormalizeIndex { get; set; }
 
     public string FollowSettingText { get; }
+
+    /// <summary>Gets the hotkey, which is applied with everything else.</summary>
+    public HotkeyBoxViewModel Hotkey { get; }
+
+    /// <summary>Gets or sets what pressing the sound again does: a <see cref="PlayMode"/>.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModeText), nameof(LoopHint))]
+    public partial int ModeIndex { get; set; }
+
+    /// <summary>Gets the chosen mode in a sentence.</summary>
+    public string ModeText => (PlayMode)ModeIndex switch
+    {
+        PlayMode.Pause => "The next press pauses it, and the one after that goes on.",
+        PlayMode.Restart => "Every press starts it from the beginning.",
+        PlayMode.Overlap => "Every press plays it once more, on top of what plays already.",
+        PlayMode.Hold => "It plays only while you hold its hotkey. A click on its tile starts it, and the next one stops it.",
+        _ => "The next press stops it.",
+    };
+
+    /// <summary>Gets or sets who hears the sound: a <see cref="SoundAudience"/>.</summary>
+    [ObservableProperty]
+    public partial int AudienceIndex { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LoopHint))]
+    public partial bool Loop { get; set; }
+
+    /// <summary>Gets how a sound that repeats is stopped, where pressing it again does not do that.</summary>
+    public string? LoopHint => Loop && (PlayMode)ModeIndex is PlayMode.Restart or PlayMode.Overlap ? "Pressing it again does not stop it. Stop all does." : null;
+
+    [ObservableProperty]
+    public partial bool StopOthers { get; set; }
+
+    [ObservableProperty]
+    public partial bool MuteMicrophone { get; set; }
+
+    /// <summary>Gets a value indicating whether the user listens to the sound, or it is loaded for that.</summary>
+    public bool IsListening => _services.Playback.IsPreviewing(_original.Id);
+
+    public string ListenText => IsListening ? "Stop" : "Listen";
+
+    /// <summary>Gets why the user hears nothing, or <see langword="null"/>. The app says it too, but behind the dialog.</summary>
+    [ObservableProperty]
+    public partial string? ListenProblem { get; private set; }
 
     /// <summary>Gets or sets the colour: 0 for automatic, then the names of <see cref="SoundPalette"/>.</summary>
     [ObservableProperty]
@@ -135,6 +203,8 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
     public partial string? Problem { get; private set; }
 
     private bool IsVolumeChanged => VolumeDb != _shownVolume;
+
+    private bool? Normalize => NormalizeIndex >= 0 ? NormalizeChoices[NormalizeIndex] : _original.Normalize;
 
     // A name from a newer build counts as automatic, but stays unless the user chooses something.
     private bool IsColorChanged => ColorIndex != (_original.Color is null ? 0 : SoundPalette.Names.IndexOf(_original.Color) + 1);
@@ -256,18 +326,33 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
 
         try
         {
-            return _services.Session.TryEdit(Save);
+            if (_services.Session.TryEdit(Save) && Hotkey.Save())
+            {
+                return true;
+            }
         }
         catch (LibraryReadOnlyException)
         {
-            Problem = _services.Session.EditObstacle ?? "Your sounds cannot be changed now.";
-            return false;
+            // Said below.
         }
+
+        Problem = _services.Session.EditObstacle ?? "Your sounds cannot be changed now.";
+        return false;
     }
 
     /// <inheritdoc/>
     public void Dispose()
     {
+        _services.Hotkeys.Changed -= OnHotkeysChanged;
+        _services.Playback.Changed -= OnPlaybackChanged;
+        _services.Playback.LoadingChanged -= OnLoadingChanged;
+        _services.Notices.PropertyChanged -= OnNoticesPropertyChanged;
+        Hotkey.EndCapture();
+        if (IsListening)
+        {
+            _services.Playback.Preview(_original.Id);
+        }
+
         CancelReading();
         _stored?.Dispose();
         _stored = null;
@@ -326,9 +411,14 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
             library.SetSoundVolume(id, VolumeDb);
         }
 
-        if (NormalizeIndex >= 0 && NormalizeChoices[NormalizeIndex] != _original.Normalize)
+        if (Normalize != _original.Normalize)
         {
-            library.SetSoundNormalize(id, NormalizeChoices[NormalizeIndex]);
+            library.SetSoundNormalize(id, Normalize);
+        }
+
+        if (library.Snapshot.TryGetSound(id, out var current))
+        {
+            library.SetSoundPlay(id, Changed(_original.EffectivePlay, current.EffectivePlay));
         }
 
         // The look is written as a whole, so what was not changed here comes from the library as it is now.
@@ -355,6 +445,50 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
         if (gone.Count > 0)
         {
             _services.Notices.Show($"Saved, but not on {string.Join(", ", gone)}, which was deleted meanwhile.");
+        }
+    }
+
+    // How the sound plays now, with what was chosen here.
+    private SoundPlaySettings Changed(SoundPlaySettings before, SoundPlaySettings now) => now with
+    {
+        Mode = ModeIndex >= 0 && ModeIndex != (int)before.Mode ? (PlayMode)ModeIndex : now.Mode,
+        Audience = AudienceIndex >= 0 && AudienceIndex != (int)before.Audience ? (SoundAudience)AudienceIndex : now.Audience,
+        Loop = Loop != before.Loop ? Loop : now.Loop,
+        StopOthers = StopOthers != before.StopOthers ? StopOthers : now.StopOthers,
+        MuteMicrophone = MuteMicrophone != before.MuteMicrophone ? MuteMicrophone : now.MuteMicrophone,
+    };
+
+    /// <summary>
+    /// Plays the sound for the user alone with the volume and loudness as chosen now, or stops that again.
+    /// </summary>
+    [RelayCommand]
+    private void Listen()
+    {
+        _isListenAsked = !IsListening;
+        _services.Playback.Preview(_original.Id, _original with { VolumeDb = IsVolumeChanged ? VolumeDb : _original.VolumeDb, Normalize = Normalize });
+    }
+
+    private void OnHotkeysChanged(object? sender, EventArgs e) => Hotkey.Refresh();
+
+    private void OnPlaybackChanged(object? sender, EventArgs e)
+    {
+        if (IsListening && !_services.Playback.IsLoading(_original.Id, isPreview: true))
+        {
+            _isListenAsked = false;
+            ListenProblem = null;
+        }
+
+        OnPropertyChanged(nameof(ListenText));
+    }
+
+    private void OnLoadingChanged(object? sender, SoundId id) => OnPropertyChanged(nameof(ListenText));
+
+    private void OnNoticesPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_isListenAsked && e.PropertyName == nameof(Notices.Text) && _services.Notices.Text is { } text)
+        {
+            _isListenAsked = false;
+            ListenProblem = text;
         }
     }
 

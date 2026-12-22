@@ -41,6 +41,9 @@ internal sealed class FakeAudioEngine : IAudioEngine
         }
     }
 
+    /// <summary>Gets how each sound that was started plays.</summary>
+    public List<PlayOptions> Played { get; } = [];
+
     /// <summary>Gets the configuration in use.</summary>
     public AudioEngineConfiguration? Configuration { get; private set; }
 
@@ -185,6 +188,7 @@ internal sealed class FakeAudioEngine : IAudioEngine
             return new(default, AudioOutputs.None, PlayRefusal.NoOutput);
         }
 
+        Played.Add(options);
         var voice = new VoiceId(++_lastVoice);
         _voices.Add(new(voice, options.Tag, VoicePlayState.Playing, playingOn, TimeSpan.Zero, clip.Duration));
         return new(voice, playingOn, PlayRefusal.None);

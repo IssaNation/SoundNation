@@ -26,6 +26,7 @@ internal sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
             [AppPage.Soundboard] = new SoundboardPageViewModel(services),
             [AppPage.Microphone] = new MicrophonePageViewModel(services),
             [AppPage.Devices] = new DevicesPageViewModel(services),
+            [AppPage.Hotkeys] = new HotkeysPageViewModel(services),
             [AppPage.Settings] = new SettingsPageViewModel(services),
             [AppPage.Setup] = new SetupPageViewModel(services),
         };
