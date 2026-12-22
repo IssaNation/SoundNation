@@ -37,6 +37,6 @@ internal sealed record JsonDocumentPolicy<T>
     /// </summary>
     public Func<Stream, bool>? IsFromNewerBuild { get; init; }
 
-    /// <summary>Gets the size above which a file is not read.</summary>
+    /// <summary>Gets the size above which a file is not read, and so not written either.</summary>
     public long MaxFileBytes { get; init; } = long.MaxValue;
 }

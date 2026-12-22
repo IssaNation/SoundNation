@@ -137,6 +137,11 @@ public sealed class SoundLibrary : IAsyncDisposable
     }
 
     /// <summary>
+    /// Gets or sets how large the library file may become when many sounds are added at once.
+    /// </summary>
+    internal long MaxDocumentBytes { get; set; } = LibraryJson.MaxFileBytes;
+
+    /// <summary>
     /// Opens a library, creating it if there is none. Dispose it to save the last changes and to let
     /// another copy of the program open it.
     /// </summary>
@@ -201,6 +206,51 @@ public sealed class SoundLibrary : IAsyncDisposable
         });
         SetMediaState(stored.Media, MediaState.Available);
         return sound;
+    }
+
+    /// <summary>
+    /// Adds a board with new sounds, all in one change.
+    /// </summary>
+    /// <param name="name">The name of the board; "Board" and a number if empty.</param>
+    /// <param name="sounds">The sounds, cleaned like <see cref="LibraryRepair"/> does. They get a new ID and the present
+    /// time.</param>
+    /// <param name="media">The files of the sounds, just stored and not disposed yet.</param>
+    /// <param name="images">The pictures of the sounds, just stored and not disposed yet.</param>
+    /// <returns>The board, or <see langword="null"/> if the library file would become too large to be read again.
+    /// Nothing was changed then.</returns>
+    internal Board? AddBoardWithSounds(string? name, IEnumerable<Sound> sounds, IReadOnlyList<StoredMedia> media, IReadOnlyList<StoredImage> images)
+    {
+        var addedUtc = _clock.GetUtcNow();
+        ImmutableArray<Sound> added = [.. sounds.Select(sound => sound with { Id = SoundId.New(), AddedUtc = addedUtc })];
+        Board? board = null;
+        Edit(snapshot =>
+        {
+            var candidate = new Board
+            {
+                Id = BoardId.New(),
+                Name = LibraryNames.ForBoard(name, snapshot.Boards.Length),
+                Items = [.. added.Select(sound => new BoardItem { Sound = sound.Id })],
+            };
+            var document = snapshot.Document with { Sounds = snapshot.Sounds.AddRange(added), Boards = snapshot.Boards.Add(candidate) };
+            if (LibraryJson.Measure(document) > MaxDocumentBytes)
+            {
+                return null;
+            }
+
+            foreach (var file in media)
+            {
+                file.Keep();
+            }
+
+            foreach (var image in images)
+            {
+                Images.TryKeep(image.Image);
+            }
+
+            board = candidate;
+            return (document, new(LibraryChangeKind.SoundsAdded, [.. added.Select(sound => sound.Id)], [candidate.Id]));
+        });
+        return board;
     }
 
     /// <summary>
