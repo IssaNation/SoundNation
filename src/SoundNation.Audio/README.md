@@ -1,6 +1,6 @@
 # SoundNation.Audio
 
-The audio engine, the device catalog, and the decoding of sound files. Windows only: WASAPI shared mode through NAudio.
+The audio engine, the device catalog, the decoding of sound files, and the import and memory cache of the sound library. Windows only: WASAPI shared mode through NAudio.
 
 ## Engine at a glance
 
@@ -115,6 +115,33 @@ the gain out of the result.
 
 The test sounds are in `tests/SoundNation.Audio.Tests/Corpus`, whose README says how they were made.
 Tests marked `Category=MediaFoundation` skip themselves when Windows lacks the decoder.
+
+## The library in memory (`Library`)
+
+`SoundImporter` adds files to the `SoundLibrary` of Core, and `SoundCache` keeps the library's sounds
+decoded in memory. Neither is connected to the engine yet.
+
+- The importer copies a file into the library, decodes the copy, and only then makes it a sound. So a
+  file that cannot be played never gets in, and one that is given up or cancelled leaves nothing
+  behind. Every file has its own result with a message for the user. Two files are worked on at once;
+  the sounds are added in the order of the files.
+- An import takes up to 5,000 files of up to 2 GB, and looks 16 folders deep. It does not follow
+  linked folders and leaves out hidden files. Content the library has already is not added again.
+- The cache keeps clips by the hash of their file, so sounds that share a file share the samples.
+  `TryGet` takes no lock and never waits. `LoadNowAsync`, for a sound the user plays, goes before
+  everything else; imports come next, and `PreloadAsync` last.
+- A file's hash is checked before it is decoded. What was found out goes into the library: that a file
+  is missing, damaged or not supported, and new measurements when there were none or old ones.
+- Up to two threads decode, at below-normal priority. They end when there is nothing to do.
+- The memory budget covers the clips and what the files being decoded are expected to need. The length
+  is known from the last decoding; for a new file it is a guess from the file's size. Playing a sound
+  drops those not played for longest. Loading ahead and importing never drop anything. A sound larger
+  than the whole budget can still be played.
+- A decoder can hang on a crafted file, and no thread can be stopped from outside. After two minutes
+  the file is reported as failed and its thread is left behind for another to take its place, up to
+  four times. After that the remaining threads go on, and once those hang too, loading fails at once
+  until one of them ends or the program restarts. All are background threads, and closing the cache
+  waits for none of them.
 
 ## Not done yet
 

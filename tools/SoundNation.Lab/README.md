@@ -23,6 +23,31 @@ with an extension SoundNation advertises; a file you name is always tried. `--wr
 was decoded as 32-bit float WAV files, to listen to or compare. `--json` prints JSON instead. The exit
 code is 1 when a file could not be decoded. Neither command opens an audio device.
 
+### Sound libraries
+
+```
+SoundNation.Lab library import <file or folder>... --library <folder> [--board <name>]
+SoundNation.Lab library list --library <folder>
+SoundNation.Lab library load --library <folder> [--budget-mb N]
+SoundNation.Lab library relink <folder> --library <folder>
+```
+
+These run the app's sound library on a folder you name. There is no default, and your own library is
+refused.
+
+- `import` copies files into the library, creating it if needed, and optionally puts them on a board.
+  It prints each file that was not added, warnings, and the time. The exit code is 1 if a file failed.
+- `list` prints the sounds with their ID, whether their file is there, format, length and playback
+  gain, and the boards.
+- `load` decodes the sounds into memory as the app does at its start, up to the budget (1024 MB by
+  default). It prints the decode time of all threads together, the total time, the bytes loaded, and
+  the private bytes of the process before and after. Sounds that did not fit are listed as `NoRoom`,
+  which is not a failure.
+- `relink` looks in a folder for the files of missing and damaged sounds, whatever their names are
+  now, and copies them back. The exit code is 1 if some are still missing.
+
+None of them opens an audio device.
+
 ## Audio engine checks
 
 `audio-check` and `audio-soak` run the real audio engine on devices you name. Neither has a
