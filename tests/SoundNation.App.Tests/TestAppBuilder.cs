@@ -1,4 +1,6 @@
+using System.Reflection;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
 
 [assembly: AvaloniaTestApplication(typeof(SoundNation.App.Tests.TestAppBuilder))]
@@ -11,6 +13,14 @@ namespace SoundNation.App.Tests;
 /// </summary>
 internal static class TestAppBuilder
 {
+    // Avalonia raises Loaded through one queue for the whole process. A control that comes while a test is being taken
+    // down leaves the queue waiting for a dispatcher that is gone, and no later test would see Loaded again: dialogs
+    // would stay without buttons. Avalonia's own tests call this too, but its headless session does not.
+    private static readonly Action ResetLoadedQueue =
+        typeof(Control).GetMethod("ResetLoadedQueueForUnitTests", BindingFlags.NonPublic | BindingFlags.Static)?.CreateDelegate<Action>()
+        ?? throw new InvalidOperationException("Avalonia has changed how it raises Loaded.");
+
+    /// <summary>Runs before each test.</summary>
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>().UseSkia().UseHarfBuzz().UseHeadless(new() { UseHeadlessDrawing = false });
+        AppBuilder.Configure<App>().UseSkia().UseHarfBuzz().UseHeadless(new() { UseHeadlessDrawing = false }).AfterSetup(_ => ResetLoadedQueue());
 }
