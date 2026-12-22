@@ -8,6 +8,12 @@
     <PackageReference Include="Avalonia.Headless.XUnit" />
   </ItemGroup>
 
+  <!-- The updater without a network and an installer, as the tests of the updater itself use it. -->
+  <ItemGroup>
+    <Compile Include="..\SoundNation.Core.Tests\Updates\FakeUpdateService.cs" Link="Updates\FakeUpdateService.cs" />
+    <Compile Include="..\SoundNation.Core.Tests\Updates\RecordingUpdateLog.cs" Link="Updates\RecordingUpdateLog.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\SoundNation.App\SoundNation.App.csproj" />
   </ItemGroup>

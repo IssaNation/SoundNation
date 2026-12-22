@@ -725,7 +725,7 @@ public sealed class SoundLibrary : IAsyncDisposable
             if (load.Outcome is not (DocumentLoadOutcome.Loaded or DocumentLoadOutcome.NothingSaved)
                 || reason != LibraryReadOnlyReason.None || repairs > 0 || deleted > 0)
             {
-                log($"Library opened: {load.Outcome}, read-only: {reason}, repairs: {repairs}, files deleted: {deleted}, kept as: {Path.GetFileName(keptAs) ?? "-"}.");
+                log($"Library opened: {load.Outcome}, read-only: {reason}, repairs: {repairs}, files deleted: {deleted}, a copy was kept: {(keptAs is null ? "no" : "yes")}.");
             }
 
             return library;

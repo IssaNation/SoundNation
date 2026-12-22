@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using FluentAvalonia.Styling;
+using SoundNation.App.Diagnostics;
 using SoundNation.App.Services;
 using SoundNation.App.Settings;
 using SoundNation.App.Shell;
@@ -16,6 +17,7 @@ using SoundNation.Core;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Updates;
 using SoundNation.Platform.Windows.Input;
+using SoundNation.Platform.Windows.Startup;
 
 namespace SoundNation.App;
 
@@ -25,9 +27,6 @@ internal sealed partial class App : Application
     /// How long quitting may take in all. A second copy of the app waits longer than this for its turn.
     /// </summary>
     internal static readonly TimeSpan QuitTimeout = TimeSpan.FromSeconds(5);
-
-    /// <summary>The name of the log of the sound engine, the library and quitting.</summary>
-    internal const string LogFileName = "app.log";
 
     private static readonly Uri IconUri = new("avares://SoundNation/Assets/SoundNation.ico");
 
@@ -66,7 +65,6 @@ internal sealed partial class App : Application
                 ?? throw new InvalidOperationException("The desktop app is started by Program, which passes in the settings.");
             var settings = start.Settings;
             var arguments = StartupArguments.Parse(desktop.Args ?? []);
-            var log = new FileUpdateLog(Path.Combine(start.Paths.LogsDirectory, LogFileName), TimeProvider.System);
             var catalog = new AudioDeviceCatalog();
 
             // The app quits through the window host (the window really closed, or Quit in the tray
@@ -77,7 +75,12 @@ internal sealed partial class App : Application
             var icon = new WindowIcon(AssetLoader.Open(IconUri));
             var host = new MainWindowHost(CreateWindow, () => settings.Current.CloseToTray, () => desktop.Shutdown());
             var services = new AppServices(
-                start.Info, start.Paths, settings, new AudioEngine(), catalog, new WindowDialogs(() => host.Window), new GlobalHotkeys(), message => log.Info(message));
+                start.Info, start.Paths, settings, new AudioEngine(), catalog, new WindowDialogs(() => host.Window), new GlobalHotkeys(), start.Log)
+            {
+                Updates = start.Updates,
+                StartWithWindows = WindowsStartup.Create(start.Info, start.Paths.Layout, AppContext.BaseDirectory, new StartupRegistry()),
+                IsElevated = ForegroundProcess.IsCurrentProcessElevated,
+            };
             viewModel = new MainWindowViewModel(services);
 
             // First of all: a page that is left gives back the devices it was trying out, and the saved
@@ -119,12 +122,14 @@ internal sealed partial class App : Application
     }
 
     /// <summary>
-    /// What <c>Program</c> hands to the app. Program owns the settings' store, which the updater still uses
-    /// after the window has closed.
+    /// What <c>Program</c> hands to the app. Program owns what is still used after the window has closed: the
+    /// settings' store, the updater and the log.
     /// </summary>
     /// <param name="Info">The name and version of the app.</param>
     /// <param name="Paths">The data folders.</param>
     /// <param name="Settings">The settings, read after this copy won the single-instance slot.</param>
+    /// <param name="Log">The log of the app.</param>
+    /// <param name="Updates">What looks for updates, or <see langword="null"/> in a copy that does not update itself.</param>
     /// <param name="StopActivation">Stops letting other copies show this one's window. Called on any thread.</param>
-    internal sealed record Start(AppInfo Info, IAppPaths Paths, SettingsService Settings, Action StopActivation);
+    internal sealed record Start(AppInfo Info, IAppPaths Paths, SettingsService Settings, AppLog Log, UpdateCoordinator? Updates, Action StopActivation);
 }

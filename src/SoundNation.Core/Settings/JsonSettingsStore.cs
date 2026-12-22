@@ -1,5 +1,4 @@
 using SoundNation.Core.Storage;
-using SoundNation.Core.Updates;
 
 namespace SoundNation.Core.Settings;
 
@@ -9,9 +8,9 @@ namespace SoundNation.Core.Settings;
 /// </summary>
 /// <remarks>
 /// A stored document that cannot be read at all is moved aside under a name with the time, never
-/// replacing an earlier copy, and the reset settings are saved in its place: the defaults, but with
-/// update checks off. The unreadable document may have turned them off, and a broken file must never
-/// turn them back on. A single value this build does not know, such as an enum name added by a newer
+/// replacing an earlier copy, and the defaults are saved in its place. With them nothing is checked for
+/// updates until the user has answered that question again: the unreadable document may have held a no,
+/// and a broken file must never turn it into a yes. A single value this build does not know, such as an enum name added by a newer
 /// build, does not make the document unreadable; see <see cref="LenientEnumConverter{TEnum}"/>.
 /// Every such reset raises <see cref="SettingsReset"/>.
 /// </remarks>
@@ -34,7 +33,7 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
         _store = new(
             filePath,
             SettingsJsonContext.Default.AppSettings,
-            new() { CreateDefault = () => new(), CreateReset = () => ResetSettings, Upgrade = Upgrade });
+            new() { CreateDefault = () => new(), CreateReset = () => new(), Upgrade = Upgrade });
         _store.KeptUnreadable += (_, keptAs) => SettingsReset?.Invoke(this, keptAs);
     }
 
@@ -54,16 +53,10 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
 
     /// <summary>
     /// Gets where the stored document was kept the last time it could not be read through this store,
-    /// or <see langword="null"/> if that has not happened. When set, the settings were reset: the
-    /// defaults, with update checks off.
+    /// or <see langword="null"/> if that has not happened. When set, the settings were reset to the
+    /// defaults.
     /// </summary>
     public string? UnreadableCopyPath => _store.UnreadableCopyPath;
-
-    /// <summary>
-    /// Gets the settings used after the stored document could not be read: the defaults, except that
-    /// update checks are off.
-    /// </summary>
-    internal static AppSettings ResetSettings => new() { Updates = new() { Mode = UpdateMode.Off } };
 
     /// <inheritdoc/>
     public async Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default) =>

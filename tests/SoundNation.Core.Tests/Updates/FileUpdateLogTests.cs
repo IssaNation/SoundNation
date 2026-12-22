@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Time.Testing;
+using SoundNation.Core.Diagnostics;
 using SoundNation.Core.Updates;
 
 namespace SoundNation.Core.Tests.Updates;
@@ -43,13 +44,13 @@ public sealed class FileUpdateLogTests : IDisposable
     public void AFullFileIsSetAsideAndANewOneStarted()
     {
         var path = _directory.Combine("updates.log");
-        File.WriteAllText(path, new string('x', (int)FileUpdateLog.MaxFileBytes));
+        File.WriteAllText(path, new string('x', (int)LogFile.MaxBytes));
         File.WriteAllText(path + ".old", "older");
         var log = new FileUpdateLog(path, _clock);
 
         log.Info("After the roll.");
 
-        Assert.Equal(FileUpdateLog.MaxFileBytes, new FileInfo(path + ".old").Length);
+        Assert.Equal(LogFile.MaxBytes, new FileInfo(path + ".old").Length);
         Assert.Equal(["2026-12-20T09:30:05.250Z INFO  After the roll."], File.ReadAllLines(path));
     }
 

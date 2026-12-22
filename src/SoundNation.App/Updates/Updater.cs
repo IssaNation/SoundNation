@@ -1,3 +1,4 @@
+using SoundNation.App.Settings;
 using SoundNation.Core;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Settings;
@@ -21,11 +22,15 @@ internal sealed class Updater : IDisposable
     /// <summary>The longest <see cref="StopAndApplyOnExit"/> takes.</summary>
     internal static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(2);
 
-    private readonly UpdateCoordinator? _coordinator;
     private readonly CancellationTokenSource _stop = new();
     private Task? _loop;
 
-    private Updater(UpdateCoordinator? coordinator) => _coordinator = coordinator;
+    private Updater(UpdateCoordinator? coordinator) => Coordinator = coordinator;
+
+    /// <summary>
+    /// Gets what checks, downloads and installs, or <see langword="null"/> in a copy that does not update itself.
+    /// </summary>
+    public UpdateCoordinator? Coordinator { get; }
 
     /// <summary>
     /// Creates the updater for this start. Copies that cannot update themselves (the portable
@@ -35,14 +40,16 @@ internal sealed class Updater : IDisposable
     /// <param name="launch">What <see cref="UpdaterHook.Run"/> found.</param>
     /// <param name="appInfo">The running product and version.</param>
     /// <param name="paths">Where the log goes.</param>
-    /// <param name="settings">The settings store holding the update choices.</param>
+    /// <param name="settings">The settings the app runs with, which hold the update choices.</param>
+    /// <param name="store">The store of the same settings, where the time of the last check is saved.</param>
     /// <param name="readVariable">Reads an environment variable; <see langword="null"/> for the real environment (tests pass their own).</param>
     /// <returns>The updater.</returns>
-    public static Updater Create(UpdaterLaunch launch, AppInfo appInfo, IAppPaths paths, ISettingsStore settings, Func<string, string?>? readVariable = null)
+    public static Updater Create(UpdaterLaunch launch, AppInfo appInfo, IAppPaths paths, SettingsService settings, ISettingsStore store, Func<string, string?>? readVariable = null)
     {
         ArgumentNullException.ThrowIfNull(appInfo);
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(store);
 
         var log = new FileUpdateLog(Path.Combine(paths.LogsDirectory, LogFileName), TimeProvider.System);
         if (!launch.CanUpdate)
@@ -62,12 +69,14 @@ internal sealed class Updater : IDisposable
 
         var service = new VelopackUpdateService(appInfo.Version, feed);
         log.Info($"{appInfo} started ({launch.Layout}{(launch.StartedByUpdater ? ", by the installer" : string.Empty)}). Updates from {feed.Description}.");
-        return new Updater(new UpdateCoordinator(service, settings, TimeProvider.System, log));
+        var coordinator = new UpdateCoordinator(service, () => settings.Current.Updates, store, TimeProvider.System, log);
+        settings.Changed += (_, _) => coordinator.Refresh();
+        return new Updater(coordinator);
     }
 
     /// <summary>
     /// Installs an update left pending by an earlier session, if there is one; see
-    /// <see cref="UpdateCoordinator.ApplyPendingUpdateAtStartupAsync"/>. When this returns
+    /// <see cref="UpdateCoordinator.ApplyPendingUpdateAtStartup"/>. When this returns
     /// <see langword="true"/> the caller must exit without opening a window: the installer starts the
     /// new version once this process has gone.
     /// </summary>
@@ -75,24 +84,24 @@ internal sealed class Updater : IDisposable
     /// <param name="startedByUpdater">Whether the installer started this process.</param>
     /// <returns><see langword="true"/> when the caller must exit now.</returns>
     public bool ApplyPendingUpdateAtStartup(IReadOnlyList<string> arguments, bool startedByUpdater) =>
-        _coordinator is not null
-        && _coordinator.ApplyPendingUpdateAtStartupAsync(arguments, startedByUpdater).GetAwaiter().GetResult();
+        Coordinator is not null && Coordinator.ApplyPendingUpdateAtStartup(arguments, startedByUpdater);
 
     /// <summary>
-    /// Starts the background checks (the first one 60 seconds from now at the earliest).
+    /// Starts the background work. It goes on in every mode, so that the user's choices and requests are
+    /// followed at once; the first check by itself is 60 seconds from now at the earliest.
     /// </summary>
     public void Start()
     {
-        if (_coordinator is not null)
+        if (Coordinator is not null)
         {
-            _loop ??= Task.Run(() => _coordinator.RunAsync(_stop.Token));
+            _loop ??= Task.Run(() => Coordinator.RunAsync(_stop.Token));
         }
     }
 
     /// <summary>
     /// Stops the background checks (a download in progress is abandoned) and installs a downloaded
     /// update after this process exits, without starting the program again. If that takes too long, for
-    /// example because the settings cannot be read, the update is installed at the next start instead.
+    /// example because the disk does not answer, the update is installed at the next start instead.
     /// </summary>
     public void StopAndApplyOnExit()
     {
@@ -107,11 +116,11 @@ internal sealed class Updater : IDisposable
             // The loop ends by reporting its cancellation.
         }
 
-        if (_coordinator is not null)
+        if (Coordinator is not null)
         {
             var left = StopTimeout - TimeProvider.System.GetElapsedTime(started);
             var isSessionEnding = WindowsSession.IsEnding;
-            Task.Run(() => _coordinator.ApplyPendingUpdateOnExitAsync(isSessionEnding)).Wait(left > TimeSpan.Zero ? left : TimeSpan.Zero);
+            Task.Run(() => Coordinator.ApplyPendingUpdateOnExit(isSessionEnding)).Wait(left > TimeSpan.Zero ? left : TimeSpan.Zero);
         }
     }
 

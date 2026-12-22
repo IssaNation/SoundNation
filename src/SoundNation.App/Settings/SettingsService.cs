@@ -1,4 +1,6 @@
+using Avalonia.Threading;
 using SoundNation.Core.Settings;
+using SoundNation.Core.Updates;
 
 namespace SoundNation.App.Settings;
 
@@ -16,6 +18,9 @@ namespace SoundNation.App.Settings;
 internal sealed class SettingsService
 {
     private readonly ISettingsStore _store;
+
+    // Taken to replace _current, which a reset does on any thread.
+    private readonly Lock _gate = new();
     private volatile AppSettings _current;
     private volatile AppSettings? _lastSaved;
     private volatile bool _isSaveFailing;
@@ -34,6 +39,10 @@ internal sealed class SettingsService
         AtStartup = loaded;
         LoadProblem = loadProblem;
         _current = loaded;
+        if (store is JsonSettingsStore file)
+        {
+            file.SettingsReset += (_, _) => ForgetUpdateAnswer();
+        }
     }
 
     /// <summary>
@@ -121,13 +130,17 @@ internal sealed class SettingsService
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        var updated = change(_current);
-        if (updated == _current)
+        lock (_gate)
         {
-            return Task.CompletedTask;
+            var updated = change(_current);
+            if (updated == _current)
+            {
+                return Task.CompletedTask;
+            }
+
+            _current = updated;
         }
 
-        _current = updated;
         Changed?.Invoke(this, EventArgs.Empty);
         _lastSave = SaveAfterAsync(_lastSave, change);
         return _lastSave;
@@ -143,6 +156,28 @@ internal sealed class SettingsService
     /// </summary>
     public Task FlushAsync() => Task.WhenAny(_lastSave);
 
+    // The settings file turned out to be unreadable while the app runs. The app goes on with the
+    // settings it has, except for the permission to use the network: the file may have held a newer
+    // no, so the user is asked again. Called on the thread that read the file, before anything else
+    // can act on the old answer.
+    private void ForgetUpdateAnswer() => SetUpdateMode(static _ => null);
+
+    private void SetUpdateMode(Func<UpdateMode?, UpdateMode?> change)
+    {
+        lock (_gate)
+        {
+            var mode = change(_current.Updates.Mode);
+            if (mode == _current.Updates.Mode)
+            {
+                return;
+            }
+
+            _current = _current with { Updates = _current.Updates with { Mode = mode } };
+        }
+
+        Dispatcher.UIThread.Post(() => Changed?.Invoke(this, EventArgs.Empty));
+    }
+
     private async Task SaveAfterAsync(Task previous, Func<AppSettings, AppSettings> change)
     {
         // Saves run in order. A failed earlier save was already reported to its caller, so only its completion matters here.
@@ -155,6 +190,10 @@ internal sealed class SettingsService
             _lastSaved = await _store.UpdateAsync(changes).ConfigureAwait(false);
             _unsaved = null;
             _isSaveFailing = false;
+
+            // When this save found the file unreadable, the answer was forgotten; but it may be the
+            // answer that was just given, and saved.
+            SetUpdateMode(mode => mode ?? _lastSaved.Updates.Mode);
             SaveEnded?.Invoke(this, null);
         }
         catch (Exception exception)

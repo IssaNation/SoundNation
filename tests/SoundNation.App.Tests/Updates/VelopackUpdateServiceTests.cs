@@ -82,6 +82,21 @@ public sealed class VelopackUpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ADownloadedPackageThatIsDeletedIsNotPendingAnyMore()
+    {
+        // Older than the running version, so only this run knows that it was downloaded.
+        _feed.WithRelease("0.0.1");
+        var service = Service("0.0.2");
+        await service.DownloadAsync((await service.CheckAsync(_cancellationToken))!, progress: null, _cancellationToken);
+        Assert.Equal(new AvailableUpdate("0.0.1", IsDowngrade: true), service.PendingUpdate);
+
+        File.Delete(Path.Combine(_feed.PackagesDirectory, $"{TestFeed.PackageId}-0.0.1-full.nupkg"));
+
+        Assert.Null(service.PendingUpdate);
+        Assert.False(service.ApplyOnExit());
+    }
+
+    [Fact]
     public async Task AnUpdateDownloadedInAnEarlierSessionIsPendingAtTheNextStart()
     {
         _feed.WithRelease("0.0.1").WithRelease("0.0.2");

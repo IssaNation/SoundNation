@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using SoundNation.App.Diagnostics;
 using SoundNation.App.Services;
 using SoundNation.App.Settings;
 using SoundNation.Audio;
@@ -342,7 +343,7 @@ internal sealed class HotkeyService : IDisposable
 
     private void Fail(Exception exception)
     {
-        _log($"Hotkeys do not work: {exception.GetType().Name}: {exception.Message}");
+        _log($"Hotkeys do not work: {AppLog.Describe(exception)}.");
         Failure = "Hotkeys do not work, because Windows does not let SoundNation listen to the keyboard. Start SoundNation again to retry.";
         Changed?.Invoke(this, EventArgs.Empty);
     }

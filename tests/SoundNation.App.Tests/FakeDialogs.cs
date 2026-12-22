@@ -14,6 +14,12 @@ internal sealed class FakeDialogs : IDialogs
     /// <summary>Gets the addresses that were opened.</summary>
     public List<Uri> Opened { get; } = [];
 
+    /// <summary>Gets the text on the clipboard, which is not the real one.</summary>
+    public string? Copied { get; private set; }
+
+    /// <summary>Gets or sets a value indicating whether the clipboard takes text.</summary>
+    public bool CanCopy { get; set; } = true;
+
     /// <summary>Gets or sets the answer to every question.</summary>
     public bool Confirms { get; set; }
 
@@ -30,6 +36,12 @@ internal sealed class FakeDialogs : IDialogs
     {
         Shown.Add(dialog.Title?.ToString() ?? "");
         return Task.FromResult(OnShow?.Invoke(dialog) ?? FAContentDialogResult.None);
+    }
+
+    public Task<bool> CopyTextAsync(string text)
+    {
+        Copied = CanCopy ? text : Copied;
+        return Task.FromResult(CanCopy);
     }
 
     public Task<bool> OpenAsync(Uri uri)

@@ -1,10 +1,13 @@
+using SoundNation.App.Diagnostics;
 using SoundNation.App.Hotkeys;
 using SoundNation.App.Settings;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
 using SoundNation.Core;
 using SoundNation.Core.Paths;
+using SoundNation.Core.Updates;
 using SoundNation.Platform.Windows.Input;
+using SoundNation.Platform.Windows.Startup;
 
 namespace SoundNation.App.Services;
 
@@ -19,7 +22,6 @@ internal sealed class AppServices
 
     private readonly MicrophoneGuard _guard;
     private readonly IGlobalHotkeys _hotkeys;
-    private readonly Action<string> _log;
 
     /// <param name="info">The name and version of the app.</param>
     /// <param name="paths">The data folders.</param>
@@ -28,7 +30,7 @@ internal sealed class AppServices
     /// <param name="catalog">The PC's devices.</param>
     /// <param name="dialogs">Shows dialogs.</param>
     /// <param name="hotkeys">The keyboard and mouse hotkeys, not started.</param>
-    /// <param name="log">Records an event. Called on any thread.</param>
+    /// <param name="log">The log of the app.</param>
     public AppServices(
         AppInfo info,
         IAppPaths paths,
@@ -37,10 +39,11 @@ internal sealed class AppServices
         IAudioDeviceCatalog catalog,
         IDialogs dialogs,
         IGlobalHotkeys hotkeys,
-        Action<string> log)
+        AppLog log)
     {
         ArgumentNullException.ThrowIfNull(info);
         ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(log);
 
         Info = info;
         Paths = paths;
@@ -48,17 +51,18 @@ internal sealed class AppServices
         Engine = engine;
         Dialogs = dialogs;
         _hotkeys = hotkeys;
-        _log = log;
+        Log = log;
 
         // Before anything can open a device. It may mute the microphone in the settings.
-        _guard = new(settings, [paths.SettingsDirectory, paths.LibraryDirectory], log);
+        _guard = new(settings, [paths.SettingsDirectory, paths.LibraryDirectory], log.Write);
         StartNote = _guard.ApplyAtStart();
-        Audio = new(engine, settings, log);
+        Audio = new(engine, settings, log.Write);
         Poll = new(engine);
         Devices = new(catalog, settings);
-        Session = new(paths.LibraryDirectory, engine, settings, log);
+        Session = new(paths.LibraryDirectory, engine, settings, log.Write);
+        SessionLog = new(log, engine, Session, TimeProvider.System);
         Playback = new(Session, engine, settings, Audio, Poll, Notices, () => NavigateTo(AppPage.Devices));
-        Hotkeys = new(hotkeys, settings, Session, Playback, Audio, Notices, tone => tone.Play(engine), log);
+        Hotkeys = new(hotkeys, settings, Session, Playback, Audio, Notices, tone => tone.Play(engine), log.Write);
         Pictures = new(Session);
     }
 
@@ -67,6 +71,18 @@ internal sealed class AppServices
 
     /// <summary>Gets the data folders.</summary>
     public IAppPaths Paths { get; }
+
+    /// <summary>Gets the log of the app.</summary>
+    public AppLog Log { get; }
+
+    /// <summary>Gets what looks for updates, or <see langword="null"/> in a copy that does not update itself.</summary>
+    public UpdateCoordinator? Updates { get; init; }
+
+    /// <summary>Gets the entry that starts the app with Windows.</summary>
+    public required StartWithWindows StartWithWindows { get; init; }
+
+    /// <summary>Gets a value indicating whether the app runs as administrator.</summary>
+    public bool IsElevated { get; init; }
 
     /// <summary>Gets the settings. Change them with <see cref="SettingsService.Save"/>.</summary>
     public SettingsService Settings { get; }
@@ -111,6 +127,8 @@ internal sealed class AppServices
     /// Gets or sets who shows pages: the main window's view model.
     /// </summary>
     public Action<AppPage>? Navigator { get; set; }
+
+    private SessionLog SessionLog { get; }
 
     /// <summary>
     /// Shows a page.
@@ -164,11 +182,12 @@ internal sealed class AppServices
         Devices.Dispose();
         Session.Dispose();
         Notices.Dismiss();
+        SessionLog.Dispose();
 
         var isSaved = false;
         BoundedQuit.Run(
             limit,
-            _log,
+            Log.Write,
             [
                 ("the hotkeys", () =>
                 {

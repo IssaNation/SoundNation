@@ -31,4 +31,11 @@ internal interface IDialogs
     /// <param name="uri">The address, such as <c>https://...</c>, <c>ms-settings:...</c> or a folder's <c>file:///...</c>.</param>
     /// <returns>Whether Windows took it.</returns>
     Task<bool> OpenAsync(Uri uri);
+
+    /// <summary>
+    /// Puts a text on the clipboard.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>Whether Windows took it. Another program can keep the clipboard for itself.</returns>
+    Task<bool> CopyTextAsync(string text);
 }

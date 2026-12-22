@@ -7,8 +7,8 @@ public interface ISettingsStore
 {
     /// <summary>
     /// Loads the settings. Returns defaults when nothing has been saved yet. A saved document that
-    /// cannot be read is kept aside, not overwritten, and the settings are reset to the defaults with
-    /// update checks off, so a broken file never turns them back on.
+    /// cannot be read is kept aside, not overwritten, and the settings are reset to the
+    /// defaults, which allow no update checks.
     /// </summary>
     /// <param name="cancellationToken">Cancels the load.</param>
     /// <returns>The settings.</returns>

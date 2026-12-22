@@ -1,4 +1,4 @@
-# Hand checks for milestones M0 to M3
+# Hand checks for milestones M0 to M4
 
 The automated tests and the agents' own runs covered what a program can check by itself, on virtual devices and with simulated clicks. The checks below need a person, your real headset and microphone, and a real game. Each one says why it matters, what to run, what to do and what counts as a pass. If a check fails, copy the console text (or take a screenshot) and send it in.
 
@@ -229,3 +229,18 @@ Right-click a sound of a few seconds, choose to edit it, and open the **Trim** t
 | Remove silence | Press **Remove silence** for a recording with silence at both ends, and **Listen**. | The silence is gone, and neither the beginning nor the last of the sound is cut off. |
 | A long sound | Open the tab for a sound of ten minutes or more, and drag a handle. | The picture is there within a few seconds, and the handle does not lag. |
 | Narrator | With Narrator on, go to both handles with the Tab key and move them with the arrows, with Shift and with Ctrl. | Each is read as a slider with its name and its time, and the new time is read after each step. |
+
+## 7. Updates, starting with Windows and diagnostics
+
+**Why:** the tests use a pretend updater and a pretend registry, and never sign in to Windows. Most of this needs an installed copy. Use a test build, which has its own data, its own startup entry and its own feed: [releasing.md](releasing.md#test-an-update-without-github) says how to make versions 0.0.1 and 0.0.2, install the first and start it with the feed.
+
+| Check | What to do | Pass |
+|---|---|---|
+| The question | At the first start press **Skip for now**. Then run the setup from the **Devices** page. | After skipping, the line at the top asks whether SoundNation may look for updates. The last step of the setup asks the same if you have not answered yet. |
+| An update | Choose **Tell me** in **Settings**, press **Check now**, then **Download** in the line at the top. Quit and start the app again. | The line and the page agree at each step. SoundNation never restarts by itself, and the version in **Settings** is the new one after you quit. |
+| Start with Windows | Turn on **Start with Windows**, sign out of Windows and sign in again. Then turn off **Start hidden in the notification area** and do it once more. | The first time only the tray icon appears and your hotkeys work. The second time the window opens. |
+| Turned off in Windows | Press Ctrl+Shift+Esc, open **Startup apps**, and disable the entry. Go back to the app's **Settings** page. | The page says that it is turned off in Windows, and its button opens Windows' startup settings. After you enable it there, the note goes away. |
+| As administrator | Quit, and start SoundNation with **Run as administrator**. Open **Settings**, then start SoundNation normally a second time. | The switch is grey and says why. The second start opens the running window, or a message box says after some seconds that SoundNation is already running. Note which. |
+| Uninstall | With **Start with Windows** on, uninstall the test build in Windows' settings. | The entry is gone from **Startup apps**. |
+| Diagnostics | Press **Copy diagnostics** in **Settings** and paste into Notepad. Press **Open the log folder**. | You find no name of yours, of your sounds or of your devices in the text. The folder opens. |
+| Narrator | With Narrator on, press **Check now**. | Narrator reads what the check found. |

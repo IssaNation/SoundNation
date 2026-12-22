@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SoundNation.App.Diagnostics;
 using SoundNation.App.Services;
 using SoundNation.Core.Settings;
 
@@ -15,7 +16,7 @@ internal sealed record SettingChoice(string Name, double Value)
 }
 
 /// <summary>
-/// Settings: the window, the sounds, the audio engine, and the version. A setting is saved as soon as it changes;
+/// Settings: the window, the sounds, the audio engine, updates, help, and the version. A setting is saved as soon as it changes;
 /// the status strip says so when that fails.
 /// </summary>
 internal sealed partial class SettingsPageViewModel : PageViewModel
@@ -40,7 +41,15 @@ internal sealed partial class SettingsPageViewModel : PageViewModel
     {
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
+        Startup = new(services);
+        Updates = new(services);
     }
+
+    /// <summary>Gets the switches for starting with Windows.</summary>
+    public StartupSettingsViewModel Startup { get; }
+
+    /// <summary>Gets the card about updates.</summary>
+    public UpdatesCardViewModel Updates { get; }
 
     public string ProductName => _services.Info.ProductName;
 
@@ -143,6 +152,8 @@ internal sealed partial class SettingsPageViewModel : PageViewModel
         _poll = _services.Poll.Register(_ => Glitches = _services.Engine.GlitchCount);
         Glitches = _services.Engine.GlitchCount;
         OnSettingsChanged(this, EventArgs.Empty);
+        Startup.Refresh();
+        Updates.Attach();
     }
 
     public override void OnNavigatedFrom()
@@ -150,6 +161,7 @@ internal sealed partial class SettingsPageViewModel : PageViewModel
         _services.Settings.Changed -= OnSettingsChanged;
         _poll?.Dispose();
         _poll = null;
+        Updates.Detach();
     }
 
     // A number that somebody wrote into the settings file stays, and shows as a line of its own.
@@ -180,11 +192,26 @@ internal sealed partial class SettingsPageViewModel : PageViewModel
         OnPropertyChanged(nameof(Buffer));
     }
 
+    // The folder that holds the sounds, the logs and what else belongs to the app.
     [RelayCommand]
-    private async Task OpenDataFolderAsync()
+    private Task OpenDataFolderAsync() => OpenFolderAsync(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(_services.Paths.LibraryDirectory))!);
+
+    [RelayCommand]
+    private Task OpenLogFolderAsync() => OpenFolderAsync(_services.Paths.LogsDirectory);
+
+    [RelayCommand]
+    private async Task CopyDiagnosticsAsync()
     {
-        // The folder that holds the sounds, the logs and what else belongs to the app.
-        var folder = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(_services.Paths.LibraryDirectory))!;
+        // Only the list says which device is a virtual cable.
+        await _services.Devices.Load();
+        var text = DiagnosticsReport.Create(_services, PersonalData.Current);
+        _services.Notices.Show(await _services.Dialogs.CopyTextAsync(text)
+            ? "Diagnostics copied. Paste them where you ask for help."
+            : "The diagnostics could not be copied. Another program may be using the clipboard. Try again.");
+    }
+
+    private async Task OpenFolderAsync(string folder)
+    {
         if (!await _services.Dialogs.OpenAsync(new Uri(folder)))
         {
             _services.Notices.Show($"The folder could not be opened. It is {folder}");

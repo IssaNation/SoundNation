@@ -338,7 +338,7 @@ internal sealed class ContentFolder
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // Harmless: the sweep tries again the next time the library is opened.
-            _log($"{Path.GetFileName(path)} in {Path.GetFileName(_directory)} could not be deleted: {exception.GetType().Name}.");
+            _log($"A file in {Path.GetFileName(_directory)} could not be deleted: {exception.GetType().Name}.");
             return false;
         }
     }

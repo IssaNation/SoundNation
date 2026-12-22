@@ -9,6 +9,7 @@ using SoundNation.App.ViewModels.Pages;
 using SoundNation.App.Views;
 using SoundNation.Audio;
 using SoundNation.Core.Settings;
+using SoundNation.Core.Tests.Updates;
 
 namespace SoundNation.App.Tests;
 
@@ -29,9 +30,11 @@ internal sealed class SetupBench : IDisposable
     private TaskCompletionSource<CableRouteResult> _result = new();
 
     /// <param name="settings">The settings on disk; those of a new user unless given.</param>
-    public SetupBench(AppSettings? settings = null)
+    /// <param name="updates">Finds the updates; without it, the app is a copy that does not update itself.</param>
+    /// <param name="isElevated">Whether the app says that it runs as administrator.</param>
+    public SetupBench(AppSettings? settings = null, FakeUpdateService? updates = null, bool isElevated = false)
     {
-        App = new(settings ?? new AppSettings());
+        App = new(settings ?? new AppSettings(), updates: updates, isElevated: isElevated);
         App.Catalog.Devices = [Headphones, Speakers, CableInput, HeadsetOut, Microphone, CableOutput, HeadsetIn];
     }
 

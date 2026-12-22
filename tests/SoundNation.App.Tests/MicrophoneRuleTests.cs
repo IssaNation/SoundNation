@@ -404,7 +404,7 @@ public sealed class MicrophoneRuleTests
         app.Engine.FailWith = new InvalidOperationException("Not now.");
         app.Services.Audio.Start();
         Assert.False(app.Engine.IsRunning);
-        Assert.Contains(app.LogLines, line => line.Contains("Not now.", StringComparison.Ordinal));
+        Assert.Contains(app.LogLines, line => line.Contains("InvalidOperationException 0x80131509", StringComparison.Ordinal));
 
         app.Services.Audio.SetMuted(Mic, true);
 

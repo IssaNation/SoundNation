@@ -62,8 +62,12 @@
         </Panel>
         <TextBlock x:Name="StatusText" Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center"
                    AutomationProperties.LiveSetting="Polite" />
-        <Button x:Name="StatusAction" Grid.Column="2" Content="{Binding ActionText}" Command="{Binding ActCommand}"
-                IsVisible="{Binding ActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+          <Button x:Name="StatusAction" Content="{Binding ActionText}" Command="{Binding ActCommand}"
+                  IsVisible="{Binding ActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Button x:Name="StatusOtherAction" Content="{Binding OtherActionText}" Command="{Binding ActOtherCommand}"
+                  IsVisible="{Binding OtherActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
         <Button x:Name="StatusDismiss" Grid.Column="3" Command="{Binding DismissCommand}" Classes="Subtle"
                 AutomationProperties.Name="Hide this message" ToolTip.Tip="Hide this message">
           <ui:FASymbolIcon Symbol="Dismiss" FontSize="16" />

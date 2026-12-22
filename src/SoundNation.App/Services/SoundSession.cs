@@ -1,3 +1,4 @@
+using SoundNation.App.Diagnostics;
 using SoundNation.App.Settings;
 using SoundNation.Audio;
 using SoundNation.Audio.Library;
@@ -279,7 +280,7 @@ internal sealed class SoundSession : IDisposable
         }
         catch (Exception exception)
         {
-            _log($"The last changes to the library could not be saved: {exception.GetType().Name}.");
+            _log($"The last changes to the library could not be saved: {AppLog.Describe(exception)}.");
         }
 
         await parts.Library.DisposeAsync().ConfigureAwait(false);
@@ -301,7 +302,7 @@ internal sealed class SoundSession : IDisposable
         }
         catch (Exception exception)
         {
-            _log($"The library could not be opened: {exception.GetType().Name}: {exception.Message}");
+            _log($"The library could not be opened: {AppLog.Describe(exception)}.");
             State = SessionState.Failed;
             Failure = exception is IOException or UnauthorizedAccessException
                 ? "Your sounds could not be opened. Another program may be using the file, or SoundNation may not be allowed to read it."

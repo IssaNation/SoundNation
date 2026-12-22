@@ -1,4 +1,8 @@
+using System.Security;
+using SoundNation.App.Startup;
+using SoundNation.Core;
 using SoundNation.Core.Paths;
+using SoundNation.Platform.Windows.Startup;
 using Velopack;
 
 namespace SoundNation.App.Updates;
@@ -6,7 +10,8 @@ namespace SoundNation.App.Updates;
 /// <summary>
 /// Hands control to the installer framework (Velopack) at the very start of <c>Main</c>. When Windows
 /// starts the program as an install, update or uninstall hook, Velopack does its work and exits the
-/// process inside <see cref="Run"/>, before any window, single-instance check or settings load.
+/// process inside <see cref="Run"/>, before any window, single-instance check or settings load. The one thing
+/// of our own there is to take back "Start with Windows" when this copy is uninstalled.
 /// </summary>
 internal static class UpdaterHook
 {
@@ -35,9 +40,23 @@ internal static class UpdaterHook
         VelopackApp.Build()
             .SetArgs(args)
             .SetAutoApplyOnStartup(false)
+            .OnBeforeUninstallFastCallback(_ => StopStartingWithWindows(layout))
             .OnRestarted(_ => startedByUpdater = true)
             .Run();
 
         return launch with { StartedByUpdater = startedByUpdater };
+    }
+
+    private static void StopStartingWithWindows(AppLayout layout)
+    {
+        try
+        {
+            var info = AppInfo.FromAssembly(typeof(UpdaterHook).Assembly);
+            WindowsStartup.Create(info, layout, AppContext.BaseDirectory, new StartupRegistry()).RemoveOwn();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            // Windows ignores an entry whose program is gone. That must not keep the app from being uninstalled.
+        }
     }
 }

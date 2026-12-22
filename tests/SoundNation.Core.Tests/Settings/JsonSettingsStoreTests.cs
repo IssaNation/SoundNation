@@ -145,7 +145,7 @@ public sealed class JsonSettingsStoreTests : IDisposable
         var loaded = await store.LoadAsync(_cancellationToken);
 
         Assert.True(loaded.LowImpactMode);
-        Assert.Equal(default, loaded.Updates.Mode);
+        Assert.Equal(UpdateMode.Off, loaded.Updates.Mode);
         Assert.Empty(UnreadableCopies());
     }
 
@@ -159,8 +159,8 @@ public sealed class JsonSettingsStoreTests : IDisposable
 
         var loaded = await store.LoadAsync(_cancellationToken);
 
-        // The defaults, with update checks off, and saved in place of the unreadable document.
-        var reset = new AppSettings { Updates = new() { Mode = UpdateMode.Off } };
+        // The defaults, saved in place of the unreadable document.
+        var reset = new AppSettings();
         Assert.Equal(reset, loaded);
         using var nextStart = new JsonSettingsStore(path);
         Assert.Equal(reset, await nextStart.LoadAsync(_cancellationToken));
@@ -184,8 +184,8 @@ public sealed class JsonSettingsStoreTests : IDisposable
         var second = await store.LoadAsync(_cancellationToken);
         var secondCopy = store.UnreadableCopyPath;
 
-        Assert.Equal(UpdateMode.Off, first.Updates.Mode);
-        Assert.Equal(UpdateMode.Off, second.Updates.Mode);
+        Assert.Null(first.Updates.Mode);
+        Assert.Null(second.Updates.Mode);
         Assert.Equal(2, UnreadableCopies().Length);
         Assert.NotEqual(firstCopy, secondCopy);
         Assert.Equal("first broken", await File.ReadAllTextAsync(firstCopy!, _cancellationToken));
@@ -203,7 +203,7 @@ public sealed class JsonSettingsStoreTests : IDisposable
         _ = await store.LoadAsync(_cancellationToken);
         Assert.Empty(reported);
 
-        // A hand edit breaks the file while the program runs. The updater's next load finds it, and
+        // A hand edit breaks the file while the program runs. The next load finds it, and
         // the load after that reads the saved reset.
         await File.WriteAllTextAsync(path, "first broken", _cancellationToken);
         _ = await store.LoadAsync(_cancellationToken);
@@ -217,7 +217,7 @@ public sealed class JsonSettingsStoreTests : IDisposable
         var updated = await store.UpdateAsync(current => current with { CloseToTray = true }, _cancellationToken);
         _ = await store.LoadAsync(_cancellationToken);
 
-        Assert.Equal(UpdateMode.Off, updated.Updates.Mode);
+        Assert.Null(updated.Updates.Mode);
         Assert.Equal(2, reported.Count);
         Assert.Equal(store.UnreadableCopyPath, reported[1]);
         Assert.Equal("second broken", await File.ReadAllTextAsync(reported[1], _cancellationToken));
@@ -239,7 +239,7 @@ public sealed class JsonSettingsStoreTests : IDisposable
 
         var loaded = await store.LoadAsync(_cancellationToken);
 
-        Assert.Equal(UpdateMode.Off, loaded.Updates.Mode);
+        Assert.Null(loaded.Updates.Mode);
         Assert.Equal(loaded, seenByHandler);
     }
 
