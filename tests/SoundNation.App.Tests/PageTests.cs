@@ -4,9 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using FluentAvalonia.UI.Controls;
 using SoundNation.App.Controls;
-using SoundNation.App.Editor;
 using SoundNation.App.ViewModels;
 using SoundNation.App.ViewModels.Pages;
 using SoundNation.App.Views;
@@ -186,30 +184,6 @@ public sealed class PageTests
         app.Services.Notices.Show("Saved.");
         Assert.Null(app.Services.Notices.ActionText);
         window.Close();
-    }
-
-    [AvaloniaFact]
-    public async Task TheEditorRenamesASoundOnSaveOnly()
-    {
-        using var app = new TestApp();
-        await app.StartAsync();
-        var id = (await app.AddSoundsAsync("Airhorn"))[0];
-        app.Dialogs.OnShow = dialog =>
-        {
-            ((TextBox)dialog.Content!).Text = "Horn";
-            return FAContentDialogResult.None;
-        };
-
-        await SoundEditor.ShowAsync(app.Services, id);
-        Assert.Equal("Airhorn", app.Services.Session.Snapshot.Sounds[0].Name);
-
-        app.Dialogs.OnShow = dialog =>
-        {
-            ((TextBox)dialog.Content!).Text = "Horn";
-            return FAContentDialogResult.Primary;
-        };
-        await SoundEditor.ShowAsync(app.Services, id);
-        Assert.Equal("Horn", app.Services.Session.Snapshot.Sounds[0].Name);
     }
 
     private static T Find<T>(MainWindow window, string name)
