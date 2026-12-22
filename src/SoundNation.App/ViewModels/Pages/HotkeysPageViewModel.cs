@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Hotkeys;
 using SoundNation.App.Services;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.ViewModels.Pages;
@@ -50,7 +51,7 @@ internal sealed partial class HotkeysPageViewModel : PageViewModel
 
     /// <summary>Gets where hotkeys do not work, or <see langword="null"/>.</summary>
     public string? BlockedText => Failure is null && _services.Hotkeys.BlockedBy is { } program
-        ? $"{program} runs as administrator. While it is in front, only hotkeys kept from other programs work."
+        ? Texts.Hotkeys_Blocked.With(program)
         : null;
 
     /// <summary>Gets or sets a value indicating whether a tone tells what the hotkey did to the microphone.</summary>

@@ -2,9 +2,7 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
-using Avalonia.Styling;
 using Avalonia.VisualTree;
-using FluentAvalonia.Styling;
 using FluentAvalonia.UI.Controls;
 using SoundNation.App.Backups;
 using SoundNation.App.Services;
@@ -15,6 +13,7 @@ using SoundNation.App.Views;
 using SoundNation.App.Views.Pages;
 using SoundNation.Core.Backups;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Packs;
 
 namespace SoundNation.App.Tests;
@@ -23,6 +22,7 @@ namespace SoundNation.App.Tests;
 /// Draws the dialogs about sound packs and the backups on the Settings page. To keep the pictures, set
 /// <c>SOUNDNATION_SCREENSHOTS</c> to a folder.
 /// </summary>
+[Collection(PseudoLanguage.Collection)]
 public sealed class PackAndBackupScreenshotTests
 {
     [AvaloniaTheory]
@@ -40,8 +40,19 @@ public sealed class PackAndBackupScreenshotTests
     [InlineData("running", "contrast", 1280)]
     [InlineData("menu", "dark", 1280)]
     [InlineData("add-menu", "light", 1280)]
+    [InlineData("export", PseudoLanguage.Theme, 1280)]
+    [InlineData("export-nothing", PseudoLanguage.Theme, 1280)]
+    [InlineData("import", PseudoLanguage.Theme, 1280)]
+    [InlineData("import-plain", PseudoLanguage.Theme, 1280)]
+    [InlineData("refused", PseudoLanguage.Theme, 1280)]
+    [InlineData("running", PseudoLanguage.Theme, 1280)]
+    [InlineData("menu", PseudoLanguage.Theme, 1280)]
+    [InlineData("menu", PseudoLanguage.Theme, 640)]
+    [InlineData("add-menu", PseudoLanguage.Theme, 1280)]
+    [InlineData("add-menu", PseudoLanguage.Theme, 640)]
     public async Task ThePackStatesCanBeDrawn(string state, string theme, int width)
     {
+        using var language = PseudoLanguage.For(theme);
         using var app = new TestApp();
         await app.StartAsync();
         var sounds = await app.AddSoundsAsync("Applause", "Air horn", "Sad trombone", "Crickets");
@@ -50,20 +61,22 @@ public sealed class PackAndBackupScreenshotTests
             library.SetSoundTrim(sounds[0], new() { Start = 0.1 });
             library.SetBoardSounds(library.AddBoard("Reactions").Id, sounds);
         });
-        using var driver = new SoundboardDriver(app, ThemeOf(theme), width, HeightFor(width));
+        using var driver = new SoundboardDriver(app, PlayerBarTests.Themes.Named(theme), width, HeightFor(width));
         driver.Page.SelectedTab = driver.Page.Tabs[2];
         SoundboardDriver.Settle();
         var path = Path.Combine(app.Directory, "Fun.snpack");
         var isPlain = state == "import-plain";
+        var details = isPlain ? new PackInfo() : new()
+        {
+            Name = "Reactions for game nights",
+            Author = "Somebody",
+            License = "CC BY 4.0",
+            Description = "Short sounds for when something goes wrong, or right. Recorded in a kitchen with a few pans, a rubber duck and a patient neighbor.",
+        };
+        app.Names.AddRange(new[] { details.Name, details.Description }.OfType<string>());
         await (await PackExport.PrepareAsync(app.Services.Session.Library!, sounds)).WriteAsync(
             path,
-            isPlain ? new() : new()
-            {
-                Name = "Reactions for game nights",
-                Author = "Somebody",
-                License = "CC BY 4.0",
-                Description = "Short sounds for when something goes wrong, or right. Recorded in a kitchen with a few pans, a rubber duck and a patient neighbor.",
-            },
+            details,
             cancellationToken: TestContext.Current.CancellationToken);
 
         switch (state)
@@ -83,7 +96,7 @@ public sealed class PackAndBackupScreenshotTests
             case "refused":
                 await DrawDialogAsync(
                     driver.Window,
-                    PackDialogs.CreateNote("The pack was not imported", PackDialogs.DescribeImport(new(PackProblem.NewerVersion, ""))),
+                    PackDialogs.CreateNote(Texts.Pack_ImportFailed, PackDialogs.DescribeImport(new(PackProblem.NewerVersion, ""))),
                     state,
                     theme,
                     width);
@@ -121,8 +134,14 @@ public sealed class PackAndBackupScreenshotTests
     [InlineData("restore", "contrast", 1280)]
     [InlineData("restored", "dark", 1280)]
     [InlineData("not-restored", "light", 640)]
+    [InlineData("backups", PseudoLanguage.Theme, 1280)]
+    [InlineData("no-backups", PseudoLanguage.Theme, 1280)]
+    [InlineData("restore", PseudoLanguage.Theme, 1280)]
+    [InlineData("restored", PseudoLanguage.Theme, 1280)]
+    [InlineData("not-restored", PseudoLanguage.Theme, 1280)]
     public async Task TheBackupStatesCanBeDrawn(string state, string theme, int width)
     {
+        using var language = PseudoLanguage.For(theme);
         using var first = new TestApp();
         await first.StartAsync();
         await first.AddSoundsAsync("Applause", "Air horn", "Sad trombone");
@@ -140,7 +159,7 @@ public sealed class PackAndBackupScreenshotTests
         });
         await app.StartAsync();
         app.Services.Session.TryEdit(library => library.RemoveSounds([library.Snapshot.Sounds[0].Id]));
-        var window = app.ShowWindow(ThemeOf(theme));
+        var window = app.ShowWindow(PlayerBarTests.Themes.Named(theme));
         (window.Width, window.Height) = (width, HeightFor(width));
         SoundboardDriver.Settle();
         if (state is "restored" or "not-restored")
@@ -170,13 +189,6 @@ public sealed class PackAndBackupScreenshotTests
 
         window.Close();
     }
-
-    private static ThemeVariant ThemeOf(string theme) => theme switch
-    {
-        "dark" => ThemeVariant.Dark,
-        "light" => ThemeVariant.Light,
-        _ => FluentAvaloniaTheme.HighContrastTheme,
-    };
 
     private static int HeightFor(int width) => width == 640 ? 480 : 800;
 

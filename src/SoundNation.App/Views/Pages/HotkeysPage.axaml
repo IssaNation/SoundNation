@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:texts="using:SoundNation.Core.Localization"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              xmlns:controls="using:SoundNation.App.Controls"
@@ -7,7 +8,7 @@
              x:Class="SoundNation.App.Views.Pages.HotkeysPage"
              x:ClassModifier="internal"
              x:DataType="vm:HotkeysPageViewModel"
-             AutomationProperties.Name="Hotkeys"
+             AutomationProperties.Name="{x:Static texts:Texts.Page_Hotkeys}"
              AutomationProperties.LandmarkType="Main">
 
   <UserControl.Styles>
@@ -31,91 +32,91 @@
         <ColumnDefinition Width="*" MaxWidth="720" />
       </Grid.ColumnDefinitions>
       <StackPanel Spacing="16">
-        <TextBlock Text="Hotkeys" Classes="PageTitle" />
+        <TextBlock Text="{x:Static texts:Texts.Page_Hotkeys}" Classes="PageTitle" />
 
         <Border Classes="Card">
           <StackPanel Spacing="12">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="Hotkeys" Classes="SectionTitle" />
-                <TextBlock Classes="Secondary" Text="They work in every program, also while this window is closed. When this is off, only the hotkey that turns them on again works." />
+                <TextBlock Text="{x:Static texts:Texts.Page_Hotkeys}" Classes="SectionTitle" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_About}" />
               </StackPanel>
-              <ToggleSwitch x:Name="OnSwitch" Grid.Column="1" IsChecked="{Binding IsOn}" OnContent="On" OffContent="Off" VerticalAlignment="Center"
-                            AutomationProperties.Name="Hotkeys" />
+              <ToggleSwitch x:Name="OnSwitch" Grid.Column="1" IsChecked="{Binding IsOn}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center"
+                            AutomationProperties.Name="{x:Static texts:Texts.Page_Hotkeys}" />
             </Grid>
             <TextBlock x:Name="FailureText" Text="{Binding Failure}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                       AutomationProperties.LiveSetting="Polite" IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <TextBlock x:Name="BlockedText" Text="{Binding BlockedText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       controls:LiveText.IsOn="True" IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock x:Name="BlockedText" Text="{Binding BlockedText}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                        IsVisible="{Binding BlockedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Classes="Secondary"
-                       Text="Your game gets the keys too. A hotkey that you keep from other programs is for SoundNation alone, and it also works in games run as administrator. Windows can do this only with function keys, the number pad (not Enter), Pause and media keys." />
+                       Text="{x:Static texts:Texts.Hotkeys_KeepHint}" />
           </StackPanel>
         </Border>
 
-        <TextBlock Text="SoundNation" Classes="SectionTitle" />
+        <TextBlock Text="{x:Static texts:Texts.Hotkeys_Program}" Classes="SectionTitle" />
         <Border Classes="Card">
           <StackPanel Spacing="14">
             <Grid Classes="Hotkey" ColumnDefinitions="*,320" ColumnSpacing="20">
               <StackPanel>
-                <TextBlock Text="Stop all sounds" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="Ends everything that plays, for you and for others." />
+                <TextBlock Text="{x:Static texts:Texts.Common_StopAllSounds}" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_StopAllHint}" />
               </StackPanel>
               <hotkeys:HotkeyBox x:Name="StopAllBox" DataContext="{Binding StopAll}" />
             </Grid>
             <Border Classes="Divider" />
             <Grid Classes="Hotkey" ColumnDefinitions="*,320" ColumnSpacing="20">
               <StackPanel>
-                <TextBlock Text="Mute or unmute your microphone" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="Works while your microphone is on." />
+                <TextBlock Text="{x:Static texts:Texts.Hotkeys_MuteMicrophone}" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_MuteHint}" />
               </StackPanel>
               <hotkeys:HotkeyBox x:Name="MuteBox" DataContext="{Binding MuteMicrophone}" />
             </Grid>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="Play a short tone when it mutes or unmutes" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="Falling means that you are muted, rising that others can hear you again. Only you hear it." />
+                <TextBlock Text="{x:Static texts:Texts.Hotkeys_Tones}" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_TonesHint}" />
               </StackPanel>
-              <ToggleSwitch x:Name="MuteTonesSwitch" Grid.Column="1" IsChecked="{Binding MuteTones}" OnContent="On" OffContent="Off" VerticalAlignment="Center"
-                            AutomationProperties.Name="Play a short tone when it mutes or unmutes" />
+              <ToggleSwitch x:Name="MuteTonesSwitch" Grid.Column="1" IsChecked="{Binding MuteTones}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center"
+                            AutomationProperties.Name="{x:Static texts:Texts.Hotkeys_Tones}" />
             </Grid>
             <Border Classes="Divider" />
             <Grid Classes="Hotkey" ColumnDefinitions="*,320" ColumnSpacing="20">
               <StackPanel>
-                <TextBlock Text="Hear yourself" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="Turns hearing your own microphone on or off." />
+                <TextBlock Text="{x:Static texts:Texts.Common_HearYourself}" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_HearYourselfHint}" />
               </StackPanel>
               <hotkeys:HotkeyBox x:Name="HearYourselfBox" DataContext="{Binding HearYourself}" />
             </Grid>
             <Border Classes="Divider" />
             <Grid Classes="Hotkey" ColumnDefinitions="*,320" ColumnSpacing="20">
               <StackPanel>
-                <TextBlock Text="Turn hotkeys off or on" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="For example while you type in a chat." />
+                <TextBlock Text="{x:Static texts:Texts.Hotkeys_Pause}" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_PauseHint}" />
               </StackPanel>
               <hotkeys:HotkeyBox x:Name="PauseBox" DataContext="{Binding Pause}" />
             </Grid>
           </StackPanel>
         </Border>
 
-        <TextBlock Text="Sounds" Classes="SectionTitle" />
+        <TextBlock Text="{x:Static texts:Texts.Hotkeys_Sounds}" Classes="SectionTitle" />
         <Border Classes="Card">
           <StackPanel Spacing="12">
             <StackPanel x:Name="EmptyPanel" Spacing="12" IsVisible="{Binding IsEmpty}">
-              <TextBlock Classes="Secondary" Text="No sound has a hotkey yet. On the Soundboard, right-click a sound and choose &quot;Hotkey and playing...&quot; to give it one." />
-              <Button x:Name="OpenSoundboardButton" Content="Open Soundboard" Command="{Binding OpenSoundboardCommand}" />
+              <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_NoSounds}" />
+              <Button x:Name="OpenSoundboardButton" Content="{x:Static texts:Texts.Hotkeys_OpenSoundboard}" Command="{Binding OpenSoundboardCommand}" />
             </StackPanel>
             <TextBlock x:Name="SoundObstacleText" Text="{Binding SoundObstacle}" TextWrapping="Wrap"
                        IsVisible="{Binding SoundObstacle, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
             <!-- Only the rows in view, and some around them for the Tab key, have controls. -->
             <ui:FAItemsRepeater x:Name="SoundList" Margin="0,-8" ItemsSource="{Binding Sounds}" IsVisible="{Binding !IsEmpty}" VerticalCacheLength="1" KeyboardNavigation.TabNavigation="Local"
-                                AutomationProperties.Name="Sounds with hotkeys">
+                                AutomationProperties.Name="{x:Static texts:Texts.Hotkeys_SoundsName}">
               <ui:FAItemsRepeater.ItemTemplate>
                 <DataTemplate x:DataType="hotkeys:HotkeyRow">
                   <Grid ColumnDefinitions="40,*,320" ColumnSpacing="12" Margin="0,8">
                     <controls:SoundArt Sound="{Binding Sound}" Pictures="{Binding Pictures}" Width="40" Height="40" VerticalAlignment="Top" />
                     <TextBlock Grid.Column="1" Text="{Binding Sound.Name}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
-                               Margin="0,5,8,0" />
+                               ToolTip.Tip="{Binding Sound.Name}" Margin="0,5,8,0" />
                     <hotkeys:HotkeyBox Grid.Column="2" DataContext="{Binding Hotkey}" />
                   </Grid>
                 </DataTemplate>

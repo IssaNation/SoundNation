@@ -7,6 +7,7 @@ using SoundNation.App.Startup;
 using SoundNation.App.Updates;
 using SoundNation.Core;
 using SoundNation.Core.Backups;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Settings;
 using SoundNation.Platform.Windows;
@@ -155,12 +156,10 @@ internal static class Program
         store.SettingsReset += (_, _) => log.Write("The settings file could not be read. It was kept, and the settings were reset.");
 
     private static string NoAnswerText(string productName) =>
-        $"{productName} is already running, but it does not answer. It may be running as administrator.\n\n"
-        + "Look for its icon in the notification area, next to the clock. If you cannot find it, end it in Task Manager and start it again.";
+        Texts.Start_NoAnswer.With(productName);
 
     private static string OtherSessionText(string productName) =>
-        $"{productName} is already running where you are signed in to this PC a second time, for example through a remote desktop.\n\n"
-        + "Quit it there first.";
+        Texts.Start_OtherSession.With(productName);
 
     // Used by the IDE previewer, which runs without the settings file.
     public static AppBuilder BuildAvaloniaApp() => ConfigureAvalonia(AppBuilder.Configure<App>());

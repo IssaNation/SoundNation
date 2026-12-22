@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using SoundNation.App.ViewModels;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Soundboard;
@@ -35,10 +36,10 @@ internal sealed partial class BoardTab : ViewModelBase
     public bool IsFavorites => Key == WindowSettings.Favorites;
 
     /// <summary>Makes the tab with every sound.</summary>
-    public static BoardTab ForAllSounds() => new("All sounds", null, null);
+    public static BoardTab ForAllSounds() => new(Texts.Soundboard_AllSounds, null, null);
 
     /// <summary>Makes the tab with the favorites.</summary>
-    public static BoardTab ForFavorites() => new("Favorites", WindowSettings.Favorites, null);
+    public static BoardTab ForFavorites() => new(Texts.Soundboard_Favorites, WindowSettings.Favorites, null);
 
     /// <summary>Makes the tab of a board.</summary>
     public static BoardTab For(Board board) => new(board.Name, board.Id.ToString(), board.Id);

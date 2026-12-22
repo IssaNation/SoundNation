@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
 using SoundNation.App.ViewModels;
 using SoundNation.Core.Hotkeys;
+using SoundNation.Core.Localization;
 using SoundNation.Platform.Windows.Input;
 
 namespace SoundNation.App.Hotkeys;
@@ -16,8 +17,6 @@ namespace SoundNation.App.Hotkeys;
 /// </remarks>
 internal sealed partial class HotkeyBoxViewModel : ViewModelBase
 {
-    private const string WhatCanBeKept = "Only function keys, the number pad (not Enter), Pause and media keys can be kept from other programs.";
-
     private readonly AppServices _services;
     private readonly HotkeyTarget _target;
     private readonly HotkeySetting? _original;
@@ -64,17 +63,19 @@ internal sealed partial class HotkeyBoxViewModel : ViewModelBase
     public bool HasHotkey => !Chord.IsEmpty;
 
     /// <summary>Gets the hotkey in words, or what to do.</summary>
-    public string Text => IsCapturing ? "Press a key, a combination or a mouse button. Esc cancels."
+    public string Text => IsCapturing ? Texts.Hotkey_Press
         : HasHotkey ? HotkeyText.Format(Chord)
-        : "None";
+        : Texts.Hotkey_None;
 
     /// <summary>Gets the words on the button that asks for a key.</summary>
-    public string SetText => IsCapturing ? "Cancel" : HasHotkey ? "Change" : "Set";
+    public string SetText => IsCapturing ? Texts.Common_Cancel : HasHotkey ? Texts.Hotkey_Change : Texts.Hotkey_Set;
 
     /// <summary>Gets the same for a screen reader, which may not have read what the hotkey is for.</summary>
-    public string SetName => IsCapturing ? "Cancel" : $"{SetText} hotkey{ForName}";
+    public string SetName => IsCapturing ? Texts.Common_Cancel
+        : IsDraft ? HasHotkey ? Texts.Hotkey_ChangeName : Texts.Hotkey_SetName
+        : (HasHotkey ? Texts.Hotkey_ChangeNameFor : Texts.Hotkey_SetNameFor).With(TargetName);
 
-    public string ClearName => $"Clear hotkey{ForName}";
+    public string ClearName => IsDraft ? Texts.Hotkey_ClearName : Texts.Hotkey_ClearNameFor.With(TargetName);
 
     public bool CanClear => HasHotkey && !IsCapturing;
 
@@ -92,7 +93,7 @@ internal sealed partial class HotkeyBoxViewModel : ViewModelBase
         }
     }
 
-    public string ReservedName => $"Keep it from other programs{ForName}";
+    public string ReservedName => IsDraft ? Texts.Hotkey_Keep : Texts.Hotkey_KeepFor.With(TargetName);
 
     /// <summary>Gets a value indicating whether Windows can keep this hotkey from other programs.</summary>
     public bool CanReserve => GlobalHotkeys.CanReserve(Chord);
@@ -101,8 +102,8 @@ internal sealed partial class HotkeyBoxViewModel : ViewModelBase
 
     /// <summary>Gets what keeping it does, or why it cannot be kept.</summary>
     public string ReserveHint => CanReserve
-        ? "The game no longer gets the key, and the hotkey also works in games run as administrator."
-        : WhatCanBeKept;
+        ? Texts.Hotkey_KeepHint
+        : Texts.Hotkey_WhatCanBeKept;
 
     /// <summary>Gets why the hotkey is likely to go off by accident, or <see langword="null"/>.</summary>
     public string? Warning => HotkeyText.Warn(Chord);
@@ -120,16 +121,16 @@ internal sealed partial class HotkeyBoxViewModel : ViewModelBase
 
             if (IsDraft && Chord != hotkeys.Get(_target)?.Chord)
             {
-                return hotkeys.FindOwner(Chord, _target) is { } owner ? $"Now used by {hotkeys.NameOf(owner)}. It will be moved here." : null;
+                return hotkeys.FindOwner(Chord, _target) is { } owner ? Texts.Hotkey_WillMove.With(hotkeys.NameOf(owner)) : null;
             }
 
             return hotkeys.GetProblem(_target) switch
             {
                 HotkeyProblem.Duplicate when hotkeys.FindOwner(Chord, _target) is { } other =>
-                    $"{hotkeys.NameOf(other)} has the same hotkey, so it does nothing here.",
-                HotkeyProblem.HeldElsewhere => "Another program keeps this key for itself, so it may not work here. Choose another one.",
-                HotkeyProblem.NotReserved => "Windows did not keep it from other programs. It works, but they get the key too.",
-                _ => _movedFrom is null ? null : $"Moved here from {_movedFrom}.",
+                    Texts.Hotkey_Duplicate.With(hotkeys.NameOf(other)),
+                HotkeyProblem.HeldElsewhere => Texts.Hotkey_HeldElsewhere,
+                HotkeyProblem.NotReserved => Texts.Hotkey_NotReserved,
+                _ => _movedFrom is null ? null : Texts.Hotkey_Moved.With(_movedFrom),
             };
         }
     }
@@ -141,8 +142,8 @@ internal sealed partial class HotkeyBoxViewModel : ViewModelBase
 
     private Chord Chord => Setting?.Chord ?? default;
 
-    // In the editor there is only one, and what it is for is plain.
-    private string ForName => IsDraft ? "" : $" for {_services.Hotkeys.NameOf(_target)}";
+    // Not said in the editor: there is only one, and what it is for is plain.
+    private string TargetName => _services.Hotkeys.NameOf(_target);
 
     /// <summary>
     /// Shows how things are now.
@@ -238,8 +239,8 @@ internal sealed partial class HotkeyBoxViewModel : ViewModelBase
             else
             {
                 // It may belong to a sound, which cannot give it away now.
-                var why = _services.Session.EditObstacle ?? "The sound is no longer there.";
-                _failure = before is null ? why : $"{before} has it. {why}";
+                var why = _services.Session.EditObstacle ?? Texts.Hotkey_SoundGone;
+                _failure = before is null ? why : $"{Texts.Hotkey_OwnerHasIt.With(before)} {why}";
             }
         }
 

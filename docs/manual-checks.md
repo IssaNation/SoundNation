@@ -173,8 +173,6 @@ It is the real app, so it saves its settings in `%APPDATA%\SoundNation`. At its 
 | Contrast theme | Press Left Alt+Left Shift+Print Screen and confirm. Look at every page. Press the same keys again to go back. | All text, sliders and switches are easy to see in the contrast theme's colours, and the old look comes back afterwards. |
 | Window size | Make the window smaller, quit and start the app again. Maximize it, quit and start it again, then restore it. | It opens in the middle of the screen with the size it had, then maximized, and restoring gives the size from before. |
 | Muting from the tray | Do this in no call. On the **Devices** page choose your microphone, then turn it on and unmute it on the **Microphone** page. Mute it from the tray menu, quit straight away and start the app again. Turn the microphone off afterwards. | The page shows the mute at once, and after the restart the microphone is still muted. Once it is off, Windows' microphone symbol in the taskbar goes away. |
-| Keyboard | Click the window, then press Tab until the left-hand list is focused. Use Up and Down, then Enter or Space. Press Tab again to reach **Settings** at the bottom, then Enter. | Up and Down move through the pages, Enter or Space opens one, and Tab reaches Settings. |
-| Narrator | Turn on Narrator with Ctrl+Win+Enter. Move through the left-hand list with Up and Down, and press Enter on an item. Turn Narrator off the same way. | Narrator reads each page's name, and Enter switches to that page. Note anything read twice (a known suspect: the minimize, maximize and close buttons). |
 | Low-impact mode | In **Settings**, turn on **Low-impact mode**. Quit from the tray and start the app again. Turn it off afterwards. | After the restart the window background is solid, without the see-through Mica tint. Everything else looks and works the same. |
 
 If you have a Windows 10 PC, start the app there once: its background should be solid, as Windows 10 has no Mica.
@@ -194,7 +192,6 @@ Run the setup for real first: start the app and go through its four steps (or pr
 | Reorder | On a board of your own, drag a tile to another place, also past the edge of the visible part. Drag a tile onto another board's tab. | The other tiles make room, the board scrolls, and the order is still there after a restart. |
 | Editor | Right-click a sound, choose to edit it, and change its name and colour, and its volume on the **Playing** tab. Pick an emoji with Win+period, then a picture, then paste a picture from the clipboard. Press **Save**. | The preview shows each change, and the tile shows them after **Save**. |
 | Two screens | If you have screens with different scaling, drag the window from one to the other. | Text and tiles stay sharp and in proportion. |
-| Narrator | With Narrator on, move through the tiles, play one, and open the editor. | Each tile is read with its name and whether it plays. Every button in the editor has a name. |
 
 ## 5. Hotkeys and play modes in the app
 
@@ -213,7 +210,6 @@ Give a few sounds hotkeys: right-click a tile and choose **Hotkey and playing...
 | Listen | In a call, press **Listen** in the editor, change the volume and press it again. Close the editor while it plays. | Only you hear it, each time as loud as chosen, and it stops with the editor. |
 | Off and on | Turn **Hotkeys** off in the tray menu, press a few, and turn them on again from the line at the top of the window. | While they are off, only the hotkey that turns them on again works, if you gave it one. All do afterwards. |
 | Another keyboard layout | If you use one, switch Windows to another layout and press the hotkeys again. | The same physical keys still work. |
-| Narrator | With Narrator on, choose a hotkey, and clear it. | Narrator says what to do, then the new hotkey and any warning. A tile's hotkey is read with the tile. |
 
 ## 6. Trim and fades
 
@@ -228,7 +224,6 @@ Right-click a sound of a few seconds, choose to edit it, and open the **Trim** t
 | A trimmed sound that repeats | Cut a part out of the middle, turn on **Repeat until stopped** on the **Playing** tab, save, and play it. Then do it with short fades. | It goes back to the start of the part without a pause. With fades, each round fades. The progress on the tile and in the player is that of the part. |
 | Remove silence | Press **Remove silence** for a recording with silence at both ends, and **Listen**. | The silence is gone, and neither the beginning nor the last of the sound is cut off. |
 | A long sound | Open the tab for a sound of ten minutes or more, and drag a handle. | The picture is there within a few seconds, and the handle does not lag. |
-| Narrator | With Narrator on, go to both handles with the Tab key and move them with the arrows, with Shift and with Ctrl. | Each is read as a slider with its name and its time, and the new time is read after each step. |
 
 ## 7. Updates, starting with Windows and diagnostics
 
@@ -243,7 +238,6 @@ Right-click a sound of a few seconds, choose to edit it, and open the **Trim** t
 | As administrator | Quit, and start SoundNation with **Run as administrator**. Open **Settings**, then start SoundNation normally a second time. | The switch is grey and says why. The second start opens the running window, or a message box says after some seconds that SoundNation is already running. Note which. |
 | Uninstall | With **Start with Windows** on, uninstall the test build in Windows' settings. | The entry is gone from **Startup apps**. |
 | Diagnostics | Press **Copy diagnostics** in **Settings** and paste into Notepad. Press **Open the log folder**. | You find no name of yours, of your sounds or of your devices in the text. The folder opens. |
-| Narrator | With Narrator on, press **Check now**. | Narrator reads what the check found. |
 
 ## 8. Sound packs and backups
 
@@ -258,4 +252,20 @@ The app uses your real sounds and settings here. The checks take nothing away, b
 | Somebody else's pack | Give the file to a friend who has SoundNation too, or use another PC. | It works there as well, and your hotkeys and favorites are not in it. |
 | Restore | Quit SoundNation and start it again tomorrow, or on the day after a change, so that there is a backup. Delete a sound, then open **Settings**, select the newest backup under **Backups** and press **Restore...**. Keep **Sounds, boards and settings** and press **Restore and start again**. | SoundNation closes and is back within a few seconds, in front of the other windows. The sound is there again and plays. The line at the top says that the microphone is off, and it is. |
 | Going back | In **Backups**, restore the newest backup, which is called **Made before a backup was restored**, with **Only sounds and boards**. | The library is as it was before the check above. The line at the top says nothing about the microphone. |
-| Narrator | With Narrator on, move through the list of backups and the two dialogs. | Each backup is read with its time, its number of sounds and why it was made. Every field and choice has a name. |
+
+## 9. Keyboard and Narrator
+
+**Why:** the tests press Tab through every page and dialog and check that everything has a name. What Narrator makes of it can only be heard.
+
+Put the mouse aside. Turn Narrator on and off with Ctrl+Win+Enter; the last three rows are without it. Note anything that is read twice or in English words that are not ours, such as the names of the minimize, maximize and close buttons.
+
+| Check | What to do | Pass |
+|---|---|---|
+| Pages | Press Tab until the list at the left has the focus. Go through it with Up and Down, press Enter on a page, and Tab through that page. Do this for every page. | Each control is read once, with its name, what it is, and its state. You always see where the focus is. |
+| Tiles and tabs | Move through the tiles with the arrow keys, play one, and open its menu with Shift+F10. Do the same on a tab. | A tile is read with its name, its hotkey and whether it plays. Escape closes the menu, and you are back on the tile. |
+| Dialogs | Press Delete on a tile, then Escape. Open the editor with F2 and go through its three tabs. In **Settings**, choose a backup and press **Restore...**. | The question is read with its title and text. Escape changes nothing, and you are back where you were. |
+| Trim handles | On the editor's tab **Trim**, go to both handles and move them with the arrows, with Shift and with Ctrl. | Each is read as a slider with its name and time, and the new time after each step. |
+| What comes by itself | Add two sound files. Search for something that is not there. Choose a hotkey and clear it. In **Settings**, press **Check now** (only an installed copy has it). Unplug your headset. | Narrator says how many sounds were added, that nothing was found, the new hotkey, what the check found, and that the headset is gone, without you going there. It says nothing while sounds start or play. |
+| A message with a button | On a board, press Delete on a tile and then F6. Wait 15 seconds, and press Enter on **Put back**. | The message stays while the focus is in it, and the sound is back. |
+| Writing | Give a sound the hotkey K. Write a word with K into the search box, and then into Notepad. | In SoundNation's own text boxes K only writes. In Notepad it also plays the sound, as it does in a game. |
+| Contrast | Turn on a contrast theme with Left Alt+Left Shift+Print Screen and press Tab through two pages. | The focus is as easy to see as before. |

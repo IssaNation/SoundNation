@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
 using SoundNation.App.Soundboard;
 using SoundNation.App.ViewModels.Pages;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Packs;
 
 namespace SoundNation.App.Views.Pages;
@@ -130,6 +131,15 @@ internal sealed partial class SoundboardPage : UserControl
     {
         _page?.SearchText = "";
         SearchBox.Focus();
+    }
+
+    // Before the command runs, which clears the search.
+    private void OnMessageActionClick(object? sender, RoutedEventArgs e)
+    {
+        if (_page is { IsSearching: true })
+        {
+            SearchBox.Focus();
+        }
     }
 
     private void OnTilesKeyDown(object? sender, KeyEventArgs e)
@@ -271,19 +281,19 @@ internal sealed partial class SoundboardPage : UserControl
 
         if (pick == SoundPick.Folder)
         {
-            return PathsOf(await storage.OpenFolderPickerAsync(new() { Title = "Add the sounds in a folder", AllowMultiple = true }));
+            return PathsOf(await storage.OpenFolderPickerAsync(new() { Title = Texts.Soundboard_PickFolder, AllowMultiple = true }));
         }
 
         return PathsOf(await storage.OpenFilePickerAsync(new()
         {
             Title = pick switch
             {
-                SoundPick.OneFile => "Find file",
-                SoundPick.Pack => "Import a sound pack",
-                _ => "Add sounds",
+                SoundPick.OneFile => Texts.Soundboard_PickOneFile,
+                SoundPick.Pack => Texts.Pack_ImportTitle,
+                _ => Texts.Soundboard_AddSounds,
             },
             AllowMultiple = pick == SoundPick.Files,
-            FileTypeFilter = [pick == SoundPick.Pack ? NewPackType() : new("Sounds") { Patterns = FilePatterns }],
+            FileTypeFilter = [pick == SoundPick.Pack ? NewPackType() : new(Texts.Soundboard_SoundFiles) { Patterns = FilePatterns }],
         }));
     }
 
@@ -296,7 +306,7 @@ internal sealed partial class SoundboardPage : UserControl
 
         var file = await storage.SaveFilePickerAsync(new()
         {
-            Title = "Export as a sound pack",
+            Title = Texts.Pack_ExportTitle,
             SuggestedFileName = name,
             DefaultExtension = SoundPack.Extension.TrimStart('.'),
             FileTypeChoices = [NewPackType()],
@@ -305,7 +315,7 @@ internal sealed partial class SoundboardPage : UserControl
         return file?.TryGetLocalPath();
     }
 
-    private static FilePickerFileType NewPackType() => new("Sound packs") { Patterns = ["*" + SoundPack.Extension] };
+    private static FilePickerFileType NewPackType() => new(Texts.Soundboard_PackFiles) { Patterns = ["*" + SoundPack.Extension] };
 
     private void FocusWithoutTiles()
     {

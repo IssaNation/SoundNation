@@ -1,4 +1,5 @@
 using SoundNation.App.Diagnostics;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Settings;
@@ -74,10 +75,10 @@ internal sealed class MicrophoneGuard
         _log($"The microphone starts silent: marker {marker}, settings {_settings.LoadProblem}.");
         return _settings.LoadProblem switch
         {
-            SettingsLoadProblem.Reset => "Your settings could not be read and were reset. No device is in use, and the microphone is off.",
-            SettingsLoadProblem.NotOpened => "Your settings could not be opened. No device is in use, and the microphone is off. Starting SoundNation again may help.",
+            SettingsLoadProblem.Reset => Texts.Start_SettingsReset,
+            SettingsLoadProblem.NotOpened => Texts.Start_SettingsNotOpened,
             _ when wasSilent => null,
-            _ => "SoundNation could not save your last change to the microphone, so the microphone starts silent.",
+            _ => Texts.Start_MicrophoneSilent,
         };
     }
 

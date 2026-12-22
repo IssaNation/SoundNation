@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using FluentAvalonia.UI.Controls;
 using SoundNation.App.Services;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Editor;
 
@@ -61,9 +62,9 @@ internal static class SoundEditor
     {
         var dialog = new FAContentDialog
         {
-            Title = "Edit sound",
-            PrimaryButtonText = "Save",
-            CloseButtonText = "Cancel",
+            Title = Texts.Editor_Title,
+            PrimaryButtonText = Texts.Common_Save,
+            CloseButtonText = Texts.Common_Cancel,
             DefaultButton = FAContentDialogButton.Primary,
         };
         SoundEditorView view = null!;
@@ -111,7 +112,7 @@ internal static class SoundEditor
     // Returns whether the editor is done with, which it also is when the sound was gone already.
     private static async Task<bool> TryDeleteAsync(AppServices services, SoundId id, string name, IDialogs dialogs)
     {
-        if (!await dialogs.ConfirmAsync($"Delete {name}?", "It is taken off all boards and out of your library. The file you added it from stays where it is.", "Delete"))
+        if (!await dialogs.ConfirmAsync(Texts.Common_DeleteNamed.With(name), Texts.Editor_DeleteText, Texts.Common_Delete))
         {
             return false;
         }

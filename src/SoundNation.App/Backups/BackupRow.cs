@@ -1,4 +1,5 @@
 using SoundNation.Core.Backups;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Backups;
 
@@ -14,21 +15,20 @@ internal sealed class BackupRow
         When = $"{backup.CreatedUtc.ToLocalTime():g}";
         Why = backup switch
         {
-            { IsReadable: false } => "This backup cannot be read",
-            { Reason: BackupReason.Daily } => "Made at the first start of the day",
-            { Reason: BackupReason.NewVersion } => "Made before another version of SoundNation was used",
-            { Reason: BackupReason.Restore } => "Made before a backup was restored",
-            _ => "Made by another version of SoundNation",
+            { IsReadable: false } => Texts.Backups_Unreadable,
+            { Reason: BackupReason.Daily } => Texts.Backups_ReasonDaily,
+            { Reason: BackupReason.NewVersion } => Texts.Backups_ReasonNewVersion,
+            { Reason: BackupReason.Restore } => Texts.Backups_ReasonRestore,
+            _ => Texts.Backups_ReasonUnknown,
         };
         What = backup switch
         {
             { IsReadable: false } => "",
-            { Parts: BackupParts.Settings } => "Only settings",
-            { Sounds: 1 } => "1 sound",
-            { Sounds: { } sounds } => $"{sounds:N0} sounds",
+            { Parts: BackupParts.Settings } => Texts.Backups_OnlySettings,
+            { Sounds: { } sounds } => TextFormat.Count(sounds, Texts.Common_SoundsOne, Texts.Common_SoundsOther),
             _ => "",
         };
-        Name = What.Length == 0 ? $"{When}. {Why}." : $"{When}. {What}. {Why}.";
+        Name = What.Length == 0 ? Texts.Backups_RowName.With(When, Why) : Texts.Backups_RowNameWithSounds.With(When, What, Why);
     }
 
     /// <summary>Gets the backup.</summary>

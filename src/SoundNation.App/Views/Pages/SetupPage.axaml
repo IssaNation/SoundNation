@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:texts="using:SoundNation.Core.Localization"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              xmlns:controls="using:SoundNation.App.Controls"
              xmlns:setup="using:SoundNation.App.Setup"
@@ -7,7 +8,7 @@
              x:Class="SoundNation.App.Views.Pages.SetupPage"
              x:ClassModifier="internal"
              x:DataType="vm:SetupPageViewModel"
-             AutomationProperties.Name="Setup"
+             AutomationProperties.Name="{x:Static texts:Texts.Setup_Name}"
              AutomationProperties.LandmarkType="Main">
 
   <UserControl.Styles>
@@ -35,21 +36,21 @@
           <!-- 1. You hear -->
           <StackPanel Spacing="16" IsVisible="{Binding IsMeStep}">
             <TextBlock TextWrapping="Wrap" IsVisible="{Binding !IsRunAgain}"
-                       Text="SoundNation plays your sounds to you and to the people in your call or game. This setup has four short steps. Your microphone stays off until you turn it on yourself." />
+                       Text="{x:Static texts:Texts.Setup_Intro}" />
             <TextBlock TextWrapping="Wrap" IsVisible="{Binding IsRunAgain}"
-                       Text="While this setup is open, nobody hears SoundNation and your microphone is off. Nothing changes until you finish the last step." />
+                       Text="{x:Static texts:Texts.Setup_IntroAgain}" />
             <Border Classes="Card">
               <StackPanel Spacing="12">
-                <TextBlock Text="Your headphones or speakers" Classes="SectionTitle" />
+                <TextBlock Text="{x:Static texts:Texts.Setup_Headphones}" Classes="SectionTitle" />
                 <ComboBox x:Name="MeBox" ItemsSource="{Binding Me.Choices}" SelectedItem="{Binding Me.Chosen}" HorizontalAlignment="Stretch"
-                          PlaceholderText="Choose your headphones or speakers"
-                          DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="Your headphones or speakers" />
-                <TextBlock x:Name="MeNote" Text="{Binding MeNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                          PlaceholderText="{x:Static texts:Texts.Setup_ChooseHeadphones}"
+                          DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{x:Static texts:Texts.Setup_Headphones}" />
+                <TextBlock x:Name="MeNote" Text="{Binding MeNote}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                            IsVisible="{Binding MeNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="Secondary"
-                           Text="Headphones are best. With speakers, your microphone picks up the sounds a second time." />
-                <Button x:Name="ChimeButton" Content="Play a test sound" Command="{Binding PlayChimeCommand}" />
-                <TextBlock x:Name="ChimeText" Text="{Binding ChimeText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           Text="{x:Static texts:Texts.Setup_HeadphonesHint}" />
+                <Button x:Name="ChimeButton" Content="{x:Static texts:Texts.Common_PlayChime}" Command="{Binding PlayChimeCommand}" />
+                <TextBlock x:Name="ChimeText" Text="{Binding ChimeText}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                            IsVisible="{Binding ChimeText, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
             </Border>
@@ -58,36 +59,36 @@
           <!-- 2. Microphone -->
           <StackPanel Spacing="12" IsVisible="{Binding IsMicrophoneStep}">
             <TextBlock TextWrapping="Wrap" Margin="0,0,0,4"
-                       Text="Discord and most games listen to only one microphone. SoundNation can send your voice and your sounds together, so that people hear both." />
+                       Text="{x:Static texts:Texts.Setup_VoiceIntro}" />
             <Border Classes="Card">
               <StackPanel Spacing="16">
                 <RadioButton x:Name="VoiceYes" Classes="Answer" IsChecked="{Binding IsVoiceWanted}"
-                             AutomationProperties.Name="Yes, people should hear me">
+                             AutomationProperties.Name="{x:Static texts:Texts.Setup_VoiceYes}">
                   <StackPanel Spacing="2">
-                    <TextBlock Text="Yes, people should hear me" />
-                    <TextBlock Classes="Secondary" Text="People hear you only after you finish the setup. Until then, your microphone opens only when you test it." />
+                    <TextBlock Text="{x:Static texts:Texts.Setup_VoiceYes}" />
+                    <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Setup_VoiceYesHint}" />
                   </StackPanel>
                 </RadioButton>
                 <RadioButton x:Name="VoiceNo" Classes="Answer" IsChecked="{Binding IsVoiceUnwanted}"
-                             AutomationProperties.Name="No, only my sounds">
+                             AutomationProperties.Name="{x:Static texts:Texts.Setup_VoiceNo}">
                   <StackPanel Spacing="2">
-                    <TextBlock Text="No, only my sounds" />
-                    <TextBlock Classes="Secondary" Text="SoundNation does not open your microphone at all." />
+                    <TextBlock Text="{x:Static texts:Texts.Setup_VoiceNo}" />
+                    <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Setup_VoiceNoHint}" />
                   </StackPanel>
                 </RadioButton>
               </StackPanel>
             </Border>
             <Border Classes="Card" IsVisible="{Binding IsVoiceWanted}">
               <StackPanel Spacing="12">
-                <TextBlock Text="Your microphone" Classes="SectionTitle" />
+                <TextBlock Text="{x:Static texts:Texts.Common_YourMicrophone}" Classes="SectionTitle" />
                 <ComboBox x:Name="MicrophoneBox" ItemsSource="{Binding Microphone.Choices}" SelectedItem="{Binding Microphone.Chosen}"
-                          HorizontalAlignment="Stretch" PlaceholderText="Choose your microphone"
-                          DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="Your microphone" />
+                          HorizontalAlignment="Stretch" PlaceholderText="{x:Static texts:Texts.Setup_ChooseMicrophone}"
+                          DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{x:Static texts:Texts.Common_YourMicrophone}" />
                 <TextBlock Classes="Secondary" IsVisible="{Binding IsBluetoothMicrophone}"
-                           Text="This looks like a Bluetooth headset. While its microphone is on, everything you hear in it sounds worse. Another microphone avoids that." />
+                           Text="{x:Static texts:Texts.Setup_Bluetooth}" />
                 <Button x:Name="MicrophoneTestButton" Content="{Binding MicrophoneTestText}" Command="{Binding TestMicrophoneCommand}" />
                 <controls:PeakBar Peak="{Binding MicrophonePeak}" Height="6" IsVisible="{Binding IsTestingMicrophone}" />
-                <TextBlock x:Name="MicrophoneText" Text="{Binding MicrophoneText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                <TextBlock x:Name="MicrophoneText" Text="{Binding MicrophoneText}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                            IsVisible="{Binding MicrophoneText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <Button Content="{Binding MicrophoneActionText}" Command="{Binding ActOnMicrophoneCommand}"
                         IsVisible="{Binding MicrophoneActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -100,17 +101,17 @@
             <Border Classes="Card">
               <StackPanel Spacing="16">
                 <RadioButton x:Name="ForOthers" Classes="Answer" IsChecked="{Binding IsForOthers}"
-                             AutomationProperties.Name="People in my call or game">
+                             AutomationProperties.Name="{x:Static texts:Texts.Setup_ForOthers}">
                   <StackPanel Spacing="2">
-                    <TextBlock Text="People in my call or game" />
-                    <TextBlock Classes="Secondary" Text="This needs a virtual cable: a small extra program that Discord and games see as a microphone." />
+                    <TextBlock Text="{x:Static texts:Texts.Setup_ForOthers}" />
+                    <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Setup_ForOthersHint}" />
                   </StackPanel>
                 </RadioButton>
                 <RadioButton x:Name="OnlyForMe" Classes="Answer" IsChecked="{Binding IsOnlyForMe}"
-                             AutomationProperties.Name="Only for me">
+                             AutomationProperties.Name="{x:Static texts:Texts.Setup_ForMe}">
                   <StackPanel Spacing="2">
-                    <TextBlock Text="Only for me" />
-                    <TextBlock Classes="Secondary" Text="Nobody else hears SoundNation, and your microphone stays off." />
+                    <TextBlock Text="{x:Static texts:Texts.Setup_ForMe}" />
+                    <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Setup_ForMeHint}" />
                   </StackPanel>
                 </RadioButton>
               </StackPanel>
@@ -124,43 +125,43 @@
                 </MultiBinding>
               </Border.IsVisible>
               <StackPanel Spacing="12">
-                <TextBlock Text="There is no virtual cable on this PC yet" Classes="SectionTitle" />
+                <TextBlock Text="{x:Static texts:Texts.Setup_NoCable}" Classes="SectionTitle" />
                 <TextBlock TextWrapping="Wrap"
-                           Text="SoundNation plays your sounds into one end of the cable. Discord or your game listens at the other end. We suggest VB-CABLE. It is made by VB-Audio, not by us. You can use it for free and pay them if you like it." />
+                           Text="{x:Static texts:Texts.Setup_CableAbout}" />
                 <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="6">
-                  <TextBlock Text="1." />
-                  <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Open the maker's page and download VB-CABLE for Windows." />
-                  <TextBlock Grid.Row="1" Text="2." />
+                  <TextBlock Text="{x:Static texts:Texts.Setup_Number1}" />
+                  <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{x:Static texts:Texts.Setup_CableDownload}" />
+                  <TextBlock Grid.Row="1" Text="{x:Static texts:Texts.Setup_Number2}" />
                   <TextBlock Grid.Row="1" Grid.Column="1" TextWrapping="Wrap"
-                             Text="Extract the ZIP file. Right-click VBCABLE_Setup_x64, choose Run as administrator, then Install Driver." />
-                  <TextBlock Grid.Row="2" Text="3." />
+                             Text="{x:Static texts:Texts.Setup_CableInstall}" />
+                  <TextBlock Grid.Row="2" Text="{x:Static texts:Texts.Setup_Number3}" />
                   <TextBlock Grid.Row="2" Grid.Column="1" TextWrapping="Wrap"
-                             Text="Come back here: SoundNation finds the cable by itself. The maker asks for a restart of the PC after installing. This setup starts again afterwards." />
+                             Text="{x:Static texts:Texts.Setup_CableReturn}" />
                 </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="12">
-                  <Button x:Name="MakerPageButton" Classes="accent" Content="Open the maker's page" Command="{Binding OpenMakerPageCommand}"
-                          ToolTip.Tip="Opens vb-audio.com in your browser" />
-                  <Button x:Name="CheckAgainButton" Content="Check again" Command="{Binding CheckAgainCommand}" />
+                  <Button x:Name="MakerPageButton" Classes="accent" Content="{x:Static texts:Texts.Common_OpenMaker}" Command="{Binding OpenMakerPageCommand}"
+                          ToolTip.Tip="{x:Static texts:Texts.Common_OpenMakerTip}" />
+                  <Button x:Name="CheckAgainButton" Content="{x:Static texts:Texts.Setup_CheckAgain}" Command="{Binding CheckAgainCommand}" />
                 </StackPanel>
-                <TextBlock x:Name="CableText" Text="{Binding CableText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                <TextBlock x:Name="CableText" Text="{Binding CableText}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                            IsVisible="{Binding CableText, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
             </Border>
 
             <Border Classes="Card" IsVisible="{Binding IsForOthers}">
               <StackPanel Spacing="12">
-                <TextBlock Text="Your virtual cable" Classes="SectionTitle" IsVisible="{Binding HasCable}" />
-                <TextBlock Text="Do you have another cable or mixer?" Classes="SectionTitle" IsVisible="{Binding IsCableMissing}" />
+                <TextBlock Text="{x:Static texts:Texts.Setup_YourCable}" Classes="SectionTitle" IsVisible="{Binding HasCable}" />
+                <TextBlock Text="{x:Static texts:Texts.Setup_OtherCable}" Classes="SectionTitle" IsVisible="{Binding IsCableMissing}" />
                 <TextBlock Classes="Secondary" IsVisible="{Binding HasCable}"
-                           Text="SoundNation found it and plays your sounds into it. You do not hear this device yourself." />
+                           Text="{x:Static texts:Texts.Setup_CableFound}" />
                 <ComboBox x:Name="OthersBox" ItemsSource="{Binding Others.Choices}" SelectedItem="{Binding Others.Chosen}"
-                          HorizontalAlignment="Stretch" PlaceholderText="Choose a device"
-                          DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="The device others hear" />
+                          HorizontalAlignment="Stretch" PlaceholderText="{x:Static texts:Texts.Setup_ChooseDevice}"
+                          DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{x:Static texts:Texts.Setup_OthersDevice}" />
                 <Border x:Name="OthersProblem" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" CornerRadius="5" Padding="12,10"
                         IsVisible="{Binding OthersProblem, Converter={x:Static ObjectConverters.IsNotNull}}">
-                  <TextBlock Text="{Binding OthersProblem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                  <TextBlock Text="{Binding OthersProblem}" TextWrapping="Wrap" controls:LiveText.IsOn="True" />
                 </Border>
-                <TextBlock Text="{Binding OthersNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                <TextBlock Text="{Binding OthersNote}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                            IsVisible="{Binding OthersNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
             </Border>
@@ -170,44 +171,44 @@
           <StackPanel Spacing="12" IsVisible="{Binding IsFinishStep}">
             <Border Classes="Card" IsVisible="{Binding IsForOthers}">
               <StackPanel Spacing="8">
-                <TextBlock Text="Choose this microphone in Discord or your game" Classes="SectionTitle" />
+                <TextBlock Text="{x:Static texts:Texts.Setup_ChooseInDiscord}" Classes="SectionTitle" />
                 <TextBlock x:Name="EndName" Text="{Binding Check.EndNameOrDescription}" FontSize="17" TextWrapping="Wrap"
                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                            IsVisible="{Binding Check.EndNameOrDescription, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                <TextBlock TextWrapping="Wrap" Text="Discord: User Settings > Voice &amp; Video > Input Device." />
-                <TextBlock TextWrapping="Wrap" Text="A game: look for the microphone in its sound or voice chat settings." />
+                <TextBlock TextWrapping="Wrap" Text="{x:Static texts:Texts.Setup_DiscordPath}" />
+                <TextBlock TextWrapping="Wrap" Text="{x:Static texts:Texts.Setup_GamePath}" />
                 <TextBlock Classes="Secondary"
-                           Text="Do people hear only bits of your sounds? Turn off noise suppression in Discord, on the same page." />
+                           Text="{x:Static texts:Texts.Setup_NoiseHint}" />
               </StackPanel>
             </Border>
             <Border Classes="Card" IsVisible="{Binding Check.Others, Converter={x:Static ObjectConverters.IsNotNull}}">
               <StackPanel Spacing="12">
-                <TextBlock Text="Does the cable work?" Classes="SectionTitle" />
+                <TextBlock Text="{x:Static texts:Texts.Setup_CheckTitle}" Classes="SectionTitle" />
                 <setup:CableCheckView DataContext="{Binding Check}" />
               </StackPanel>
             </Border>
             <Border Classes="Card">
               <StackPanel Spacing="8">
-                <TextBlock Text="Your choices" Classes="SectionTitle" />
+                <TextBlock Text="{x:Static texts:Texts.Setup_Choices}" Classes="SectionTitle" />
                 <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="6">
-                  <TextBlock Classes="Secondary" Text="You hear" />
+                  <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Common_YouHear}" />
                   <TextBlock Grid.Column="1" Text="{Binding MeSummary}" TextWrapping="Wrap" />
-                  <TextBlock Grid.Row="1" Classes="Secondary" Text="Others hear" />
+                  <TextBlock Grid.Row="1" Classes="Secondary" Text="{x:Static texts:Texts.Common_OthersHear}" />
                   <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding OthersSummary}" TextWrapping="Wrap" />
-                  <TextBlock Grid.Row="2" Classes="Secondary" Text="Microphone" />
+                  <TextBlock Grid.Row="2" Classes="Secondary" Text="{x:Static texts:Texts.Setup_MicrophoneLabel}" />
                   <TextBlock x:Name="MicrophoneSummary" Grid.Row="2" Grid.Column="1" Text="{Binding MicrophoneSummary}" TextWrapping="Wrap" />
                 </Grid>
-                <TextBlock Classes="Secondary" Text="You can change all of this later on the Devices and Microphone pages." />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Setup_ChangeLater}" />
               </StackPanel>
             </Border>
             <Border Classes="Card" IsVisible="{Binding AsksAboutUpdates}">
               <StackPanel Spacing="8">
-                <TextBlock Text="Updates" Classes="SectionTitle" />
-                <TextBlock x:Name="UpdateQuestion" Text="{x:Static updates:UpdateText.Question}" TextWrapping="Wrap" />
-                <RadioButton x:Name="TellOfUpdatesAnswer" GroupName="Updates" IsChecked="{Binding IsToldOfUpdates}" Content="Yes, tell me when there is a new version" />
-                <RadioButton x:Name="UpdateOnQuitAnswer" GroupName="Updates" IsChecked="{Binding IsUpdatedOnQuit}" Content="Yes, download it and install it when I quit" />
-                <RadioButton x:Name="NoUpdatesAnswer" GroupName="Updates" IsChecked="{Binding IsNeverUpdated}" Content="No" />
-                <TextBlock Classes="Secondary" Text="You can change this later on the Settings page." />
+                <TextBlock Text="{x:Static texts:Texts.Common_Updates}" Classes="SectionTitle" />
+                <TextBlock x:Name="UpdateQuestion" Text="{x:Static texts:Texts.Updates_Question}" TextWrapping="Wrap" />
+                <RadioButton x:Name="TellOfUpdatesAnswer" GroupName="Updates" IsChecked="{Binding IsToldOfUpdates}" Content="{x:Static texts:Texts.Setup_UpdatesNotify}" />
+                <RadioButton x:Name="UpdateOnQuitAnswer" GroupName="Updates" IsChecked="{Binding IsUpdatedOnQuit}" Content="{x:Static texts:Texts.Setup_UpdatesAutomatic}" />
+                <RadioButton x:Name="NoUpdatesAnswer" GroupName="Updates" IsChecked="{Binding IsNeverUpdated}" Content="{x:Static texts:Texts.Common_No}" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Setup_UpdatesLater}" />
               </StackPanel>
             </Border>
           </StackPanel>
@@ -221,15 +222,17 @@
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" MaxWidth="720" />
         </Grid.ColumnDefinitions>
-        <Grid ColumnDefinitions="Auto,*,Auto">
-          <Button x:Name="BackButton" Content="Back" Command="{Binding BackCommand}" />
-          <Button x:Name="SkipButton" Grid.Column="1" HorizontalAlignment="Right" Margin="12,0" Content="{Binding SkipText}" Command="{Binding SkipCommand}" />
-          <Panel Grid.Column="2">
-            <Button x:Name="NextButton" Content="Next" Classes="accent" MinWidth="96" HorizontalContentAlignment="Center"
-                    Command="{Binding NextCommand}" IsVisible="{Binding !IsFinishStep}" />
-            <Button x:Name="FinishButton" Content="{Binding FinishText}" Classes="accent" MinWidth="96" HorizontalContentAlignment="Center"
-                    Command="{Binding FinishCommand}" IsVisible="{Binding IsFinishStep}" />
-          </Panel>
+        <Grid ColumnDefinitions="Auto,*">
+          <Button x:Name="BackButton" Content="{x:Static texts:Texts.Setup_Back}" Command="{Binding BackCommand}" />
+          <WrapPanel Grid.Column="1" Margin="12,0,0,0" ItemsAlignment="End" ItemSpacing="12" LineSpacing="8">
+            <Button x:Name="SkipButton" Content="{Binding SkipText}" Command="{Binding SkipCommand}" />
+            <Panel>
+              <Button x:Name="NextButton" Content="{x:Static texts:Texts.Setup_Next}" Classes="accent" MinWidth="96" HorizontalContentAlignment="Center"
+                      Command="{Binding NextCommand}" IsVisible="{Binding !IsFinishStep}" />
+              <Button x:Name="FinishButton" Content="{Binding FinishText}" Classes="accent" MinWidth="96" HorizontalContentAlignment="Center"
+                      Command="{Binding FinishCommand}" IsVisible="{Binding IsFinishStep}" />
+            </Panel>
+          </WrapPanel>
         </Grid>
       </Grid>
     </Border>

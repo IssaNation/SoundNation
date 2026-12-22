@@ -16,6 +16,7 @@ namespace SoundNation.App.Tests;
 /// <summary>
 /// The Hotkeys page in the window.
 /// </summary>
+[Collection(PseudoLanguage.Collection)]
 public sealed class HotkeysPageTests
 {
     [AvaloniaFact]
@@ -233,12 +234,13 @@ public sealed class HotkeysPageTests
     }
 
     public static TheoryData<string, string> Pictures => new MatrixTheoryData<string, string>(
-        ["hotkeys-set", "hotkeys-capture", "hotkeys-notes", "hotkeys-small"], ["dark", "light", "contrast"]);
+        ["hotkeys-set", "hotkeys-capture", "hotkeys-notes", "hotkeys-small"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(Pictures))]
     public async Task ItCanBeDrawn(string state, string theme)
     {
+        using var language = PseudoLanguage.For(theme);
         using var bench = new SetupBench(SetupBench.Done);
         await bench.App.StartAsync();
         var ids = await bench.App.AddSoundsAsync("Applause", "Air horn", "Waves on the beach with seagulls and a very distant ship", "Drum roll");

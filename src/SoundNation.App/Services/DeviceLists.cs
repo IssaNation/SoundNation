@@ -1,5 +1,6 @@
 using SoundNation.App.Settings;
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Services;
 
@@ -84,13 +85,13 @@ internal sealed class DeviceLists : IDisposable
             EndpointRole.Microphone => (Recording, audio.Microphone),
             _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Unknown device."),
         };
-        var choices = new List<DeviceChoice> { new(null, "None", null) };
+        var choices = new List<DeviceChoice> { new(null, Texts.Device_None, null) };
         choices.AddRange(devices.Select(device => new DeviceChoice(device.Id, device.Name, device)));
         if (chosen?.DeviceId is { Length: > 0 } id && !choices.Exists(choice => IsSame(choice.Id, id)))
         {
             // Before the first look nobody knows whether it is there.
-            var name = chosen.Name ?? "Unknown device";
-            choices.Add(new(id, IsLoaded ? $"{name} (not connected)" : name, null));
+            var name = chosen.Name ?? Texts.Device_Unknown;
+            choices.Add(new(id, IsLoaded ? Texts.Device_Absent.With(name) : name, null));
         }
 
         return choices;

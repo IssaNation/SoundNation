@@ -1,0 +1,2927 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Every text the app shows, in English. The build makes the class Texts of it, with one property for each entry.
+  The first part of a name says where the text is shown. {0}, {1} and so on are filled in; the comment says with what.
+  For a language, copy this file to Texts.<language>.resx, such as Texts.de.resx, and translate the values. What is
+  missing there stays English. See "Texts and languages" in CONTRIBUTING.md.
+-->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <!-- Used in more than one place, for the same thing. -->
+  <data name="Common_SoundsOne" xml:space="preserve">
+    <value>1 sound</value>
+    <comment>How many sounds something has.</comment>
+  </data>
+  <data name="Common_SoundsOther" xml:space="preserve">
+    <value>{0:N0} sounds</value>
+    <comment>How many sounds something has. {0}: a number other than 1.</comment>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Common_Delete" xml:space="preserve">
+    <value>Delete</value>
+    <comment>Button that confirms deleting something.</comment>
+  </data>
+  <data name="Common_StopAllSounds" xml:space="preserve">
+    <value>Stop all sounds</value>
+    <comment>An action: name of a hotkey, menu item and tooltip.</comment>
+  </data>
+  <data name="Common_HearYourself" xml:space="preserve">
+    <value>Hear yourself</value>
+    <comment>Name of a switch and of a hotkey's action: playing the user's own microphone to them.</comment>
+  </data>
+  <data name="Common_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Common_Gigabytes" xml:space="preserve">
+    <value>{0:0.0} GB</value>
+    <comment>{0}: a size.</comment>
+  </data>
+  <data name="Common_Megabytes" xml:space="preserve">
+    <value>{0:0.0} MB</value>
+    <comment>{0}: a size.</comment>
+  </data>
+  <data name="Common_Kilobytes" xml:space="preserve">
+    <value>{0} KB</value>
+    <comment>{0}: a size.</comment>
+  </data>
+  <data name="Common_MuteMicrophone" xml:space="preserve">
+    <value>Mute microphone</value>
+    <comment>Menu item with a check mark, and button.</comment>
+  </data>
+  <data name="Common_Save" xml:space="preserve">
+    <value>Save</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Common_DeleteNamed" xml:space="preserve">
+    <value>Delete {0}?</value>
+    <comment>Title of a question. {0}: a sound's name.</comment>
+  </data>
+  <data name="Common_Close" xml:space="preserve">
+    <value>Close</value>
+    <comment>Button that closes a message.</comment>
+  </data>
+  <data name="Common_Name" xml:space="preserve">
+    <value>Name</value>
+    <comment>A field for the name of a sound, a board or a pack.</comment>
+  </data>
+  <data name="Common_FolderFailed" xml:space="preserve">
+    <value>The folder could not be opened. It is {0}</value>
+    <comment>{0}: a path. No full stop, which would look like a part of it.</comment>
+  </data>
+  <data name="Common_DeleteSound" xml:space="preserve">
+    <value>Delete sound...</value>
+    <comment>Menu item and button.</comment>
+  </data>
+  <data name="Common_Yes" xml:space="preserve">
+    <value>Yes</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Common_No" xml:space="preserve">
+    <value>No</value>
+    <comment>Button and answer.</comment>
+  </data>
+  <data name="Common_YourMicrophone" xml:space="preserve">
+    <value>Your microphone</value>
+    <comment>Heading above a list of microphones.</comment>
+  </data>
+  <data name="Common_YouHear" xml:space="preserve">
+    <value>You hear</value>
+    <comment>Heading above the device on which the user hears sounds.</comment>
+  </data>
+  <data name="Common_OthersHear" xml:space="preserve">
+    <value>Others hear</value>
+    <comment>Heading above the device that other people hear.</comment>
+  </data>
+  <data name="Common_ChimeTooQuiet" xml:space="preserve">
+    <value>Your sounds are turned down for you. Turn up "Me" on the Soundboard page first.</value>
+  </data>
+  <data name="Common_ChimePlays" xml:space="preserve">
+    <value>Two notes are playing. Did you not hear them? Then turn up the volume, or choose another device.</value>
+  </data>
+  <data name="Common_ChimeFailed" xml:space="preserve">
+    <value>The test sound could not be played. Try again.</value>
+  </data>
+  <data name="Common_Boards" xml:space="preserve">
+    <value>Boards</value>
+    <comment>Name of a list of boards, for screen readers.</comment>
+  </data>
+  <data name="Common_On" xml:space="preserve">
+    <value>On</value>
+    <comment>A switch or a choice.</comment>
+  </data>
+  <data name="Common_Off" xml:space="preserve">
+    <value>Off</value>
+    <comment>A switch or a choice.</comment>
+  </data>
+  <data name="Common_PlayChime" xml:space="preserve">
+    <value>Play a test sound</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Common_OpenMaker" xml:space="preserve">
+    <value>Open the maker's page</value>
+    <comment>Button. The maker of the virtual cable.</comment>
+  </data>
+  <data name="Common_OpenMakerTip" xml:space="preserve">
+    <value>Opens vb-audio.com in your browser</value>
+  </data>
+  <data name="Common_Updates" xml:space="preserve">
+    <value>Updates</value>
+    <comment>Heading.</comment>
+  </data>
+
+  <!-- The frame of the window: the list of pages and the messages. -->
+  <data name="Window_HideMessage" xml:space="preserve">
+    <value>Hide this message</value>
+    <comment>Button that closes a notice or the line at the bottom of the window.</comment>
+  </data>
+  <data name="Window_Pages" xml:space="preserve">
+    <value>Pages</value>
+    <comment>Name of the list of pages, for screen readers.</comment>
+  </data>
+
+  <!-- Names of the pages. -->
+  <data name="Page_Soundboard" xml:space="preserve">
+    <value>Soundboard</value>
+    <comment>Name of a page.</comment>
+  </data>
+  <data name="Page_Microphone" xml:space="preserve">
+    <value>Microphone</value>
+    <comment>Name of a page.</comment>
+  </data>
+  <data name="Page_Devices" xml:space="preserve">
+    <value>Devices</value>
+    <comment>Name of a page.</comment>
+  </data>
+  <data name="Page_Hotkeys" xml:space="preserve">
+    <value>Hotkeys</value>
+    <comment>Name of a page.</comment>
+  </data>
+  <data name="Page_Settings" xml:space="preserve">
+    <value>Settings</value>
+    <comment>Name of a page.</comment>
+  </data>
+
+  <!-- The line at the bottom of the window that says what needs attention. -->
+  <data name="Strip_OpenMicrophone" xml:space="preserve">
+    <value>Open Microphone</value>
+    <comment>Button that opens the page "Microphone".</comment>
+  </data>
+  <data name="Strip_SettingsNotSaved" xml:space="preserve">
+    <value>Your settings could not be saved. A microphone that is muted or off now stays silent at the next start.</value>
+  </data>
+  <data name="Strip_SettingsNotSavedMicrophone" xml:space="preserve">
+    <value>Your settings could not be saved, and the microphone that is silent now may be on at the next start.</value>
+  </data>
+  <data name="Strip_SoundsNotSaved" xml:space="preserve">
+    <value>Your last changes to your sounds could not be saved. SoundNation keeps trying.</value>
+  </data>
+  <data name="Strip_HotkeysOff" xml:space="preserve">
+    <value>Hotkeys are off.</value>
+  </data>
+  <data name="Strip_TurnOn" xml:space="preserve">
+    <value>Turn on</value>
+    <comment>Button that turns hotkeys on.</comment>
+  </data>
+
+  <!-- What the start has to say. -->
+  <data name="Start_OtherSession" xml:space="preserve">
+    <value>{0} is already running where you are signed in to this PC a second time, for example through a remote desktop.
+
+Quit it there first.</value>
+    <comment>In a message box. {0}: the program's name.</comment>
+  </data>
+  <data name="Start_NoAnswer" xml:space="preserve">
+    <value>{0} is already running, but it does not answer. It may be running as administrator.
+
+Look for its icon in the notification area, next to the clock. If you cannot find it, end it in Task Manager and start it again.</value>
+    <comment>In a message box. {0}: the program's name.</comment>
+  </data>
+  <data name="Start_SettingsReset" xml:space="preserve">
+    <value>Your settings could not be read and were reset. No device is in use, and the microphone is off.</value>
+  </data>
+  <data name="Start_SettingsNotOpened" xml:space="preserve">
+    <value>Your settings could not be opened. No device is in use, and the microphone is off. Starting SoundNation again may help.</value>
+  </data>
+  <data name="Start_MicrophoneSilent" xml:space="preserve">
+    <value>SoundNation could not save your last change to the microphone, so the microphone starts silent.</value>
+  </data>
+
+  <!-- The menu of the icon in the notification area. -->
+  <data name="Tray_Hotkeys" xml:space="preserve">
+    <value>Hotkeys</value>
+    <comment>Menu item with a check mark: hotkeys work.</comment>
+  </data>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>Open {0}</value>
+    <comment>Menu item. {0}: the program's name.</comment>
+  </data>
+  <data name="Tray_Quit" xml:space="preserve">
+    <value>Quit {0}</value>
+    <comment>Menu item. {0}: the program's name.</comment>
+  </data>
+
+  <!-- The Soundboard page. -->
+  <data name="Soundboard_AllSounds" xml:space="preserve">
+    <value>All sounds</value>
+    <comment>Tab with every sound.</comment>
+  </data>
+  <data name="Soundboard_Favorites" xml:space="preserve">
+    <value>Favorites</value>
+    <comment>Tab with the sounds that have a star.</comment>
+  </data>
+  <data name="Soundboard_FindFile" xml:space="preserve">
+    <value>Find file...</value>
+    <comment>Menu item and button: chooses the file of a sound again.</comment>
+  </data>
+  <data name="Soundboard_AddSounds" xml:space="preserve">
+    <value>Add sounds</value>
+    <comment>Button, and title of a window for choosing files.</comment>
+  </data>
+  <data name="Soundboard_DropToAdd" xml:space="preserve">
+    <value>Drop to add to your sounds</value>
+    <comment>While files are dragged over the window.</comment>
+  </data>
+  <data name="Soundboard_DropToAddTo" xml:space="preserve">
+    <value>Drop to add to {0}</value>
+    <comment>While files are dragged over the window. {0}: a board's name, or "Favorites".</comment>
+  </data>
+  <data name="Soundboard_MoveOnlyOnBoard" xml:space="preserve">
+    <value>Sounds can only be put in order on a board.</value>
+  </data>
+  <data name="Soundboard_IsOn" xml:space="preserve">
+    <value>{0} is on {1} now.</value>
+    <comment>{0}: a sound's name. {1}: a board's name, or "Favorites".</comment>
+  </data>
+  <data name="Soundboard_IsOff" xml:space="preserve">
+    <value>{0} is off {1}.</value>
+    <comment>A sound was removed from a board. {0}: the sound's name. {1}: the board's name.</comment>
+  </data>
+  <data name="Soundboard_PutBack" xml:space="preserve">
+    <value>Put back</value>
+    <comment>Button that undoes removing a sound from a board or from the favorites.</comment>
+  </data>
+  <data name="Soundboard_NoFavorite" xml:space="preserve">
+    <value>{0} is no favorite any more.</value>
+    <comment>{0}: a sound's name.</comment>
+  </data>
+  <data name="Soundboard_DeleteText" xml:space="preserve">
+    <value>It goes away from all your boards too, and this cannot be undone. The file you added it from stays where it is.</value>
+    <comment>It: the sound.</comment>
+  </data>
+  <data name="Soundboard_NewBoard" xml:space="preserve">
+    <value>New board</value>
+    <comment>Title of a dialog that asks for a name.</comment>
+  </data>
+  <data name="Soundboard_Add" xml:space="preserve">
+    <value>Add</value>
+    <comment>Button that adds a board with the name that was typed.</comment>
+  </data>
+  <data name="Soundboard_RenameBoard" xml:space="preserve">
+    <value>Rename board</value>
+    <comment>Title of a dialog that asks for a name.</comment>
+  </data>
+  <data name="Soundboard_Rename" xml:space="preserve">
+    <value>Rename</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Soundboard_DeleteBoardTitle" xml:space="preserve">
+    <value>Delete the board {0}?</value>
+    <comment>{0}: a board's name.</comment>
+  </data>
+  <data name="Soundboard_DeleteBoardText" xml:space="preserve">
+    <value>Its sounds stay in All sounds.</value>
+    <comment>"All sounds" is the name of a tab.</comment>
+  </data>
+  <data name="Soundboard_OtherFileTitle" xml:space="preserve">
+    <value>Use another file for {0}?</value>
+    <comment>{0}: a sound's name.</comment>
+  </data>
+  <data name="Soundboard_OtherFileText" xml:space="preserve">
+    <value>{0} is not the file {1} was made from. It keeps its name, look and boards, but may sound different.</value>
+    <comment>{0}: a file's name. {1}: a sound's name. It: the sound.</comment>
+  </data>
+  <data name="Soundboard_OtherFileConfirm" xml:space="preserve">
+    <value>Use this file</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Soundboard_FileFound" xml:space="preserve">
+    <value>{0} can be played again.</value>
+    <comment>{0}: a sound's name.</comment>
+  </data>
+  <data name="Soundboard_FileStillBroken" xml:space="preserve">
+    <value>{0} still cannot be played. Try another file.</value>
+    <comment>{0}: a sound's name.</comment>
+  </data>
+  <data name="Soundboard_Opening" xml:space="preserve">
+    <value>Opening your sounds...</value>
+  </data>
+  <data name="Soundboard_NothingFound" xml:space="preserve">
+    <value>No sound is called “{0}”.</value>
+    <comment>{0}: what the user searched for.</comment>
+  </data>
+  <data name="Soundboard_ClearSearch" xml:space="preserve">
+    <value>Clear search</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Soundboard_NoSounds" xml:space="preserve">
+    <value>There are no sounds yet.</value>
+  </data>
+  <data name="Soundboard_NoSoundsHint" xml:space="preserve">
+    <value>Drop sound files or a folder here, or pick them on your PC.</value>
+  </data>
+  <data name="Soundboard_NoFavorites" xml:space="preserve">
+    <value>There are no favorites yet.</value>
+  </data>
+  <data name="Soundboard_NoFavoritesHint" xml:space="preserve">
+    <value>Select the star on a sound, or press the menu key on it, to find it here.</value>
+  </data>
+  <data name="Soundboard_ShowAll" xml:space="preserve">
+    <value>Show all sounds</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Soundboard_BoardEmpty" xml:space="preserve">
+    <value>This board is empty.</value>
+  </data>
+  <data name="Soundboard_BoardEmptyHint" xml:space="preserve">
+    <value>Drop sound files here, or drag sounds onto the board's tab.</value>
+  </data>
+  <data name="Soundboard_CopyGone" xml:space="preserve">
+    <value>SoundNation's copy of its file is gone.</value>
+    <comment>Its: of the sound that cannot be played.</comment>
+  </data>
+  <data name="Soundboard_CopyGoneHelp" xml:space="preserve">
+    <value>If you still have the file, pick it and the sound is back as it was.</value>
+  </data>
+  <data name="Soundboard_CopyDamaged" xml:space="preserve">
+    <value>SoundNation's copy of its file is damaged.</value>
+    <comment>Its: of the sound that cannot be played.</comment>
+  </data>
+  <data name="Soundboard_FormatUnsupported" xml:space="preserve">
+    <value>This PC cannot play the kind of file it is.</value>
+    <comment>It: the sound that cannot be played.</comment>
+  </data>
+  <data name="Soundboard_FormatUnsupportedHelp" xml:space="preserve">
+    <value>Pick the sound in another format, such as MP3, WAV or FLAC.</value>
+  </data>
+  <data name="Soundboard_AddedFrom" xml:space="preserve">
+    <value>It was added from a file called {0}.</value>
+    <comment>{0}: a file's name. It: the sound that cannot be played.</comment>
+  </data>
+  <data name="Soundboard_CannotPlay" xml:space="preserve">
+    <value>{0} cannot be played</value>
+    <comment>Title of a dialog. {0}: a sound's name.</comment>
+  </data>
+  <data name="Soundboard_BoardAdded" xml:space="preserve">
+    <value>The board {0} was added.</value>
+    <comment>{0}: a board's name.</comment>
+  </data>
+  <data name="Soundboard_OpenBoard" xml:space="preserve">
+    <value>Open board</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Soundboard_PickFolder" xml:space="preserve">
+    <value>Add the sounds in a folder</value>
+    <comment>Title of a window for choosing folders.</comment>
+  </data>
+  <data name="Soundboard_PickOneFile" xml:space="preserve">
+    <value>Find file</value>
+    <comment>Title of a window for choosing the file of a sound again.</comment>
+  </data>
+  <data name="Soundboard_SoundFiles" xml:space="preserve">
+    <value>Sounds</value>
+    <comment>A kind of file in Windows' window for choosing files.</comment>
+  </data>
+  <data name="Soundboard_PackFiles" xml:space="preserve">
+    <value>Sound packs</value>
+    <comment>A kind of file in Windows' window for choosing files.</comment>
+  </data>
+  <data name="Soundboard_Search" xml:space="preserve">
+    <value>Search sounds</value>
+    <comment>In the empty search box, and its name.</comment>
+  </data>
+  <data name="Soundboard_AddFiles" xml:space="preserve">
+    <value>Files...</value>
+    <comment>Menu item below "Add sounds".</comment>
+  </data>
+  <data name="Soundboard_AddFolder" xml:space="preserve">
+    <value>Folder...</value>
+    <comment>Menu item below "Add sounds".</comment>
+  </data>
+  <data name="Soundboard_AddBoard" xml:space="preserve">
+    <value>Add a board</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Soundboard_TileSize" xml:space="preserve">
+    <value>Size of the tiles</value>
+    <comment>Slider.</comment>
+  </data>
+  <data name="Soundboard_BoardOptions" xml:space="preserve">
+    <value>Board options</value>
+    <comment>Button that opens a menu.</comment>
+  </data>
+  <data name="Soundboard_Adding" xml:space="preserve">
+    <value>Adding sounds</value>
+    <comment>Name of a progress bar, for screen readers.</comment>
+  </data>
+  <data name="Soundboard_PackProgress" xml:space="preserve">
+    <value>Sound pack</value>
+    <comment>Name of a progress bar, for screen readers.</comment>
+  </data>
+  <data name="Soundboard_CancelPack" xml:space="preserve">
+    <value>Cancel the sound pack</value>
+    <comment>The button "Cancel" for screen readers.</comment>
+  </data>
+  <data name="Soundboard_Sounds" xml:space="preserve">
+    <value>Sounds</value>
+    <comment>Name of the tiles, for screen readers.</comment>
+  </data>
+  <data name="Soundboard_SearchKeys" xml:space="preserve">
+    <value>Ctrl+F</value>
+    <comment>In the empty search box: the keys that lead there. They are the same in every language.</comment>
+  </data>
+
+  <!-- The tiles on the Soundboard page. -->
+  <data name="Tile_Loading" xml:space="preserve">
+    <value>Loading</value>
+    <comment>State of a sound, for screen readers.</comment>
+  </data>
+  <data name="Tile_Playing" xml:space="preserve">
+    <value>Playing</value>
+    <comment>State of a sound, for screen readers.</comment>
+  </data>
+  <data name="Tile_Listening" xml:space="preserve">
+    <value>Playing for you only</value>
+    <comment>State of a sound, for screen readers.</comment>
+  </data>
+  <data name="Tile_Paused" xml:space="preserve">
+    <value>Paused</value>
+    <comment>State of a sound, for screen readers.</comment>
+  </data>
+  <data name="Tile_Missing" xml:space="preserve">
+    <value>File missing</value>
+    <comment>State of a sound, for screen readers and in its tooltip.</comment>
+  </data>
+  <data name="Tile_Damaged" xml:space="preserve">
+    <value>File damaged</value>
+    <comment>State of a sound, for screen readers and in its tooltip.</comment>
+  </data>
+  <data name="Tile_Unsupported" xml:space="preserve">
+    <value>Cannot be played on this PC</value>
+    <comment>State of a sound, for screen readers and in its tooltip.</comment>
+  </data>
+  <data name="Tile_Favorite" xml:space="preserve">
+    <value>Favorite</value>
+    <comment>State of a sound, for screen readers.</comment>
+  </data>
+  <data name="Tile_StateAndFavorite" xml:space="preserve">
+    <value>{0}, favorite</value>
+    <comment>State of a sound that is a favorite too. {0}: one of the texts above, such as "Playing".</comment>
+  </data>
+  <data name="Tile_RemoveFavorite" xml:space="preserve">
+    <value>Remove from favorites</value>
+    <comment>Menu item and tooltip.</comment>
+  </data>
+  <data name="Tile_AddFavorite" xml:space="preserve">
+    <value>Add to favorites</value>
+    <comment>Menu item and tooltip.</comment>
+  </data>
+  <data name="Tile_Hotkey" xml:space="preserve">
+    <value>Hotkey: {0}</value>
+    <comment>{0}: a key, such as Ctrl + F5.</comment>
+  </data>
+  <data name="Tile_BrokenHint" xml:space="preserve">
+    <value>Press to see what you can do.</value>
+    <comment>For screen readers, on a sound that cannot be played.</comment>
+  </data>
+  <data name="Tile_NameAndState" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>Tooltip. {0}: a sound's name. {1}: its state, such as "File missing".</comment>
+  </data>
+
+  <!-- The menus of a sound and of a board. -->
+  <data name="Menu_Stop" xml:space="preserve">
+    <value>Stop</value>
+    <comment>Menu item: ends the sound that plays.</comment>
+  </data>
+  <data name="Menu_Play" xml:space="preserve">
+    <value>Play</value>
+    <comment>Menu item: plays the sound.</comment>
+  </data>
+  <data name="Menu_StopListening" xml:space="preserve">
+    <value>Stop listening</value>
+    <comment>Menu item.</comment>
+  </data>
+  <data name="Menu_Listen" xml:space="preserve">
+    <value>Listen (only you hear it)</value>
+    <comment>Menu item.</comment>
+  </data>
+  <data name="Menu_Edit" xml:space="preserve">
+    <value>Edit...</value>
+    <comment>Menu item.</comment>
+  </data>
+  <data name="Menu_HotkeyAndPlaying" xml:space="preserve">
+    <value>Hotkey and playing...</value>
+    <comment>Menu item.</comment>
+  </data>
+  <data name="Menu_AddToBoard" xml:space="preserve">
+    <value>Add to board</value>
+    <comment>Menu item with a menu of boards.</comment>
+  </data>
+  <data name="Menu_NewBoard" xml:space="preserve">
+    <value>New board...</value>
+    <comment>Menu item.</comment>
+  </data>
+  <data name="Menu_Move" xml:space="preserve">
+    <value>Move</value>
+    <comment>Menu item with a menu of the directions below.</comment>
+  </data>
+  <data name="Menu_Left" xml:space="preserve">
+    <value>Left</value>
+    <comment>Menu item below "Move".</comment>
+  </data>
+  <data name="Menu_Right" xml:space="preserve">
+    <value>Right</value>
+    <comment>Menu item below "Move".</comment>
+  </data>
+  <data name="Menu_Up" xml:space="preserve">
+    <value>Up</value>
+    <comment>Menu item below "Move".</comment>
+  </data>
+  <data name="Menu_Down" xml:space="preserve">
+    <value>Down</value>
+    <comment>Menu item below "Move".</comment>
+  </data>
+  <data name="Menu_ToStart" xml:space="preserve">
+    <value>To the start</value>
+    <comment>Menu item below "Move".</comment>
+  </data>
+  <data name="Menu_ToEnd" xml:space="preserve">
+    <value>To the end</value>
+    <comment>Menu item below "Move".</comment>
+  </data>
+  <data name="Menu_RemoveFromBoard" xml:space="preserve">
+    <value>Remove from this board</value>
+    <comment>Menu item.</comment>
+  </data>
+  <data name="Menu_Export" xml:space="preserve">
+    <value>Export as a pack...</value>
+    <comment>Menu item.</comment>
+  </data>
+  <data name="Menu_RenameBoard" xml:space="preserve">
+    <value>Rename board...</value>
+    <comment>Menu item.</comment>
+  </data>
+  <data name="Menu_MoveLeft" xml:space="preserve">
+    <value>Move left</value>
+    <comment>Menu item: moves a board's tab.</comment>
+  </data>
+  <data name="Menu_MoveRight" xml:space="preserve">
+    <value>Move right</value>
+    <comment>Menu item: moves a board's tab.</comment>
+  </data>
+  <data name="Menu_ImportPack" xml:space="preserve">
+    <value>Import a pack...</value>
+    <comment>Menu item.</comment>
+  </data>
+  <data name="Menu_DeleteBoard" xml:space="preserve">
+    <value>Delete board...</value>
+    <comment>Menu item.</comment>
+  </data>
+
+  <!-- The bar below the sounds. -->
+  <data name="Player_Paused" xml:space="preserve">
+    <value>Paused</value>
+    <comment>Above the name of a sound. There is little room.</comment>
+  </data>
+  <data name="Player_OnlyForYou" xml:space="preserve">
+    <value>Only for you</value>
+    <comment>Above the name of a sound that plays. There is little room.</comment>
+  </data>
+  <data name="Player_NowPlaying" xml:space="preserve">
+    <value>Now playing</value>
+    <comment>Above the name of a sound. There is little room.</comment>
+  </data>
+  <data name="Player_Resume" xml:space="preserve">
+    <value>Resume</value>
+    <comment>Button that goes on with a paused sound.</comment>
+  </data>
+  <data name="Player_Pause" xml:space="preserve">
+    <value>Pause</value>
+    <comment>Button that pauses a sound.</comment>
+  </data>
+  <data name="Player_More" xml:space="preserve">
+    <value>+{0} more</value>
+    <comment>How many other sounds play. {0}: a number.</comment>
+  </data>
+  <data name="Player_UnknownSound" xml:space="preserve">
+    <value>A sound</value>
+    <comment>In place of the name of a sound that is gone.</comment>
+  </data>
+  <data name="Player_Name" xml:space="preserve">
+    <value>Player</value>
+    <comment>Name of the bar below the sounds, for screen readers.</comment>
+  </data>
+  <data name="Player_StopAll" xml:space="preserve">
+    <value>Stop all</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Player_LevelsTip" xml:space="preserve">
+    <value>How loud you and others hear your sounds. The meters show everything on the way there, your microphone too.</value>
+  </data>
+  <data name="Player_Me" xml:space="preserve">
+    <value>Me</value>
+    <comment>Label and name of a volume slider: how loud the user hears the sounds. There is little room.</comment>
+  </data>
+  <data name="Player_Others" xml:space="preserve">
+    <value>Others</value>
+    <comment>Label and name of a volume slider: how loud others hear the sounds. There is little room.</comment>
+  </data>
+  <data name="Player_Nothing" xml:space="preserve">
+    <value>Nothing</value>
+    <comment>In place of the name of a sound: none plays.</comment>
+  </data>
+  <data name="Player_OtherDevice" xml:space="preserve">
+    <value>the other device</value>
+    <comment>In place of a device's name in the texts below.</comment>
+  </data>
+  <data name="Player_OnlyYouThisOne" xml:space="preserve">
+    <value>Only you hear this one.</value>
+    <comment>This one: the sound that plays, which others would hear too if their device had been ready.</comment>
+  </data>
+  <data name="Player_OnlyOthersThisOne" xml:space="preserve">
+    <value>Only others hear this one.</value>
+    <comment>This one: the sound that plays, which the user would hear too if their device had been ready.</comment>
+  </data>
+  <data name="Player_OnlyYouNotConnected" xml:space="preserve">
+    <value>Only you hear this: {0} is not connected.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Player_OnlyOthersNotConnected" xml:space="preserve">
+    <value>Only others hear this: {0} is not connected.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Player_OnlyYouUnusable" xml:space="preserve">
+    <value>Only you hear this: {0} cannot be used now.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Player_OnlyOthersUnusable" xml:space="preserve">
+    <value>Only others hear this: {0} cannot be used now.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Player_OnlyYouThisOneShort" xml:space="preserve">
+    <value>Only you hear this one</value>
+    <comment>The same where there is little room.</comment>
+  </data>
+  <data name="Player_OnlyOthersThisOneShort" xml:space="preserve">
+    <value>Only others hear this one</value>
+    <comment>The same where there is little room.</comment>
+  </data>
+  <data name="Player_OnlyYouShort" xml:space="preserve">
+    <value>Only you hear this</value>
+    <comment>The same where there is little room.</comment>
+  </data>
+  <data name="Player_OnlyOthersShort" xml:space="preserve">
+    <value>Only others hear this</value>
+    <comment>The same where there is little room.</comment>
+  </data>
+
+  <!-- Messages when a sound cannot play. -->
+  <data name="Play_UnknownSound" xml:space="preserve">
+    <value>The sound</value>
+    <comment>In place of a sound's name in the messages below, when it is gone.</comment>
+  </data>
+  <data name="Play_ReadyNow" xml:space="preserve">
+    <value>{0} is ready now.</value>
+    <comment>A sound took long to load. {0}: its name.</comment>
+  </data>
+  <data name="Play_Play" xml:space="preserve">
+    <value>Play</value>
+    <comment>Button of the message that a sound is ready now.</comment>
+  </data>
+  <data name="Play_NoDevice" xml:space="preserve">
+    <value>No sound can play, because no device for it is in use.</value>
+  </data>
+  <data name="Play_Devices" xml:space="preserve">
+    <value>Devices</value>
+    <comment>Button that opens the page "Devices".</comment>
+  </data>
+  <data name="Play_TooMany" xml:space="preserve">
+    <value>Too many sounds play at once.</value>
+  </data>
+  <data name="Play_Empty" xml:space="preserve">
+    <value>{0} has no sound in it.</value>
+    <comment>{0}: a sound's name.</comment>
+  </data>
+  <data name="Play_FileProblem" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>{0}: a sound's name. {1}: a sentence about its file, one of those that begin with "File_".</comment>
+  </data>
+  <data name="Play_FileMissing" xml:space="preserve">
+    <value>{0}: its file is missing.</value>
+    <comment>{0}: a sound's name.</comment>
+  </data>
+  <data name="Play_FileDamaged" xml:space="preserve">
+    <value>{0}: its file is damaged.</value>
+    <comment>{0}: a sound's name.</comment>
+  </data>
+  <data name="Play_FileUnsupported" xml:space="preserve">
+    <value>{0}: this PC cannot play its format.</value>
+    <comment>{0}: a sound's name.</comment>
+  </data>
+  <data name="Play_FileTooLong" xml:space="preserve">
+    <value>{0}: it is too long.</value>
+    <comment>{0}: a sound's name.</comment>
+  </data>
+  <data name="Play_FileError" xml:space="preserve">
+    <value>{0}: its file could not be read just now.</value>
+    <comment>{0}: a sound's name.</comment>
+  </data>
+  <data name="Play_FileTimedOut" xml:space="preserve">
+    <value>{0}: loading its file took too long.</value>
+    <comment>{0}: a sound's name.</comment>
+  </data>
+
+  <!-- Volume sliders. -->
+  <data name="Level_Muted" xml:space="preserve">
+    <value>Muted</value>
+    <comment>Beside a volume slider, in place of the percentage. There is room for about seven letters.</comment>
+  </data>
+  <data name="Level_Percent" xml:space="preserve">
+    <value>{0}%</value>
+    <comment>{0}: a number.</comment>
+  </data>
+
+  <!-- Adding files. -->
+  <data name="Import_SaveFirst" xml:space="preserve">
+    <value>Save the sound to your PC first, then add it.</value>
+    <comment>After dropping something that is no file.</comment>
+  </data>
+  <data name="Import_Failed" xml:space="preserve">
+    <value>Something went wrong, so not all sounds were added.</value>
+  </data>
+  <data name="Import_Starting" xml:space="preserve">
+    <value>Adding sounds...</value>
+    <comment>Beside a progress bar.</comment>
+  </data>
+  <data name="Import_Progress" xml:space="preserve">
+    <value>Adding sounds: {0} of {1}</value>
+    <comment>Beside a progress bar. {0} and {1}: numbers of files.</comment>
+  </data>
+  <data name="Import_NothingFound" xml:space="preserve">
+    <value>There are no sound files in there.</value>
+    <comment>There: in the folder that was picked.</comment>
+  </data>
+  <data name="Import_SomeKnownOne" xml:space="preserve">
+    <value>You had 1 of these sounds already.</value>
+  </data>
+  <data name="Import_SomeKnownOther" xml:space="preserve">
+    <value>You had {0} of these sounds already.</value>
+    <comment>{0}: a number other than 1.</comment>
+  </data>
+  <data name="Import_AllKnownOne" xml:space="preserve">
+    <value>You have this sound already.</value>
+  </data>
+  <data name="Import_AllKnownOther" xml:space="preserve">
+    <value>You have these sounds already.</value>
+  </data>
+  <data name="Import_AddedNone" xml:space="preserve">
+    <value>No sound was added.</value>
+  </data>
+  <data name="Import_AddedOne" xml:space="preserve">
+    <value>1 sound was added.</value>
+  </data>
+  <data name="Import_AddedOther" xml:space="preserve">
+    <value>{0} sounds were added.</value>
+    <comment>{0}: a number other than 0 and 1.</comment>
+  </data>
+  <data name="Import_MoreFiles" xml:space="preserve">
+    <value>There were more files than can be added at once, which is {0:N0}. Add the rest in smaller groups.</value>
+    <comment>{0}: how many can be added at once.</comment>
+  </data>
+  <data name="Import_FailuresName" xml:space="preserve">
+    <value>Files that were not added</value>
+    <comment>Name of a list, for screen readers.</comment>
+  </data>
+  <data name="Import_FilesLeft" xml:space="preserve">
+    <value>Some files are left</value>
+    <comment>Title of a dialog.</comment>
+  </data>
+  <data name="Import_NotAddedOne" xml:space="preserve">
+    <value>1 file was not added</value>
+    <comment>Title of a dialog.</comment>
+  </data>
+  <data name="Import_NotAddedOther" xml:space="preserve">
+    <value>{0:N0} files were not added</value>
+    <comment>Title of a dialog. {0}: a number other than 1.</comment>
+  </data>
+  <data name="Import_Unsupported" xml:space="preserve">
+    <value>This PC cannot play this kind of file.</value>
+  </data>
+  <data name="Import_Damaged" xml:space="preserve">
+    <value>This file is damaged.</value>
+  </data>
+  <data name="Import_TooLong" xml:space="preserve">
+    <value>This sound is too long.</value>
+  </data>
+  <data name="Import_TooLarge" xml:space="preserve">
+    <value>This file is too large.</value>
+  </data>
+  <data name="Import_TimedOut" xml:space="preserve">
+    <value>Reading this file took too long.</value>
+  </data>
+  <data name="Import_FileAndReason" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>{0}: a file's name. {1}: a sentence that says why it was not added.</comment>
+  </data>
+
+  <!-- Sound packs. -->
+  <data name="Pack_AllSoundsName" xml:space="preserve">
+    <value>My sounds</value>
+    <comment>Suggested name for a pack made from the tab "All sounds". Whoever imports it gets a board with this name.</comment>
+  </data>
+  <data name="Pack_FavoritesName" xml:space="preserve">
+    <value>My favorites</value>
+    <comment>Suggested name for a pack made from the tab "Favorites". Whoever imports it gets a board with this name.</comment>
+  </data>
+  <data name="Pack_NoName" xml:space="preserve">
+    <value>This pack has no name</value>
+  </data>
+  <data name="Pack_MadeBy" xml:space="preserve">
+    <value>Made by: {0}</value>
+    <comment>{0}: a name.</comment>
+  </data>
+  <data name="Pack_License" xml:space="preserve">
+    <value>License: {0}</value>
+    <comment>{0}: a licence, such as CC0.</comment>
+  </data>
+  <data name="Pack_ImportText" xml:space="preserve">
+    <value>The sounds are added on a new board. What you have already stays as it is.</value>
+  </data>
+  <data name="Pack_ImportTitle" xml:space="preserve">
+    <value>Import a sound pack</value>
+    <comment>Title of a dialog and of a window for choosing a file.</comment>
+  </data>
+  <data name="Pack_Import" xml:space="preserve">
+    <value>Import</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Pack_TrimmedOne" xml:space="preserve">
+    <value>1 sound is trimmed. The parts you cut off are in the pack too, and whoever gets it can hear them.</value>
+    <comment>It: the pack.</comment>
+  </data>
+  <data name="Pack_TrimmedOther" xml:space="preserve">
+    <value>{0} sounds are trimmed. The parts you cut off are in the pack too, and whoever gets it can hear them.</value>
+    <comment>{0}: a number other than 1. It: the pack.</comment>
+  </data>
+  <data name="Pack_ExportText" xml:space="preserve">
+    <value>The pack holds the complete original files, with everything that is written in them, such as titles, names and pictures.</value>
+  </data>
+  <data name="Pack_ExportRights" xml:space="preserve">
+    <value>Share only sounds that you are allowed to share.</value>
+  </data>
+  <data name="Pack_ExportTooLong" xml:space="preserve">
+    <value>These sounds are longer than 10 hours all together, which is more than a pack can hold. Put some of them on a board and export that.</value>
+  </data>
+  <data name="Pack_ExportTooMany" xml:space="preserve">
+    <value>These are too many sounds for one pack, which can hold up to 1,000 sounds and 2 GB. Put some of them on a board and export that.</value>
+  </data>
+  <data name="Pack_ExportNothing" xml:space="preserve">
+    <value>None of these sounds can be played, so there is nothing to put into a pack.</value>
+  </data>
+  <data name="Pack_ExportTitle" xml:space="preserve">
+    <value>Export as a sound pack</value>
+    <comment>Title of a dialog and of a window for saving a file.</comment>
+  </data>
+  <data name="Pack_ChooseTarget" xml:space="preserve">
+    <value>Choose where to save...</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Pack_NotAPack" xml:space="preserve">
+    <value>This file is not a sound pack.</value>
+  </data>
+  <data name="Pack_NewerVersion" xml:space="preserve">
+    <value>This pack was made with a newer version of SoundNation. Update SoundNation, then import it again.</value>
+  </data>
+  <data name="Pack_TooLarge" xml:space="preserve">
+    <value>This pack is too large. A pack can hold up to 1,000 sounds and 2 GB.</value>
+  </data>
+  <data name="Pack_TooLong" xml:space="preserve">
+    <value>The sounds in this pack are longer than 10 hours all together, which is more than a pack can hold.</value>
+  </data>
+  <data name="Pack_LibraryFull" xml:space="preserve">
+    <value>There is no room in your library for this many more sounds. Nothing was added.</value>
+  </data>
+  <data name="Pack_UnusableSound" xml:space="preserve">
+    <value>The sound {0} cannot be used, so nothing was added.</value>
+    <comment>{0}: a sound's name. The reason follows, as another sentence.</comment>
+  </data>
+  <data name="Pack_Damaged" xml:space="preserve">
+    <value>This pack is damaged, so nothing was added. Get the file again from where you have it, and try once more.</value>
+  </data>
+  <data name="Pack_ExportDamagedSound" xml:space="preserve">
+    <value>SoundNation's copy of the file of {0} is damaged. Take the sound off the board or find its file again, then export once more.</value>
+    <comment>{0}: a sound's name.</comment>
+  </data>
+  <data name="Pack_ExportTooMuch" xml:space="preserve">
+    <value>These sounds are too much for one pack. Put some of them on a board and export that.</value>
+  </data>
+  <data name="Pack_ContentOne" xml:space="preserve">
+    <value>1 sound, {1}</value>
+    <comment>What is in a pack. {1}: a size, such as 12.3 MB.</comment>
+  </data>
+  <data name="Pack_ContentOther" xml:space="preserve">
+    <value>{0:N0} sounds, {1}</value>
+    <comment>What is in a pack. {0}: a number other than 1. {1}: a size, such as 12.3 MB.</comment>
+  </data>
+  <data name="Pack_LeftOutOne" xml:space="preserve">
+    <value>Not in the pack, because its file is missing or cannot be played: {0}</value>
+    <comment>{0}: a sound's name.</comment>
+  </data>
+  <data name="Pack_LeftOutSome" xml:space="preserve">
+    <value>Not in the pack, because their files are missing or cannot be played: {0}</value>
+    <comment>{0}: names of sounds, separated by commas.</comment>
+  </data>
+  <data name="Pack_LeftOutMany" xml:space="preserve">
+    <value>Not in the pack, because their files are missing or cannot be played: {0} and {1:N0} more</value>
+    <comment>{0}: names of sounds, separated by commas. {1}: how many others there are.</comment>
+  </data>
+  <data name="Pack_Author" xml:space="preserve">
+    <value>Made by (optional)</value>
+    <comment>A field.</comment>
+  </data>
+  <data name="Pack_AuthorHint" xml:space="preserve">
+    <value>Everybody who gets the pack can read this.</value>
+  </data>
+  <data name="Pack_LicenseField" xml:space="preserve">
+    <value>License (optional)</value>
+    <comment>A field.</comment>
+  </data>
+  <data name="Pack_LicenseHint" xml:space="preserve">
+    <value>For example CC0 or CC BY 4.0.</value>
+  </data>
+  <data name="Pack_Description" xml:space="preserve">
+    <value>Description (optional)</value>
+    <comment>A field.</comment>
+  </data>
+  <data name="Pack_ImportFailed" xml:space="preserve">
+    <value>The pack was not imported</value>
+    <comment>Title of a dialog. The reason is below it.</comment>
+  </data>
+  <data name="Pack_ExportFailed" xml:space="preserve">
+    <value>The pack was not saved</value>
+    <comment>Title of a dialog. The reason is below it.</comment>
+  </data>
+  <data name="Pack_Importing" xml:space="preserve">
+    <value>Importing a sound pack: {0} of {1}</value>
+    <comment>Beside a progress bar. {0} and {1}: numbers of files.</comment>
+  </data>
+  <data name="Pack_ImportReadFailed" xml:space="preserve">
+    <value>The file could not be read, or there is no room for its sounds on this drive. Nothing was added.</value>
+  </data>
+  <data name="Pack_ImportWentWrong" xml:space="preserve">
+    <value>Something went wrong. Nothing was added.</value>
+  </data>
+  <data name="Pack_Saving" xml:space="preserve">
+    <value>Saving a sound pack: {0} of {1}</value>
+    <comment>Beside a progress bar. {0} and {1}: numbers of files.</comment>
+  </data>
+  <data name="Pack_Saved" xml:space="preserve">
+    <value>{0} was saved.</value>
+    <comment>{0}: a file's name.</comment>
+  </data>
+  <data name="Pack_OpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Pack_ExportWriteFailed" xml:space="preserve">
+    <value>It could not be written there. The drive may be full, or SoundNation may not be allowed to write to this folder. Try another one.</value>
+    <comment>It: the pack.</comment>
+  </data>
+  <data name="Pack_ExportWentWrong" xml:space="preserve">
+    <value>Something went wrong.</value>
+  </data>
+  <data name="Pack_FileName" xml:space="preserve">
+    <value>Sounds</value>
+    <comment>Name of the file of a pack whose own name cannot be a file name.</comment>
+  </data>
+  <data name="Pack_Busy" xml:space="preserve">
+    <value>SoundNation is still busy with another sound pack.</value>
+  </data>
+
+  <!-- The dialog "Edit sound". -->
+  <data name="Editor_PictureFiles" xml:space="preserve">
+    <value>Pictures</value>
+    <comment>A kind of file in Windows' window for choosing one.</comment>
+  </data>
+  <data name="Editor_AllFiles" xml:space="preserve">
+    <value>All</value>
+    <comment>A kind of file in Windows' window for choosing one: any file.</comment>
+  </data>
+  <data name="Editor_ColorAutomatic" xml:space="preserve">
+    <value>Automatic</value>
+    <comment>A sound's colour: SoundNation chooses it.</comment>
+  </data>
+  <data name="Editor_ChoosePicture" xml:space="preserve">
+    <value>Choose a picture</value>
+    <comment>Title of a window, and a button's name for screen readers.</comment>
+  </data>
+  <data name="Editor_PickerFailed" xml:space="preserve">
+    <value>Windows could not show its window for choosing files. Try again.</value>
+  </data>
+  <data name="Editor_ClipboardFailed" xml:space="preserve">
+    <value>The clipboard could not be read. Try again.</value>
+  </data>
+  <data name="Editor_ClipboardEmpty" xml:space="preserve">
+    <value>There is no picture on the clipboard. Copy one first.</value>
+  </data>
+  <data name="Editor_DropEmpty" xml:space="preserve">
+    <value>No picture arrived. Save it to your PC first, then choose it here.</value>
+    <comment>After dropping something on the window.</comment>
+  </data>
+  <data name="Editor_Title" xml:space="preserve">
+    <value>Edit sound</value>
+    <comment>Title of a dialog.</comment>
+  </data>
+  <data name="Editor_DeleteText" xml:space="preserve">
+    <value>It is taken off all boards and out of your library. The file you added it from stays where it is.</value>
+    <comment>It: the sound.</comment>
+  </data>
+  <data name="Editor_NormalizeAsSettingsOn" xml:space="preserve">
+    <value>As in the settings (on)</value>
+    <comment>A choice for "Even out loudness".</comment>
+  </data>
+  <data name="Editor_NormalizeAsSettingsOff" xml:space="preserve">
+    <value>As in the settings (off)</value>
+    <comment>A choice for "Even out loudness".</comment>
+  </data>
+  <data name="Editor_NoFile" xml:space="preserve">
+    <value>No file</value>
+    <comment>In place of the name of a sound's file.</comment>
+  </data>
+  <data name="Editor_Decibels" xml:space="preserve">
+    <value>{0:+0.#;-0.#;0} dB</value>
+    <comment>A sound's volume. {0}: a number.</comment>
+  </data>
+  <data name="Editor_ModePause" xml:space="preserve">
+    <value>The next press pauses it, and the one after that goes on.</value>
+    <comment>What pressing a sound does that plays. It: the sound.</comment>
+  </data>
+  <data name="Editor_ModeRestart" xml:space="preserve">
+    <value>Every press starts it from the beginning.</value>
+    <comment>It: the sound.</comment>
+  </data>
+  <data name="Editor_ModeOverlapNever" xml:space="preserve">
+    <value>Every press starts it again. It cannot play over itself while the settings allow only one sound at a time.</value>
+    <comment>It: the sound.</comment>
+  </data>
+  <data name="Editor_ModeOverlap" xml:space="preserve">
+    <value>Every press plays it once more, on top of what plays already.</value>
+    <comment>It: the sound.</comment>
+  </data>
+  <data name="Editor_ModeHoldReserved" xml:space="preserve">
+    <value>It plays only while you hold its hotkey. After a click on its tile, or in a game run as administrator, the next press stops it.</value>
+    <comment>It: the sound.</comment>
+  </data>
+  <data name="Editor_ModeHold" xml:space="preserve">
+    <value>It plays only while you hold its hotkey. A click on its tile starts it, and the next one stops it.</value>
+    <comment>It: the sound.</comment>
+  </data>
+  <data name="Editor_ModeStop" xml:space="preserve">
+    <value>The next press stops it.</value>
+    <comment>It: the sound.</comment>
+  </data>
+  <data name="Editor_LoopHint" xml:space="preserve">
+    <value>Pressing it again does not stop it. Stop all does.</value>
+    <comment>It: the sound. "Stop all" is a button.</comment>
+  </data>
+  <data name="Editor_Listen" xml:space="preserve">
+    <value>Listen</value>
+    <comment>Button that plays the sound for the user only.</comment>
+  </data>
+  <data name="Editor_StopListening" xml:space="preserve">
+    <value>Stop</value>
+    <comment>The same button while the sound plays.</comment>
+  </data>
+  <data name="Editor_EmojiProblem" xml:space="preserve">
+    <value>Only one emoji fits here. Remove the rest.</value>
+  </data>
+  <data name="Editor_LookNote" xml:space="preserve">
+    <value>The picture is shown instead of the emoji.</value>
+  </data>
+  <data name="Editor_PictureNotSaved" xml:space="preserve">
+    <value>The picture could not be saved with your sounds.</value>
+  </data>
+  <data name="Editor_SoundGone" xml:space="preserve">
+    <value>This sound was deleted meanwhile, so the changes cannot be saved.</value>
+  </data>
+  <data name="Editor_PictureStillRead" xml:space="preserve">
+    <value>The picture is still being read. Try again in a moment.</value>
+  </data>
+  <data name="Editor_CannotChange" xml:space="preserve">
+    <value>Your sounds cannot be changed now.</value>
+  </data>
+  <data name="Editor_FileMissing" xml:space="preserve">
+    <value>The file is missing</value>
+    <comment>First in a line of facts about a sound's file, which are separated by commas.</comment>
+  </data>
+  <data name="Editor_FileDamaged" xml:space="preserve">
+    <value>The file is damaged</value>
+    <comment>First in a line of facts about a sound's file, which are separated by commas.</comment>
+  </data>
+  <data name="Editor_FileUnsupported" xml:space="preserve">
+    <value>This PC cannot play it</value>
+    <comment>First in a line of facts about a sound's file, which are separated by commas.</comment>
+  </data>
+  <data name="Editor_UnknownFormat" xml:space="preserve">
+    <value>Sound</value>
+    <comment>In place of a file's format, such as MP3, in a line of facts about it.</comment>
+  </data>
+  <data name="Editor_Seconds" xml:space="preserve">
+    <value>{0:0.0} s</value>
+    <comment>A sound's length. {0}: seconds.</comment>
+  </data>
+  <data name="Editor_Kilohertz" xml:space="preserve">
+    <value>{0:0.#} kHz</value>
+    <comment>A sound's sample rate. {0}: a number.</comment>
+  </data>
+  <data name="Editor_Mono" xml:space="preserve">
+    <value>mono</value>
+    <comment>In a line of facts about a sound's file.</comment>
+  </data>
+  <data name="Editor_Stereo" xml:space="preserve">
+    <value>stereo</value>
+    <comment>In a line of facts about a sound's file.</comment>
+  </data>
+  <data name="Editor_Channels" xml:space="preserve">
+    <value>{0} channels</value>
+    <comment>In a line of facts about a sound's file. {0}: a number, at least 3.</comment>
+  </data>
+  <data name="Editor_Added" xml:space="preserve">
+    <value>added {0:d}</value>
+    <comment>Last in a line of facts about a sound's file. {0}: a date.</comment>
+  </data>
+  <data name="Editor_BoardGoneOne" xml:space="preserve">
+    <value>Saved, but not on {1}, which was deleted meanwhile.</value>
+    <comment>{1}: a board's name.</comment>
+  </data>
+  <data name="Editor_BoardGoneOther" xml:space="preserve">
+    <value>Saved, but not on {1}, which was deleted meanwhile.</value>
+    <comment>{0}: how many boards. {1}: their names, separated by commas.</comment>
+  </data>
+  <data name="Editor_Tabs" xml:space="preserve">
+    <value>Sound, playing and trim</value>
+    <comment>Name of the row of the three tabs below, for screen readers.</comment>
+  </data>
+  <data name="Editor_TabSound" xml:space="preserve">
+    <value>Sound</value>
+    <comment>Tab of the dialog.</comment>
+  </data>
+  <data name="Editor_TabPlaying" xml:space="preserve">
+    <value>Playing</value>
+    <comment>Tab of the dialog.</comment>
+  </data>
+  <data name="Editor_TabTrim" xml:space="preserve">
+    <value>Trim</value>
+    <comment>Tab of the dialog.</comment>
+  </data>
+  <data name="Editor_ReadingPicture" xml:space="preserve">
+    <value>Reading the picture</value>
+    <comment>Name of a progress ring, for screen readers.</comment>
+  </data>
+  <data name="Editor_Color" xml:space="preserve">
+    <value>Color</value>
+    <comment>Label.</comment>
+  </data>
+  <data name="Editor_Emoji" xml:space="preserve">
+    <value>Emoji</value>
+    <comment>Label.</comment>
+  </data>
+  <data name="Editor_EmojiHelp" xml:space="preserve">
+    <value>One emoji. Windows key and full stop opens Windows' emoji panel.</value>
+    <comment>For screen readers.</comment>
+  </data>
+  <data name="Editor_Picture" xml:space="preserve">
+    <value>Picture</value>
+    <comment>Label.</comment>
+  </data>
+  <data name="Editor_Choose" xml:space="preserve">
+    <value>Choose...</value>
+    <comment>Button that chooses a picture.</comment>
+  </data>
+  <data name="Editor_PastePicture" xml:space="preserve">
+    <value>Paste a picture</value>
+    <comment>The button "Paste" for screen readers.</comment>
+  </data>
+  <data name="Editor_Paste" xml:space="preserve">
+    <value>Paste</value>
+    <comment>Button that pastes a picture.</comment>
+  </data>
+  <data name="Editor_Remove" xml:space="preserve">
+    <value>Remove</value>
+    <comment>Button that removes the picture.</comment>
+  </data>
+  <data name="Editor_RemovePicture" xml:space="preserve">
+    <value>Remove the picture</value>
+    <comment>The button "Remove" for screen readers.</comment>
+  </data>
+  <data name="Editor_LookHint" xml:space="preserve">
+    <value>Windows key + . opens the emoji panel. You can also drop a picture on this window.</value>
+  </data>
+  <data name="Editor_OnBoards" xml:space="preserve">
+    <value>On these boards</value>
+    <comment>Label above a list of boards with check boxes.</comment>
+  </data>
+  <data name="Editor_Hotkey" xml:space="preserve">
+    <value>Hotkey</value>
+    <comment>Label.</comment>
+  </data>
+  <data name="Editor_PressedAgain" xml:space="preserve">
+    <value>When pressed again</value>
+    <comment>Label above the choices "Stop it" to "Play while held".</comment>
+  </data>
+  <data name="Editor_StopIt" xml:space="preserve">
+    <value>Stop it</value>
+    <comment>What pressing a sound does that plays.</comment>
+  </data>
+  <data name="Editor_PauseAndResume" xml:space="preserve">
+    <value>Pause and resume</value>
+    <comment>What pressing a sound does that plays.</comment>
+  </data>
+  <data name="Editor_StartAgain" xml:space="preserve">
+    <value>Start again</value>
+    <comment>What pressing a sound does that plays.</comment>
+  </data>
+  <data name="Editor_PlayOverItself" xml:space="preserve">
+    <value>Play over itself</value>
+    <comment>What pressing a sound does that plays.</comment>
+  </data>
+  <data name="Editor_PlayWhileHeld" xml:space="preserve">
+    <value>Play while held</value>
+    <comment>What pressing a sound does that plays.</comment>
+  </data>
+  <data name="Editor_WhoHearsIt" xml:space="preserve">
+    <value>Who hears it</value>
+    <comment>Label above the next three.</comment>
+  </data>
+  <data name="Editor_Everyone" xml:space="preserve">
+    <value>Everyone</value>
+    <comment>Who hears a sound.</comment>
+  </data>
+  <data name="Editor_OnlyMe" xml:space="preserve">
+    <value>Only me</value>
+    <comment>Who hears a sound.</comment>
+  </data>
+  <data name="Editor_OnlyOthers" xml:space="preserve">
+    <value>Only others</value>
+    <comment>Who hears a sound.</comment>
+  </data>
+  <data name="Editor_Loop" xml:space="preserve">
+    <value>Repeat until stopped</value>
+    <comment>Check box.</comment>
+  </data>
+  <data name="Editor_StopOthers" xml:space="preserve">
+    <value>Stop all other sounds when it starts</value>
+    <comment>Check box. It: the sound.</comment>
+  </data>
+  <data name="Editor_MuteMicrophone" xml:space="preserve">
+    <value>Mute my microphone while others hear it</value>
+    <comment>Check box. It: the sound.</comment>
+  </data>
+  <data name="Editor_Volume" xml:space="preserve">
+    <value>Volume</value>
+    <comment>Label.</comment>
+  </data>
+  <data name="Editor_VolumeName" xml:space="preserve">
+    <value>Volume in decibels</value>
+    <comment>Name of the slider, for screen readers.</comment>
+  </data>
+  <data name="Editor_Normalize" xml:space="preserve">
+    <value>Even out loudness</value>
+    <comment>Label.</comment>
+  </data>
+  <data name="Editor_OnlyYouHear" xml:space="preserve">
+    <value>Only you hear it.</value>
+    <comment>More about the button "Listen", for screen readers.</comment>
+  </data>
+  <data name="Editor_ListenHint" xml:space="preserve">
+    <value>Tries the volume. Only you hear it.</value>
+    <comment>Beside the button "Listen".</comment>
+  </data>
+
+  <!-- Colours of a sound. -->
+  <data name="Color_Blue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="Color_Yellow" xml:space="preserve">
+    <value>Yellow</value>
+  </data>
+  <data name="Color_Red" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="Color_Green" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="Color_Pink" xml:space="preserve">
+    <value>Pink</value>
+  </data>
+  <data name="Color_Purple" xml:space="preserve">
+    <value>Purple</value>
+  </data>
+  <data name="Color_Orange" xml:space="preserve">
+    <value>Orange</value>
+  </data>
+  <data name="Color_Teal" xml:space="preserve">
+    <value>Teal</value>
+  </data>
+
+  <!-- The tab "Trim" of the dialog "Edit sound". -->
+  <data name="Trim_NotATime" xml:space="preserve">
+    <value>Type a time in minutes and seconds, such as {0}.</value>
+    <comment>{0}: an example, such as 1:02.500.</comment>
+  </data>
+  <data name="Trim_FileMissing" xml:space="preserve">
+    <value>The file of this sound is missing, so there is nothing to trim. If you still have the file, add it again and the sound is back as it was.</value>
+  </data>
+  <data name="Trim_LoadFailed" xml:space="preserve">
+    <value>This sound could not be loaded. Try again later.</value>
+  </data>
+  <data name="Trim_NoSilence" xml:space="preserve">
+    <value>There is no silence to remove.</value>
+  </data>
+  <data name="Trim_Start" xml:space="preserve">
+    <value>Start</value>
+    <comment>Where the part of a sound that plays starts: name of a handle and of a field.</comment>
+  </data>
+  <data name="Trim_End" xml:space="preserve">
+    <value>End</value>
+    <comment>Where the part of a sound that plays ends: name of a handle and of a field.</comment>
+  </data>
+  <data name="Trim_Loading" xml:space="preserve">
+    <value>Loading the sound...</value>
+  </data>
+  <data name="Trim_Hint" xml:space="preserve">
+    <value>Drag the two handles to choose the part that plays, and the round knobs to fade it in and out. Your file is not changed.</value>
+  </data>
+  <data name="Trim_StartTime" xml:space="preserve">
+    <value>Start time</value>
+    <comment>Name of a field, for screen readers.</comment>
+  </data>
+  <data name="Trim_EndTime" xml:space="preserve">
+    <value>End time</value>
+    <comment>Name of a field, for screen readers.</comment>
+  </data>
+  <data name="Trim_Length" xml:space="preserve">
+    <value>Length</value>
+    <comment>Label of a field.</comment>
+  </data>
+  <data name="Trim_FadeIn" xml:space="preserve">
+    <value>Fade in</value>
+    <comment>Label of a field: how long the sound gets louder at its start.</comment>
+  </data>
+  <data name="Trim_FadeOut" xml:space="preserve">
+    <value>Fade out</value>
+    <comment>Label of a field: how long the sound gets quieter at its end.</comment>
+  </data>
+  <data name="Trim_RemoveSilence" xml:space="preserve">
+    <value>Remove silence</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Trim_RemoveSilenceHelp" xml:space="preserve">
+    <value>Cuts off what cannot be heard at the start and the end.</value>
+    <comment>For screen readers.</comment>
+  </data>
+  <data name="Trim_Reset" xml:space="preserve">
+    <value>Reset</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Trim_ResetHelp" xml:space="preserve">
+    <value>Plays the whole sound again, without fades.</value>
+    <comment>For screen readers.</comment>
+  </data>
+  <data name="Trim_ListenHint" xml:space="preserve">
+    <value>Listen plays the part as it is now. Only you hear it.</value>
+    <comment>"Listen" is a button.</comment>
+  </data>
+
+  <!-- Why a file cannot be a sound's picture. -->
+  <data name="Picture_Damaged" xml:space="preserve">
+    <value>This picture is damaged and cannot be read.</value>
+  </data>
+  <data name="Picture_FileTooLarge" xml:space="preserve">
+    <value>This picture is larger than 20 MB. Choose a smaller one.</value>
+  </data>
+  <data name="Picture_Unreadable" xml:space="preserve">
+    <value>This file could not be read.</value>
+  </data>
+  <data name="Picture_NotAPicture" xml:space="preserve">
+    <value>This file is not a picture that SoundNation can read. Choose a PNG, JPEG, GIF, WebP or BMP file.</value>
+  </data>
+  <data name="Picture_TooManyPixels" xml:space="preserve">
+    <value>This picture is more than 8192 pixels wide or high. Choose a smaller one.</value>
+  </data>
+  <data name="Picture_NoMemory" xml:space="preserve">
+    <value>There is not enough memory to read this picture.</value>
+  </data>
+
+  <!-- Why a sound file cannot be read. This file: the one that is added, or the one of a sound. -->
+  <data name="File_Empty" xml:space="preserve">
+    <value>This file is empty.</value>
+  </data>
+  <data name="File_NotRecognized" xml:space="preserve">
+    <value>SoundNation does not recognize this file as a sound.</value>
+  </data>
+  <data name="File_TagWithoutSound" xml:space="preserve">
+    <value>This file starts like an MP3 file, but no sound was found in it.</value>
+  </data>
+  <data name="File_OggFlac" xml:space="preserve">
+    <value>This is FLAC sound inside an Ogg file, which SoundNation cannot read. Convert it to a plain .flac file.</value>
+  </data>
+  <data name="File_OtherOgg" xml:space="preserve">
+    <value>This Ogg file holds neither Vorbis nor Opus sound, so SoundNation cannot read it.</value>
+  </data>
+  <data name="File_Aiff" xml:space="preserve">
+    <value>SoundNation cannot read AIFF files. Convert it to WAV or FLAC.</value>
+  </data>
+  <data name="File_Midi" xml:space="preserve">
+    <value>This is a MIDI file. It holds notes, not recorded sound.</value>
+  </data>
+  <data name="File_UnknownExtension" xml:space="preserve">
+    <value>SoundNation does not import this kind of file.</value>
+  </data>
+  <data name="File_Missing" xml:space="preserve">
+    <value>This file does not exist any more or cannot be reached.</value>
+  </data>
+  <data name="File_TooLarge" xml:space="preserve">
+    <value>This file is larger than 2 GB. SoundNation does not import files that large.</value>
+  </data>
+  <data name="File_ContentChanged" xml:space="preserve">
+    <value>The library's copy of this sound is damaged. Choose its original file again to restore it.</value>
+  </data>
+  <data name="File_TimedOut" xml:space="preserve">
+    <value>Reading this file took too long, so SoundNation gave up on it.</value>
+  </data>
+  <data name="File_AccessDenied" xml:space="preserve">
+    <value>Windows denied access to this file.</value>
+  </data>
+  <data name="File_InUse" xml:space="preserve">
+    <value>Another program is using this file.</value>
+  </data>
+  <data name="File_DiskFull" xml:space="preserve">
+    <value>There is not enough free disk space for a copy of this file.</value>
+  </data>
+  <data name="File_NoMemory" xml:space="preserve">
+    <value>There is not enough free memory for this sound.</value>
+  </data>
+  <data name="File_Unreadable" xml:space="preserve">
+    <value>This file could not be read or copied.</value>
+  </data>
+  <data name="File_Damaged" xml:space="preserve">
+    <value>This file is damaged and could not be read.</value>
+  </data>
+  <data name="File_NoSound" xml:space="preserve">
+    <value>This file holds no sound.</value>
+  </data>
+  <data name="File_UnsupportedByWindows" xml:space="preserve">
+    <value>Windows could not decode this {0} file. Convert it to MP3, FLAC or WAV.</value>
+    <comment>{0}: the format, such as "WMA" or "M4A".</comment>
+  </data>
+  <data name="File_UnsupportedWave" xml:space="preserve">
+    <value>This kind of WAV file is not supported. Save it as 16-bit or 24-bit PCM.</value>
+  </data>
+  <data name="File_SampleRate" xml:space="preserve">
+    <value>This sound has a sample rate of {0} Hz. SoundNation reads {1:N0} to {2:N0} Hz.</value>
+    <comment>{0}: the file's sample rate. {1} and {2}: the lowest and the highest one that works.</comment>
+  </data>
+  <data name="File_Channels" xml:space="preserve">
+    <value>This sound has {0} channels. SoundNation reads 1 to 8.</value>
+    <comment>{0}: a number, never 1.</comment>
+  </data>
+  <data name="File_SurroundVorbis" xml:space="preserve">
+    <value>This Ogg Vorbis file has {0} channels. SoundNation reads mono and stereo ones. Convert it to stereo, FLAC or Opus.</value>
+    <comment>{0}: a number, at least 3.</comment>
+  </data>
+  <data name="File_DecoderUnavailable" xml:space="preserve">
+    <value>{0} files need Windows Media Foundation, which this edition of Windows does not include. Install the Media Feature Pack (Settings &gt; Apps &gt; Optional features) and import again.</value>
+    <comment>{0}: the format, such as "MP3". The part in brackets is the way through Windows' settings.</comment>
+  </data>
+  <data name="File_TooLong" xml:space="preserve">
+    <value>This sound is {0} long. SoundNation keeps sounds in memory and takes sounds up to {1}.</value>
+    <comment>{0} and {1}: lengths, such as 45:10.</comment>
+  </data>
+  <data name="File_TooLongUnknown" xml:space="preserve">
+    <value>This sound is longer than {0}. SoundNation keeps sounds in memory and does not take longer ones.</value>
+    <comment>{0}: a length, such as 30:00.</comment>
+  </data>
+  <data name="File_IsHeicImage" xml:space="preserve">
+    <value>This is a HEIC or AVIF image, not a sound.</value>
+  </data>
+  <data name="File_IsImage" xml:space="preserve">
+    <value>This is a {0} image, not a sound.</value>
+    <comment>{0}: a format, such as PNG.</comment>
+  </data>
+  <data name="File_IsAviVideo" xml:space="preserve">
+    <value>This is a video in AVI format, not a sound.</value>
+  </data>
+  <data name="File_IsArchive" xml:space="preserve">
+    <value>This is a ZIP archive or Office document, not a sound.</value>
+  </data>
+  <data name="File_IsPdf" xml:space="preserve">
+    <value>This is a PDF document, not a sound.</value>
+  </data>
+  <data name="File_OpusTooNew" xml:space="preserve">
+    <value>This Opus file uses a newer format than SoundNation knows.</value>
+  </data>
+  <data name="File_OpusLayout" xml:space="preserve">
+    <value>This Opus file has a channel layout that SoundNation cannot read.</value>
+  </data>
+
+  <!-- What is wrong with the file that holds the list of sounds. -->
+  <data name="Library_Opening" xml:space="preserve">
+    <value>Your sounds are still being opened.</value>
+  </data>
+  <data name="Library_NewerVersion" xml:space="preserve">
+    <value>A newer version of SoundNation changed your sounds. You can play them, but only that version can change them.</value>
+  </data>
+  <data name="Library_InUse" xml:space="preserve">
+    <value>Another copy of SoundNation has your sounds open. You can play them here, but not change them.</value>
+  </data>
+  <data name="Library_NotWritable" xml:space="preserve">
+    <value>SoundNation cannot write to the folder with your sounds. You can play them, but not change them.</value>
+  </data>
+  <data name="Library_FileTooLarge" xml:space="preserve">
+    <value>The file with your sounds is too large to be read.</value>
+  </data>
+  <data name="Library_OldFileKept" xml:space="preserve">
+    <value>The old file was kept.</value>
+    <comment>Follows one of the two texts below.</comment>
+  </data>
+  <data name="Library_Recovered" xml:space="preserve">
+    <value>The file with your sounds was damaged, so SoundNation went back to the save before it.</value>
+  </data>
+  <data name="Library_Reset" xml:space="preserve">
+    <value>The file with your sounds could not be read, so SoundNation starts without any.</value>
+  </data>
+  <data name="Library_SomeUnreadable" xml:space="preserve">
+    <value>Some entries in the file with your sounds could not be read. A copy of the file was kept.</value>
+  </data>
+  <data name="Library_OpenDenied" xml:space="preserve">
+    <value>Your sounds could not be opened. Another program may be using the file, or SoundNation may not be allowed to read it.</value>
+  </data>
+  <data name="Library_OpenFailed" xml:space="preserve">
+    <value>Your sounds could not be opened.</value>
+  </data>
+  <data name="Library_SoundName" xml:space="preserve">
+    <value>Sound</value>
+    <comment>The name of a sound without one.</comment>
+  </data>
+  <data name="Library_BoardName" xml:space="preserve">
+    <value>Board {0}</value>
+    <comment>The name of a board that the user gave none. {0}: its place among the boards.</comment>
+  </data>
+
+  <!-- One hotkey, on the Hotkeys page and in the dialog "Edit sound". -->
+  <data name="Hotkey_WarnCommonKey" xml:space="preserve">
+    <value>This key also types. The hotkey goes off whenever you type it, in any program.</value>
+  </data>
+  <data name="Hotkey_WarnModifier" xml:space="preserve">
+    <value>This key is part of many shortcuts. The hotkey goes off with each of them.</value>
+    <comment>For a hotkey that is only Ctrl, Shift, Alt or the Windows key.</comment>
+  </data>
+  <data name="Hotkey_WarnLock" xml:space="preserve">
+    <value>This key also switches its lock on and off.</value>
+    <comment>For Caps Lock, Num Lock and Scroll Lock.</comment>
+  </data>
+  <data name="Hotkey_WarnClick" xml:space="preserve">
+    <value>This button also clicks. The hotkey goes off with each click.</value>
+  </data>
+  <data name="Hotkey_WarnAltGr" xml:space="preserve">
+    <value>On keyboards with an AltGr key, this can type a character. The hotkey goes off then too.</value>
+  </data>
+  <data name="Hotkey_WarnSystem" xml:space="preserve">
+    <value>Windows and many programs use this shortcut. It does both.</value>
+  </data>
+  <data name="Hotkey_WhatCanBeKept" xml:space="preserve">
+    <value>Only function keys, the number pad (not Enter), Pause and media keys can be kept from other programs.</value>
+  </data>
+  <data name="Hotkey_Press" xml:space="preserve">
+    <value>Press a key, a combination or a mouse button. Esc cancels.</value>
+  </data>
+  <data name="Hotkey_None" xml:space="preserve">
+    <value>None</value>
+    <comment>There is no hotkey.</comment>
+  </data>
+  <data name="Hotkey_Change" xml:space="preserve">
+    <value>Change</value>
+    <comment>Button beside a hotkey that lets the user press another one.</comment>
+  </data>
+  <data name="Hotkey_Set" xml:space="preserve">
+    <value>Set</value>
+    <comment>Button beside "None" that lets the user press a hotkey.</comment>
+  </data>
+  <data name="Hotkey_ChangeName" xml:space="preserve">
+    <value>Change hotkey</value>
+    <comment>The button "Change" for screen readers.</comment>
+  </data>
+  <data name="Hotkey_SetName" xml:space="preserve">
+    <value>Set hotkey</value>
+    <comment>The button "Set" for screen readers.</comment>
+  </data>
+  <data name="Hotkey_ChangeNameFor" xml:space="preserve">
+    <value>Change hotkey for {0}</value>
+    <comment>The button "Change" for screen readers. {0}: a sound's name, or an action such as "Stop all sounds".</comment>
+  </data>
+  <data name="Hotkey_SetNameFor" xml:space="preserve">
+    <value>Set hotkey for {0}</value>
+    <comment>The button "Set" for screen readers. {0}: a sound's name, or an action such as "Stop all sounds".</comment>
+  </data>
+  <data name="Hotkey_ClearName" xml:space="preserve">
+    <value>Clear hotkey</value>
+    <comment>The button "Clear" for screen readers.</comment>
+  </data>
+  <data name="Hotkey_ClearNameFor" xml:space="preserve">
+    <value>Clear hotkey for {0}</value>
+    <comment>The button "Clear" for screen readers. {0}: a sound's name, or an action such as "Stop all sounds".</comment>
+  </data>
+  <data name="Hotkey_Keep" xml:space="preserve">
+    <value>Keep it from other programs</value>
+    <comment>Check box below a hotkey. It: the hotkey.</comment>
+  </data>
+  <data name="Hotkey_KeepFor" xml:space="preserve">
+    <value>Keep it from other programs for {0}</value>
+    <comment>The check box for screen readers. {0}: a sound's name, or an action such as "Stop all sounds".</comment>
+  </data>
+  <data name="Hotkey_KeepHint" xml:space="preserve">
+    <value>The game no longer gets the key, and the hotkey also works in games run as administrator.</value>
+  </data>
+  <data name="Hotkey_WillMove" xml:space="preserve">
+    <value>Now used by {0}. It will be moved here.</value>
+    <comment>{0}: a sound's name, or an action such as "Stop all sounds". It: the hotkey.</comment>
+  </data>
+  <data name="Hotkey_Duplicate" xml:space="preserve">
+    <value>{0} has the same hotkey, so it does nothing here.</value>
+    <comment>{0}: a sound's name, or an action such as "Stop all sounds".</comment>
+  </data>
+  <data name="Hotkey_HeldElsewhere" xml:space="preserve">
+    <value>Another program keeps this key for itself, so it may not work here. Choose another one.</value>
+  </data>
+  <data name="Hotkey_NotReserved" xml:space="preserve">
+    <value>Windows did not keep it from other programs. It works, but they get the key too.</value>
+    <comment>It: the hotkey.</comment>
+  </data>
+  <data name="Hotkey_Moved" xml:space="preserve">
+    <value>Moved here from {0}.</value>
+    <comment>{0}: a sound's name, or an action such as "Stop all sounds".</comment>
+  </data>
+  <data name="Hotkey_SoundGone" xml:space="preserve">
+    <value>The sound is no longer there.</value>
+  </data>
+  <data name="Hotkey_OwnerHasIt" xml:space="preserve">
+    <value>{0} has it.</value>
+    <comment>Why a hotkey cannot be set; another sentence follows. {0}: a sound's name, or an action such as "Stop all sounds". It: the hotkey.</comment>
+  </data>
+  <data name="Hotkey_UnknownSound" xml:space="preserve">
+    <value>A sound</value>
+    <comment>In place of the name of a sound that is gone.</comment>
+  </data>
+  <data name="Hotkey_Failure" xml:space="preserve">
+    <value>Hotkeys do not work, because Windows does not let SoundNation listen to the keyboard. Start SoundNation again to retry.</value>
+  </data>
+  <data name="Hotkey_NothingToMute" xml:space="preserve">
+    <value>Your microphone is off, so there is nothing to mute.</value>
+  </data>
+  <data name="Hotkey_Clear" xml:space="preserve">
+    <value>Clear</value>
+    <comment>Button that removes a hotkey.</comment>
+  </data>
+
+  <!-- The Hotkeys page. -->
+  <data name="Hotkeys_MuteMicrophone" xml:space="preserve">
+    <value>Mute or unmute your microphone</value>
+    <comment>Name of a hotkey's action.</comment>
+  </data>
+  <data name="Hotkeys_Pause" xml:space="preserve">
+    <value>Turn hotkeys off or on</value>
+    <comment>Name of a hotkey's action.</comment>
+  </data>
+  <data name="Hotkeys_Blocked" xml:space="preserve">
+    <value>{0} runs as administrator. While it is in front, only hotkeys kept from other programs work.</value>
+    <comment>{0}: a program, such as game.exe.</comment>
+  </data>
+  <data name="Hotkeys_About" xml:space="preserve">
+    <value>They work in every program, also while this window is closed. When this is off, only the hotkey that turns them on again works.</value>
+    <comment>They: the hotkeys.</comment>
+  </data>
+  <data name="Hotkeys_KeepHint" xml:space="preserve">
+    <value>Your game gets the keys too. A hotkey that you keep from other programs is for SoundNation alone, and it also works in games run as administrator. Windows can do this only with function keys, the number pad (not Enter), Pause and media keys.</value>
+  </data>
+  <data name="Hotkeys_Program" xml:space="preserve">
+    <value>SoundNation</value>
+    <comment>Heading above the hotkeys that belong to the program and not to a sound.</comment>
+  </data>
+  <data name="Hotkeys_StopAllHint" xml:space="preserve">
+    <value>Ends everything that plays, for you and for others.</value>
+  </data>
+  <data name="Hotkeys_MuteHint" xml:space="preserve">
+    <value>Works while your microphone is on.</value>
+  </data>
+  <data name="Hotkeys_Tones" xml:space="preserve">
+    <value>Play a short tone when it mutes or unmutes</value>
+    <comment>Switch. It: the hotkey.</comment>
+  </data>
+  <data name="Hotkeys_TonesHint" xml:space="preserve">
+    <value>Falling means that you are muted, rising that others can hear you again. Only you hear it.</value>
+    <comment>The tone falls or rises.</comment>
+  </data>
+  <data name="Hotkeys_HearYourselfHint" xml:space="preserve">
+    <value>Turns hearing your own microphone on or off.</value>
+  </data>
+  <data name="Hotkeys_PauseHint" xml:space="preserve">
+    <value>For example while you type in a chat.</value>
+  </data>
+  <data name="Hotkeys_Sounds" xml:space="preserve">
+    <value>Sounds</value>
+    <comment>Heading above the sounds that have a hotkey.</comment>
+  </data>
+  <data name="Hotkeys_NoSounds" xml:space="preserve">
+    <value>No sound has a hotkey yet. On the Soundboard, right-click a sound and choose "Hotkey and playing..." to give it one.</value>
+    <comment>The part in quotes is a menu item.</comment>
+  </data>
+  <data name="Hotkeys_OpenSoundboard" xml:space="preserve">
+    <value>Open Soundboard</value>
+    <comment>Button that opens a page.</comment>
+  </data>
+  <data name="Hotkeys_SoundsName" xml:space="preserve">
+    <value>Sounds with hotkeys</value>
+    <comment>Name of a list, for screen readers.</comment>
+  </data>
+
+  <!-- Names of keys and mouse buttons that Windows does not name. -->
+  <data name="Key_Ctrl" xml:space="preserve">
+    <value>Ctrl</value>
+    <comment>The key as it is written on keyboards.</comment>
+  </data>
+  <data name="Key_Alt" xml:space="preserve">
+    <value>Alt</value>
+    <comment>The key as it is written on keyboards.</comment>
+  </data>
+  <data name="Key_Shift" xml:space="preserve">
+    <value>Shift</value>
+    <comment>The key as it is written on keyboards.</comment>
+  </data>
+  <data name="Key_Win" xml:space="preserve">
+    <value>Win</value>
+    <comment>The Windows key, short.</comment>
+  </data>
+  <data name="Key_MouseLeft" xml:space="preserve">
+    <value>Left mouse button</value>
+    <comment>Name of a hotkey.</comment>
+  </data>
+  <data name="Key_MouseRight" xml:space="preserve">
+    <value>Right mouse button</value>
+    <comment>Name of a hotkey.</comment>
+  </data>
+  <data name="Key_MouseMiddle" xml:space="preserve">
+    <value>Mouse wheel button</value>
+    <comment>Name of a hotkey.</comment>
+  </data>
+  <data name="Key_Mouse4" xml:space="preserve">
+    <value>Mouse 4 (back)</value>
+    <comment>Name of a hotkey: the fourth mouse button, which goes back in a browser.</comment>
+  </data>
+  <data name="Key_Mouse5" xml:space="preserve">
+    <value>Mouse 5 (forward)</value>
+    <comment>Name of a hotkey: the fifth mouse button, which goes forward in a browser.</comment>
+  </data>
+  <data name="Key_Mouse4Short" xml:space="preserve">
+    <value>Mouse 4</value>
+    <comment>The same on a sound's tile, where there is little room.</comment>
+  </data>
+  <data name="Key_Mouse5Short" xml:space="preserve">
+    <value>Mouse 5</value>
+    <comment>The same on a sound's tile, where there is little room.</comment>
+  </data>
+  <data name="Key_MediaPrevious" xml:space="preserve">
+    <value>Media previous</value>
+    <comment>Key that goes back a track.</comment>
+  </data>
+  <data name="Key_MediaNext" xml:space="preserve">
+    <value>Media next</value>
+    <comment>Key that goes on a track.</comment>
+  </data>
+  <data name="Key_MediaPlayPause" xml:space="preserve">
+    <value>Media play pause</value>
+    <comment>Key that pauses a track.</comment>
+  </data>
+  <data name="Key_MediaStop" xml:space="preserve">
+    <value>Media stop</value>
+    <comment>Key that stops a track.</comment>
+  </data>
+  <data name="Key_MediaSelect" xml:space="preserve">
+    <value>Media select</value>
+    <comment>Key that opens the media player.</comment>
+  </data>
+  <data name="Key_VolumeMute" xml:space="preserve">
+    <value>Volume mute</value>
+    <comment>Key.</comment>
+  </data>
+  <data name="Key_VolumeDown" xml:space="preserve">
+    <value>Volume down</value>
+    <comment>Key.</comment>
+  </data>
+  <data name="Key_VolumeUp" xml:space="preserve">
+    <value>Volume up</value>
+    <comment>Key.</comment>
+  </data>
+  <data name="Key_BrowserHome" xml:space="preserve">
+    <value>Browser home</value>
+    <comment>Key.</comment>
+  </data>
+  <data name="Key_BrowserSearch" xml:space="preserve">
+    <value>Browser search</value>
+    <comment>Key.</comment>
+  </data>
+  <data name="Key_BrowserFavorites" xml:space="preserve">
+    <value>Browser favorites</value>
+    <comment>Key.</comment>
+  </data>
+  <data name="Key_BrowserRefresh" xml:space="preserve">
+    <value>Browser refresh</value>
+    <comment>Key.</comment>
+  </data>
+  <data name="Key_BrowserStop" xml:space="preserve">
+    <value>Browser stop</value>
+    <comment>Key.</comment>
+  </data>
+  <data name="Key_BrowserForward" xml:space="preserve">
+    <value>Browser forward</value>
+    <comment>Key.</comment>
+  </data>
+  <data name="Key_BrowserBack" xml:space="preserve">
+    <value>Browser back</value>
+    <comment>Key.</comment>
+  </data>
+  <data name="Key_LaunchApp1" xml:space="preserve">
+    <value>Launch app1</value>
+    <comment>Key that opens the file explorer.</comment>
+  </data>
+  <data name="Key_LaunchApp2" xml:space="preserve">
+    <value>Launch app2</value>
+    <comment>Key that opens the calculator.</comment>
+  </data>
+  <data name="Key_LaunchMail" xml:space="preserve">
+    <value>Launch mail</value>
+    <comment>Key.</comment>
+  </data>
+  <data name="Key_Power" xml:space="preserve">
+    <value>Power</value>
+    <comment>Key that turns the PC off.</comment>
+  </data>
+  <data name="Key_Sleep" xml:space="preserve">
+    <value>Sleep</value>
+    <comment>Key that lets the PC sleep.</comment>
+  </data>
+  <data name="Key_WakeUp" xml:space="preserve">
+    <value>Wake up</value>
+    <comment>Key.</comment>
+  </data>
+
+  <!-- The Microphone page. -->
+  <data name="Microphone_Muted" xml:space="preserve">
+    <value>Muted. Press to unmute</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Microphone_Mute" xml:space="preserve">
+    <value>Mute</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Microphone_HeardOff" xml:space="preserve">
+    <value>Others do not hear you: your microphone is off.</value>
+  </data>
+  <data name="Microphone_HeardNotRunning" xml:space="preserve">
+    <value>Others do not hear you: your microphone is not running.</value>
+  </data>
+  <data name="Microphone_HeardMuted" xml:space="preserve">
+    <value>Others do not hear you: you are muted.</value>
+  </data>
+  <data name="Microphone_HeardNoLevel" xml:space="preserve">
+    <value>Others do not hear you: the level is at 0%.</value>
+  </data>
+  <data name="Microphone_HeardNoDevice" xml:space="preserve">
+    <value>Others do not hear you yet: no device is chosen for them.</value>
+  </data>
+  <data name="Microphone_HeardDeviceNotRunning" xml:space="preserve">
+    <value>Others do not hear you: {0} is not running.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Microphone_TheirDevice" xml:space="preserve">
+    <value>the device they hear</value>
+    <comment>In place of the name in the text above.</comment>
+  </data>
+  <data name="Microphone_HeardChecking" xml:space="preserve">
+    <value>Others do not hear you yet: your microphone is still being checked.</value>
+  </data>
+  <data name="Microphone_HeardSilenced" xml:space="preserve">
+    <value>Others do not hear you while a sound plays that mutes your microphone.</value>
+  </data>
+  <data name="Microphone_Heard" xml:space="preserve">
+    <value>Others hear you now, through {0}.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Microphone_OpenDevices" xml:space="preserve">
+    <value>Open Devices</value>
+    <comment>Button that opens a page.</comment>
+  </data>
+  <data name="Microphone_LetOthersHear" xml:space="preserve">
+    <value>Let others hear you through SoundNation</value>
+    <comment>Switch.</comment>
+  </data>
+  <data name="Microphone_LetOthersHearHint" xml:space="preserve">
+    <value>When this is off, SoundNation does not open your microphone at all.</value>
+  </data>
+  <data name="Microphone_Level" xml:space="preserve">
+    <value>Level</value>
+    <comment>Label and name of a volume slider. There is little room.</comment>
+  </data>
+  <data name="Microphone_HearYourselfHint" xml:space="preserve">
+    <value>Plays your microphone to you, a moment late. Use headphones: with speakers it can howl. When you are muted, you do not hear yourself either.</value>
+  </data>
+  <data name="Microphone_YourVoice" xml:space="preserve">
+    <value>Your voice</value>
+    <comment>Label and name of a volume slider: how loud the user hears themselves. There is little room.</comment>
+  </data>
+
+  <!-- The Devices page. -->
+  <data name="Devices_MicrophoneIsOn" xml:space="preserve">
+    <value>Turn it off or mute it</value>
+    <comment>Link to the page "Microphone". It: the microphone.</comment>
+  </data>
+  <data name="Devices_MicrophoneIsOff" xml:space="preserve">
+    <value>Turn it on</value>
+    <comment>Link to the page "Microphone". It: the microphone.</comment>
+  </data>
+  <data name="Devices_MeHint" xml:space="preserve">
+    <value>Your headphones or speakers. Sounds play here for you.</value>
+  </data>
+  <data name="Devices_OthersHint" xml:space="preserve">
+    <value>A virtual cable: a small extra program that Discord and games see as a microphone. SoundNation plays into one end of it, and they listen at the other.</value>
+  </data>
+  <data name="Devices_NoCable" xml:space="preserve">
+    <value>There is no virtual cable on this PC yet. We suggest VB-CABLE by VB-Audio, which you can use for free. Once it is installed, it appears in this list by itself.</value>
+  </data>
+  <data name="Devices_ChooseInDiscord" xml:space="preserve">
+    <value>In Discord or your game, choose this microphone:</value>
+    <comment>The name of a microphone follows on a line of its own.</comment>
+  </data>
+  <data name="Devices_MicrophoneHint" xml:space="preserve">
+    <value>What you say goes to others together with your sounds, if you turn it on.</value>
+    <comment>It: the microphone.</comment>
+  </data>
+  <data name="Devices_OpenMicrophoneTip" xml:space="preserve">
+    <value>Opens the Microphone page</value>
+  </data>
+  <data name="Devices_SetupQuestion" xml:space="preserve">
+    <value>Not sure what to choose?</value>
+  </data>
+  <data name="Devices_SetupHint" xml:space="preserve">
+    <value>The setup goes through it with you, one step at a time.</value>
+  </data>
+  <data name="Devices_RunSetup" xml:space="preserve">
+    <value>Run setup again</value>
+    <comment>Button.</comment>
+  </data>
+
+  <!-- The state of a device and what to do about it. -->
+  <data name="Device_ChooseAnother" xml:space="preserve">
+    <value>Choose another device</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Device_OpenPrivacy" xml:space="preserve">
+    <value>Open privacy settings</value>
+    <comment>Button that opens a page of Windows' settings.</comment>
+  </data>
+  <data name="Device_Unnamed" xml:space="preserve">
+    <value>The device</value>
+    <comment>In place of a device's name in the texts below, when Windows does not say it.</comment>
+  </data>
+  <data name="Device_RunningMe" xml:space="preserve">
+    <value>You hear sounds on {0}.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Device_RunningOthers" xml:space="preserve">
+    <value>What others should hear goes to {0}.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Device_RunningMicrophone" xml:space="preserve">
+    <value>{0} is on.</value>
+    <comment>{0}: a microphone's name.</comment>
+  </data>
+  <data name="Device_Opening" xml:space="preserve">
+    <value>{0} is being opened.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Device_MicrophoneOff" xml:space="preserve">
+    <value>The microphone is off.</value>
+  </data>
+  <data name="Device_NotInUse" xml:space="preserve">
+    <value>This device is not in use.</value>
+  </data>
+  <data name="Device_NoneMe" xml:space="preserve">
+    <value>No device is chosen, so you do not hear your sounds.</value>
+  </data>
+  <data name="Device_NoneOthers" xml:space="preserve">
+    <value>No device is chosen, so others hear nothing from SoundNation.</value>
+  </data>
+  <data name="Device_NoneMicrophone" xml:space="preserve">
+    <value>No microphone is chosen.</value>
+  </data>
+  <data name="Device_NotConnected" xml:space="preserve">
+    <value>{0} is not connected. SoundNation uses it again as soon as it is back.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Device_InUse" xml:space="preserve">
+    <value>Another program uses {0} for itself alone. Close that program, or choose another device.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Device_MicrophoneDenied" xml:space="preserve">
+    <value>Windows does not let SoundNation use the microphone. Turn on microphone access for desktop apps.</value>
+  </data>
+  <data name="Device_Denied" xml:space="preserve">
+    <value>Windows does not let SoundNation use {0}.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Device_NoAudioService" xml:space="preserve">
+    <value>The Windows Audio service is not running, so nothing can be played or recorded.</value>
+    <comment>Windows Audio is the name of the service.</comment>
+  </data>
+  <data name="Device_Unresponsive" xml:space="preserve">
+    <value>{0} does not answer. Unplug it and plug it in again, or choose another device.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Device_FeedbackLoop" xml:space="preserve">
+    <value>{0} records what others hear, so your sounds would go round in circles. Choose your real microphone.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Device_FeedbackUnchecked" xml:space="preserve">
+    <value>Others do not hear your microphone yet: Windows has not said whether {0} belongs to the device others hear. SoundNation keeps asking.</value>
+    <comment>{0}: a microphone's name.</comment>
+  </data>
+  <data name="Device_SameAsOthers" xml:space="preserve">
+    <value>Others hear {0} too, so it cannot be the device only you hear. Choose your headphones.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Device_CannotRecord" xml:space="preserve">
+    <value>{0} cannot record. Choose a microphone.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Device_CannotPlay" xml:space="preserve">
+    <value>{0} cannot play sounds. Choose headphones or speakers.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Device_OpenFailed" xml:space="preserve">
+    <value>{0} could not be opened.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Device_OpenFailedWithCode" xml:space="preserve">
+    <value>{0} could not be opened (error 0x{1:X8}).</value>
+    <comment>{0}: a device's name. {1}: a Windows error code.</comment>
+  </data>
+  <data name="Device_None" xml:space="preserve">
+    <value>None</value>
+    <comment>In a list of devices: use none.</comment>
+  </data>
+  <data name="Device_Unknown" xml:space="preserve">
+    <value>Unknown device</value>
+    <comment>In a list of devices, in place of a name.</comment>
+  </data>
+  <data name="Device_Absent" xml:space="preserve">
+    <value>{0} (not connected)</value>
+    <comment>In a list of devices. {0}: a device's name.</comment>
+  </data>
+  <data name="Device_UseAnywayTitle" xml:space="preserve">
+    <value>Use this microphone anyway?</value>
+  </data>
+  <data name="Device_UseAnywayText" xml:space="preserve">
+    <value>{0} and {1} belong to the same device. If one is the other end of the other, people hear your sounds again and again, louder each time. Only go on if you know that this is a real microphone.</value>
+    <comment>{0}: a microphone's name. {1}: the name of the device others hear.</comment>
+  </data>
+  <data name="Device_UseAnyway" xml:space="preserve">
+    <value>Use it anyway</value>
+    <comment>Button.</comment>
+  </data>
+
+  <!-- The test of the virtual cable. -->
+  <data name="Cable_BrowserFailed" xml:space="preserve">
+    <value>Your browser did not open. The address is {0}</value>
+    <comment>{0}: an address in the web. No full stop, which would look like a part of it.</comment>
+  </data>
+  <data name="Cable_EndOf" xml:space="preserve">
+    <value>The recording end of {0}</value>
+    <comment>In place of a microphone's name to choose in Discord. {0}: a device's name.</comment>
+  </data>
+  <data name="Cable_ToneUnknown" xml:space="preserve">
+    <value>SoundNation plays a short, quiet tone on {0} and listens for it at the other end. Anyone listening there hears the tone.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Cable_Tone" xml:space="preserve">
+    <value>SoundNation plays a short, quiet tone into the cable and listens for it at the other end. If you are in a call, people hear the tone. You do not.</value>
+  </data>
+  <data name="Cable_TooQuiet" xml:space="preserve">
+    <value>Your sounds are turned down for others, so the tone would be too quiet. Turn up "Others" on the Soundboard page, then try again.</value>
+  </data>
+  <data name="Cable_Running" xml:space="preserve">
+    <value>Playing a quiet tone and listening for it...</value>
+  </data>
+  <data name="Cable_HeardAtChosen" xml:space="preserve">
+    <value>The tone came out at {0}. If that is your virtual cable and not a real microphone, choose it in Discord or your game.</value>
+    <comment>{0}: a microphone's name.</comment>
+  </data>
+  <data name="Cable_Heard" xml:space="preserve">
+    <value>It works. The tone came out at the other end.</value>
+  </data>
+  <data name="Cable_SilentAtChosen" xml:space="preserve">
+    <value>The tone did not arrive. {0} is probably not the other end of {1}. Choose another one and try again.</value>
+    <comment>{0} and {1}: names of devices.</comment>
+  </data>
+  <data name="Cable_Silent" xml:space="preserve">
+    <value>The tone did not arrive. In Windows' sound settings, check that {0} and {1} are not muted or turned down, then try again.</value>
+    <comment>{0} and {1}: names of devices.</comment>
+  </data>
+  <data name="Cable_EndNotFound" xml:space="preserve">
+    <value>The other end of this device was not found. Choose it from the list.</value>
+  </data>
+  <data name="Cable_AccessDenied" xml:space="preserve">
+    <value>Windows does not let SoundNation listen to {0}. Turn on microphone access for desktop apps, then try again.</value>
+    <comment>{0}: a microphone's name.</comment>
+  </data>
+  <data name="Cable_InUse" xml:space="preserve">
+    <value>Another program uses {0} for itself alone. Close that program, then try again.</value>
+    <comment>{0}: a microphone's name.</comment>
+  </data>
+  <data name="Cable_NotRecorded" xml:space="preserve">
+    <value>SoundNation could not listen to {0}, so it does not know whether the cable works. Try again.</value>
+    <comment>{0}: a microphone's name.</comment>
+  </data>
+  <data name="Cable_NotReady" xml:space="preserve">
+    <value>{0} is not ready. Try again in a moment.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Cable_DevicesChanged" xml:space="preserve">
+    <value>A device changed during the test, so it stopped. Try again.</value>
+  </data>
+  <data name="Cable_WhichEnd" xml:space="preserve">
+    <value>SoundNation does not know this as a virtual cable. If it is one, which device is its other end?</value>
+  </data>
+  <data name="Cable_ChooseEnd" xml:space="preserve">
+    <value>Choose the other end</value>
+    <comment>In an empty list of devices.</comment>
+  </data>
+  <data name="Cable_EndName" xml:space="preserve">
+    <value>Other end of the cable</value>
+    <comment>Name of the list, for screen readers.</comment>
+  </data>
+  <data name="Cable_ListensNote" xml:space="preserve">
+    <value>During the test, SoundNation listens to the device you choose for about three seconds. It saves nothing.</value>
+  </data>
+  <data name="Cable_Play" xml:space="preserve">
+    <value>Play the test tone</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Cable_RunningName" xml:space="preserve">
+    <value>The test is running</value>
+    <comment>Name of a progress ring, for screen readers.</comment>
+  </data>
+
+  <!-- The setup. -->
+  <data name="Setup_Step" xml:space="preserve">
+    <value>Step {0} of 4</value>
+    <comment>{0}: 1 to 4.</comment>
+  </data>
+  <data name="Setup_TitleMe" xml:space="preserve">
+    <value>Where do you hear sound?</value>
+    <comment>Title of a step.</comment>
+  </data>
+  <data name="Setup_TitleMicrophone" xml:space="preserve">
+    <value>Should people hear your voice?</value>
+    <comment>Title of a step.</comment>
+  </data>
+  <data name="Setup_TitleOthers" xml:space="preserve">
+    <value>Who hears your sounds?</value>
+    <comment>Title of a step.</comment>
+  </data>
+  <data name="Setup_TitleTellDiscord" xml:space="preserve">
+    <value>Now tell Discord or your game</value>
+    <comment>Title of the last step: tell them which microphone to use.</comment>
+  </data>
+  <data name="Setup_TitleDone" xml:space="preserve">
+    <value>That is all</value>
+    <comment>Title of the last step when there is nothing to do in Discord.</comment>
+  </data>
+  <data name="Setup_Leave" xml:space="preserve">
+    <value>Leave without changes</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Setup_Skip" xml:space="preserve">
+    <value>Skip for now</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Setup_TestStop" xml:space="preserve">
+    <value>Turn off</value>
+    <comment>Button that ends the test of the microphone.</comment>
+  </data>
+  <data name="Setup_TestStart" xml:space="preserve">
+    <value>Turn on and test</value>
+    <comment>Button that turns the microphone on for a test.</comment>
+  </data>
+  <data name="Setup_FinishWithMicrophone" xml:space="preserve">
+    <value>Finish and turn on my microphone</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Setup_Finish" xml:space="preserve">
+    <value>Finish</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Setup_NoDevice" xml:space="preserve">
+    <value>Nothing</value>
+    <comment>The user hears nothing, because no device is chosen.</comment>
+  </data>
+  <data name="Setup_OnlyForYou" xml:space="preserve">
+    <value>Nothing: your sounds are only for you</value>
+    <comment>What others hear.</comment>
+  </data>
+  <data name="Setup_MicrophoneOn" xml:space="preserve">
+    <value>{0}. People hear you once you finish.</value>
+    <comment>{0}: a microphone's name.</comment>
+  </data>
+  <data name="Setup_MicrophoneOffAlone" xml:space="preserve">
+    <value>Off, because nobody else hears SoundNation</value>
+    <comment>The microphone.</comment>
+  </data>
+  <data name="Setup_MicrophoneOff" xml:space="preserve">
+    <value>Off</value>
+    <comment>The microphone.</comment>
+  </data>
+  <data name="Setup_OpeningDevice" xml:space="preserve">
+    <value>Opening {0}...</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Setup_LookingForCable" xml:space="preserve">
+    <value>Looking for a cable...</value>
+  </data>
+  <data name="Setup_StillNoCable" xml:space="preserve">
+    <value>There is still no virtual cable on this PC.</value>
+  </data>
+  <data name="Setup_MeNotConnected" xml:space="preserve">
+    <value>{0} is not connected. Plug it in or turn it on, or choose another device.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Setup_OthersSameAsMe" xml:space="preserve">
+    <value>You chose {0} for yourself in step 1, and it cannot be both. Choose a virtual cable here, or go back and choose your headphones.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Setup_OthersNotConnected" xml:space="preserve">
+    <value>{0} is not connected. People hear your sounds once it is back.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Setup_OthersFeedback" xml:space="preserve">
+    <value>{0} belongs to the same device. It would pick up your sounds again and again, as a feedback loop. Choose another device here, or go back and choose your real microphone.</value>
+    <comment>{0}: a microphone's name.</comment>
+  </data>
+  <data name="Setup_OthersUnknown" xml:space="preserve">
+    <value>SoundNation does not know this as a virtual cable. If it is a headset or speakers, people do not hear your sounds: they only play there.</value>
+  </data>
+  <data name="Setup_TestEnded" xml:space="preserve">
+    <value>Your microphone is off again.</value>
+  </data>
+  <data name="Setup_TestHeard" xml:space="preserve">
+    <value>SoundNation hears your microphone. Nobody else does: this is only a test.</value>
+  </data>
+  <data name="Setup_TestSpeak" xml:space="preserve">
+    <value>Say something: the bar moves when you speak. Nobody hears you, this is only a test.</value>
+  </data>
+  <data name="Setup_Name" xml:space="preserve">
+    <value>Setup</value>
+    <comment>Name of the page, for screen readers.</comment>
+  </data>
+  <data name="Setup_Intro" xml:space="preserve">
+    <value>SoundNation plays your sounds to you and to the people in your call or game. This setup has four short steps. Your microphone stays off until you turn it on yourself.</value>
+  </data>
+  <data name="Setup_IntroAgain" xml:space="preserve">
+    <value>While this setup is open, nobody hears SoundNation and your microphone is off. Nothing changes until you finish the last step.</value>
+  </data>
+  <data name="Setup_Headphones" xml:space="preserve">
+    <value>Your headphones or speakers</value>
+    <comment>Label and name of a list of devices.</comment>
+  </data>
+  <data name="Setup_ChooseHeadphones" xml:space="preserve">
+    <value>Choose your headphones or speakers</value>
+    <comment>In an empty list of devices.</comment>
+  </data>
+  <data name="Setup_HeadphonesHint" xml:space="preserve">
+    <value>Headphones are best. With speakers, your microphone picks up the sounds a second time.</value>
+  </data>
+  <data name="Setup_VoiceIntro" xml:space="preserve">
+    <value>Discord and most games listen to only one microphone. SoundNation can send your voice and your sounds together, so that people hear both.</value>
+  </data>
+  <data name="Setup_VoiceYes" xml:space="preserve">
+    <value>Yes, people should hear me</value>
+    <comment>Answer.</comment>
+  </data>
+  <data name="Setup_VoiceYesHint" xml:space="preserve">
+    <value>People hear you only after you finish the setup. Until then, your microphone opens only when you test it.</value>
+  </data>
+  <data name="Setup_VoiceNo" xml:space="preserve">
+    <value>No, only my sounds</value>
+    <comment>Answer.</comment>
+  </data>
+  <data name="Setup_VoiceNoHint" xml:space="preserve">
+    <value>SoundNation does not open your microphone at all.</value>
+  </data>
+  <data name="Setup_ChooseMicrophone" xml:space="preserve">
+    <value>Choose your microphone</value>
+    <comment>In an empty list of microphones.</comment>
+  </data>
+  <data name="Setup_Bluetooth" xml:space="preserve">
+    <value>This looks like a Bluetooth headset. While its microphone is on, everything you hear in it sounds worse. Another microphone avoids that.</value>
+  </data>
+  <data name="Setup_ForOthers" xml:space="preserve">
+    <value>People in my call or game</value>
+    <comment>Answer to "Who hears your sounds?".</comment>
+  </data>
+  <data name="Setup_ForOthersHint" xml:space="preserve">
+    <value>This needs a virtual cable: a small extra program that Discord and games see as a microphone.</value>
+  </data>
+  <data name="Setup_ForMe" xml:space="preserve">
+    <value>Only for me</value>
+    <comment>Answer to "Who hears your sounds?".</comment>
+  </data>
+  <data name="Setup_ForMeHint" xml:space="preserve">
+    <value>Nobody else hears SoundNation, and your microphone stays off.</value>
+  </data>
+  <data name="Setup_NoCable" xml:space="preserve">
+    <value>There is no virtual cable on this PC yet</value>
+  </data>
+  <data name="Setup_CableAbout" xml:space="preserve">
+    <value>SoundNation plays your sounds into one end of the cable. Discord or your game listens at the other end. We suggest VB-CABLE. It is made by VB-Audio, not by us. You can use it for free and pay them if you like it.</value>
+  </data>
+  <data name="Setup_Number1" xml:space="preserve">
+    <value>1.</value>
+    <comment>Number of a step in the list below.</comment>
+  </data>
+  <data name="Setup_Number2" xml:space="preserve">
+    <value>2.</value>
+    <comment>Number of a step in the list below.</comment>
+  </data>
+  <data name="Setup_Number3" xml:space="preserve">
+    <value>3.</value>
+    <comment>Number of a step in the list below.</comment>
+  </data>
+  <data name="Setup_CableDownload" xml:space="preserve">
+    <value>Open the maker's page and download VB-CABLE for Windows.</value>
+  </data>
+  <data name="Setup_CableInstall" xml:space="preserve">
+    <value>Extract the ZIP file. Right-click VBCABLE_Setup_x64, choose Run as administrator, then Install Driver.</value>
+    <comment>"Run as administrator" is a menu item of Windows. "Install Driver" is a button of VB-CABLE, which is only in English.</comment>
+  </data>
+  <data name="Setup_CableReturn" xml:space="preserve">
+    <value>Come back here: SoundNation finds the cable by itself. The maker asks for a restart of the PC after installing. This setup starts again afterwards.</value>
+  </data>
+  <data name="Setup_CheckAgain" xml:space="preserve">
+    <value>Check again</value>
+    <comment>Button that looks for a virtual cable.</comment>
+  </data>
+  <data name="Setup_YourCable" xml:space="preserve">
+    <value>Your virtual cable</value>
+    <comment>Label of a list of devices.</comment>
+  </data>
+  <data name="Setup_OtherCable" xml:space="preserve">
+    <value>Do you have another cable or mixer?</value>
+    <comment>Label of a list of devices when no cable was found.</comment>
+  </data>
+  <data name="Setup_CableFound" xml:space="preserve">
+    <value>SoundNation found it and plays your sounds into it. You do not hear this device yourself.</value>
+    <comment>It: the virtual cable.</comment>
+  </data>
+  <data name="Setup_ChooseDevice" xml:space="preserve">
+    <value>Choose a device</value>
+    <comment>In an empty list of devices.</comment>
+  </data>
+  <data name="Setup_OthersDevice" xml:space="preserve">
+    <value>The device others hear</value>
+    <comment>Name of a list of devices, for screen readers.</comment>
+  </data>
+  <data name="Setup_ChooseInDiscord" xml:space="preserve">
+    <value>Choose this microphone in Discord or your game</value>
+    <comment>The name of a microphone follows on a line of its own.</comment>
+  </data>
+  <data name="Setup_DiscordPath" xml:space="preserve">
+    <value>Discord: User Settings &gt; Voice &amp; Video &gt; Input Device.</value>
+    <comment>The way through Discord's settings.</comment>
+  </data>
+  <data name="Setup_GamePath" xml:space="preserve">
+    <value>A game: look for the microphone in its sound or voice chat settings.</value>
+  </data>
+  <data name="Setup_NoiseHint" xml:space="preserve">
+    <value>Do people hear only bits of your sounds? Turn off noise suppression in Discord, on the same page.</value>
+  </data>
+  <data name="Setup_CheckTitle" xml:space="preserve">
+    <value>Does the cable work?</value>
+  </data>
+  <data name="Setup_Choices" xml:space="preserve">
+    <value>Your choices</value>
+    <comment>Heading above what was chosen.</comment>
+  </data>
+  <data name="Setup_MicrophoneLabel" xml:space="preserve">
+    <value>Microphone</value>
+    <comment>Label of a line in "Your choices".</comment>
+  </data>
+  <data name="Setup_ChangeLater" xml:space="preserve">
+    <value>You can change all of this later on the Devices and Microphone pages.</value>
+  </data>
+  <data name="Setup_UpdatesNotify" xml:space="preserve">
+    <value>Yes, tell me when there is a new version</value>
+    <comment>Answer.</comment>
+  </data>
+  <data name="Setup_UpdatesAutomatic" xml:space="preserve">
+    <value>Yes, download it and install it when I quit</value>
+    <comment>Answer. It: a new version.</comment>
+  </data>
+  <data name="Setup_UpdatesLater" xml:space="preserve">
+    <value>You can change this later on the Settings page.</value>
+  </data>
+  <data name="Setup_Back" xml:space="preserve">
+    <value>Back</value>
+    <comment>Button to the step before.</comment>
+  </data>
+  <data name="Setup_Next" xml:space="preserve">
+    <value>Next</value>
+    <comment>Button to the next step.</comment>
+  </data>
+
+  <!-- The Settings page. -->
+  <data name="Settings_Quieter" xml:space="preserve">
+    <value>Quieter</value>
+    <comment>How loud all sounds are made.</comment>
+  </data>
+  <data name="Settings_Normal" xml:space="preserve">
+    <value>Normal</value>
+    <comment>How loud all sounds are made.</comment>
+  </data>
+  <data name="Settings_Louder" xml:space="preserve">
+    <value>Louder</value>
+    <comment>How loud all sounds are made.</comment>
+  </data>
+  <data name="Settings_Megabytes" xml:space="preserve">
+    <value>{0} MB</value>
+    <comment>Memory for sounds. {0}: a number.</comment>
+  </data>
+  <data name="Settings_Gigabytes" xml:space="preserve">
+    <value>{0} GB</value>
+    <comment>Memory for sounds. {0}: a number.</comment>
+  </data>
+  <data name="Settings_GigabytesRecommended" xml:space="preserve">
+    <value>{0} GB (recommended)</value>
+    <comment>Memory for sounds. {0}: a number.</comment>
+  </data>
+  <data name="Settings_Buffer20" xml:space="preserve">
+    <value>20 ms: fastest, for a strong PC</value>
+    <comment>Size of the buffer.</comment>
+  </data>
+  <data name="Settings_Buffer40" xml:space="preserve">
+    <value>40 ms (recommended)</value>
+    <comment>Size of the buffer.</comment>
+  </data>
+  <data name="Settings_Buffer60" xml:space="preserve">
+    <value>60 ms: safer</value>
+    <comment>Size of the buffer.</comment>
+  </data>
+  <data name="Settings_Buffer100" xml:space="preserve">
+    <value>100 ms: safest, sounds start later</value>
+    <comment>Size of the buffer.</comment>
+  </data>
+  <data name="Settings_Lufs" xml:space="preserve">
+    <value>{0:0.#} LUFS</value>
+    <comment>A loudness from the settings file. {0}: a number. LUFS is the unit.</comment>
+  </data>
+  <data name="Settings_Milliseconds" xml:space="preserve">
+    <value>{0} ms</value>
+    <comment>A size of the buffer from the settings file. {0}: a number.</comment>
+  </data>
+  <data name="Settings_GapsNone" xml:space="preserve">
+    <value>No gaps in the sound since SoundNation started.</value>
+  </data>
+  <data name="Settings_GapsOne" xml:space="preserve">
+    <value>1 gap in the sound since SoundNation started.</value>
+  </data>
+  <data name="Settings_GapsOther" xml:space="preserve">
+    <value>{0} gaps in the sound since SoundNation started.</value>
+    <comment>{0}: a number other than 0 and 1.</comment>
+  </data>
+  <data name="Settings_DiagnosticsCopied" xml:space="preserve">
+    <value>Diagnostics copied. Paste them where you ask for help.</value>
+  </data>
+  <data name="Settings_DiagnosticsFailed" xml:space="preserve">
+    <value>The diagnostics could not be copied. Another program may be using the clipboard. Try again.</value>
+  </data>
+  <data name="Settings_General" xml:space="preserve">
+    <value>General</value>
+    <comment>Heading.</comment>
+  </data>
+  <data name="Settings_StartWithWindows" xml:space="preserve">
+    <value>Start with Windows</value>
+    <comment>Switch.</comment>
+  </data>
+  <data name="Settings_StartWithWindowsHint" xml:space="preserve">
+    <value>SoundNation starts when you sign in to Windows.</value>
+  </data>
+  <data name="Settings_OpenStartupApps" xml:space="preserve">
+    <value>Open Windows' startup settings</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Settings_StartHidden" xml:space="preserve">
+    <value>Start hidden in the notification area</value>
+    <comment>Switch.</comment>
+  </data>
+  <data name="Settings_StartHiddenHint" xml:space="preserve">
+    <value>Without a window. Your hotkeys work, and you open the window from the icon in the notification area.</value>
+  </data>
+  <data name="Settings_CloseToTray" xml:space="preserve">
+    <value>Keep running in the notification area when the window is closed</value>
+    <comment>Switch.</comment>
+  </data>
+  <data name="Settings_CloseToTrayHint" xml:space="preserve">
+    <value>Open SoundNation again, or quit it, from its icon in the notification area. When this is off, closing the window quits SoundNation.</value>
+  </data>
+  <data name="Settings_LowImpact" xml:space="preserve">
+    <value>Low-impact mode</value>
+    <comment>Switch.</comment>
+  </data>
+  <data name="Settings_LowImpactHint" xml:space="preserve">
+    <value>Draws the window on the processor instead of the graphics card, so SoundNation uses no graphics memory while you play. Takes effect the next time SoundNation starts.</value>
+  </data>
+  <data name="Settings_LowImpactHelp" xml:space="preserve">
+    <value>Takes effect the next time SoundNation starts.</value>
+    <comment>More about the switch, for screen readers.</comment>
+  </data>
+  <data name="Settings_Sounds" xml:space="preserve">
+    <value>Sounds</value>
+    <comment>Heading.</comment>
+  </data>
+  <data name="Settings_OneAtATime" xml:space="preserve">
+    <value>One sound at a time</value>
+    <comment>Switch.</comment>
+  </data>
+  <data name="Settings_OneAtATimeHint" xml:space="preserve">
+    <value>Starting a sound stops the one that plays.</value>
+  </data>
+  <data name="Settings_Normalize" xml:space="preserve">
+    <value>Make all sounds about equally loud</value>
+    <comment>Switch.</comment>
+  </data>
+  <data name="Settings_NormalizeHint" xml:space="preserve">
+    <value>Turns loud sounds down and quiet ones up. The files stay as they are. You can change it for a single sound when you edit it.</value>
+  </data>
+  <data name="Settings_Loudness" xml:space="preserve">
+    <value>How loud</value>
+    <comment>Label of the choices "Quieter" to "Louder", below "Make all sounds about equally loud".</comment>
+  </data>
+  <data name="Settings_LoudnessHint" xml:space="preserve">
+    <value>From the next time a sound is played.</value>
+  </data>
+  <data name="Settings_Memory" xml:space="preserve">
+    <value>Memory for sounds</value>
+    <comment>Label of a list of sizes.</comment>
+  </data>
+  <data name="Settings_MemoryHint" xml:space="preserve">
+    <value>Sounds in memory play at once. 1 GB holds about 45 minutes of sound.</value>
+  </data>
+  <data name="Settings_Audio" xml:space="preserve">
+    <value>Audio</value>
+    <comment>Heading.</comment>
+  </data>
+  <data name="Settings_Buffer" xml:space="preserve">
+    <value>Buffer</value>
+    <comment>Label of a list of lengths.</comment>
+  </data>
+  <data name="Settings_BufferHint" xml:space="preserve">
+    <value>Raise it if the sound crackles or has gaps. A change interrupts the sound for a moment.</value>
+    <comment>It: the buffer.</comment>
+  </data>
+  <data name="Settings_Help" xml:space="preserve">
+    <value>Help</value>
+    <comment>Heading.</comment>
+  </data>
+  <data name="Settings_Diagnostics" xml:space="preserve">
+    <value>Diagnostics</value>
+  </data>
+  <data name="Settings_DiagnosticsHint" xml:space="preserve">
+    <value>Copies the version of SoundNation and Windows, how your devices are doing, your sound settings and the last lines of the log, without the names of your sounds and devices. Nothing is sent: you decide where you paste it.</value>
+  </data>
+  <data name="Settings_CopyDiagnostics" xml:space="preserve">
+    <value>Copy diagnostics</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Settings_OpenLogFolder" xml:space="preserve">
+    <value>Open the log folder</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Settings_About" xml:space="preserve">
+    <value>About</value>
+    <comment>Heading.</comment>
+  </data>
+  <data name="Settings_Privacy" xml:space="preserve">
+    <value>Your sounds and settings stay on this PC.</value>
+  </data>
+  <data name="Settings_OpenDataFolder" xml:space="preserve">
+    <value>Open data folder</value>
+    <comment>Button.</comment>
+  </data>
+
+  <!-- Settings page: why starting with Windows cannot be changed. -->
+  <data name="Startup_NotReadable" xml:space="preserve">
+    <value>Windows does not let SoundNation read this setting.</value>
+  </data>
+  <data name="Startup_NotChanged" xml:space="preserve">
+    <value>Windows did not let SoundNation change this setting.</value>
+  </data>
+  <data name="Startup_Elevated" xml:space="preserve">
+    <value>This cannot be changed while SoundNation runs as administrator, because the setting could belong to another account.</value>
+  </data>
+  <data name="Startup_PathTooLong" xml:space="preserve">
+    <value>SoundNation is in a folder whose path is too long for this. Move it to a folder with a shorter path.</value>
+  </data>
+  <data name="Startup_OtherCopy" xml:space="preserve">
+    <value>Windows starts another copy: {0}. Turn this on to start this copy instead.</value>
+    <comment>{0}: the path of a program.</comment>
+  </data>
+  <data name="Startup_OffInWindows" xml:space="preserve">
+    <value>This is turned off in Windows' own settings, so SoundNation does not start.</value>
+  </data>
+
+  <!-- Updates. -->
+  <data name="Updates_Question" xml:space="preserve">
+    <value>May SoundNation look for updates? It is the only time it uses the internet.</value>
+  </data>
+  <data name="Updates_Available" xml:space="preserve">
+    <value>Version {0} is available.</value>
+    <comment>{0}: a version, such as 1.2.0.</comment>
+  </data>
+  <data name="Updates_NewestStable" xml:space="preserve">
+    <value>Version {0} is the newest stable version. You have a later beta version, {1}.</value>
+    <comment>{0} and {1}: versions.</comment>
+  </data>
+  <data name="Updates_Withdrawn" xml:space="preserve">
+    <value>Version {0}, which you have, is no longer offered. You can go back to version {1}.</value>
+    <comment>{0} and {1}: versions.</comment>
+  </data>
+  <data name="Updates_ReadyDowngrade" xml:space="preserve">
+    <value>SoundNation goes back to version {0} when you quit.</value>
+    <comment>{0}: a version.</comment>
+  </data>
+  <data name="Updates_Ready" xml:space="preserve">
+    <value>Version {0} is installed when you quit.</value>
+    <comment>{0}: a version.</comment>
+  </data>
+  <data name="Updates_DownloadFailed" xml:space="preserve">
+    <value>Version {0} could not be downloaded.</value>
+    <comment>{0}: a version.</comment>
+  </data>
+  <data name="Updates_Download" xml:space="preserve">
+    <value>Download</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Updates_ModeOff" xml:space="preserve">
+    <value>Off</value>
+    <comment>What to do about new versions: do not look for them.</comment>
+  </data>
+  <data name="Updates_ModeNotify" xml:space="preserve">
+    <value>Tell me</value>
+    <comment>What to do about new versions.</comment>
+  </data>
+  <data name="Updates_ModeAutomatic" xml:space="preserve">
+    <value>Download and install when I quit</value>
+    <comment>What to do about new versions.</comment>
+  </data>
+  <data name="Updates_Stable" xml:space="preserve">
+    <value>Stable</value>
+    <comment>Versions that are finished.</comment>
+  </data>
+  <data name="Updates_Beta" xml:space="preserve">
+    <value>Beta</value>
+    <comment>Versions that come out earlier, to try new things.</comment>
+  </data>
+  <data name="Updates_PageFailed" xml:space="preserve">
+    <value>The page could not be opened. It is {0}</value>
+    <comment>{0}: an address in the web. No full stop, which would look like a part of it.</comment>
+  </data>
+  <data name="Updates_Checking" xml:space="preserve">
+    <value>Looking for updates...</value>
+  </data>
+  <data name="Updates_CheckFailed" xml:space="preserve">
+    <value>The last check failed. Are you connected to the internet?</value>
+  </data>
+  <data name="Updates_UpToDate" xml:space="preserve">
+    <value>SoundNation is up to date.</value>
+  </data>
+  <data name="Updates_NeverChecked" xml:space="preserve">
+    <value>SoundNation has not looked for updates yet.</value>
+  </data>
+  <data name="Updates_LastCheck" xml:space="preserve">
+    <value>Last check: {0:g}</value>
+    <comment>{0}: date and time.</comment>
+  </data>
+  <data name="Updates_Downloading" xml:space="preserve">
+    <value>Version {0} is being downloaded.</value>
+    <comment>{0}: a version.</comment>
+  </data>
+  <data name="Updates_New" xml:space="preserve">
+    <value>New versions</value>
+    <comment>Label of the choices "Off" to "Download and install when I quit".</comment>
+  </data>
+  <data name="Updates_NewHint" xml:space="preserve">
+    <value>Looking for updates is the only time SoundNation uses the internet. If you allow it here, it looks once a day. It never restarts by itself.</value>
+  </data>
+  <data name="Updates_NotChosen" xml:space="preserve">
+    <value>Not chosen yet</value>
+    <comment>In the empty list of choices.</comment>
+  </data>
+  <data name="Updates_Channel" xml:space="preserve">
+    <value>Channel</value>
+    <comment>Label of the choices "Stable" and "Beta".</comment>
+  </data>
+  <data name="Updates_ChannelHint" xml:space="preserve">
+    <value>Beta versions come out earlier, to try new things, and can have more mistakes.</value>
+  </data>
+  <data name="Updates_CheckNow" xml:space="preserve">
+    <value>Check now</value>
+    <comment>Button that looks for a new version.</comment>
+  </data>
+  <data name="Updates_Portable" xml:space="preserve">
+    <value>This copy of SoundNation does not update itself.</value>
+  </data>
+  <data name="Updates_PortableHint" xml:space="preserve">
+    <value>New versions are on the releases page. To use one, download it and replace this copy.</value>
+  </data>
+  <data name="Updates_OpenReleases" xml:space="preserve">
+    <value>Open the releases page</value>
+    <comment>Button.</comment>
+  </data>
+
+  <!-- Backups, on the Settings page and at the start. -->
+  <data name="Backups_Unreadable" xml:space="preserve">
+    <value>This backup cannot be read</value>
+    <comment>In the list of backups, below the date. No full stop.</comment>
+  </data>
+  <data name="Backups_ReasonDaily" xml:space="preserve">
+    <value>Made at the first start of the day</value>
+    <comment>In the list of backups, below the date. No full stop.</comment>
+  </data>
+  <data name="Backups_ReasonNewVersion" xml:space="preserve">
+    <value>Made before another version of SoundNation was used</value>
+    <comment>In the list of backups, below the date. No full stop.</comment>
+  </data>
+  <data name="Backups_ReasonRestore" xml:space="preserve">
+    <value>Made before a backup was restored</value>
+    <comment>In the list of backups, below the date. No full stop.</comment>
+  </data>
+  <data name="Backups_ReasonUnknown" xml:space="preserve">
+    <value>Made by another version of SoundNation</value>
+    <comment>In the list of backups, below the date. No full stop.</comment>
+  </data>
+  <data name="Backups_OnlySettings" xml:space="preserve">
+    <value>Only settings</value>
+    <comment>What is in a backup, and a choice of what to restore.</comment>
+  </data>
+  <data name="Backups_RowName" xml:space="preserve">
+    <value>{0}. {1}.</value>
+    <comment>A line of the list for screen readers. {0}: date and time. {1}: why the backup was made.</comment>
+  </data>
+  <data name="Backups_RowNameWithSounds" xml:space="preserve">
+    <value>{0}. {1}. {2}.</value>
+    <comment>A line of the list for screen readers. {0}: date and time. {1}: what is in it, such as "12 sounds". {2}: why the backup was made.</comment>
+  </data>
+  <data name="Backups_RestoredLibrary" xml:space="preserve">
+    <value>Your sounds and boards are those of the backup again.</value>
+  </data>
+  <data name="Backups_RestoredSettings" xml:space="preserve">
+    <value>Your settings are those of the backup again. The microphone is off.</value>
+  </data>
+  <data name="Backups_RestoredAll" xml:space="preserve">
+    <value>Your sounds, boards and settings are those of the backup again. The microphone is off.</value>
+  </data>
+  <data name="Backups_NotRestored" xml:space="preserve">
+    <value>The backup was not restored.</value>
+    <comment>The reason follows, as another sentence.</comment>
+  </data>
+  <data name="Backups_ProblemUnusable" xml:space="preserve">
+    <value>It is damaged or gone. Your sounds and settings are as they were.</value>
+    <comment>It: the backup.</comment>
+  </data>
+  <data name="Backups_ProblemBackupNewer" xml:space="preserve">
+    <value>A newer version of SoundNation made it. Update SoundNation, then try again.</value>
+    <comment>It: the backup.</comment>
+  </data>
+  <data name="Backups_ProblemLibraryNewer" xml:space="preserve">
+    <value>A newer version of SoundNation changed your sounds. Update SoundNation, then try again.</value>
+  </data>
+  <data name="Backups_ProblemNotSaved" xml:space="preserve">
+    <value>What you have now could not be backed up first, so nothing was changed. The drive may be full.</value>
+  </data>
+  <data name="Backups_ProblemFailed" xml:space="preserve">
+    <value>The files could not be written, so nothing was changed. Another copy of SoundNation or another program may be using them.</value>
+  </data>
+  <data name="Backups_WhenAndWhat" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>{0}: date and time of a backup. {1}: what is in it, such as "12 sounds".</comment>
+  </data>
+  <data name="Backups_WhatToRestore" xml:space="preserve">
+    <value>What to restore</value>
+    <comment>Name of the group of choices, for screen readers.</comment>
+  </data>
+  <data name="Backups_RestoreAll" xml:space="preserve">
+    <value>Sounds, boards and settings</value>
+    <comment>A choice of what to restore.</comment>
+  </data>
+  <data name="Backups_RestoreLibrary" xml:space="preserve">
+    <value>Only sounds and boards</value>
+    <comment>A choice of what to restore.</comment>
+  </data>
+  <data name="Backups_RestoreNote" xml:space="preserve">
+    <value>SoundNation closes and starts again for this. What you have now is backed up first, so you can come back to it.</value>
+  </data>
+  <data name="Backups_MicrophoneNote" xml:space="preserve">
+    <value>The microphone is off after that. Turn it on when you are ready.</value>
+    <comment>After: after restoring settings.</comment>
+  </data>
+  <data name="Backups_RestoreTitle" xml:space="preserve">
+    <value>Restore this backup?</value>
+  </data>
+  <data name="Backups_RestoreConfirm" xml:space="preserve">
+    <value>Restore and start again</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Backups_ListFailed" xml:space="preserve">
+    <value>The backups cannot be listed. SoundNation may not be allowed to read their folder.</value>
+  </data>
+  <data name="Backups_None" xml:space="preserve">
+    <value>There is no backup yet. SoundNation makes one at the next start.</value>
+  </data>
+  <data name="Backups_SpaceUnknown" xml:space="preserve">
+    <value>A backup cannot be read, so the files of sounds you delete all stay on this PC.</value>
+  </data>
+  <data name="Backups_Space" xml:space="preserve">
+    <value>The files of deleted sounds that only backups need take {0}.</value>
+    <comment>{0}: a size, such as 12.3 MB.</comment>
+  </data>
+  <data name="Backups_CannotRestoreTitle" xml:space="preserve">
+    <value>The backup cannot be restored</value>
+    <comment>Title of a dialog. The reason is below it.</comment>
+  </data>
+  <data name="Backups_DeleteTitle" xml:space="preserve">
+    <value>Delete all backups?</value>
+  </data>
+  <data name="Backups_DeleteText" xml:space="preserve">
+    <value>You cannot go back to an earlier state then. The files of deleted sounds that only backups need go away at one of the next starts of SoundNation.</value>
+  </data>
+  <data name="Backups_DeleteFailed" xml:space="preserve">
+    <value>Not all backups could be deleted. Another program may be using one.</value>
+  </data>
+  <data name="Backups_Title" xml:space="preserve">
+    <value>Backups</value>
+    <comment>Heading and name of the list.</comment>
+  </data>
+  <data name="Backups_About" xml:space="preserve">
+    <value>SoundNation backs up your list of sounds, your boards and your settings by itself</value>
+  </data>
+  <data name="Backups_AboutMore" xml:space="preserve">
+    <value>At the first start of a day after something changed, and before another version uses them. The backups stay on this PC. While a backup needs the file of a sound you deleted, the file stays too.</value>
+    <comment>Them: your sounds, boards and settings.</comment>
+  </data>
+  <data name="Backups_Restore" xml:space="preserve">
+    <value>Restore...</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Backups_RestoreHelp" xml:space="preserve">
+    <value>Restores the backup that is selected in the list.</value>
+    <comment>For screen readers.</comment>
+  </data>
+  <data name="Backups_Delete" xml:space="preserve">
+    <value>Delete backups...</value>
+    <comment>Button.</comment>
+  </data>
+</root>

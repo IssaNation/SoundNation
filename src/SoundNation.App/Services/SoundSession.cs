@@ -4,6 +4,7 @@ using SoundNation.App.Settings;
 using SoundNation.Audio;
 using SoundNation.Audio.Library;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Packs;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Storage;
@@ -110,18 +111,18 @@ internal sealed class SoundSession : IDisposable
     /// </summary>
     public string? EditObstacle => State switch
     {
-        SessionState.Opening => "Your sounds are still being opened.",
+        SessionState.Opening => Texts.Library_Opening,
         SessionState.Failed => Failure,
         _ => _parts!.Library.ReadOnlyReason switch
         {
             LibraryReadOnlyReason.None => null,
             LibraryReadOnlyReason.NewerVersion =>
-                "A newer version of SoundNation changed your sounds. You can play them, but only that version can change them.",
+                Texts.Library_NewerVersion,
             LibraryReadOnlyReason.InUseElsewhere =>
-                "Another copy of SoundNation has your sounds open. You can play them here, but not change them.",
+                Texts.Library_InUse,
             LibraryReadOnlyReason.FolderNotWritable =>
-                "SoundNation cannot write to the folder with your sounds. You can play them, but not change them.",
-            _ => "The file with your sounds is too large to be read.",
+                Texts.Library_NotWritable,
+            _ => Texts.Library_FileTooLarge,
         },
     };
 
@@ -138,14 +139,14 @@ internal sealed class SoundSession : IDisposable
                 return null;
             }
 
-            var kept = report.KeptAs is null ? "" : " The old file was kept.";
+            var kept = report.KeptAs is null ? "" : $" {Texts.Library_OldFileKept}";
             return report.Outcome switch
             {
                 DocumentLoadOutcome.RecoveredFromPreviousCopy =>
-                    $"The file with your sounds was damaged, so SoundNation went back to the save before it.{kept}",
-                DocumentLoadOutcome.Reset => $"The file with your sounds could not be read, so SoundNation starts without any.{kept}",
+                    $"{Texts.Library_Recovered}{kept}",
+                DocumentLoadOutcome.Reset => $"{Texts.Library_Reset}{kept}",
                 DocumentLoadOutcome.Loaded when report.KeptAs is not null =>
-                    "Some entries in the file with your sounds could not be read. A copy of the file was kept.",
+                    Texts.Library_SomeUnreadable,
                 _ => null,
             };
         }
@@ -379,8 +380,8 @@ internal sealed class SoundSession : IDisposable
             _log($"The library could not be opened: {AppLog.Describe(exception)}.");
             State = SessionState.Failed;
             Failure = exception is IOException or UnauthorizedAccessException
-                ? "Your sounds could not be opened. Another program may be using the file, or SoundNation may not be allowed to read it."
-                : "Your sounds could not be opened.";
+                ? Texts.Library_OpenDenied
+                : Texts.Library_OpenFailed;
             _stateRefresh.Request();
             return;
         }

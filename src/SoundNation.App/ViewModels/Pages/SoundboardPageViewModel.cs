@@ -10,6 +10,7 @@ using SoundNation.App.Services;
 using SoundNation.App.Soundboard;
 using SoundNation.Audio;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Packs;
 
 namespace SoundNation.App.ViewModels.Pages;
@@ -23,8 +24,6 @@ namespace SoundNation.App.ViewModels.Pages;
 /// </remarks>
 internal sealed partial class SoundboardPageViewModel : PageViewModel
 {
-    private const string AddSoundsText = "Add sounds";
-
     private readonly AppServices _services;
 
     // What the page shows now. Files that are being added change the library's own snapshot at any moment.
@@ -154,8 +153,8 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
 
     /// <summary>Gets where files that are dropped now would go, in words.</summary>
     public string DropText => EditObstacle ?? (IsSearching || OpenTab is { Board: null, IsFavorites: false }
-        ? "Drop to add to your sounds"
-        : $"Drop to add to {OpenTab.Name}");
+        ? Texts.Soundboard_DropToAdd
+        : Texts.Soundboard_DropToAddTo.With(OpenTab.Name));
 
     /// <summary>Gets the tab that is open, or would be without the search.</summary>
     public BoardTab OpenTab => _openTab;
@@ -216,7 +215,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         ArgumentNullException.ThrowIfNull(tile);
         if (OpenBoard is not { } id)
         {
-            _services.Notices.Show("Sounds can only be put in order on a board.");
+            _services.Notices.Show(Texts.Soundboard_MoveOnlyOnBoard);
             return;
         }
 
@@ -257,7 +256,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
             : tab.Board is { } board && Edit(library => library.AddToBoard(board, sound));
         if (isAdded && _tiles.TryGetValue(sound, out var tile))
         {
-            _services.Notices.Show($"{tile.Sound.Name} is on {tab.Name} now.");
+            _services.Notices.Show(Texts.Soundboard_IsOn.With(tile.Sound.Name, tab.Name));
         }
     }
 
@@ -275,7 +274,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
             SoundId? next = index >= 0 && index + 1 < Tiles.Count ? Tiles[index + 1].Id : null;
             if (Edit(library => library.RemoveFromBoard(board, id)))
             {
-                _services.Notices.Show($"{name} is off {_openTab.Name}.", "Put back", () => Edit(library =>
+                _services.Notices.Show(Texts.Soundboard_IsOff.With(name, _openTab.Name), Texts.Soundboard_PutBack, () => Edit(library =>
                 {
                     library.AddToBoard(board, id);
                     library.MoveInBoard(board, id, next);
@@ -286,7 +285,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         {
             if (Edit(library => library.SetSoundFavorite(id, false)))
             {
-                _services.Notices.Show($"{name} is no favorite any more.", "Put back", () => Edit(library => library.SetSoundFavorite(id, true)));
+                _services.Notices.Show(Texts.Soundboard_NoFavorite.With(name), Texts.Soundboard_PutBack, () => Edit(library => library.SetSoundFavorite(id, true)));
             }
         }
         else
@@ -307,9 +306,9 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         }
 
         var isConfirmed = await _services.Dialogs.ConfirmAsync(
-            $"Delete {tile.Sound.Name}?",
-            "It goes away from all your boards too, and this cannot be undone. The file you added it from stays where it is.",
-            "Delete");
+            Texts.Common_DeleteNamed.With(tile.Sound.Name),
+            Texts.Soundboard_DeleteText,
+            Texts.Common_Delete);
         if (isConfirmed)
         {
             _services.Playback.Stop(tile.Id);
@@ -344,7 +343,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     /// <param name="sound">A sound to put on it. The open tab then stays open; without one, the new board opens.</param>
     public async Task AddBoardAsync(SoundId? sound = null)
     {
-        if (!CheckCanEdit() || await AskNameAsync("New board", "", "Add") is not { } name)
+        if (!CheckCanEdit() || await AskNameAsync(Texts.Soundboard_NewBoard, "", Texts.Soundboard_Add) is not { } name)
         {
             return;
         }
@@ -370,7 +369,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     public async Task RenameBoardAsync(BoardTab tab)
     {
         ArgumentNullException.ThrowIfNull(tab);
-        if (tab.Board is { } board && CheckCanEdit() && await AskNameAsync("Rename board", tab.Name, "Rename") is { } name)
+        if (tab.Board is { } board && CheckCanEdit() && await AskNameAsync(Texts.Soundboard_RenameBoard, tab.Name, Texts.Soundboard_Rename) is { } name)
         {
             Edit(library => library.RenameBoard(board, name));
         }
@@ -409,7 +408,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         ArgumentNullException.ThrowIfNull(tab);
         if (tab.Board is { } board
             && CheckCanEdit()
-            && await _services.Dialogs.ConfirmAsync($"Delete the board {tab.Name}?", "Its sounds stay in All sounds.", "Delete"))
+            && await _services.Dialogs.ConfirmAsync(Texts.Soundboard_DeleteBoardTitle.With(tab.Name), Texts.Soundboard_DeleteBoardText, Texts.Common_Delete))
         {
             Edit(library => library.RemoveBoard(board));
         }
@@ -456,7 +455,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         ArgumentNullException.ThrowIfNull(tab);
 
         // Whoever imports the pack gets a board with its name, next to their own tabs for all sounds and favorites.
-        var name = tab.Board is not null ? tab.Name : tab.IsFavorites ? "My favorites" : "My sounds";
+        var name = tab.Board is not null ? tab.Name : tab.IsFavorites ? Texts.Pack_FavoritesName : Texts.Pack_AllSoundsName;
         return Packs.ExportAsync(name, SoundsOn(tab));
     }
 
@@ -490,9 +489,9 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
             if (outcome == RelinkOutcome.DifferentContent)
             {
                 var isAccepted = await _services.Dialogs.ConfirmAsync(
-                    $"Use another file for {name}?",
-                    $"{Path.GetFileName(path)} is not the file {name} was made from. It keeps its name, look and boards, but may sound different.",
-                    "Use this file");
+                    Texts.Soundboard_OtherFileTitle.With(name),
+                    Texts.Soundboard_OtherFileText.With(Path.GetFileName(path), name),
+                    Texts.Soundboard_OtherFileConfirm);
                 if (!isAccepted)
                 {
                     return;
@@ -509,16 +508,16 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
             // Only reading it shows whether it can be played.
             await _services.Session.Cache!.PreloadAsync([tile.Id]);
             _services.Notices.Show(library.GetMediaState(tile.Id) == MediaState.Available
-                ? $"{name} can be played again."
-                : $"{name} still cannot be played. Try another file.");
+                ? Texts.Soundboard_FileFound.With(name)
+                : Texts.Soundboard_FileStillBroken.With(name));
         }
         catch (NotSupportedException)
         {
-            _services.Notices.Show("SoundNation does not import this kind of file.");
+            _services.Notices.Show(Texts.File_UnknownExtension);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            _services.Notices.Show("This file could not be read or copied.");
+            _services.Notices.Show(Texts.File_Unreadable);
         }
         catch (Exception exception) when (exception is LibraryReadOnlyException or ObjectDisposedException)
         {
@@ -679,7 +678,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         {
             var words = SoundSearch.WordsOf(SearchText);
             tiles = [.. _snapshot.Sounds.Where(sound => SoundSearch.Matches(sound.Name, words)).Select(sound => _tiles[sound.Id])];
-            SearchResult = tiles.Count == 1 ? "1 sound" : $"{tiles.Count} sounds";
+            SearchResult = TextFormat.Count(tiles.Count, Texts.Common_SoundsOne, Texts.Common_SoundsOther);
         }
         else
         {
@@ -700,21 +699,21 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         var session = _services.Session;
         (Message, Hint, ActionText, _act) = session.State switch
         {
-            SessionState.Opening => ("Opening your sounds...", null, null, null),
-            SessionState.Failed => (session.Failure, null, "Try again", session.Open),
+            SessionState.Opening => (Texts.Soundboard_Opening, null, null, null),
+            SessionState.Failed => (session.Failure, null, Texts.Common_TryAgain, session.Open),
             _ when Tiles.Count > 0 => (null, null, null, null),
-            _ when IsSearching => ($"No sound is called “{SearchText.Trim()}”.", null, "Clear search", () => SearchText = ""),
-            _ when _snapshot.Sounds.IsEmpty => WithAdding("There are no sounds yet.", "Drop sound files or a folder here, or pick them on your PC."),
+            _ when IsSearching => (Texts.Soundboard_NothingFound.With(SearchText.Trim()), null, Texts.Soundboard_ClearSearch, () => SearchText = ""),
+            _ when _snapshot.Sounds.IsEmpty => WithAdding(Texts.Soundboard_NoSounds, Texts.Soundboard_NoSoundsHint),
             _ when _openTab.IsFavorites => (
-                "There are no favorites yet.",
-                "Select the star on a sound, or press the menu key on it, to find it here.",
-                "Show all sounds",
+                Texts.Soundboard_NoFavorites,
+                Texts.Soundboard_NoFavoritesHint,
+                Texts.Soundboard_ShowAll,
                 () => SelectedTab = Tabs[0]),
-            _ => WithAdding("This board is empty.", "Drop sound files here, or drag sounds onto the board's tab."),
+            _ => WithAdding(Texts.Soundboard_BoardEmpty, Texts.Soundboard_BoardEmptyHint),
         };
 
         (string?, string?, string?, Action?) WithAdding(string message, string hint) =>
-            EditObstacle is { } obstacle ? (message, obstacle, null, null) : (message, hint, AddSoundsText, () => _ = AddFilesAsync());
+            EditObstacle is { } obstacle ? (message, obstacle, null, null) : (message, hint, Texts.Soundboard_AddSounds, () => _ = AddFilesAsync());
     }
 
     // The commands of the page's buttons and tiles.
@@ -783,23 +782,23 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         var file = tile.Sound.Media?.OriginalFileName;
         var (reason, help) = tile.State switch
         {
-            TileState.Missing => ("SoundNation's copy of its file is gone.", "If you still have the file, pick it and the sound is back as it was."),
-            TileState.Damaged => ("SoundNation's copy of its file is damaged.", "If you still have the file, pick it and the sound is back as it was."),
-            _ => ("This PC cannot play the kind of file it is.", "Pick the sound in another format, such as MP3, WAV or FLAC."),
+            TileState.Missing => (Texts.Soundboard_CopyGone, Texts.Soundboard_CopyGoneHelp),
+            TileState.Damaged => (Texts.Soundboard_CopyDamaged, Texts.Soundboard_CopyGoneHelp),
+            _ => (Texts.Soundboard_FormatUnsupported, Texts.Soundboard_FormatUnsupportedHelp),
         };
         var text = $"{reason} {EditObstacle ?? help}";
         if (file is not null)
         {
-            text += $"\n\nIt was added from a file called {file}.";
+            text += $"\n\n{Texts.Soundboard_AddedFrom.With(file)}";
         }
 
         var result = await _services.Dialogs.ShowAsync(new()
         {
-            Title = $"{tile.Sound.Name} cannot be played",
+            Title = Texts.Soundboard_CannotPlay.With(tile.Sound.Name),
             Content = new TextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
-            PrimaryButtonText = "Find file...",
+            PrimaryButtonText = Texts.Soundboard_FindFile,
             IsPrimaryButtonEnabled = CanEdit,
-            CloseButtonText = "Close",
+            CloseButtonText = Texts.Common_Close,
             DefaultButton = CanEdit ? FAContentDialogButton.Primary : FAContentDialogButton.Close,
         });
         if (result == FAContentDialogResult.Primary)
@@ -830,11 +829,12 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
         if (SelectedTab == tab)
         {
             Open();
+            _services.Notices.Say(Texts.Soundboard_BoardAdded.With(board.Name));
         }
         else
         {
             // The user went on with something else, and must not press another sound than they meant to.
-            _services.Notices.Show($"The board {board.Name} was added.", "Open board", Open);
+            _services.Notices.Show(Texts.Soundboard_BoardAdded.With(board.Name), Texts.Soundboard_OpenBoard, Open);
         }
 
         void Open() => SelectedTab = Tabs.FirstOrDefault(tab => tab.Board == board.Id);
@@ -842,14 +842,14 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
 
     private async Task<string?> AskNameAsync(string title, string name, string confirmText)
     {
-        var box = new TextBox { Text = name, MaxLength = 200, PlaceholderText = "Name" };
-        AutomationProperties.SetName(box, "Name");
+        var box = new TextBox { Text = name, MaxLength = 200, PlaceholderText = Texts.Common_Name };
+        AutomationProperties.SetName(box, Texts.Common_Name);
         var dialog = new FAContentDialog
         {
             Title = title,
             Content = box,
             PrimaryButtonText = confirmText,
-            CloseButtonText = "Cancel",
+            CloseButtonText = Texts.Common_Cancel,
             DefaultButton = FAContentDialogButton.Primary,
         };
         dialog.Opened += (_, _) =>

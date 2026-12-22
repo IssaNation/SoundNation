@@ -1,4 +1,5 @@
 using SoundNation.Core.Backups;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Backups;
 
@@ -17,10 +18,10 @@ internal static class BackupTexts
         return report switch
         {
             { Restore: null } => null,
-            { Restore: RestoreOutcome.Restored, Parts: BackupParts.Library } => "Your sounds and boards are those of the backup again.",
-            { Restore: RestoreOutcome.Restored, Parts: BackupParts.Settings } => "Your settings are those of the backup again. The microphone is off.",
-            { Restore: RestoreOutcome.Restored } => "Your sounds, boards and settings are those of the backup again. The microphone is off.",
-            { Restore: { } outcome } => $"The backup was not restored. {DescribeProblem(outcome)}",
+            { Restore: RestoreOutcome.Restored, Parts: BackupParts.Library } => Texts.Backups_RestoredLibrary,
+            { Restore: RestoreOutcome.Restored, Parts: BackupParts.Settings } => Texts.Backups_RestoredSettings,
+            { Restore: RestoreOutcome.Restored } => Texts.Backups_RestoredAll,
+            { Restore: { } outcome } => $"{Texts.Backups_NotRestored} {DescribeProblem(outcome)}",
         };
     }
 
@@ -29,10 +30,10 @@ internal static class BackupTexts
     /// </summary>
     public static string DescribeProblem(RestoreOutcome outcome) => outcome switch
     {
-        RestoreOutcome.BackupUnusable => "It is damaged or gone. Your sounds and settings are as they were.",
-        RestoreOutcome.BackupIsNewer => "A newer version of SoundNation made it. Update SoundNation, then try again.",
-        RestoreOutcome.LibraryIsNewer => "A newer version of SoundNation changed your sounds. Update SoundNation, then try again.",
-        RestoreOutcome.PresentStateNotSaved => "What you have now could not be backed up first, so nothing was changed. The drive may be full.",
-        _ => "The files could not be written, so nothing was changed. Another copy of SoundNation or another program may be using them.",
+        RestoreOutcome.BackupUnusable => Texts.Backups_ProblemUnusable,
+        RestoreOutcome.BackupIsNewer => Texts.Backups_ProblemBackupNewer,
+        RestoreOutcome.LibraryIsNewer => Texts.Backups_ProblemLibraryNewer,
+        RestoreOutcome.PresentStateNotSaved => Texts.Backups_ProblemNotSaved,
+        _ => Texts.Backups_ProblemFailed,
     };
 }

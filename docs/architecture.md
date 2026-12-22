@@ -179,6 +179,25 @@ The microphone has rules without exceptions, each with a test:
 
 Quitting takes at most five seconds, plus two for an update that waits, and needs no UI thread, which is blocked meanwhile. Sounds stop, and imports and exports are cancelled; then the library is saved and closed while the engine closes its devices and the settings are saved. A step that hangs is left behind and noted in the log.
 
+## Texts and languages
+
+Built. Every text the app shows is in one file, `Core/Localization/Texts.resx`. It is in Core because Core and Audio have texts for the user too, and one language should be one file. [CONTRIBUTING.md](../CONTRIBUTING.md#texts-and-languages) says how to add a text or a language.
+
+- MSBuild writes the class `Texts` from the file, with one property for each text. It needs no package and no reflection of ours, and a wrong name does not build, in C# or in XAML.
+- A language is a satellite assembly that the SDK makes of `Texts.<language>.resx`, and Native AOT compiles it into the program. `SatelliteResourceLanguages` only keeps out the languages of the packages.
+- The language is that of Windows (`CurrentUICulture`), taken once at start. Numbers, dates and sizes follow the region (`CurrentCulture`).
+- `TextTests` fails for a literal text in a XAML file, and for a language file whose names or placeholders differ from the English ones. `ScreenCheck` looks at every state that the tests draw. In the `PseudoLanguage` it fails for a text that does not come from the file, is cut without a tooltip, overlaps another, or pushes a button out of the window at 1280 or 640 pixels.
+
+## Keyboard and screen readers
+
+Built. Everything has a way without a mouse, and `KeyboardTests` goes through it.
+
+- **Focus:** when the control with the focus is hidden, disabled or taken away, Avalonia leaves nothing with the focus. `FocusKeeper` then gives it to what is nearest, and after a dialog to what opened it. A page that knows better sets the focus itself.
+- **F6** goes from the page to a message, the status strip and the navigation. A message stays while the focus is in it, and Escape takes it away.
+- **Hotkeys that write a character** do nothing while the user writes in a text box of the app. In other programs they always work.
+- **What changes by itself** is marked with `LiveText.IsOn` and goes to `ScreenReader.Say`, which raises a UI Automation notification for the window. Avalonia's own live regions reach a screen reader only from a control that it has looked at before, so a message that was hidden until now would stay silent. `Notices.Say` is for what everybody else sees, such as sounds that were added. Progress, meters and sounds that start are not said.
+- **Names:** `ScreenCheck` also fails for anything that a screen reader goes to and that has no name. Hide what says nothing with `AutomationProperties.AccessibilityView="Raw"`.
+
 ## Log and diagnostics
 
 Built, in `App/Diagnostics`. `app.log` is written in the background, never by an audio thread, and is set aside as `app.log.old` at 512 KB. The user pastes its last lines into bug reports ("Copy diagnostics" in Settings), so no line may have the name of a sound, a file or a device, a path, an address, a device ID or a key. An exception's message can have any of these: write `AppLog.Describe`, its type and code, instead. `SessionLog` writes how the devices, the library and the glitch count change. `DiagnosticsReport` makes the text to copy, and `PersonalData` replaces the user's name, the PC's name and the profile folder in it as a last net. `updates.log`, the updater's own, keeps whole messages and is not copied.

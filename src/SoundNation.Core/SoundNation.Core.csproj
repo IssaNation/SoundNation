@@ -3,7 +3,24 @@
   <!-- No UI and no Windows APIs: everything here must run on any OS, so it stays testable anywhere. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+
+    <!-- So that editors and dotnet format, which only ask for what would be compiled, know the class Texts too. -->
+    <CoreCompileDependsOn>PrepareResources;$(CoreCompileDependsOn)</CoreCompileDependsOn>
   </PropertyGroup>
+
+  <!--
+    The app's texts. MSBuild writes the class Texts for the English file, so that a wrong name does not build. Any
+    other file beside it, such as Texts.de.resx, needs nothing here: the SDK makes a satellite assembly of it.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Update="Localization\Texts.resx">
+      <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      <StronglyTypedNamespace>SoundNation.Core.Localization</StronglyTypedNamespace>
+      <StronglyTypedClassName>Texts</StronglyTypedClassName>
+      <StronglyTypedFileName>$(IntermediateOutputPath)Texts.g.cs</StronglyTypedFileName>
+      <PublicClass>true</PublicClass>
+    </EmbeddedResource>
+  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="SoundNation.Core.Tests" />

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
 using SoundNation.App.Updates;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Updates;
 
 namespace SoundNation.App.ViewModels.Pages;
@@ -37,9 +38,9 @@ internal sealed partial class UpdatesCardViewModel : ViewModelBase
     /// <summary>Gets what can be done about updates.</summary>
     public IReadOnlyList<UpdateChoice<UpdateMode>> Modes { get; } =
     [
-        new("Off", UpdateMode.Off),
-        new("Tell me", UpdateMode.Notify),
-        new("Download and install when I quit", UpdateMode.Automatic),
+        new(Texts.Updates_ModeOff, UpdateMode.Off),
+        new(Texts.Updates_ModeNotify, UpdateMode.Notify),
+        new(Texts.Updates_ModeAutomatic, UpdateMode.Automatic),
     ];
 
     /// <summary>Gets or sets what is done, or <see langword="null"/> while the user has not said so.</summary>
@@ -56,7 +57,7 @@ internal sealed partial class UpdatesCardViewModel : ViewModelBase
     }
 
     /// <summary>Gets the kinds of releases.</summary>
-    public IReadOnlyList<UpdateChoice<UpdateChannel>> Channels { get; } = [new("Stable", UpdateChannel.Stable), new("Beta", UpdateChannel.Beta)];
+    public IReadOnlyList<UpdateChoice<UpdateChannel>> Channels { get; } = [new(Texts.Updates_Stable, UpdateChannel.Stable), new(Texts.Updates_Beta, UpdateChannel.Beta)];
 
     /// <summary>Gets or sets which releases to look for.</summary>
     public UpdateChoice<UpdateChannel>? Channel
@@ -137,7 +138,7 @@ internal sealed partial class UpdatesCardViewModel : ViewModelBase
     {
         if (!await _services.Dialogs.OpenAsync(Releases))
         {
-            _services.Notices.Show($"The page could not be opened. It is {Releases}");
+            _services.Notices.Show(Texts.Updates_PageFailed.With(Releases));
         }
     }
 
@@ -154,17 +155,17 @@ internal sealed partial class UpdatesCardViewModel : ViewModelBase
         IsChecking = state.Check == UpdateProgress.Running;
         CheckText = state switch
         {
-            { Check: UpdateProgress.Running } => "Looking for updates...",
-            { Check: UpdateProgress.Failed } => "The last check failed. Are you connected to the internet?",
-            { Check: UpdateProgress.Done, Available: null, Ready: null } => "SoundNation is up to date.",
-            { LastCheckUtc: null } => "SoundNation has not looked for updates yet.",
+            { Check: UpdateProgress.Running } => Texts.Updates_Checking,
+            { Check: UpdateProgress.Failed } => Texts.Updates_CheckFailed,
+            { Check: UpdateProgress.Done, Available: null, Ready: null } => Texts.Updates_UpToDate,
+            { LastCheckUtc: null } => Texts.Updates_NeverChecked,
             _ => "",
         };
-        LastCheckText = state.LastCheckUtc is { } time ? $"Last check: {time.LocalDateTime:g}" : null;
+        LastCheckText = state.LastCheckUtc is { } time ? Texts.Updates_LastCheck.With(time.LocalDateTime) : null;
         UpdateLine = state switch
         {
             { Ready: { } ready } => UpdateText.Ready(ready),
-            { Available: { } update, Download: UpdateProgress.Running } => $"Version {update.Version} is being downloaded.",
+            { Available: { } update, Download: UpdateProgress.Running } => Texts.Updates_Downloading.With(update.Version),
             { Available: { } update, Download: UpdateProgress.Failed } => UpdateText.DownloadFailed(update),
             { Available: { } update } => UpdateText.Available(update, updates.CurrentVersion),
             _ => null,
@@ -172,7 +173,7 @@ internal sealed partial class UpdatesCardViewModel : ViewModelBase
         IsDownloading = state is { Available: not null, Download: UpdateProgress.Running };
         DownloadPercent = state.DownloadPercent;
         DownloadText = state.Available is null || IsDownloading ? null
-            : state.Download == UpdateProgress.Failed ? "Try again"
-            : "Download";
+            : state.Download == UpdateProgress.Failed ? Texts.Common_TryAgain
+            : Texts.Updates_Download;
     }
 }

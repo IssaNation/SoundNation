@@ -1,3 +1,5 @@
+using SoundNation.Core.Localization;
+
 namespace SoundNation.App.Services;
 
 /// <summary>
@@ -10,8 +12,8 @@ internal static class FileSize
     /// </summary>
     public static string Describe(long bytes) => bytes switch
     {
-        >= 1L << 30 => $"{bytes / (double)(1L << 30):0.0} GB",
-        >= 1L << 20 => $"{bytes / (double)(1L << 20):0.0} MB",
-        _ => $"{Math.Max(1, bytes >> 10)} KB",
+        >= 1L << 30 => Texts.Common_Gigabytes.With(bytes / (double)(1L << 30)),
+        >= 1L << 20 => Texts.Common_Megabytes.With(bytes / (double)(1L << 20)),
+        _ => Texts.Common_Kilobytes.With(Math.Max(1, bytes >> 10)),
     };
 }

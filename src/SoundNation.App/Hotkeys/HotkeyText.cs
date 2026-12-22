@@ -1,5 +1,6 @@
 using System.Text;
 using SoundNation.Core.Hotkeys;
+using SoundNation.Core.Localization;
 using SoundNation.Platform.Windows.Input;
 
 namespace SoundNation.App.Hotkeys;
@@ -14,28 +15,7 @@ internal static class HotkeyText
     /// </summary>
     /// <param name="chord">The chord.</param>
     /// <returns>The text; empty for an empty chord.</returns>
-    public static string Format(Chord chord)
-    {
-        if (chord.IsEmpty)
-        {
-            return "";
-        }
-
-        var text = new StringBuilder();
-        Add(HotkeyModifiers.Ctrl, "Ctrl");
-        Add(HotkeyModifiers.Alt, "Alt");
-        Add(HotkeyModifiers.Shift, "Shift");
-        Add(HotkeyModifiers.Win, "Win");
-        return text.Append(chord.IsMouse ? NameOf(chord.MouseButton) : NameOf(chord.Key)).ToString();
-
-        void Add(HotkeyModifiers modifier, string name)
-        {
-            if (chord.Modifiers.HasFlag(modifier))
-            {
-                text.Append(name).Append(" + ");
-            }
-        }
-    }
+    public static string Format(Chord chord) => Format(chord, " + ", null);
 
     /// <summary>
     /// Gets a chord as short as it can still be told, for a tile: "Ctrl+Num 1", "Mouse 4".
@@ -44,8 +24,13 @@ internal static class HotkeyText
     /// <returns>The text; empty for an empty chord.</returns>
     public static string FormatShort(Chord chord)
     {
-        var text = Format(chord).Replace(" + ", "+", StringComparison.Ordinal);
-        return chord.IsMouse && text.IndexOf(" (", StringComparison.Ordinal) is > 0 and var end ? text[..end] : text;
+        var name = chord.MouseButton switch
+        {
+            HotkeyMouseButton.X1 => Texts.Key_Mouse4Short,
+            HotkeyMouseButton.X2 => Texts.Key_Mouse5Short,
+            _ => null,
+        };
+        return Format(chord, "+", name);
     }
 
     /// <summary>
@@ -56,26 +41,71 @@ internal static class HotkeyText
     public static string? Warn(Chord chord) => chord.IsEmpty ? null : chord.Risk switch
     {
         ChordRisk.None => null,
-        ChordRisk.CommonKey => "This key also types. The hotkey goes off whenever you type it, in any program.",
-        ChordRisk.ModifierKey => "This key is part of many shortcuts. The hotkey goes off with each of them.",
-        ChordRisk.LockKey => "This key also switches its lock on and off.",
-        ChordRisk.ClickButton => "This button also clicks. The hotkey goes off with each click.",
-        ChordRisk.AltGrCharacter => "On keyboards with an AltGr key, this can type a character. The hotkey goes off then too.",
-        _ => "Windows and many programs use this shortcut. It does both.",
+        ChordRisk.CommonKey => Texts.Hotkey_WarnCommonKey,
+        ChordRisk.ModifierKey => Texts.Hotkey_WarnModifier,
+        ChordRisk.LockKey => Texts.Hotkey_WarnLock,
+        ChordRisk.ClickButton => Texts.Hotkey_WarnClick,
+        ChordRisk.AltGrCharacter => Texts.Hotkey_WarnAltGr,
+        _ => Texts.Hotkey_WarnSystem,
     };
+
+    private static string Format(Chord chord, string separator, string? shortName)
+    {
+        if (chord.IsEmpty)
+        {
+            return "";
+        }
+
+        var text = new StringBuilder();
+        Add(HotkeyModifiers.Ctrl, Texts.Key_Ctrl);
+        Add(HotkeyModifiers.Alt, Texts.Key_Alt);
+        Add(HotkeyModifiers.Shift, Texts.Key_Shift);
+        Add(HotkeyModifiers.Win, Texts.Key_Win);
+        return text.Append(shortName ?? (chord.IsMouse ? NameOf(chord.MouseButton) : NameOf(chord.Key))).ToString();
+
+        void Add(HotkeyModifiers modifier, string name)
+        {
+            if (chord.Modifiers.HasFlag(modifier))
+            {
+                text.Append(name).Append(separator);
+            }
+        }
+    }
 
     // The physical buttons, whatever the mouse calls them.
     private static string NameOf(HotkeyMouseButton button) => button switch
     {
-        HotkeyMouseButton.Left => "Left mouse button",
-        HotkeyMouseButton.Right => "Right mouse button",
-        HotkeyMouseButton.Middle => "Mouse wheel button",
-        HotkeyMouseButton.X1 => "Mouse 4 (back)",
-        _ => "Mouse 5 (forward)",
+        HotkeyMouseButton.Left => Texts.Key_MouseLeft,
+        HotkeyMouseButton.Right => Texts.Key_MouseRight,
+        HotkeyMouseButton.Middle => Texts.Key_MouseMiddle,
+        HotkeyMouseButton.X1 => Texts.Key_Mouse4,
+        _ => Texts.Key_Mouse5,
     };
 
-    // Windows has no name for the media keys. The one in the settings file says enough: "VolumeUp".
-    private static string NameOf(KeyId key) => KeyDisplayNames.GetName(key) is { } name && !string.IsNullOrWhiteSpace(name)
-        ? name
-        : string.Concat(key.ToString().Select((letter, index) => index > 0 && char.IsUpper(letter) ? $" {char.ToLowerInvariant(letter)}" : $"{letter}"));
+    // Windows has no name for the media keys. For what is left, the one in the settings file has to do.
+    private static string NameOf(KeyId key) => KeyDisplayNames.GetName(key) is { } name && !string.IsNullOrWhiteSpace(name) ? name : key.ToString() switch
+    {
+        "MediaPrevious" => Texts.Key_MediaPrevious,
+        "MediaNext" => Texts.Key_MediaNext,
+        "MediaPlayPause" => Texts.Key_MediaPlayPause,
+        "MediaStop" => Texts.Key_MediaStop,
+        "MediaSelect" => Texts.Key_MediaSelect,
+        "VolumeMute" => Texts.Key_VolumeMute,
+        "VolumeDown" => Texts.Key_VolumeDown,
+        "VolumeUp" => Texts.Key_VolumeUp,
+        "BrowserHome" => Texts.Key_BrowserHome,
+        "BrowserSearch" => Texts.Key_BrowserSearch,
+        "BrowserFavorites" => Texts.Key_BrowserFavorites,
+        "BrowserRefresh" => Texts.Key_BrowserRefresh,
+        "BrowserStop" => Texts.Key_BrowserStop,
+        "BrowserForward" => Texts.Key_BrowserForward,
+        "BrowserBack" => Texts.Key_BrowserBack,
+        "LaunchApp1" => Texts.Key_LaunchApp1,
+        "LaunchApp2" => Texts.Key_LaunchApp2,
+        "LaunchMail" => Texts.Key_LaunchMail,
+        "Power" => Texts.Key_Power,
+        "Sleep" => Texts.Key_Sleep,
+        "WakeUp" => Texts.Key_WakeUp,
+        var other => other,
+    };
 }

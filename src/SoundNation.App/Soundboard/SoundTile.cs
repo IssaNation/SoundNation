@@ -13,6 +13,7 @@ using FluentAvalonia.UI.Controls;
 using SoundNation.App.Controls;
 using SoundNation.App.Hotkeys;
 using SoundNation.App.Services;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Soundboard;
 
@@ -310,14 +311,14 @@ internal sealed class SoundTile : Button
         }
 
         var isBroken = IsBroken(tile);
-        var hotkey = tile.Hotkey.IsEmpty ? null : $"Hotkey: {HotkeyText.Format(tile.Hotkey)}";
+        var hotkey = tile.Hotkey.IsEmpty ? null : Texts.Tile_Hotkey.With(HotkeyText.Format(tile.Hotkey));
         AutomationProperties.SetHelpText(this, (isBroken, hotkey) switch
         {
-            (true, null) => "Press to see what you can do.",
-            (true, _) => $"Press to see what you can do. {hotkey}",
+            (true, null) => Texts.Tile_BrokenHint,
+            (true, _) => $"{Texts.Tile_BrokenHint} {hotkey}",
             _ => hotkey,
         });
-        var tip = isBroken ? $"{tile.Sound.Name}: {tile.Status}" : tile.Sound.Name;
+        var tip = isBroken ? Texts.Tile_NameAndState.With(tile.Sound.Name, tile.Status) : tile.Sound.Name;
         ToolTip.SetTip(this, hotkey is null ? tip : $"{tip}\n{hotkey}");
     }
 
@@ -326,7 +327,7 @@ internal sealed class SoundTile : Button
         if (_star is not null && _tile is { } tile)
         {
             _star.IsEnabled = EditObstacle is null;
-            ToolTip.SetTip(_star, EditObstacle ?? (tile.IsFavorite ? "Remove from favorites" : "Add to favorites"));
+            ToolTip.SetTip(_star, EditObstacle ?? (tile.IsFavorite ? Texts.Tile_RemoveFavorite : Texts.Tile_AddFavorite));
         }
     }
 

@@ -6,6 +6,7 @@ using SoundNation.App.ViewModels;
 using SoundNation.Audio;
 using SoundNation.Audio.Library;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Editor;
 
@@ -197,7 +198,7 @@ internal sealed partial class TrimViewModel : ViewModelBase, IDisposable
     public bool CheckTimes()
     {
         var isRight = !IsReady || !Array.Exists(_fields, field => field.IsWrong);
-        Problem = isRight ? null : $"Type a time in minutes and seconds, such as {TimeText.Format(62.5)}.";
+        Problem = isRight ? null : Texts.Trim_NotATime.With(TimeText.Format(62.5));
         return isRight;
     }
 
@@ -218,8 +219,8 @@ internal sealed partial class TrimViewModel : ViewModelBase, IDisposable
     }
 
     private static string WhyNot(SoundLoadResult result) => result.Outcome == SoundLoadOutcome.Missing
-        ? "The file of this sound is missing, so there is nothing to trim. If you still have the file, add it again and the sound is back as it was."
-        : result.Message ?? "This sound could not be loaded. Try again later.";
+        ? Texts.Trim_FileMissing
+        : result.Message ?? Texts.Trim_LoadFailed;
 
     private async Task LoadAsync()
     {
@@ -298,7 +299,7 @@ internal sealed partial class TrimViewModel : ViewModelBase, IDisposable
             }
         }
 
-        Note = before == (Start, End) ? "There is no silence to remove." : null;
+        Note = before == (Start, End) ? Texts.Trim_NoSilence : null;
     }
 
     /// <summary>

@@ -21,6 +21,7 @@ namespace SoundNation.App.Tests;
 /// <summary>
 /// The dialog that changes one sound, mostly in the window and with the keyboard.
 /// </summary>
+[Collection(PseudoLanguage.Collection)]
 public sealed class SoundEditorTests
 {
     private const string Family = "\U0001F468\u200D\U0001F469\u200D\U0001F467";
@@ -763,12 +764,13 @@ public sealed class SoundEditorTests
     }
 
     public static TheoryData<string, string> Pictures => new MatrixTheoryData<string, string>(
-        ["emoji", "picture", "error", "small", "playing", "capture", "playing-hints", "playing-small"], ["dark", "light", "contrast"]);
+        ["emoji", "picture", "error", "small", "playing", "capture", "playing-hints", "playing-small"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(Pictures))]
     public async Task ItCanBeDrawn(string state, string theme)
     {
+        using var language = PseudoLanguage.For(theme);
         using var app = new TestApp { SoundLength = TimeSpan.FromSeconds(1.5) };
         await app.StartAsync();
         var id = (await app.AddSoundsAsync("Drum roll"))[0];

@@ -21,6 +21,7 @@ namespace SoundNation.App.Tests;
 /// <summary>
 /// The bar at the bottom of the soundboard.
 /// </summary>
+[Collection(PseudoLanguage.Collection)]
 public sealed class PlayerBarTests
 {
     [AvaloniaFact]
@@ -272,12 +273,13 @@ public sealed class PlayerBarTests
     }
 
     public static TheoryData<string, string> Pictures => new MatrixTheoryData<string, string>(
-        ["resting", "playing", "paused", "several", "one-output", "narrow", "narrow-one-output"], ["dark", "light", "contrast"]);
+        ["resting", "playing", "paused", "several", "one-output", "narrow", "narrow-one-output"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(Pictures))]
     public async Task ItCanBeDrawn(string state, string theme)
     {
+        using var language = PseudoLanguage.For(theme);
         using var app = new TestApp { SoundLength = TimeSpan.FromSeconds(5) };
         if (state.EndsWith("one-output", StringComparison.Ordinal))
         {
@@ -345,7 +347,7 @@ public sealed class PlayerBarTests
     {
         public static ThemeVariant Named(string name) => name switch
         {
-            "dark" => ThemeVariant.Dark,
+            "dark" or PseudoLanguage.Theme => ThemeVariant.Dark,
             "light" => ThemeVariant.Light,
             _ => FluentAvalonia.Styling.FluentAvaloniaTheme.HighContrastTheme,
         };

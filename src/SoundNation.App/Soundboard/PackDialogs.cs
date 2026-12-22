@@ -4,6 +4,7 @@ using Avalonia.Media;
 using FluentAvalonia.UI.Controls;
 using SoundNation.App.Services;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Packs;
 
 namespace SoundNation.App.Soundboard;
@@ -24,17 +25,17 @@ internal static class PackDialogs
         ArgumentNullException.ThrowIfNull(pack);
 
         // Everything here was written by whoever made the pack.
-        var name = NewText(pack.Name.Length > 0 ? pack.Name : "This pack has no name");
+        var name = NewText(pack.Name.Length > 0 ? pack.Name : Texts.Pack_NoName);
         name.FontWeight = FontWeight.SemiBold;
         var content = new StackPanel { Spacing = 8, Children = { name } };
         if (pack.Author is { } author)
         {
-            content.Children.Add(NewText($"Made by: {author}"));
+            content.Children.Add(NewText(Texts.Pack_MadeBy.With(author)));
         }
 
         if (pack.License is { } license)
         {
-            content.Children.Add(NewText($"License: {license}"));
+            content.Children.Add(NewText(Texts.Pack_License.With(license)));
         }
 
         content.Children.Add(NewText(Count(pack.Sounds.Length, pack.FileBytes)));
@@ -43,13 +44,13 @@ internal static class PackDialogs
             content.Children.Add(NewText(description));
         }
 
-        content.Children.Add(NewText("The sounds are added on a new board. What you have already stays as it is."));
+        content.Children.Add(NewText(Texts.Pack_ImportText));
         return new()
         {
-            Title = "Import a sound pack",
+            Title = Texts.Pack_ImportTitle,
             Content = content,
-            PrimaryButtonText = "Import",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = Texts.Pack_Import,
+            CloseButtonText = Texts.Common_Cancel,
             DefaultButton = FAContentDialogButton.Primary,
         };
     }
@@ -70,23 +71,21 @@ internal static class PackDialogs
         {
             content.Children.Add(form);
             content.Children.Add(NewText(Count(export.Sounds.Length, export.TotalBytes)));
-            content.Children.Add(NewText("The pack holds the complete original files, with everything that is written in them, such as titles, names and pictures."));
+            content.Children.Add(NewText(Texts.Pack_ExportText));
             if (export.TrimmedSounds > 0)
             {
-                content.Children.Add(NewText(export.TrimmedSounds == 1
-                    ? "1 sound is trimmed. The parts you cut off are in the pack too, and whoever gets it can hear them."
-                    : $"{export.TrimmedSounds} sounds are trimmed. The parts you cut off are in the pack too, and whoever gets it can hear them."));
+                content.Children.Add(NewText(TextFormat.Count(export.TrimmedSounds, Texts.Pack_TrimmedOne, Texts.Pack_TrimmedOther)));
             }
 
-            content.Children.Add(NewText("Share only sounds that you are allowed to share."));
+            content.Children.Add(NewText(Texts.Pack_ExportRights));
         }
         else
         {
             content.Children.Add(NewText(export.Problem switch
             {
-                PackProblem.TooLong => "These sounds are longer than 10 hours all together, which is more than a pack can hold. Put some of them on a board and export that.",
-                not null => "These are too many sounds for one pack, which can hold up to 1,000 sounds and 2 GB. Put some of them on a board and export that.",
-                null => "None of these sounds can be played, so there is nothing to put into a pack.",
+                PackProblem.TooLong => Texts.Pack_ExportTooLong,
+                not null => Texts.Pack_ExportTooMany,
+                null => Texts.Pack_ExportNothing,
             }));
         }
 
@@ -97,10 +96,10 @@ internal static class PackDialogs
 
         var dialog = new FAContentDialog
         {
-            Title = "Export as a sound pack",
+            Title = Texts.Pack_ExportTitle,
             Content = content,
-            PrimaryButtonText = isPossible ? "Choose where to save..." : null,
-            CloseButtonText = isPossible ? "Cancel" : "Close",
+            PrimaryButtonText = isPossible ? Texts.Pack_ChooseTarget : null,
+            CloseButtonText = isPossible ? Texts.Common_Cancel : Texts.Common_Close,
             DefaultButton = isPossible ? FAContentDialogButton.Primary : FAContentDialogButton.Close,
         };
         dialog.Opened += (_, _) => form.FocusFirst();
@@ -114,7 +113,7 @@ internal static class PackDialogs
     {
         Title = title,
         Content = NewText(text),
-        CloseButtonText = "Close",
+        CloseButtonText = Texts.Common_Close,
         DefaultButton = FAContentDialogButton.Close,
     };
 
@@ -126,13 +125,13 @@ internal static class PackDialogs
         ArgumentNullException.ThrowIfNull(exception);
         return exception.Problem switch
         {
-            PackProblem.NotAPack => "This file is not a sound pack.",
-            PackProblem.NewerVersion => "This pack was made with a newer version of SoundNation. Update SoundNation, then import it again.",
-            PackProblem.TooLarge => "This pack is too large. A pack can hold up to 1,000 sounds and 2 GB.",
-            PackProblem.TooLong => "The sounds in this pack are longer than 10 hours all together, which is more than a pack can hold.",
-            PackProblem.LibraryFull => "There is no room in your library for this many more sounds. Nothing was added.",
-            PackProblem.UnusableSound when exception is { SoundName: { } name, Reason: { } reason } => $"The sound {name} cannot be used, so nothing was added. {reason}",
-            _ => "This pack is damaged, so nothing was added. Get the file again from where you have it, and try once more.",
+            PackProblem.NotAPack => Texts.Pack_NotAPack,
+            PackProblem.NewerVersion => Texts.Pack_NewerVersion,
+            PackProblem.TooLarge => Texts.Pack_TooLarge,
+            PackProblem.TooLong => Texts.Pack_TooLong,
+            PackProblem.LibraryFull => Texts.Pack_LibraryFull,
+            PackProblem.UnusableSound when exception is { SoundName: { } name, Reason: { } reason } => $"{Texts.Pack_UnusableSound.With(name)} {reason}",
+            _ => Texts.Pack_Damaged,
         };
     }
 
@@ -143,21 +142,21 @@ internal static class PackDialogs
     {
         ArgumentNullException.ThrowIfNull(exception);
         return exception is { Problem: PackProblem.UnusableSound, SoundName: { } name }
-            ? $"SoundNation's copy of the file of {name} is damaged. Take the sound off the board or find its file again, then export once more."
-            : "These sounds are too much for one pack. Put some of them on a board and export that.";
+            ? Texts.Pack_ExportDamagedSound.With(name)
+            : Texts.Pack_ExportTooMuch;
     }
 
     private static string Count(int sounds, long bytes) =>
-        sounds == 1 ? $"1 sound, {FileSize.Describe(bytes)}" : $"{sounds:N0} sounds, {FileSize.Describe(bytes)}";
+        TextFormat.Count(sounds, Texts.Pack_ContentOne, Texts.Pack_ContentOther, FileSize.Describe(bytes));
 
     private static string DescribeLeftOut(ImmutableArray<Sound> sounds)
     {
         var names = string.Join(", ", sounds.Take(MaxNames).Select(sound => sound.Name));
         return sounds.Length switch
         {
-            1 => $"Not in the pack, because its file is missing or cannot be played: {names}",
-            <= MaxNames => $"Not in the pack, because their files are missing or cannot be played: {names}",
-            _ => $"Not in the pack, because their files are missing or cannot be played: {names} and {sounds.Length - MaxNames:N0} more",
+            1 => Texts.Pack_LeftOutOne.With(names),
+            <= MaxNames => Texts.Pack_LeftOutSome.With(names),
+            _ => Texts.Pack_LeftOutMany.With(names, sounds.Length - MaxNames),
         };
     }
 

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Diagnostics;
 using SoundNation.App.Services;
+using SoundNation.Core.Localization;
 using SoundNation.Platform.Windows.Startup;
 
 namespace SoundNation.App.ViewModels.Pages;
@@ -93,12 +94,12 @@ internal sealed partial class StartupSettingsViewModel : ViewModelBase
         var isPathTooLong = _services.StartWithWindows.IsPathTooLong;
         CanChange = isReadable && !_services.IsElevated && !isPathTooLong;
         IsTurnedOffInWindows = isReadable && _entry.IsTurnedOffInWindows;
-        Note = !isReadable ? "Windows does not let SoundNation read this setting."
-            : _hasFailed ? "Windows did not let SoundNation change this setting."
-            : _services.IsElevated ? "This cannot be changed while SoundNation runs as administrator, because the setting could belong to another account."
-            : isPathTooLong ? "SoundNation is in a folder whose path is too long for this. Move it to a folder with a shorter path."
-            : _entry.OtherCommand is { } other ? $"Windows starts another copy: {other}. Turn this on to start this copy instead."
-            : _entry.IsTurnedOffInWindows ? "This is turned off in Windows' own settings, so SoundNation does not start."
+        Note = !isReadable ? Texts.Startup_NotReadable
+            : _hasFailed ? Texts.Startup_NotChanged
+            : _services.IsElevated ? Texts.Startup_Elevated
+            : isPathTooLong ? Texts.Startup_PathTooLong
+            : _entry.OtherCommand is { } other ? Texts.Startup_OtherCopy.With(other)
+            : _entry.IsTurnedOffInWindows ? Texts.Startup_OffInWindows
             : null;
         OnPropertyChanged(nameof(IsOn));
         OnPropertyChanged(nameof(IsHidden));

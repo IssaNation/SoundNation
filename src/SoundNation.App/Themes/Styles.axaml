@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:FluentAvalonia.UI.Controls">
 
   <!-- The few shapes every page shares. Use the classes; a page's own look belongs in the page. -->
 
@@ -11,6 +12,7 @@
   <Style Selector="TextBlock.SectionTitle">
     <Setter Property="FontSize" Value="17" />
     <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
   </Style>
   <Style Selector="TextBlock.Secondary">
@@ -61,6 +63,21 @@
   <!-- The two halves of a slider's track are buttons, which the keyboard would stop at without a name. -->
   <Style Selector="Slider /template/ RepeatButton">
     <Setter Property="Focusable" Value="False" />
+  </Style>
+
+  <!-- A screen reader scrolls by going to things, and changes a slider with the arrow keys. The parts of both would only
+       be in the way, those of a scroll bar with English names. -->
+  <Style Selector="ScrollBar /template/ RepeatButton, ScrollBar /template/ Thumb, Slider /template/ RepeatButton, Slider /template/ Thumb">
+    <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+  </Style>
+
+  <Style Selector="ui|FAContentDialog /template/ ContentControl TextBlock">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+  </Style>
+
+  <!-- The state of a switch is said with it. Its two words are both there, one of them invisible. -->
+  <Style Selector="ToggleSwitch TextBlock">
+    <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
   </Style>
 
 </Styles>

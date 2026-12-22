@@ -77,6 +77,17 @@ dotnet format SoundNation.slnx --verify-no-changes
 
 Code that runs on an audio thread has extra rules: no memory allocation, no locks, no logging and no awaiting. [docs/architecture.md](docs/architecture.md) explains why. Any change to Windows audio state, such as an app's volume or the default device, must go through the change journal so it can be undone.
 
+## Texts and languages
+
+Every text the user sees or hears is in `src/SoundNation.Core/Localization/Texts.resx`, also names for screen readers, tooltips and dialogs. The log, "Copy diagnostics" and the Lab stay in English and have their texts in the code.
+
+- **A new text:** add an entry named `Area_Meaning`, such as `Pack_Import`. Use it as `Texts.Pack_Import` in C#, and as `{x:Static texts:Texts.Pack_Import}` in XAML. A name that does not exist does not build.
+- **With something filled in:** write whole sentences with `{0}`, and call `Texts.Pack_Saved.With(name)`. Never put a sentence together from parts, because other languages have another order. The entry's comment says what each placeholder holds.
+- **With a number:** make two entries, `...One` and `...Other`, and call `TextFormat.Count`.
+- **A new language:** copy `Texts.resx` to `Texts.<language>.resx` beside it, for example `Texts.de.resx`, and translate the values. Keep the names and placeholders, and leave out what you cannot translate: it stays English. Nothing else is needed. SoundNation uses the display language of Windows.
+
+The tests draw every page and dialog in a made-up language with longer words. They fail for a text that is not in the file and for one that no longer fits.
+
 ## Tests
 
 Every change in behavior comes with tests. A bug fix comes with a test that fails without the fix. Pull requests without tests are not merged unless the change cannot be tested, and the pull request says why.

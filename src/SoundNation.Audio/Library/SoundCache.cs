@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using SoundNation.Audio.Import;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.Audio.Library;
 
@@ -261,7 +262,7 @@ public sealed class SoundCache : IDisposable
         }
     }
 
-    private static SoundLoadResult TimedOut() => new(SoundLoadOutcome.TimedOut) { Message = DecodeMessages.TimedOut };
+    private static SoundLoadResult TimedOut() => new(SoundLoadOutcome.TimedOut) { Message = Texts.File_TimedOut };
 
     // How much memory a file needs. When it was never decoded this is a guess: 128 kbit/s for the
     // lossy formats and six times that for the others. The true size replaces it after decoding.
@@ -561,7 +562,7 @@ public sealed class SoundCache : IDisposable
             using var file = _library.Media.OpenRead(media);
             if (!HasRightContent(file, media, limit, cancellationToken))
             {
-                return (new(SoundLoadOutcome.Damaged) { Message = DecodeMessages.ContentChanged }, MediaState.Damaged);
+                return (new(SoundLoadOutcome.Damaged) { Message = Texts.File_ContentChanged }, MediaState.Damaged);
             }
 
             // The time for reading a slow disk does not count against the decoder.
@@ -595,7 +596,7 @@ public sealed class SoundCache : IDisposable
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            return (new(SoundLoadOutcome.Missing) { Message = DecodeMessages.FileMissing }, MediaState.Missing);
+            return (new(SoundLoadOutcome.Missing) { Message = Texts.File_Missing }, MediaState.Missing);
         }
         catch (Exception exception)
         {

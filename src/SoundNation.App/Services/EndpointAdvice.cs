@@ -1,4 +1,5 @@
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
 
 namespace SoundNation.App.Services;
 
@@ -48,9 +49,9 @@ internal sealed record EndpointAdvice(string Text, Severity Severity, EndpointAc
     /// </summary>
     public string? ActionText => Action switch
     {
-        EndpointAction.Retry => "Try again",
-        EndpointAction.ChooseDevice => "Choose another device",
-        EndpointAction.OpenPrivacySettings => "Open privacy settings",
+        EndpointAction.Retry => Texts.Common_TryAgain,
+        EndpointAction.ChooseDevice => Texts.Device_ChooseAnother,
+        EndpointAction.OpenPrivacySettings => Texts.Device_OpenPrivacy,
         _ => null,
     };
 
@@ -60,7 +61,7 @@ internal sealed record EndpointAdvice(string Text, Severity Severity, EndpointAc
     /// <param name="status">The status.</param>
     public static EndpointAdvice For(in EndpointStatus status)
     {
-        var name = status.DeviceName ?? "The device";
+        var name = status.DeviceName ?? Texts.Device_Unnamed;
         var isMicrophone = status.Role == EndpointRole.Microphone;
 
         // Without the cable others hear nothing at all, while a headset that is off is everyday life.
@@ -70,58 +71,58 @@ internal sealed record EndpointAdvice(string Text, Severity Severity, EndpointAc
             EndpointProblem.None when status.State == EndpointState.Running => new(
                 status.Role switch
                 {
-                    EndpointRole.Me => $"You hear sounds on {name}.",
-                    EndpointRole.Others => $"What others should hear goes to {name}.",
-                    _ => $"{name} is on.",
+                    EndpointRole.Me => Texts.Device_RunningMe.With(name),
+                    EndpointRole.Others => Texts.Device_RunningOthers.With(name),
+                    _ => Texts.Device_RunningMicrophone.With(name),
                 },
                 Severity.None),
-            EndpointProblem.None when status.State == EndpointState.Opening => new($"{name} is being opened.", Severity.None),
-            EndpointProblem.None => new(isMicrophone ? "The microphone is off." : "This device is not in use.", Severity.None),
+            EndpointProblem.None when status.State == EndpointState.Opening => new(Texts.Device_Opening.With(name), Severity.None),
+            EndpointProblem.None => new(isMicrophone ? Texts.Device_MicrophoneOff : Texts.Device_NotInUse, Severity.None),
             EndpointProblem.NotSelected => new(
                 status.Role switch
                 {
-                    EndpointRole.Me => "No device is chosen, so you do not hear your sounds.",
-                    EndpointRole.Others => "No device is chosen, so others hear nothing from SoundNation.",
-                    _ => "No microphone is chosen.",
+                    EndpointRole.Me => Texts.Device_NoneMe,
+                    EndpointRole.Others => Texts.Device_NoneOthers,
+                    _ => Texts.Device_NoneMicrophone,
                 },
                 Severity.Information,
                 EndpointAction.ChooseDevice),
-            EndpointProblem.VoiceSourceNone => new("The microphone is off.", Severity.None),
+            EndpointProblem.VoiceSourceNone => new(Texts.Device_MicrophoneOff, Severity.None),
             EndpointProblem.NotFound or EndpointProblem.NotPresent or EndpointProblem.Lost => new(
-                $"{name} is not connected. SoundNation uses it again as soon as it is back.",
+                Texts.Device_NotConnected.With(name),
                 missing,
                 EndpointAction.ChooseDevice),
             EndpointProblem.InUseExclusive => new(
-                $"Another program uses {name} for itself alone. Close that program, or choose another device.",
+                Texts.Device_InUse.With(name),
                 Severity.Warning,
                 EndpointAction.Retry),
             EndpointProblem.AccessDenied when isMicrophone => new(
-                "Windows does not let SoundNation use the microphone. Turn on microphone access for desktop apps.",
+                Texts.Device_MicrophoneDenied,
                 Severity.Warning,
                 EndpointAction.OpenPrivacySettings),
-            EndpointProblem.AccessDenied => new($"Windows does not let SoundNation use {name}.", Severity.Warning, EndpointAction.Retry),
+            EndpointProblem.AccessDenied => new(Texts.Device_Denied.With(name), Severity.Warning, EndpointAction.Retry),
             EndpointProblem.AudioServiceUnavailable => new(
-                "The Windows Audio service is not running, so nothing can be played or recorded.", Severity.Warning, EndpointAction.Retry),
+                Texts.Device_NoAudioService, Severity.Warning, EndpointAction.Retry),
             EndpointProblem.Unresponsive => new(
-                $"{name} does not answer. Unplug it and plug it in again, or choose another device.", Severity.Warning, EndpointAction.Retry),
+                Texts.Device_Unresponsive.With(name), Severity.Warning, EndpointAction.Retry),
             EndpointProblem.FeedbackLoop => new(
-                $"{name} records what others hear, so your sounds would go round in circles. Choose your real microphone.",
+                Texts.Device_FeedbackLoop.With(name),
                 Severity.Warning,
                 EndpointAction.ChooseDevice),
             EndpointProblem.FeedbackUnchecked => new(
-                $"Others do not hear your microphone yet: Windows has not said whether {name} belongs to the device others hear. SoundNation keeps asking.",
+                Texts.Device_FeedbackUnchecked.With(name),
                 Severity.Warning,
                 EndpointAction.Retry),
             EndpointProblem.SameAsOthers => new(
-                $"Others hear {name} too, so it cannot be the device only you hear. Choose your headphones.",
+                Texts.Device_SameAsOthers.With(name),
                 Severity.Warning,
                 EndpointAction.ChooseDevice),
             EndpointProblem.WrongDirection => new(
-                isMicrophone ? $"{name} cannot record. Choose a microphone." : $"{name} cannot play sounds. Choose headphones or speakers.",
+                isMicrophone ? Texts.Device_CannotRecord.With(name) : Texts.Device_CannotPlay.With(name),
                 Severity.Warning,
                 EndpointAction.ChooseDevice),
             _ => new(
-                status.HResult == 0 ? $"{name} could not be opened." : $"{name} could not be opened (error 0x{status.HResult:X8}).",
+                status.HResult == 0 ? Texts.Device_OpenFailed.With(name) : Texts.Device_OpenFailedWithCode.With(name, status.HResult),
                 Severity.Warning,
                 EndpointAction.Retry),
         };

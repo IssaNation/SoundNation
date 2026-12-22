@@ -18,6 +18,7 @@ namespace SoundNation.App.Tests;
 /// <summary>
 /// The tab of the editor where the user chooses which part of a sound plays, and its fades.
 /// </summary>
+[Collection(PseudoLanguage.Collection)]
 public sealed class TrimEditorTests
 {
     [AvaloniaTheory]
@@ -425,12 +426,13 @@ public sealed class TrimEditorTests
     }
 
     public static TheoryData<string, string> Pictures => new MatrixTheoryData<string, string>(
-        ["trim", "trim-small", "trim-missing", "trim-problem", "trim-focus"], ["dark", "light", "contrast"]);
+        ["trim", "trim-small", "trim-missing", "trim-problem", "trim-focus"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(Pictures))]
     public async Task ItCanBeDrawn(string state, string theme)
     {
+        using var language = PseudoLanguage.For(theme);
         using var app = NewApp();
         await app.StartAsync();
         var id = (await app.AddSoundsAsync("Drum roll"))[0];
