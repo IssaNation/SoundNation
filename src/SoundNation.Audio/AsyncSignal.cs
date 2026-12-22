@@ -41,6 +41,9 @@ internal sealed class AsyncSignal(TimeProvider time)
     {
         var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var cancelDelay = new CancellationTokenSource();
+
+        // Before the wait begins, so that IsWaiting never takes a wait that is over for one that goes on.
+        var dueAt = timeout is { } wait ? time.GetTimestamp() + (long)(wait.TotalSeconds * time.TimestampFrequency) : long.MaxValue;
         var delay = timeout is { } limit ? Task.Delay(limit > TimeSpan.Zero ? limit : TimeSpan.Zero, time, cancelDelay.Token) : null;
         lock (_gate)
         {
@@ -50,7 +53,7 @@ internal sealed class AsyncSignal(TimeProvider time)
             }
 
             _waiter = waiter;
-            _dueAt = timeout is { } wait ? time.GetTimestamp() + (long)(wait.TotalSeconds * time.TimestampFrequency) : long.MaxValue;
+            _dueAt = dueAt;
         }
 
         await (delay is null ? waiter.Task : Task.WhenAny(waiter.Task, delay)).ConfigureAwait(false);
