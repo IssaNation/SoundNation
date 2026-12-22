@@ -11,6 +11,8 @@ namespace SoundNation.Platform.Windows.Shell;
 /// <param name="Pixels">Blue, green, red and alpha of each pixel, row by row from the top, not premultiplied with alpha.</param>
 public sealed record ProgramIcon(int Width, int Height, byte[] Pixels)
 {
+    private static readonly Lock OneAtATime = new();
+
     /// <summary>
     /// Reads the icon that Explorer shows for a program. It reads the file, so call it in the background.
     /// </summary>
@@ -24,7 +26,7 @@ public sealed record ProgramIcon(int Width, int Height, byte[] Pixels)
 
         if (ShellNativeMethods.SHCreateItemFromParsingName(path, 0, typeof(IShellItemImageFactory).GUID, out var item) < 0
             || item is null
-            || item.GetImage(new(size, size), ShellNativeMethods.IconOnly, out var bitmap) < 0)
+            || GetImage(item, size, out var bitmap) < 0)
         {
             return null;
         }
@@ -36,6 +38,15 @@ public sealed record ProgramIcon(int Width, int Height, byte[] Pixels)
         finally
         {
             _ = ShellNativeMethods.DeleteObject(bitmap);
+        }
+    }
+
+    // Asked for several icons at once, Windows answers some with "not yet" (E_PENDING), or with the plain icon of any program.
+    internal static int GetImage(IShellItemImageFactory item, int size, out nint bitmap)
+    {
+        lock (OneAtATime)
+        {
+            return item.GetImage(new(size, size), ShellNativeMethods.IconOnly, out bitmap);
         }
     }
 
