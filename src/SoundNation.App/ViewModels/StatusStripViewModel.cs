@@ -1,13 +1,16 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
+using SoundNation.App.Settings;
+using SoundNation.App.Updates;
 using SoundNation.Audio;
+using SoundNation.Core.Updates;
 
 namespace SoundNation.App.ViewModels;
 
 /// <summary>
 /// The line under the title bar that shows only when something needs the user: the most important thing,
-/// with at most one button.
+/// with a button that helps, or two for a question.
 /// </summary>
 internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
 {
@@ -16,7 +19,7 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
 
     // What the user has put away. It comes back only after it was gone.
     private readonly HashSet<string> _dismissed = [];
-    private Action? _action;
+    private Line? _shown;
 
     public StatusStripViewModel(AppServices services)
     {
@@ -29,6 +32,8 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
         services.Session.StateChanged += OnChanged;
         services.Settings.SaveEnded += OnSaveEnded;
         services.Hotkeys.Changed += OnChanged;
+        services.Settings.Changed += OnChanged;
+        services.Updates?.StateChanged += OnChanged;
         Update();
     }
 
@@ -45,6 +50,10 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     public partial string? ActionText { get; private set; }
 
+    /// <summary>Gets the words on the second button, or <see langword="null"/> for none.</summary>
+    [ObservableProperty]
+    public partial string? OtherActionText { get; private set; }
+
     /// <summary>Gets a value indicating whether there is a strip.</summary>
     public bool IsVisible => Text is not null;
 
@@ -55,6 +64,8 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
         _services.Session.StateChanged -= OnChanged;
         _services.Settings.SaveEnded -= OnSaveEnded;
         _services.Hotkeys.Changed -= OnChanged;
+        _services.Settings.Changed -= OnChanged;
+        _services.Updates?.StateChanged -= OnChanged;
         _refresh.Dispose();
     }
 
@@ -63,14 +74,18 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
     private void OnSaveEnded(object? sender, Exception? error) => _refresh.Request();
 
     [RelayCommand]
-    private void Act() => _action?.Invoke();
+    private void Act() => _shown?.Action?.Invoke();
+
+    [RelayCommand]
+    private void ActOther() => _shown?.OtherAction?.Invoke();
 
     [RelayCommand]
     private void Dismiss()
     {
-        if (Text is not null)
+        if (_shown is not null)
         {
-            _dismissed.Add(Text);
+            _dismissed.Add(_shown.Text);
+            _shown.OnDismiss?.Invoke();
             Update();
         }
     }
@@ -79,11 +94,11 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
     {
         var lines = FindLines().ToList();
         _dismissed.IntersectWith(lines.Select(line => line.Text));
-        var shown = lines.Find(line => !_dismissed.Contains(line.Text));
-        _action = shown?.Action;
-        IsWarning = shown?.Severity == Severity.Warning;
-        ActionText = shown?.ActionText;
-        Text = shown?.Text;
+        _shown = lines.Find(line => !_dismissed.Contains(line.Text));
+        IsWarning = _shown?.Severity == Severity.Warning;
+        ActionText = _shown?.ActionText;
+        OtherActionText = _shown?.OtherActionText;
+        Text = _shown?.Text;
     }
 
     // The most important first.
@@ -141,11 +156,67 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
             yield return new(advice.Text, Severity.Information, advice.ActionText, () => _services.Do(role, advice.Action));
         }
 
+        if (_services.Updates is { } updates && FindUpdateLine(updates) is { } line)
+        {
+            yield return line;
+        }
+
         if (_services.Hotkeys is { IsPaused: true, HasAny: true } hotkeys)
         {
             yield return new("Hotkeys are off.", Severity.Information, "Turn on", () => hotkeys.IsPaused = false);
         }
     }
 
-    private sealed record Line(string Text, Severity Severity, string? ActionText = null, Action? Action = null);
+    private Line? FindUpdateLine(UpdateCoordinator updates)
+    {
+        var settings = _services.Settings.Current;
+        if (settings.Updates.Mode is null)
+        {
+            // The setup asks it too, so not before or during that. And settings that could not be opened may well
+            // hold an answer.
+            var canAsk = settings.Setup.Completed && _services.Audio.Trial is null && _services.Settings.LoadProblem != SettingsLoadProblem.NotOpened;
+            return canAsk
+                ? new(UpdateText.Question, Severity.Information, "Yes", () => Answer(UpdateMode.Notify))
+                {
+                    OtherActionText = "No",
+                    OtherAction = () => Answer(UpdateMode.Off),
+                }
+                : null;
+        }
+
+        var state = updates.State;
+        if ((state.Ready ?? state.Available) is not { } update || update.Version == settings.Updates.HiddenVersion)
+        {
+            return null;
+        }
+
+        Line? line = null;
+        if (state.Ready is not null)
+        {
+            line = new(UpdateText.Ready(update), Severity.Information);
+        }
+        else if (settings.Updates.Mode == UpdateMode.Notify && state.Download != UpdateProgress.Running)
+        {
+            line = state.Download == UpdateProgress.Failed
+                ? new(UpdateText.DownloadFailed(update), Severity.Information, "Try again", updates.Download)
+                : new(UpdateText.Available(update, updates.CurrentVersion), Severity.Information, "Download", updates.Download);
+        }
+
+        return line is null ? null : line with { OnDismiss = () => SaveUpdates(settings => settings with { HiddenVersion = update.Version }) };
+    }
+
+    private void Answer(UpdateMode mode) => SaveUpdates(settings => settings with { Mode = mode });
+
+    private void SaveUpdates(Func<UpdateSettings, UpdateSettings> change) =>
+        _services.Settings.Save(settings => settings with { Updates = change(settings.Updates) });
+
+    private sealed record Line(string Text, Severity Severity, string? ActionText = null, Action? Action = null)
+    {
+        public string? OtherActionText { get; init; }
+
+        public Action? OtherAction { get; init; }
+
+        /// <summary>Gets what else to do when the user puts the line away.</summary>
+        public Action? OnDismiss { get; init; }
+    }
 }

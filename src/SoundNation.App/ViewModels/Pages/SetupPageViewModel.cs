@@ -4,6 +4,7 @@ using SoundNation.App.Services;
 using SoundNation.App.Setup;
 using SoundNation.Audio;
 using SoundNation.Core.Settings;
+using SoundNation.Core.Updates;
 
 namespace SoundNation.App.ViewModels.Pages;
 
@@ -174,6 +175,36 @@ internal sealed partial class SetupPageViewModel : PageViewModel
     [ObservableProperty]
     public partial string? OthersNote { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether the last step asks about updates: when this copy can update itself and the
+    /// user has not answered yet.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool AsksAboutUpdates { get; private set; }
+
+    /// <summary>Gets or sets the answer about updates. It counts only once the user finishes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsToldOfUpdates), nameof(IsUpdatedOnQuit), nameof(IsNeverUpdated))]
+    public partial UpdateMode UpdateAnswer { get; set; } = UpdateMode.Notify;
+
+    public bool IsToldOfUpdates
+    {
+        get => UpdateAnswer == UpdateMode.Notify;
+        set => UpdateAnswer = value ? UpdateMode.Notify : UpdateAnswer;
+    }
+
+    public bool IsUpdatedOnQuit
+    {
+        get => UpdateAnswer == UpdateMode.Automatic;
+        set => UpdateAnswer = value ? UpdateMode.Automatic : UpdateAnswer;
+    }
+
+    public bool IsNeverUpdated
+    {
+        get => UpdateAnswer == UpdateMode.Off;
+        set => UpdateAnswer = value ? UpdateMode.Off : UpdateAnswer;
+    }
+
     /// <summary>Gets a value indicating whether finishing makes people hear the user.</summary>
     public bool TurnsMicrophoneOn => WantsVoice == true && IsForOthers && Others.HasDevice && Microphone.HasDevice;
 
@@ -201,6 +232,8 @@ internal sealed partial class SetupPageViewModel : PageViewModel
         // Asked again each time, also when the microphone is on already: the last step unmutes it.
         WantsVoice = null;
         IsForOthers = true;
+        AsksAboutUpdates = _services.Updates is not null && _services.Settings.Current.Updates.Mode is null;
+        UpdateAnswer = UpdateMode.Notify;
         CableText = null;
         ChimeText = null;
         MicrophoneText = null;
@@ -311,6 +344,7 @@ internal sealed partial class SetupPageViewModel : PageViewModel
                 },
             },
             Setup = settings.Setup with { Completed = true },
+            Updates = AsksAboutUpdates ? settings.Updates with { Mode = UpdateAnswer } : settings.Updates,
         });
         _services.Audio.Trial = null;
         _services.NavigateTo(AppPage.Soundboard);

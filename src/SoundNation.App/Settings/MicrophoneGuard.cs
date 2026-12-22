@@ -1,3 +1,4 @@
+using SoundNation.App.Diagnostics;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Settings;
@@ -98,7 +99,7 @@ internal sealed class MicrophoneGuard
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
                     // On a full disk the file may exist now but be empty, which counts as off.
-                    _log($"The microphone marker could not be written: {exception.GetType().Name}.");
+                    _log($"The microphone marker could not be written: {AppLog.Describe(exception)}.");
                 }
             }
         }
@@ -146,7 +147,7 @@ internal sealed class MicrophoneGuard
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
-                    _log($"The microphone marker could not be deleted: {exception.GetType().Name}.");
+                    _log($"The microphone marker could not be deleted: {AppLog.Describe(exception)}.");
                 }
             }
         }

@@ -1,5 +1,5 @@
+using SoundNation.App.Diagnostics;
 using SoundNation.App.Settings;
-using SoundNation.App.Updates;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Tests;
@@ -12,30 +12,24 @@ public sealed class SettingsResetLogTests : IDisposable
     public void Dispose() => _directory.Dispose();
 
     [Fact]
-    public async Task EveryResetIsWrittenToTheUpdateLogWithOnlyTheFileName()
+    public async Task EveryResetIsWrittenToTheLogWithoutAPath()
     {
         var settingsPath = _directory.Combine("settings.json");
-        var logsDirectory = _directory.Combine("Logs");
         await File.WriteAllTextAsync(settingsPath, "broken at startup", _cancellationToken);
         using var store = new JsonSettingsStore(settingsPath);
-        Program.LogSettingsResets(store, logsDirectory);
+        using var log = new AppLog(_directory.Combine("Logs"), TimeProvider.System);
+        Program.LogSettingsResets(store, log);
 
         // Found at startup, as Program.Main loads the settings.
         var settings = SettingsService.Load(store);
-        var keptAtStartup = Path.GetFileName(store.UnreadableCopyPath);
+        Assert.Single(log.ReadLastLines(10));
 
         // Found later in the run, by a change from the Settings page.
         await File.WriteAllTextAsync(settingsPath, "broken later", _cancellationToken);
         await settings.UpdateAsync(current => current with { CloseToTray = true });
-        var keptLater = Path.GetFileName(store.UnreadableCopyPath);
 
-        var lines = await File.ReadAllLinesAsync(Path.Combine(logsDirectory, Updater.LogFileName), _cancellationToken);
-        Assert.NotEqual(keptAtStartup, keptLater);
-        Assert.Collection(
-            lines,
-            line => Assert.EndsWith($"update checks are off. The unreadable file was kept as {keptAtStartup}.", line, StringComparison.Ordinal),
-            line => Assert.EndsWith($"update checks are off. The unreadable file was kept as {keptLater}.", line, StringComparison.Ordinal));
-        Assert.All(lines, line => Assert.Contains(" ERROR ", line, StringComparison.Ordinal));
-        Assert.All(lines, line => Assert.DoesNotContain(_directory.Path, line, StringComparison.OrdinalIgnoreCase));
+        var lines = log.ReadLastLines(10);
+        Assert.Equal(2, lines.Count);
+        Assert.All(lines, line => Assert.EndsWith("Z The settings file could not be read. It was kept, and the settings were reset.", line, StringComparison.Ordinal));
     }
 }

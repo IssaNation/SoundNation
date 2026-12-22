@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using FluentAvalonia.UI.Controls;
 
 namespace SoundNation.App.Services;
@@ -35,6 +37,25 @@ internal sealed class WindowDialogs(Func<Window?> window) : IDialogs
 
     /// <inheritdoc/>
     public async Task<bool> OpenAsync(Uri uri) => window() is { } owner && await owner.Launcher.LaunchUriAsync(uri);
+
+    /// <inheritdoc/>
+    public async Task<bool> CopyTextAsync(string text)
+    {
+        if (window()?.Clipboard is not { } clipboard)
+        {
+            return false;
+        }
+
+        try
+        {
+            await clipboard.SetTextAsync(text);
+            return true;
+        }
+        catch (Exception exception) when (exception is ExternalException or TimeoutException)
+        {
+            return false;
+        }
+    }
 
     private async Task<FAContentDialogResult> ShowAfterAsync(Task previous, FAContentDialog dialog)
     {

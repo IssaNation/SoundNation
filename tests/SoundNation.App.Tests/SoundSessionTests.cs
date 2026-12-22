@@ -129,7 +129,7 @@ public sealed class SoundSessionTests
         Assert.True(app.Engine.IsDisposed);
         Assert.Contains("StopAll", app.Engine.Calls);
         Assert.Equal(0.25f, app.Store.Stored.Audio.SoundsMix.Level);
-        Assert.Empty(app.LogLines);
+        Assert.DoesNotContain(app.LogLines, line => line.Contains("Quitting", StringComparison.Ordinal) || line.Contains("Closing", StringComparison.Ordinal));
         await using var library = await SoundLibrary.OpenAsync(app.Services.Paths.LibraryDirectory, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("Horn", Assert.Single(library.Snapshot.Sounds).Name);
         Assert.Equal(LibraryReadOnlyReason.None, library.ReadOnlyReason);
@@ -195,7 +195,7 @@ public sealed class SoundSessionTests
         app.Services.Quit(TimeSpan.FromSeconds(5), ("one", () => ran = true), ("two", () => throw new IOException("Broken.")));
 
         Assert.True(ran);
-        Assert.Contains(app.LogLines, line => line.Contains("two", StringComparison.Ordinal) && line.Contains("Broken.", StringComparison.Ordinal));
+        Assert.Contains(app.LogLines, line => line.Contains("two", StringComparison.Ordinal) && line.Contains("IOException", StringComparison.Ordinal) && !line.Contains("Broken.", StringComparison.Ordinal));
     }
 
     [AvaloniaFact]

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             xmlns:pages="using:SoundNation.App.Views.Pages"
              x:Class="SoundNation.App.Views.Pages.SettingsPage"
              x:ClassModifier="internal"
              x:DataType="vm:SettingsPageViewModel"
@@ -37,6 +38,29 @@
         <TextBlock Text="General" Classes="SectionTitle" />
         <Border Classes="Card">
           <StackPanel Spacing="20">
+            <StackPanel Spacing="8">
+              <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                <StackPanel>
+                  <TextBlock Text="Start with Windows" TextWrapping="Wrap" />
+                  <TextBlock Classes="Secondary" Text="SoundNation starts when you sign in to Windows." />
+                </StackPanel>
+                <ToggleSwitch x:Name="StartWithWindowsSwitch" IsChecked="{Binding Startup.IsOn}" IsEnabled="{Binding Startup.CanChange}"
+                              AutomationProperties.Name="Start with Windows" AutomationProperties.HelpText="{Binding Startup.Note}" />
+              </Grid>
+              <TextBlock x:Name="StartupNote" Text="{Binding Startup.Note}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                         Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                         IsVisible="{Binding Startup.Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <Button x:Name="WindowsStartupButton" Content="Open Windows' startup settings" Command="{Binding Startup.OpenWindowsSettingsCommand}"
+                      IsVisible="{Binding Startup.IsTurnedOffInWindows}" />
+            </StackPanel>
+            <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24" IsVisible="{Binding Startup.IsOn}">
+              <StackPanel>
+                <TextBlock Text="Start hidden in the notification area" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="Without a window. Your hotkeys work, and you open the window from the icon in the notification area." />
+              </StackPanel>
+              <ToggleSwitch x:Name="StartHiddenSwitch" IsChecked="{Binding Startup.IsHidden}" IsEnabled="{Binding Startup.CanChange}"
+                            AutomationProperties.Name="Start hidden in the notification area" />
+            </Grid>
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
                 <TextBlock Text="Keep running in the notification area when the window is closed" TextWrapping="Wrap" />
@@ -104,6 +128,24 @@
               <ComboBox x:Name="BufferBox" ItemsSource="{Binding BufferChoices}" SelectedItem="{Binding Buffer}" AutomationProperties.Name="Buffer" />
             </Grid>
             <TextBlock x:Name="GlitchText" Classes="Secondary" Text="{Binding GlitchText}" />
+          </StackPanel>
+        </Border>
+
+        <TextBlock Text="Updates" Classes="SectionTitle" />
+        <pages:UpdatesCard DataContext="{Binding Updates}" />
+
+        <TextBlock Text="Help" Classes="SectionTitle" />
+        <Border Classes="Card">
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Diagnostics" />
+              <TextBlock x:Name="DiagnosticsText" Classes="Secondary"
+                         Text="Copies the version of SoundNation and Windows, how your devices are doing, your sound settings and the last lines of the log, without the names of your sounds and devices. Nothing is sent: you decide where you paste it." />
+            </StackPanel>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button x:Name="CopyDiagnosticsButton" Content="Copy diagnostics" Command="{Binding CopyDiagnosticsCommand}" />
+              <Button x:Name="LogFolderButton" Content="Open the log folder" Command="{Binding OpenLogFolderCommand}" />
+            </WrapPanel>
           </StackPanel>
         </Border>
 

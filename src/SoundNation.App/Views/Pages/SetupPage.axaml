@@ -3,6 +3,7 @@
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              xmlns:controls="using:SoundNation.App.Controls"
              xmlns:setup="using:SoundNation.App.Setup"
+             xmlns:updates="using:SoundNation.App.Updates"
              x:Class="SoundNation.App.Views.Pages.SetupPage"
              x:ClassModifier="internal"
              x:DataType="vm:SetupPageViewModel"
@@ -197,6 +198,16 @@
                   <TextBlock x:Name="MicrophoneSummary" Grid.Row="2" Grid.Column="1" Text="{Binding MicrophoneSummary}" TextWrapping="Wrap" />
                 </Grid>
                 <TextBlock Classes="Secondary" Text="You can change all of this later on the Devices and Microphone pages." />
+              </StackPanel>
+            </Border>
+            <Border Classes="Card" IsVisible="{Binding AsksAboutUpdates}">
+              <StackPanel Spacing="8">
+                <TextBlock Text="Updates" Classes="SectionTitle" />
+                <TextBlock x:Name="UpdateQuestion" Text="{x:Static updates:UpdateText.Question}" TextWrapping="Wrap" />
+                <RadioButton x:Name="TellOfUpdatesAnswer" GroupName="Updates" IsChecked="{Binding IsToldOfUpdates}" Content="Yes, tell me when there is a new version" />
+                <RadioButton x:Name="UpdateOnQuitAnswer" GroupName="Updates" IsChecked="{Binding IsUpdatedOnQuit}" Content="Yes, download it and install it when I quit" />
+                <RadioButton x:Name="NoUpdatesAnswer" GroupName="Updates" IsChecked="{Binding IsNeverUpdated}" Content="No" />
+                <TextBlock Classes="Secondary" Text="You can change this later on the Settings page." />
               </StackPanel>
             </Border>
           </StackPanel>

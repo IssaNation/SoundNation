@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using SoundNation.App.Diagnostics;
 using SoundNation.App.Settings;
 using SoundNation.Audio;
 using SoundNation.Core.Settings;
@@ -471,7 +472,7 @@ internal sealed class AudioControl : IDisposable
         catch (Exception exception)
         {
             // No device problem ends here; those are statuses. The next change tries again.
-            _log($"The audio engine did not take its configuration: {exception.GetType().Name}: {exception.Message}");
+            _log($"The audio engine did not take its configuration: {AppLog.Describe(exception)}.");
             _started = _engine.IsRunning;
         }
         finally
@@ -482,7 +483,7 @@ internal sealed class AudioControl : IDisposable
     }
 
     private void LogFailure(Task task) => task.ContinueWith(
-        failed => _log($"The audio engine did not take its configuration: {failed.Exception!.InnerException!.GetType().Name}."),
+        failed => _log($"The audio engine did not take its configuration: {AppLog.Describe(failed.Exception!.InnerException!)}."),
         CancellationToken.None,
         TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
         TaskScheduler.Default);

@@ -3,14 +3,18 @@ using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using SoundNation.App.Diagnostics;
 using SoundNation.App.Services;
 using SoundNation.App.Settings;
+using SoundNation.App.Startup;
 using SoundNation.App.ViewModels;
 using SoundNation.App.Views;
 using SoundNation.Audio;
 using SoundNation.Core.Library;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Settings;
+using SoundNation.Core.Tests.Updates;
+using SoundNation.Core.Updates;
 
 namespace SoundNation.App.Tests;
 
@@ -30,23 +34,43 @@ internal sealed class TestApp : IDisposable
         new("{0.0.1.00000000}.{microphone}", "Desk Microphone", AudioDeviceDirection.Capture, 48000, 1) { IsDefault = true };
 
     private readonly TemporaryDirectory _directory = new();
-    private readonly List<string> _log = [];
+    private readonly AppLog _log;
+    private readonly CancellationTokenSource _stopUpdating = new();
+    private readonly Task _updating = Task.CompletedTask;
     private bool _hasQuit;
 
     /// <param name="settings">The settings on disk; <see cref="SetUp"/> unless given.</param>
     /// <param name="store">The store, for one that fails or waits. It has its own settings.</param>
     /// <param name="loadProblem">Whether the settings could not be read.</param>
     /// <param name="directory">The data folder of an earlier run, to start again.</param>
+    /// <param name="updates">Finds the updates; without it, the app is a copy that does not update itself.</param>
+    /// <param name="isElevated">Whether the app says that it runs as administrator.</param>
     public TestApp(
         AppSettings? settings = null,
         InMemorySettingsStore? store = null,
         SettingsLoadProblem loadProblem = SettingsLoadProblem.None,
-        string? directory = null)
+        string? directory = null,
+        FakeUpdateService? updates = null,
+        bool isElevated = false)
     {
         Store = store ?? new(settings ?? SetUp);
         Directory = directory ?? _directory.Path;
         Settings = new(Store, loadProblem == SettingsLoadProblem.None ? Store.Stored : new(), loadProblem);
-        Services = new(TestViewModels.Info, PathsIn(Directory), Settings, Engine, Catalog, Dialogs, Hotkeys, Log);
+        var paths = PathsIn(Directory);
+        if (updates is not null)
+        {
+            Updates = new(updates, () => Settings.Current.Updates, Store, TimeProvider.System, new RecordingUpdateLog());
+            Settings.Changed += (_, _) => Updates.Refresh();
+            _updating = Updates.RunAsync(_stopUpdating.Token);
+        }
+
+        _log = new(paths.LogsDirectory, TimeProvider.System);
+        Services = new(TestViewModels.Info, paths, Settings, Engine, Catalog, Dialogs, Hotkeys, _log)
+        {
+            Updates = Updates,
+            StartWithWindows = WindowsStartup.Create(TestViewModels.Info, AppLayout.Installed, @"C:\Programs\SoundNation\current", Registry),
+            IsElevated = isElevated,
+        };
     }
 
     /// <summary>
@@ -79,22 +103,18 @@ internal sealed class TestApp : IDisposable
 
     public FakeGlobalHotkeys Hotkeys { get; } = new();
 
+    /// <summary>Gets what looks for updates. It runs from the start, as in the app.</summary>
+    public UpdateCoordinator? Updates { get; }
+
+    public FakeStartupRegistry Registry { get; } = new();
+
     public AppServices Services { get; }
 
     /// <summary>Gets the length of the sounds that <see cref="AddSoundsAsync"/> makes. A long one takes a while to load.</summary>
     public TimeSpan SoundLength { get; init; } = TimeSpan.FromSeconds(0.25);
 
     /// <summary>Gets the lines of the log.</summary>
-    public IReadOnlyList<string> LogLines
-    {
-        get
-        {
-            lock (_log)
-            {
-                return [.. _log];
-            }
-        }
-    }
+    public IReadOnlyList<string> LogLines => _log.ReadLastLines(int.MaxValue);
 
     public static AudioDeviceChoice Choose(AudioDeviceInfo device) => new() { DeviceId = device.Id, Name = device.Name };
 
@@ -201,6 +221,10 @@ internal sealed class TestApp : IDisposable
             Quit();
         }
 
+        _stopUpdating.Cancel();
+        Task.WhenAny(_updating).Wait(TimeSpan.FromSeconds(5));
+        _stopUpdating.Dispose();
+        _log.Dispose();
         _directory.Dispose();
     }
 
@@ -210,14 +234,6 @@ internal sealed class TestApp : IDisposable
         Path.Combine(directory, "local"),
         "SoundNation",
         _ => false);
-
-    private void Log(string message)
-    {
-        lock (_log)
-        {
-            _log.Add(message);
-        }
-    }
 
     // Quiet noise, different for each seed: the library keeps equal files once.
     private static byte[] CreateWave(TimeSpan length, int seed)

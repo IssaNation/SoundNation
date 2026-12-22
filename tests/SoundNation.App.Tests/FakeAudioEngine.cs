@@ -85,7 +85,7 @@ internal sealed class FakeAudioEngine : IAudioEngine
 
     public bool IsDisposed { get; private set; }
 
-    public long GlitchCount => 0;
+    public long GlitchCount { get; set; }
 
     public AudioEngineMeters Meters { get; } = new();
 

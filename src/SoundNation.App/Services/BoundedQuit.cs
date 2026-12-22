@@ -1,3 +1,5 @@
+using SoundNation.App.Diagnostics;
+
 namespace SoundNation.App.Services;
 
 /// <summary>
@@ -28,7 +30,7 @@ internal static class BoundedQuit
             }
             else if (task.Exception?.InnerException is { } error)
             {
-                log($"Closing {name} failed: {error.GetType().Name}: {error.Message}");
+                log($"Closing {name} failed: {AppLog.Describe(error)}");
             }
         }
     }
