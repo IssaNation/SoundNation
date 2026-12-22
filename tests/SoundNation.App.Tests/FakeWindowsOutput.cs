@@ -8,16 +8,14 @@ namespace SoundNation.App.Tests;
 /// </summary>
 internal sealed class FakeWindowsOutput(FakeAudioDeviceCatalog catalog) : IWindowsOutput
 {
-    private string? _communications;
-
     /// <summary>Gets what was asked for so far.</summary>
     public List<(string Id, bool Main, bool Communications)> Changes { get; } = [];
 
     /// <summary>Gets or sets the device for calls. It is the default one unless set.</summary>
     public string? Communications
     {
-        get => _communications ?? Main;
-        set => _communications = value;
+        get => catalog.Devices.FirstOrDefault(IsForCalls)?.Id ?? Main;
+        set => catalog.Devices = [.. catalog.Devices.Select(device => device with { IsDefaultForCalls = IsPlayback(device) && device.Id == value })];
     }
 
     /// <summary>Gets the default device.</summary>
@@ -46,12 +44,16 @@ internal sealed class FakeWindowsOutput(FakeAudioDeviceCatalog catalog) : IWindo
         var calls = communications ? id : Communications;
         if (main)
         {
-            catalog.Devices = [.. catalog.Devices.Select(device => device.Direction == AudioDeviceDirection.Render ? device with { IsDefault = device.Id == id } : device)];
+            catalog.Devices = [.. catalog.Devices.Select(device => IsPlayback(device) ? device with { IsDefault = device.Id == id } : device)];
         }
 
-        _communications = calls;
+        Communications = calls;
         catalog.RaiseDevicesChanged();
     }
 
-    private static bool IsMain(AudioDeviceInfo device) => device is { Direction: AudioDeviceDirection.Render, IsDefault: true };
+    private static bool IsPlayback(AudioDeviceInfo device) => device.Direction == AudioDeviceDirection.Render;
+
+    private static bool IsMain(AudioDeviceInfo device) => IsPlayback(device) && device.IsDefault;
+
+    private static bool IsForCalls(AudioDeviceInfo device) => IsPlayback(device) && device.IsDefaultForCalls;
 }

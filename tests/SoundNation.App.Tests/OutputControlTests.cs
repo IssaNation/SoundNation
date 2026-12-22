@@ -221,6 +221,20 @@ public sealed class OutputControlTests
     }
 
     [AvaloniaFact]
+    public async Task ADeviceOfTheirOwnForCallsStaysWithWindowsWhenAnotherOneGoes()
+    {
+        using var app = await StartAsync(isFollowed: true);
+        await ChangeDevicesAsync(app, Headphones, Speakers, TestApp.Cable, Headset with { IsDefaultForCalls = true });
+        await LookAsync(app);
+
+        // Windows moves everything to the device for calls, because that is the only one it knows.
+        await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Headset with { IsDefault = true, IsDefaultForCalls = true });
+        await LookAsync(app);
+
+        Assert.Equal([(Speakers.Id, true, false)], app.WindowsOutput.Changes);
+    }
+
+    [AvaloniaFact]
     public async Task HearingFollowsAlsoWhenWindowsHasAlreadySwitched()
     {
         using var app = await StartAsync(isFollowed: true);
@@ -303,7 +317,7 @@ public sealed class OutputControlTests
         {
             Outputs = new() { Order = [TestApp.Choose(Headphones), TestApp.Choose(Speakers), TestApp.Choose(Headset)], Followed = isFollowed },
         });
-        app.Catalog.Devices = [Headphones, Speakers, TestApp.Cable, Headset, TestApp.Microphone];
+        app.Catalog.Devices = WithCalls(Headphones, Speakers, TestApp.Cable, Headset, TestApp.Microphone);
 
         // The tests say when the devices are quiet.
         app.Services.Outputs.QuietTime = TimeSpan.FromHours(1);
@@ -320,10 +334,15 @@ public sealed class OutputControlTests
 
     private static async Task ChangeDevicesAsync(TestApp app, params AudioDeviceInfo[] devices)
     {
+        devices = WithCalls(devices);
         app.Catalog.Devices = devices;
         app.Catalog.RaiseDevicesChanged();
         await TestApp.WaitUntilAsync(() => app.Services.Devices.Playback.SequenceEqual(devices.Where(device => device.Direction == AudioDeviceDirection.Render)));
     }
+
+    // Calls are on the default device, unless one is marked for them.
+    private static AudioDeviceInfo[] WithCalls(params AudioDeviceInfo[] devices) =>
+        devices.Any(device => device.IsDefaultForCalls) ? devices : [.. devices.Select(device => device with { IsDefaultForCalls = device.IsDefault })];
 
     private static Task LookAsync(TestApp app)
     {

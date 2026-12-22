@@ -269,7 +269,7 @@ internal sealed class OutputControl : IDisposable
         var order = Order.Select(choice => choice.DeviceId!)
             .Where(id => outputs.Contains(id) || !connected.Contains(id, StringComparer.OrdinalIgnoreCase))
             .ToList();
-        var step = _follower.Look(order, connected, CurrentId);
+        var step = _follower.Look(order, connected, new(CurrentId, _devices.Playback.FirstOrDefault(device => device.IsDefaultForCalls)?.Id));
         _hasLooked = true;
         if (step is not null && !_isOverruled)
         {
@@ -386,7 +386,7 @@ internal sealed class OutputControl : IDisposable
         }
 
         CurrentId = target.Id;
-        _follower?.OnSwitched(target.Id);
+        _follower?.OnSwitched(after);
         _isOverruled |= _quiet.IsEnabled && wish.Reason != OutputReason.Order;
         var isMicrophoneLeftOut = plan.ChangesHearing && MoveHearing(target, hearing);
         Changed?.Invoke(this, EventArgs.Empty);
@@ -447,6 +447,6 @@ internal sealed class OutputControl : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    // What to switch to, and a device that Windows has left by itself.
-    private sealed record Wish(string Target, OutputReason Reason, string? Left = null);
+    // What to switch to, and what Windows played to before a device came or went.
+    private sealed record Wish(string Target, OutputReason Reason, OutputDefaults? Left = null);
 }

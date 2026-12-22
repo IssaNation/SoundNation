@@ -4,8 +4,8 @@ namespace SoundNation.Core.Outputs;
 /// A switch that the user's order asks for.
 /// </summary>
 /// <param name="Target">The ID of the device to switch to.</param>
-/// <param name="Left">The ID of the device that was the default before. Windows may have moved away from it already.</param>
-public sealed record OutputStep(string Target, string? Left);
+/// <param name="Left">What Windows played to before. It may have moved away from it already.</param>
+public sealed record OutputStep(string Target, OutputDefaults Left);
 
 /// <summary>
 /// Decides when to switch by the user's order: when the device in use goes, and when a better one comes. It never does
@@ -19,7 +19,7 @@ public sealed class OutputFollower
 {
     // Those of the last look. Without one, there is nothing to compare with.
     private IReadOnlyCollection<string>? _connected;
-    private string? _default;
+    private OutputDefaults _defaults = new(null, null);
 
     // Whether that default is only what Windows chose because one of the order went. The user has not asked for it.
     private bool _isForced;
@@ -29,16 +29,18 @@ public sealed class OutputFollower
     /// </summary>
     /// <param name="order">The IDs in the user's order, only of devices that may be switched to.</param>
     /// <param name="connected">The IDs of all connected devices that play.</param>
-    /// <param name="current">The ID of Windows' default device, or <see langword="null"/> for none.</param>
+    /// <param name="defaults">What Windows plays to.</param>
     /// <returns>What to do, or <see langword="null"/> for nothing.</returns>
-    public OutputStep? Look(IReadOnlyList<string> order, IReadOnlyCollection<string> connected, string? current)
+    public OutputStep? Look(IReadOnlyList<string> order, IReadOnlyCollection<string> connected, OutputDefaults defaults)
     {
         ArgumentNullException.ThrowIfNull(order);
         ArgumentNullException.ThrowIfNull(connected);
+        ArgumentNullException.ThrowIfNull(defaults);
 
-        var (before, left) = (_connected, _default);
+        var (before, last) = (_connected, _defaults);
+        var (left, current) = (last.Main, defaults.Main);
         _connected = connected;
-        _default = current;
+        _defaults = defaults;
         var isLost = left is not null && before is not null && !OutputSwitch.Contains(connected, left);
         var wasOurs = _isForced || OutputSwitch.IndexOf(order, left) >= 0;
         _isForced = (isLost && wasOurs) || (_isForced && (left is null || OutputSwitch.IsSame(current, left)));
@@ -50,17 +52,17 @@ public sealed class OutputFollower
         var target = isLost && wasOurs
             ? order.FirstOrDefault(id => OutputSwitch.Contains(connected, id))
             : FindBetter(order, connected.Where(id => !OutputSwitch.Contains(before, id)), current, left, wasOurs);
-        return target is null || (OutputSwitch.IsSame(target, current) && OutputSwitch.IsSame(target, left)) ? null : new(target, left);
+        return target is null || (OutputSwitch.IsSame(target, current) && OutputSwitch.IsSame(target, left)) ? null : new(target, last);
     }
 
     /// <summary>
     /// Remembers that SoundNation has just switched. What the user or this order chose is not forced on them.
     /// </summary>
-    /// <param name="id">The ID of the device.</param>
-    public void OnSwitched(string id)
+    /// <param name="defaults">What Windows plays to now.</param>
+    public void OnSwitched(OutputDefaults defaults)
     {
-        ArgumentNullException.ThrowIfNull(id);
-        _default = id;
+        ArgumentNullException.ThrowIfNull(defaults);
+        _defaults = defaults;
         _isForced = false;
     }
 

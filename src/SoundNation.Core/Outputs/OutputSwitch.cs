@@ -13,20 +13,26 @@ public sealed record OutputSwitch(string Target, bool ChangesMain, bool ChangesC
     /// Finds what has to change. The device for calls and "You hear" move only if they are on the device that is left:
     /// otherwise the user has chosen them on their own.
     /// </summary>
+    /// <remarks>
+    /// When a device goes, Windows moves both of its defaults by itself, often to the same device. So what they were before tells whether
+    /// they belong together. A separate device for calls is left to Windows also while it is gone: it takes it again when it is back.
+    /// </remarks>
     /// <param name="target">The ID of the device to switch to.</param>
     /// <param name="now">What Windows plays to now.</param>
     /// <param name="hearing">The ID of the device the user hears SoundNation on, or <see langword="null"/> for none.</param>
-    /// <param name="left">A device that was the default until Windows itself moved away from it, or <see langword="null"/>.</param>
-    public static OutputSwitch Plan(string target, OutputDefaults now, string? hearing, string? left = null)
+    /// <param name="left">What Windows played to until a device came or went, or <see langword="null"/> if none did.</param>
+    public static OutputSwitch Plan(string target, OutputDefaults now, string? hearing, OutputDefaults? left = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(now);
 
+        left ??= now;
+        var areCallsTogether = IsSame(left.Communications, left.Main) && (IsSame(now.Communications, now.Main) || IsSame(now.Communications, left.Main));
         return new(
             target,
             ChangesMain: !IsSame(now.Main, target),
-            ChangesCommunications: IsSame(now.Communications, now.Main) && !IsSame(now.Communications, target),
-            ChangesHearing: hearing is not null && !IsSame(hearing, target) && (IsSame(hearing, now.Main) || IsSame(hearing, left)));
+            ChangesCommunications: areCallsTogether && !IsSame(now.Communications, target),
+            ChangesHearing: hearing is not null && !IsSame(hearing, target) && (IsSame(hearing, now.Main) || IsSame(hearing, left.Main)));
     }
 
     /// <summary>

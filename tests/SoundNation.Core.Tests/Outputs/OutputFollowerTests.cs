@@ -58,21 +58,21 @@ public sealed class OutputFollowerTests
     {
         var follower = new OutputFollower();
 
-        Assert.Null(follower.Look(Ids(Order), Ids(before), used));
-        Assert.Equal(expected, Show(follower.Look(Ids(Order), Ids(after), now)));
+        Assert.Null(follower.Look(Ids(Order), Ids(before), On(used)));
+        Assert.Equal(expected, Show(follower.Look(Ids(Order), Ids(after), On(now))));
     }
 
     [Fact]
-    public void TheFirstLookOnlyRemembers() => Assert.Null(new OutputFollower().Look(Ids(Order), Ids("abc"), "c"));
+    public void TheFirstLookOnlyRemembers() => Assert.Null(new OutputFollower().Look(Ids(Order), Ids("abc"), On("c")));
 
     [Fact]
     public void WithoutAnOrderNothingHappens()
     {
         var follower = new OutputFollower();
-        follower.Look([], Ids("ab"), "a");
+        follower.Look([], Ids("ab"), On("a"));
 
-        Assert.Null(follower.Look([], Ids("b"), "b"));
-        Assert.Null(follower.Look([], Ids("ab"), "b"));
+        Assert.Null(follower.Look([], Ids("b"), On("b")));
+        Assert.Null(follower.Look([], Ids("ab"), On("b")));
     }
 
     [Fact]
@@ -80,10 +80,10 @@ public sealed class OutputFollowerTests
     {
         var follower = Start("ab", "a");
 
-        Assert.Equal("a>b", Show(follower.Look(Ids(Order), Ids("b"), "b")));
-        follower.OnSwitched("b");
-        Assert.Null(follower.Look(Ids(Order), Ids("b"), "b"));
-        Assert.Equal("b>a", Show(follower.Look(Ids(Order), Ids("ab"), "b")));
+        Assert.Equal("a>b", Show(follower.Look(Ids(Order), Ids("b"), On("b"))));
+        follower.OnSwitched(On("b"));
+        Assert.Null(follower.Look(Ids(Order), Ids("b"), On("b")));
+        Assert.Equal("b>a", Show(follower.Look(Ids(Order), Ids("ab"), On("b"))));
     }
 
     [Fact]
@@ -91,9 +91,9 @@ public sealed class OutputFollowerTests
     {
         var follower = Start("ax", "a");
 
-        Assert.Null(follower.Look(Ids(Order), Ids("x"), "x"));
-        Assert.Null(follower.Look(Ids(Order), Ids("x"), "x"));
-        Assert.Equal("x>c", Show(follower.Look(Ids(Order), Ids("cx"), "x")));
+        Assert.Null(follower.Look(Ids(Order), Ids("x"), On("x")));
+        Assert.Null(follower.Look(Ids(Order), Ids("x"), On("x")));
+        Assert.Equal("x>c", Show(follower.Look(Ids(Order), Ids("cx"), On("x"))));
     }
 
     [Fact]
@@ -101,9 +101,9 @@ public sealed class OutputFollowerTests
     {
         var follower = Start("axy", "a");
 
-        Assert.Null(follower.Look(Ids(Order), Ids("xy"), "x"));
-        Assert.Null(follower.Look(Ids(Order), Ids("y"), "y"));
-        Assert.Equal("y>b", Show(follower.Look(Ids(Order), Ids("by"), "y")));
+        Assert.Null(follower.Look(Ids(Order), Ids("xy"), On("x")));
+        Assert.Null(follower.Look(Ids(Order), Ids("y"), On("y")));
+        Assert.Equal("y>b", Show(follower.Look(Ids(Order), Ids("by"), On("y"))));
     }
 
     [Fact]
@@ -111,8 +111,8 @@ public sealed class OutputFollowerTests
     {
         var follower = Start("a", "a");
 
-        Assert.Null(follower.Look(Ids(Order), [], null));
-        Assert.Equal(">b", Show(follower.Look(Ids(Order), Ids("bx"), "x")));
+        Assert.Null(follower.Look(Ids(Order), [], On(null)));
+        Assert.Equal(">b", Show(follower.Look(Ids(Order), Ids("bx"), On("x"))));
     }
 
     [Fact]
@@ -120,12 +120,12 @@ public sealed class OutputFollowerTests
     {
         var follower = Start("axy", "a");
 
-        Assert.Null(follower.Look(Ids(Order), Ids("xy"), "x"));
-        Assert.Null(follower.Look(Ids(Order), Ids("xy"), "y"));
-        Assert.Null(follower.Look(Ids(Order), Ids("axy"), "y"));
-        Assert.Null(follower.Look(Ids(Order), Ids("axy"), "x"));
-        Assert.Null(follower.Look(Ids(Order), Ids("xy"), "x"));
-        Assert.Null(follower.Look(Ids(Order), Ids("axy"), "x"));
+        Assert.Null(follower.Look(Ids(Order), Ids("xy"), On("x")));
+        Assert.Null(follower.Look(Ids(Order), Ids("xy"), On("y")));
+        Assert.Null(follower.Look(Ids(Order), Ids("axy"), On("y")));
+        Assert.Null(follower.Look(Ids(Order), Ids("axy"), On("x")));
+        Assert.Null(follower.Look(Ids(Order), Ids("xy"), On("x")));
+        Assert.Null(follower.Look(Ids(Order), Ids("axy"), On("x")));
     }
 
     [Fact]
@@ -133,10 +133,10 @@ public sealed class OutputFollowerTests
     {
         var follower = Start("bc", "b");
 
-        follower.OnSwitched("c");
-        Assert.Null(follower.Look(Ids(Order), Ids("bc"), "c"));
-        Assert.Null(follower.Look(Ids(Order), Ids("bc"), "c"));
-        Assert.Equal("c>a", Show(follower.Look(Ids(Order), Ids("abc"), "c")));
+        follower.OnSwitched(On("c"));
+        Assert.Null(follower.Look(Ids(Order), Ids("bc"), On("c")));
+        Assert.Null(follower.Look(Ids(Order), Ids("bc"), On("c")));
+        Assert.Equal("c>a", Show(follower.Look(Ids(Order), Ids("abc"), On("c"))));
     }
 
     [Fact]
@@ -144,9 +144,9 @@ public sealed class OutputFollowerTests
     {
         var follower = Start("abc", "a");
 
-        follower.OnSwitched("c");
-        Assert.Null(follower.Look(Ids(Order), Ids("bc"), "c"));
-        Assert.Equal("c>a", Show(follower.Look(Ids(Order), Ids("abc"), "c")));
+        follower.OnSwitched(On("c"));
+        Assert.Null(follower.Look(Ids(Order), Ids("bc"), On("c")));
+        Assert.Equal("c>a", Show(follower.Look(Ids(Order), Ids("abc"), On("c"))));
     }
 
     [Fact]
@@ -154,9 +154,9 @@ public sealed class OutputFollowerTests
     {
         var follower = Start("abx", "a");
 
-        follower.OnSwitched("x");
-        Assert.Null(follower.Look(Ids(Order), Ids("bx"), "x"));
-        Assert.Null(follower.Look(Ids(Order), Ids("abx"), "x"));
+        follower.OnSwitched(On("x"));
+        Assert.Null(follower.Look(Ids(Order), Ids("bx"), On("x")));
+        Assert.Null(follower.Look(Ids(Order), Ids("abx"), On("x")));
     }
 
     [Fact]
@@ -164,11 +164,11 @@ public sealed class OutputFollowerTests
     {
         var follower = Start("bc", "b");
 
-        Assert.Equal("b>a", Show(follower.Look(Ids(Order), Ids("abc"), "b")));
-        follower.OnSwitched("a");
-        Assert.Null(follower.Look(Ids(Order), Ids("abc"), "b"));
-        Assert.Null(follower.Look(Ids(Order), Ids("abc"), "a"));
-        Assert.Null(follower.Look(Ids(Order), Ids("abc"), "b"));
+        Assert.Equal("b>a", Show(follower.Look(Ids(Order), Ids("abc"), On("b"))));
+        follower.OnSwitched(On("a"));
+        Assert.Null(follower.Look(Ids(Order), Ids("abc"), On("b")));
+        Assert.Null(follower.Look(Ids(Order), Ids("abc"), On("a")));
+        Assert.Null(follower.Look(Ids(Order), Ids("abc"), On("b")));
     }
 
     [Fact]
@@ -176,9 +176,9 @@ public sealed class OutputFollowerTests
     {
         var follower = Start("bc", "b");
 
-        Assert.Equal("b>a", Show(follower.Look(Ids(Order), Ids("abc"), "b")));
-        Assert.Null(follower.Look(Ids(Order), Ids("abc"), "b"));
-        Assert.Null(follower.Look(Ids(Order), Ids("abcx"), "b"));
+        Assert.Equal("b>a", Show(follower.Look(Ids(Order), Ids("abc"), On("b"))));
+        Assert.Null(follower.Look(Ids(Order), Ids("abc"), On("b")));
+        Assert.Null(follower.Look(Ids(Order), Ids("abcx"), On("b")));
     }
 
     [Fact]
@@ -186,16 +186,29 @@ public sealed class OutputFollowerTests
     {
         var follower = Start("abc", "a");
 
-        Assert.Null(follower.Look(Ids("cba"), Ids("abc"), "a"));
-        Assert.Equal("a>c", Show(follower.Look(Ids("cba"), Ids("bc"), "b")));
+        Assert.Null(follower.Look(Ids("cba"), Ids("abc"), On("a")));
+        Assert.Equal("a>c", Show(follower.Look(Ids("cba"), Ids("bc"), On("b"))));
+    }
+
+    [Fact]
+    public void WhatWindowsPlayedCallsToBeforeIsPassedOn()
+    {
+        var follower = new OutputFollower();
+        follower.Look(Ids(Order), Ids("abx"), new("a", "x"));
+
+        Assert.Equal(new("b", new("a", "x")), follower.Look(Ids(Order), Ids("bx"), On("x")));
+        follower.OnSwitched(new("b", "x"));
+        Assert.Equal(new("a", new("b", "x")), follower.Look(Ids(Order), Ids("abx"), new("b", "x")));
     }
 
     private static OutputFollower Start(string connected, string used)
     {
         var follower = new OutputFollower();
-        follower.Look(Ids(Order), Ids(connected), used);
+        follower.Look(Ids(Order), Ids(connected), On(used));
         return follower;
     }
 
-    private static string? Show(OutputStep? step) => step is null ? null : $"{step.Left}>{step.Target}";
+    private static string? Show(OutputStep? step) => step is null ? null : $"{step.Left.Main}>{step.Target}";
+
+    private static OutputDefaults On(string? main) => new(main, main);
 }

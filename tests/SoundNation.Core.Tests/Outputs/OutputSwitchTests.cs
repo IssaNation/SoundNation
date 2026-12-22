@@ -33,10 +33,28 @@ public sealed class OutputSwitchTests
     [InlineData("b", "b", "x", false, false, false)]
     public void HearingAlsoMovesWhenWindowsLeftTheDeviceByItself(string main, string communications, string hearing, bool movesMain, bool movesCommunications, bool movesHearing)
     {
-        var plan = OutputSwitch.Plan("b", new(main, communications), hearing, left: "a");
+        var plan = OutputSwitch.Plan("b", new(main, communications), hearing, left: new("a", "a"));
 
         Assert.Equal(new("b", movesMain, movesCommunications, movesHearing), plan);
     }
+
+    [Theory]
+
+    // They were on the device that went or that is left.
+    [InlineData("a", "a", "x", "x", true)]
+    [InlineData("a", "a", "x", "a", true)]
+    [InlineData("a", "a", "b", "a", true)]
+
+    // They had a device of their own. Windows may have put them together for now, if that one went too.
+    [InlineData("a", "x", "x", "x", false)]
+    [InlineData("a", "y", "x", "x", false)]
+    [InlineData("a", "x", "b", "x", false)]
+
+    // Windows has given them back a device of their own.
+    [InlineData("a", "a", "a", "y", false)]
+    [InlineData("a", "a", "b", "y", false)]
+    public void CallsMoveWithADeviceThatCameOrWentOnlyIfTheyWereTogether(string leftMain, string leftCommunications, string main, string communications, bool movesCommunications) =>
+        Assert.Equal(movesCommunications, OutputSwitch.Plan("b", new(main, communications), hearing: null, new(leftMain, leftCommunications)).ChangesCommunications);
 
     [Theory]
     [InlineData("abc", "abc", "a", "b")]
