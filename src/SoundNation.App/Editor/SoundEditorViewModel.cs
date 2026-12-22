@@ -264,7 +264,7 @@ internal sealed partial class SoundEditorViewModel : ViewModelBase, IDisposable
         try
         {
             var open = await finding.WaitAsync(reading.Token);
-            var png = await PictureMaker.MakeAsync(open, reading.Token);
+            var png = await _services.PictureMaker.MakeAsync(open, reading.Token);
             var stored = await images.StoreAsync(png, reading.Token);
             if (reading != _reading)
             {

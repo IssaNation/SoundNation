@@ -714,7 +714,7 @@ public sealed class SoundEditorTests
         var words = new DataTransfer();
         words.Add(DataTransferItem.CreateText("https://example.org/picture.png"));
 
-        var png = await PictureMaker.MakeAsync(PictureTransfer.Find(picture)!, TestContext.Current.CancellationToken);
+        var png = await PictureMakerTests.Maker.MakeAsync(PictureTransfer.Find(picture)!, TestContext.Current.CancellationToken);
 
         using var made = SKBitmap.Decode(png);
         Assert.Equal((256, 102), (made.Width, made.Height));

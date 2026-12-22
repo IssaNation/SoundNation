@@ -29,4 +29,11 @@ public sealed class SoundDecodeException : Exception
 
     /// <summary>Gets the technical detail, for logs.</summary>
     public string? TechnicalDetail { get; }
+
+    // What the message was made of, to make it again in another process.
+    internal DecodeProblem Problem { get; init; }
+
+    internal string Format { get; init; } = "";
+
+    internal int Number { get; init; }
 }

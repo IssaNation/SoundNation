@@ -102,7 +102,7 @@ public sealed class SoundPack : IDisposable
     internal async Task<byte[]> ReadImageAsync(SoundImage image, CancellationToken cancellationToken)
     {
         var content = await ReadAllAsync(ImageName(image), ImageStore.MaxBytes, PackProblem.Damaged, cancellationToken).ConfigureAwait(false);
-        return Convert.ToHexStringLower(SHA256.HashData(content)) == image.Sha256 && PackPicture.IsAllowed(content)
+        return Convert.ToHexStringLower(SHA256.HashData(content)) == image.Sha256 && SmallPng.IsAllowed(content)
             ? content
             : throw Damaged("A picture has the wrong content.");
     }

@@ -9,7 +9,7 @@ namespace SoundNation.Audio.Import.Decoding;
 internal sealed class StereoSource : ISampleProvider
 {
     // +24 dBFS. Nothing real is louder; without a bound, a crafted float file could overflow the mix.
-    private const float MaxSample = 16f;
+    internal const float MaxSample = 16f;
 
     private const int BlockFrames = 4096;
 

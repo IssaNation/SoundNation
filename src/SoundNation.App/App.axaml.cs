@@ -75,8 +75,9 @@ internal sealed partial class App : Application
             MainWindowViewModel? viewModel = null;
             var icon = new WindowIcon(AssetLoader.Open(IconUri));
             var host = new MainWindowHost(CreateWindow, () => settings.Current.CloseToTray, () => desktop.Shutdown());
+            var decoders = MediaDecoders.InWorkers(Environment.ProcessPath!, start.Log.Write);
             var services = new AppServices(
-                start.Info, start.Paths, settings, new AudioEngine(), catalog, new WindowDialogs(() => host.Window), new GlobalHotkeys(), start.Log)
+                start.Info, start.Paths, settings, new AudioEngine(), catalog, new WindowDialogs(() => host.Window), new GlobalHotkeys(), decoders, start.Log)
             {
                 Updates = start.Updates,
                 StartWithWindows = WindowsStartup.Create(start.Info, start.Paths.Layout, AppContext.BaseDirectory, new StartupRegistry()),
