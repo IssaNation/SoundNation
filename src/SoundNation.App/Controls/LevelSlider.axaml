@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:texts="using:SoundNation.Core.Localization"
                     xmlns:controls="using:SoundNation.App.Controls">
 
   <ControlTheme x:Key="{x:Type controls:LevelSlider}" TargetType="controls:LevelSlider">
@@ -22,6 +23,7 @@
 
     <Style Selector="^:muted /template/ Slider#PART_Slider">
       <Setter Property="Foreground" Value="{DynamicResource MeterTrackBrush}" />
+      <Setter Property="AutomationProperties.ItemStatus" Value="{x:Static texts:Texts.Level_Muted}" />
     </Style>
     <Style Selector="^:muted /template/ TextBlock#LevelLabel">
       <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />

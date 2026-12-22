@@ -33,6 +33,12 @@ public interface IAppPaths
     string LibraryDirectory { get; }
 
     /// <summary>
+    /// Gets the full path of the file that says what SoundNation changed about the volume of other programs
+    /// (local to this PC, whose volumes these are).
+    /// </summary>
+    string MixerJournalPath { get; }
+
+    /// <summary>
     /// Gets the folder for log files (local to this PC).
     /// </summary>
     string LogsDirectory { get; }

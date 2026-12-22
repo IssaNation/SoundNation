@@ -249,6 +249,24 @@ It guards the recording ends of the same device, `--end` and each `--guard`, as 
 
 Exit codes: 0 heard, 1 any other result, 2 bad command line, 3 the guard refused or stopped.
 
+## Mixer checks
+
+```
+SoundNation.Lab mixer list
+SoundNation.Lab mixer try --device <playback device>
+```
+
+`mixer list` prints the programs that have sound, as the app's mixer sees them: the device, the program, the channel it is
+sorted into, its volume and whether it plays. It only reads.
+
+`mixer try` checks the mixer's own code in Windows. It starts a copy of the Lab named `SoundNation.Lab.MixerHelper.exe`, which
+plays digital silence on the device you name, and changes only the processes it started itself. It checks levels, a
+change by somebody else, an app that ends and starts again, two processes of one app, restoring, quitting, SoundNation
+being killed at rest and while a fader moves, and uninstalling after that. At the end the helper's volume is back at
+100 %, because Windows remembers it. It takes about two and a half minutes, because it waits for what Windows remembers.
+
+Exit codes: 0 all checks passed, 1 a check failed, 2 bad command line.
+
 ## Hotkey checks
 
 `SoundNation.Lab hotkeys`: prints every key and mouse-button event the global hotkey listener

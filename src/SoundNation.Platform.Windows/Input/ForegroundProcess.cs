@@ -56,7 +56,20 @@ public static unsafe class ForegroundProcess
         return new ForegroundProcessInfo(processId, ReadName(process), ReadElevation(process));
     }
 
-    private static string? ReadName(SafeProcessHandle process)
+    /// <summary>
+    /// Finds the program of a process.
+    /// </summary>
+    /// <param name="processId">The process ID.</param>
+    /// <returns>Its path, or <see langword="null"/> if Windows does not say.</returns>
+    internal static string? FindPath(uint processId)
+    {
+        using var process = InputNativeMethods.OpenProcess(InputNativeMethods.ProcessQueryLimitedInformation, inheritHandle: false, processId);
+        return process.IsInvalid ? null : ReadPath(process);
+    }
+
+    private static string? ReadName(SafeProcessHandle process) => Path.GetFileName(ReadPath(process));
+
+    private static string? ReadPath(SafeProcessHandle process)
     {
         var buffer = stackalloc char[MaxPathLength];
         var length = (uint)MaxPathLength;
@@ -65,7 +78,7 @@ public static unsafe class ForegroundProcess
             return null;
         }
 
-        return Path.GetFileName(new string(buffer, 0, (int)length));
+        return new string(buffer, 0, (int)length);
     }
 
     private static ProcessElevation ReadElevation(SafeProcessHandle process)

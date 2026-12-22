@@ -19,4 +19,11 @@ public interface IAudioDeviceCatalog
     /// </summary>
     /// <returns>The active endpoints, render endpoints first.</returns>
     IReadOnlyList<AudioDeviceInfo> Enumerate();
+
+    /// <summary>
+    /// Does the same, and tells a PC without devices from one whose audio service is not available.
+    /// </summary>
+    /// <returns>The active endpoints, or <see langword="null"/> if they cannot be listed now. Then <see cref="DevicesChanged"/> may not be
+    /// raised until a later call works.</returns>
+    IReadOnlyList<AudioDeviceInfo>? TryEnumerate() => Enumerate();
 }

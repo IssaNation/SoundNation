@@ -35,7 +35,10 @@ public sealed class AudioDeviceCatalog : IAudioDeviceCatalog, IDisposable
     public event EventHandler? DevicesChanged;
 
     /// <inheritdoc/>
-    public IReadOnlyList<AudioDeviceInfo> Enumerate()
+    public IReadOnlyList<AudioDeviceInfo> Enumerate() => TryEnumerate() ?? [];
+
+    /// <inheritdoc/>
+    public IReadOnlyList<AudioDeviceInfo>? TryEnumerate()
     {
         IAudioEndpointSource? dropped = null;
         try
@@ -63,7 +66,7 @@ public sealed class AudioDeviceCatalog : IAudioDeviceCatalog, IDisposable
                     // restarts, objects obtained from the old one keep failing.
                     dropped ??= _source;
                     _source = null;
-                    return [];
+                    return null;
                 }
             }
         }

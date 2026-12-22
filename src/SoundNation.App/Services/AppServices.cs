@@ -6,6 +6,7 @@ using SoundNation.App.ViewModels;
 using SoundNation.Audio;
 using SoundNation.Core;
 using SoundNation.Core.Backups;
+using SoundNation.Core.Mixer;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Updates;
 using SoundNation.Platform.Windows.Input;
@@ -70,7 +71,7 @@ internal sealed class AppServices
         Session = new(paths.LibraryDirectory, engine, settings, decoders.DecodeSound, PictureMaker, log.Write);
         SessionLog = new(log, engine, Session, TimeProvider.System);
         Playback = new(Session, engine, settings, Audio, Poll, Notices, () => NavigateTo(AppPage.Devices));
-        Hotkeys = new(hotkeys, settings, Session, Playback, Audio, Notices, tone => tone.Play(engine), log.Write);
+        Hotkeys = new(hotkeys, settings, Session, Playback, Audio, () => Mixer, Notices, tone => tone.Play(engine), log.Write);
         Pictures = new(Session);
         Backups = new(paths.LibraryDirectory, paths.SettingsFilePath, log: log.Write);
     }
@@ -104,6 +105,11 @@ internal sealed class AppServices
 
     /// <summary>Gets the devices, levels and mutes.</summary>
     public AudioControl Audio { get; }
+
+    /// <summary>
+    /// Gets or sets the volume of other apps. The composition root sets it before anything uses it; <see cref="Quit"/> ends it.
+    /// </summary>
+    public IMixer Mixer { get; set; } = new NoMixer();
 
     /// <summary>Gets the lists of devices.</summary>
     public DeviceLists Devices { get; }
@@ -210,6 +216,8 @@ internal sealed class AppServices
     {
         // This saves the sliders, so it comes before the settings are waited for.
         Hotkeys.Dispose();
+        var mixer = Mixer as MixerControl;
+        mixer?.Dispose();
         Audio.Dispose();
         Playback.Dispose();
         Poll.Dispose();
@@ -223,6 +231,11 @@ internal sealed class AppServices
             limit,
             Log.Write,
             [
+                ("the volume of other apps", () =>
+                {
+                    mixer?.Stop(Timeout.InfiniteTimeSpan);
+                    return Task.CompletedTask;
+                }),
                 ("the hotkeys", () =>
                 {
                     _hotkeys.Dispose();

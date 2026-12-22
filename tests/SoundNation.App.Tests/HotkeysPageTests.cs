@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -36,6 +37,21 @@ public sealed class HotkeysPageTests
 
         bench.Find<ToggleSwitch>("MuteTonesSwitch").IsChecked = false;
         Assert.False(bench.App.Settings.Current.Hotkeys.EffectiveMuteTones);
+
+        Assert.True(bench.Find<ToggleSwitch>("ShowChangesSwitch").IsChecked);
+        bench.Find<ToggleSwitch>("ShowChangesSwitch").IsChecked = false;
+        Assert.False(bench.App.Settings.Current.Hotkeys.EffectiveShowChanges);
+    }
+
+    [AvaloniaFact]
+    public async Task EveryActionOfTheProgramHasABox()
+    {
+        using var bench = new SetupBench(SetupBench.Done);
+        await bench.ShowAsync(AppPage.Hotkeys);
+
+        var boxes = bench.Window.GetVisualDescendants().OfType<HotkeyBox>().Select(box => ((HotkeyBoxViewModel)box.DataContext!).SetName);
+
+        Assert.Equal(HotkeyService.Actions.Select(action => $"Set hotkey for {bench.App.Services.Hotkeys.NameOf(action)}").Order(), boxes.Order());
     }
 
     [AvaloniaFact]
@@ -140,6 +156,8 @@ public sealed class HotkeysPageTests
         var window = app.ShowWindow();
         app.Services.NavigateTo(AppPage.Hotkeys);
         Dispatcher.UIThread.RunJobs();
+        window.GetVisualDescendants().OfType<FAItemsRepeater>().Single(list => list.Name == "SoundList").BringIntoView();
+        SoundboardDriver.Settle();
         var boxes = window.GetVisualDescendants().OfType<HotkeyBox>().ToList();
 
         Assert.Equal(app.Services.Session.EditObstacle, window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "SoundObstacleText").Text);
@@ -175,10 +193,11 @@ public sealed class HotkeysPageTests
         Assert.Equal(200, Page(bench).Sounds.Count);
         Assert.InRange(bench.Window.GetVisualDescendants().OfType<HotkeyBox>().Count(), 4, 40);
 
-        // The Tab key still gets past the last one that has a control.
-        var list = bench.Find<FAItemsRepeater>("SoundList");
-        Dispatcher.UIThread.RunJobs();
-        list.GetVisualDescendants().OfType<Button>().First(button => button.Name == "SetButton").Focus();
+        // The Tab key gets to the first one, and still past the last one that has a control.
+        var last = bench.Find<ItemsControl>("MixerList").GetVisualDescendants().OfType<Button>().Last(button => button.Name == "SetButton");
+        last.Focus();
+        Assert.Equal(["Set hotkey for Mute everything, or end that", "Change hotkey for Sound 001"], Reached(RawInputModifiers.None, 2));
+        bench.Find<FAItemsRepeater>("SoundList").GetVisualDescendants().OfType<Button>().First(button => button.Name == "SetButton").Focus();
         Assert.Equal(Enumerable.Range(1, 30).Select(i => $"Change hotkey for Sound {i:000}"), Reached(RawInputModifiers.None, 30));
         Assert.Equal(Enumerable.Range(1, 30).Reverse().Select(i => $"Change hotkey for Sound {i:000}"), Reached(RawInputModifiers.Shift, 30));
 
@@ -222,12 +241,12 @@ public sealed class HotkeysPageTests
         Assert.True(bench.App.Hotkeys.IsCapturing);
 
         // A little is no reason to end it.
-        scroller.Offset += new Avalonia.Vector(0, 40);
+        scroller.Offset += new Vector(0, 40);
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Assert.True(bench.App.Hotkeys.IsCapturing);
 
-        scroller.Offset += new Avalonia.Vector(0, 2000);
+        scroller.Offset += new Vector(0, 2000);
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Assert.False(bench.App.Hotkeys.IsCapturing);
@@ -289,6 +308,13 @@ public sealed class HotkeysPageTests
 
         var scroller = bench.Find<FAItemsRepeater>("SoundList").FindAncestorOfType<ScrollViewer>()!;
         Assert.Equal(scroller.Viewport.Width, scroller.Extent.Width);
+        scroller.Offset = new(0, bench.Find<ItemsControl>("MixerList").TransformToVisual((Visual)scroller.Content!)!.Value.M32 - 100);
+        Dispatcher.UIThread.RunJobs();
+        using (var mixer = TestApp.Capture(bench.Window))
+        {
+            PlayerBarTests.Themes.Keep(mixer, $"{state}-{theme}-mixer");
+        }
+
         scroller.Offset = new(0, scroller.Extent.Height);
         Dispatcher.UIThread.RunJobs();
         using var below = TestApp.Capture(bench.Window);

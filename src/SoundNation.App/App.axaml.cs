@@ -13,6 +13,7 @@ using SoundNation.App.Themes;
 using SoundNation.App.ViewModels;
 using SoundNation.App.Views;
 using SoundNation.Audio;
+using SoundNation.Audio.Sessions;
 using SoundNation.Core;
 using SoundNation.Core.Backups;
 using SoundNation.Core.Paths;
@@ -89,12 +90,20 @@ internal sealed partial class App : Application
                     host.Quit();
                 },
             };
+            services.Mixer = new MixerControl(
+                settings,
+                services.Audio,
+                new FullScreenWatcher(),
+                start.Paths.MixerJournalPath,
+                sink => new WindowsSessions(sink, catalog, WindowsSessions.CreateFilter(Environment.GetEnvironmentVariable(WindowsSessions.OnlyVariable), Environment.ProcessPath), start.Log.Write),
+                start.Log.Write);
             viewModel = new MainWindowViewModel(services);
 
             // First of all: a page that is left gives back the devices it was trying out, and the saved
             // microphone must not open for that moment.
             host.Quitting += (_, _) => services.Audio.Dispose();
             WindowHost = host;
+            _ = new Indicator(services);
             TrayIcon.SetIcons(this, [AppTrayIcon.Create(start.Info.ProductName, icon, host, services)]);
 
             // Also without a window: sounds and the microphone work from the notification area.

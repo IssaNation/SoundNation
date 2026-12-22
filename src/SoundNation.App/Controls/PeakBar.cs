@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 using SoundNation.App.Services;
 
@@ -10,13 +11,15 @@ namespace SoundNation.App.Controls;
 /// it draws nothing new while the bar would look the same.
 /// </summary>
 /// <remarks>
-/// The scale is in decibels, from -60 on the left to full scale on the right. The last 6 dB have another
+/// The scale is in decibels, from -60 on the left, or at the bottom, to full scale. The last 6 dB have another
 /// colour, and the whole bar changes its colour at full scale. It is not in the way of the keyboard, the
 /// pointer or a screen reader.
 /// </remarks>
 internal sealed class PeakBar : Control
 {
     public static readonly StyledProperty<double> PeakProperty = AvaloniaProperty.Register<PeakBar, double>(nameof(Peak));
+
+    public static readonly StyledProperty<Orientation> OrientationProperty = AvaloniaProperty.Register<PeakBar, Orientation>(nameof(Orientation));
 
     private const double Range = 60;
     private const double HighFrom = 1 - (6 / Range);
@@ -40,6 +43,13 @@ internal sealed class PeakBar : Control
         set => SetValue(PeakProperty, value);
     }
 
+    /// <summary>Gets or sets which way it goes. One that goes up needs a width, and no height.</summary>
+    public Orientation Orientation
+    {
+        get => GetValue(OrientationProperty);
+        set => SetValue(OrientationProperty, value);
+    }
+
     /// <summary>
     /// Gets how much of the bar is filled at a level.
     /// </summary>
@@ -51,7 +61,10 @@ internal sealed class PeakBar : Control
     /// <inheritdoc/>
     public override void Render(DrawingContext context)
     {
-        var size = Bounds.Size;
+        // Drawn as if it went to the right, and turned if it goes up.
+        var isUp = Orientation == Orientation.Vertical;
+        var size = isUp ? new Size(Bounds.Height, Bounds.Width) : Bounds.Size;
+        using var turn = context.PushTransform(isUp ? new Matrix(0, -1, 1, 0, 0, size.Width) : Matrix.Identity);
         var radius = size.Height / 2;
         context.DrawRectangle(FindBrush("MeterTrackBrush"), null, new Rect(size), radius, radius);
         if (_step == 0)

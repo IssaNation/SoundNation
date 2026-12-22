@@ -6,6 +6,7 @@ using SoundNation.Audio;
 using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Library;
 using SoundNation.Core.Localization;
+using SoundNation.Core.Mixer;
 using SoundNation.Core.Settings;
 using SoundNation.Platform.Windows.Input;
 
@@ -25,11 +26,15 @@ internal sealed class HotkeyService : IDisposable
     /// <summary>The actions of the program, in the order they are shown and take a chord that is there twice.</summary>
     public static readonly IReadOnlyList<HotkeyAction> Actions = Enum.GetValues<HotkeyAction>();
 
+    // How much one press changes a channel or the balance.
+    private const int Step = 5;
+
     private readonly IGlobalHotkeys _hotkeys;
     private readonly SettingsService _settings;
     private readonly SoundSession _session;
     private readonly Playback _playback;
     private readonly AudioControl _audio;
+    private readonly Func<IMixer> _mixer;
     private readonly Notices _notices;
     private readonly Action<MuteTone> _playTone;
     private readonly Action<string> _log;
@@ -37,6 +42,10 @@ internal sealed class HotkeyService : IDisposable
 
     // The chord that holds each sound whose hotkey is down. After a change, the old key may still be let go.
     private readonly Dictionary<SoundId, Chord> _held = [];
+
+    // Goes on with a change of the mixer while its key is held. The last key that was pressed counts.
+    private readonly DispatcherTimer _repeat = new(DispatcherPriority.Input);
+    private HotkeyBinding? _repeated;
     private HotkeyBinding[] _bindings = [];
     private IReadOnlyList<HotkeyConflict> _conflicts = [];
     private object? _capture;
@@ -49,6 +58,7 @@ internal sealed class HotkeyService : IDisposable
         SoundSession session,
         Playback playback,
         AudioControl audio,
+        Func<IMixer> mixer,
         Notices notices,
         Action<MuteTone> playTone,
         Action<string> log)
@@ -58,6 +68,7 @@ internal sealed class HotkeyService : IDisposable
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(playback);
         ArgumentNullException.ThrowIfNull(audio);
+        ArgumentNullException.ThrowIfNull(mixer);
         ArgumentNullException.ThrowIfNull(notices);
         ArgumentNullException.ThrowIfNull(playTone);
         ArgumentNullException.ThrowIfNull(log);
@@ -67,9 +78,11 @@ internal sealed class HotkeyService : IDisposable
         _session = session;
         _playback = playback;
         _audio = audio;
+        _mixer = mixer;
         _notices = notices;
         _playTone = playTone;
         _log = log;
+        _repeat.Tick += (_, _) => Repeat();
         hotkeys.ActionTriggered += OnActionTriggered;
         hotkeys.Blocked += OnBlocked;
         settings.Changed += OnChanged;
@@ -81,6 +94,11 @@ internal sealed class HotkeyService : IDisposable
     /// Raised after a hotkey, <see cref="IsPaused"/>, <see cref="Failure"/> or <see cref="BlockedBy"/> changed.
     /// </summary>
     public event EventHandler? Changed;
+
+    /// <summary>
+    /// Raised after a hotkey changed a volume, the balance or a mute, also when a volume is at its end already.
+    /// </summary>
+    public event EventHandler<HotkeyAction>? Adjusted;
 
     /// <summary>
     /// Gets why no hotkey works at all, as a sentence, or <see langword="null"/>.
@@ -106,6 +124,15 @@ internal sealed class HotkeyService : IDisposable
     /// Gets or sets what tells whether the user writes in a text box of the app. A key that types only does that then.
     /// </summary>
     public Func<bool> IsTyping { get; set; } = () => false;
+
+    /// <summary>Gets or sets how long a key is held before its change goes on by itself.</summary>
+    internal TimeSpan RepeatDelay { get; set; } = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>Gets or sets the time between two steps after that.</summary>
+    internal TimeSpan RepeatInterval { get; set; } = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>Gets a value indicating whether a change goes on because its key is held.</summary>
+    internal bool IsRepeating => _repeat.IsEnabled;
 
     /// <summary>
     /// Gets a value indicating whether anything has a hotkey, whether or not it works now.
@@ -155,6 +182,17 @@ internal sealed class HotkeyService : IDisposable
         HotkeyAction.MuteMicrophone => Texts.Hotkeys_MuteMicrophone,
         HotkeyAction.HearYourself => Texts.Common_HearYourself,
         HotkeyAction.Pause => Texts.Hotkeys_Pause,
+        HotkeyAction.GameLouder => Texts.Hotkeys_GameLouder,
+        HotkeyAction.GameQuieter => Texts.Hotkeys_GameQuieter,
+        HotkeyAction.ChatLouder => Texts.Hotkeys_ChatLouder,
+        HotkeyAction.ChatQuieter => Texts.Hotkeys_ChatQuieter,
+        HotkeyAction.MediaLouder => Texts.Hotkeys_MediaLouder,
+        HotkeyAction.MediaQuieter => Texts.Hotkeys_MediaQuieter,
+        HotkeyAction.OtherLouder => Texts.Hotkeys_OtherLouder,
+        HotkeyAction.OtherQuieter => Texts.Hotkeys_OtherQuieter,
+        HotkeyAction.BalanceToGame => Texts.Hotkeys_BalanceToGame,
+        HotkeyAction.BalanceToChat => Texts.Hotkeys_BalanceToChat,
+        HotkeyAction.MuteEverything => Texts.Hotkeys_MuteEverything,
         _ => _session.Snapshot.TryGetSound(target.Sound, out var sound) ? sound.Name : Texts.Hotkey_UnknownSound,
     };
 
@@ -210,6 +248,7 @@ internal sealed class HotkeyService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(captured);
 
+        StopRepeating();
         var capture = new Capture(this);
         try
         {
@@ -250,6 +289,7 @@ internal sealed class HotkeyService : IDisposable
         }
 
         _disposed = true;
+        StopRepeating();
         _hotkeys.ActionTriggered -= OnActionTriggered;
         _hotkeys.Blocked -= OnBlocked;
         _settings.Changed -= OnChanged;
@@ -299,6 +339,7 @@ internal sealed class HotkeyService : IDisposable
         // Most changes of the settings and the library are not about hotkeys.
         if (!wanted.SequenceEqual(_bindings))
         {
+            StopRepeating();
             _bindings = [.. wanted];
             var map = HotkeyMap.Create(wanted, out _conflicts);
             Tell(() =>
@@ -356,6 +397,8 @@ internal sealed class HotkeyService : IDisposable
 
     private void OnBlocked(object? sender, ForegroundProcessInfo process) => Dispatcher.UIThread.Post(() =>
     {
+        // From here on, nobody says when the key is let go.
+        StopRepeating();
         if (!_disposed && process.ProcessName is { } name && name != BlockedBy)
         {
             BlockedBy = name;
@@ -405,6 +448,17 @@ internal sealed class HotkeyService : IDisposable
         if (target.Action is { } action)
         {
             Do(action);
+            if (IsStep(action))
+            {
+                StopRepeating();
+                if (!(binding.Reserved && _hotkeys.IsBlocked))
+                {
+                    _repeated = binding;
+                    _repeat.Interval = RepeatDelay;
+                    _repeat.Start();
+                }
+            }
+
             return;
         }
 
@@ -421,6 +475,11 @@ internal sealed class HotkeyService : IDisposable
 
     private void Release(HotkeyBinding binding)
     {
+        if (binding == _repeated)
+        {
+            StopRepeating();
+        }
+
         if (HotkeyTarget.Parse(binding.ActionId) is { Action: null, Sound: var sound }
             && _held.TryGetValue(sound, out var chord) && chord == binding.Chord)
         {
@@ -428,6 +487,24 @@ internal sealed class HotkeyService : IDisposable
             _playback.Release(sound);
         }
     }
+
+    private void Repeat()
+    {
+        if (_repeated is { } binding)
+        {
+            _repeat.Interval = RepeatInterval;
+            Do(HotkeyTarget.Parse(binding.ActionId).Action!.Value);
+        }
+    }
+
+    private void StopRepeating()
+    {
+        _repeat.Stop();
+        _repeated = null;
+    }
+
+    // Louder, quieter and the balance. What turns something on or off never goes on by itself.
+    private static bool IsStep(HotkeyAction action) => action is >= HotkeyAction.GameLouder and <= HotkeyAction.BalanceToChat;
 
     private void Do(HotkeyAction action)
     {
@@ -449,13 +526,62 @@ internal sealed class HotkeyService : IDisposable
                     _playTone(isMuted ? MuteTone.Muted : MuteTone.Unmuted);
                 }
 
+                Adjusted?.Invoke(this, action);
                 break;
             case HotkeyAction.HearYourself when _audio.Trial is null:
                 _audio.SetSend(EngineChannel.Microphone, AudioOutputs.Me, _audio.Microphone.Me > 0 ? 0 : 1);
+                Adjusted?.Invoke(this, action);
                 break;
             case HotkeyAction.Pause:
                 IsPaused = !IsPaused;
                 break;
+            case HotkeyAction.GameLouder:
+                Turn(MixerChannel.Game, Step);
+                break;
+            case HotkeyAction.GameQuieter:
+                Turn(MixerChannel.Game, -Step);
+                break;
+            case HotkeyAction.ChatLouder:
+                Turn(MixerChannel.Chat, Step);
+                break;
+            case HotkeyAction.ChatQuieter:
+                Turn(MixerChannel.Chat, -Step);
+                break;
+            case HotkeyAction.MediaLouder:
+                Turn(MixerChannel.Media, Step);
+                break;
+            case HotkeyAction.MediaQuieter:
+                Turn(MixerChannel.Media, -Step);
+                break;
+            case HotkeyAction.OtherLouder:
+                Turn(MixerChannel.Other, Step);
+                break;
+            case HotkeyAction.OtherQuieter:
+                Turn(MixerChannel.Other, -Step);
+                break;
+            case HotkeyAction.BalanceToGame:
+                Balance(-Step);
+                break;
+            case HotkeyAction.BalanceToChat:
+                Balance(Step);
+                break;
+            case HotkeyAction.MuteEverything:
+                _mixer().SetAllMuted(!_mixer().State.IsAllMuted);
+                Adjusted?.Invoke(this, action);
+                break;
+        }
+
+        void Turn(MixerChannel channel, int step)
+        {
+            var mix = _mixer().State[channel];
+            _mixer().SetChannel(channel, mix with { Percent = Math.Clamp(mix.Percent + step, 0, 100) });
+            Adjusted?.Invoke(this, action);
+        }
+
+        void Balance(int step)
+        {
+            _mixer().SetBalance(Math.Clamp(_mixer().State.Balance + step, -100, 100));
+            Adjusted?.Invoke(this, action);
         }
     }
 

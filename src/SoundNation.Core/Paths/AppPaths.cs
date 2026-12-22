@@ -45,6 +45,11 @@ public sealed class AppPaths : IAppPaths
     /// </summary>
     public const string InstallManifestFileName = "sq.version";
 
+    /// <summary>
+    /// The name of the file that says what was changed about the volume of other programs.
+    /// </summary>
+    public const string MixerJournalFileName = "mixer-journal.json";
+
     private const string LibraryFolderName = "Library";
     private const string LogsFolderName = "Logs";
 
@@ -89,6 +94,7 @@ public sealed class AppPaths : IAppPaths
 
         SettingsFilePath = Path.Combine(SettingsDirectory, SettingsFileName);
         LibraryDirectory = Path.Combine(localRoot, LibraryFolderName);
+        MixerJournalPath = Path.Combine(localRoot, MixerJournalFileName);
         LogsDirectory = Path.Combine(localRoot, LogsFolderName);
     }
 
@@ -106,6 +112,9 @@ public sealed class AppPaths : IAppPaths
 
     /// <inheritdoc/>
     public string LibraryDirectory { get; }
+
+    /// <inheritdoc/>
+    public string MixerJournalPath { get; }
 
     /// <inheritdoc/>
     public string LogsDirectory { get; }

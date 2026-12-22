@@ -1,6 +1,6 @@
 # SoundNation
 
-SoundNation is a free, open-source soundboard for Windows. It needs no account and no internet connection. A sound mixer and a voice changer are planned for the same program.
+SoundNation is a free, open-source soundboard and app volume mixer for Windows. It needs no account and no internet connection. A voice changer is planned for the same program.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/soundboard-light.png">
@@ -12,7 +12,8 @@ SoundNation is a free, open-source soundboard for Windows. It needs no account a
 ## What it does
 
 - **Soundboard.** Play sound clips into your microphone feed, so people in Discord or a game hear them, and into your own headphones at the same time. There are boards, favorites, search, pictures, global hotkeys, several play modes, trimming with fades and a guided setup. Boards can be given to others as sound packs, in an [open format](docs/pack-format.md). A few [starter sounds](tools/starter-pack/README.md) are included.
-- **Mixer (planned).** Balance game, chat and media audio, set the volume of each app, switch output devices, and clean up your microphone with a noise gate, compressor, EQ and noise suppression.
+- **Mixer.** Faders and meters for your games, voice chats, media and other apps, a balance between game and chat, a level for each app, and one button that mutes everything. It has hotkeys and a small version at the tray icon. Your apps get their own volume back when you quit.
+- **More mixer (planned).** Switch output devices, and clean up your microphone with a noise gate, compressor, EQ and noise suppression.
 - **Voice changer (planned, later).** A voice changer that runs on your own PC, with no online service. It comes after the soundboard and the mixer.
 
 ## Principles
@@ -46,7 +47,7 @@ dotnet run --project src\SoundNation.App
 
 ## Roadmap
 
-The plan and its milestones are in [docs/PLAN.md](docs/PLAN.md). The soundboard is built (milestones M0 to M5). Next is the mixer (M6 to M9), and then the voice changer.
+The plan and its milestones are in [docs/PLAN.md](docs/PLAN.md). The soundboard is built (milestones M0 to M5). So is the first part of the mixer (M6). Next is the rest of the mixer (M7 to M9), and then the voice changer.
 
 ## Contributing
 

@@ -146,7 +146,9 @@ internal sealed partial class MainWindow : Window
         current = current < 0 && step < 0 ? 0 : current;
         for (var i = 1; i <= parts.Length; i++)
         {
-            if (parts[(current + (step * i) + (parts.Length * 2)) % parts.Length] is { IsEffectivelyVisible: true } part && FocusKeeper.FocusFirstIn(part))
+            // In the navigation, to the page that shows.
+            if (parts[(current + (step * i) + (parts.Length * 2)) % parts.Length] is { IsEffectivelyVisible: true } part
+                && ((part == Navigation && (Navigation.SelectedItem as NavigationItem)?.Focus(NavigationMethod.Tab) == true) || FocusKeeper.FocusFirstIn(part)))
             {
                 return;
             }

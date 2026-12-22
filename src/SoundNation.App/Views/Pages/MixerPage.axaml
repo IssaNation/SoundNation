@@ -1,0 +1,341 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:sty="using:FluentAvalonia.Styling"
+             xmlns:controls="using:SoundNation.App.Controls"
+             xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             x:Class="SoundNation.App.Views.Pages.MixerPage"
+             x:ClassModifier="internal"
+             x:DataType="vm:MixerPageViewModel"
+             x:Name="Page"
+             AutomationProperties.Name="{x:Static texts:Texts.Page_Mixer}"
+             AutomationProperties.LandmarkType="Main">
+
+  <UserControl.Styles>
+    <!-- Each channel has a colour, as each sound has. The border itself is never drawn: it hands the colour on. -->
+    <Style Selector="Border.Hue">
+      <Setter Property="BorderBrush" Value="{DynamicResource LevelFillBrush}" />
+    </Style>
+    <Style Selector="Border.Hue.Game">
+      <Setter Property="BorderBrush" Value="{DynamicResource SoundPurpleBrush}" />
+    </Style>
+    <Style Selector="Border.Hue.Chat">
+      <Setter Property="BorderBrush" Value="{DynamicResource SoundTealBrush}" />
+    </Style>
+    <Style Selector="Border.Hue.Media">
+      <Setter Property="BorderBrush" Value="{DynamicResource SoundPinkBrush}" />
+    </Style>
+    <Style Selector="Border.Hue.Other">
+      <Setter Property="BorderBrush" Value="{DynamicResource SoundBlueBrush}" />
+    </Style>
+    <Style Selector="Border.Tint">
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Opacity" Value="{DynamicResource MixerTintOpacity}" />
+    </Style>
+    <Style Selector="Border.Drop">
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.Divider">
+      <Setter Property="Background" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+    </Style>
+
+    <Style Selector="Button.App">
+      <Setter Property="Background" Value="{DynamicResource SubtleFillColorTransparentBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SubtleFillColorTransparentBrush}" />
+      <Setter Property="Padding" Value="7,6" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.App.Dragged">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="TextBlock.AppName">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <Style Selector="TextBlock.AppName.Active">
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+    <!-- There is nothing to reset. -->
+    <Style Selector="Button.Subtle:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.Link">
+      <Setter Property="Background" Value="{DynamicResource SubtleFillColorTransparentBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SubtleFillColorTransparentBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+      <Setter Property="Padding" Value="8,6" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <x:Double x:Key="MixerTintOpacity">0.1</x:Double>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Default">
+          <x:Double x:Key="MixerTintOpacity">0.06</x:Double>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+          <x:Double x:Key="MixerTintOpacity">0</x:Double>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <!-- FluentAvalonia has none. Drawn on 20 x 20. -->
+      <StreamGeometry x:Key="LockIcon">F0 M6,8.5 V6.5 A4,4 0 0 1 14,6.5 V8.5 H14.5 A1.5,1.5 0 0 1 16,10 V15.5 A1.5,1.5 0 0 1 14.5,17 H5.5 A1.5,1.5 0 0 1 4,15.5 V10 A1.5,1.5 0 0 1 5.5,8.5 Z M7.2,8.5 H12.8 V6.5 A2.8,2.8 0 0 0 7.2,6.5 Z M5.2,9.7 V15.8 H14.8 V9.7 Z</StreamGeometry>
+
+      <!-- An app: what the pointer opens and drags. -->
+      <DataTemplate x:Key="AppTemplate" x:DataType="vm:MixerAppViewModel">
+        <Button Classes="App" Click="OnAppClick" ContextRequested="OnAppContextRequested"
+                AutomationProperties.Name="{Binding Name}" AutomationProperties.ItemStatus="{Binding StateText}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+            <Panel Width="24" Height="24" AutomationProperties.AccessibilityView="Raw">
+              <Image Source="{Binding Icon}" AutomationProperties.AccessibilityView="Raw" RenderOptions.BitmapInterpolationMode="HighQuality" />
+              <ui:FASymbolIcon Symbol="AllApps" FontSize="20" IsVisible="{Binding NeedsSymbol}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+              <ui:FASymbolIcon Symbol="Alert" FontSize="20" IsVisible="{Binding IsSystemSounds}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Panel>
+            <!-- The marks are beside the meter, so that the name has all of the width. -->
+            <Grid Grid.Column="1" ColumnDefinitions="*,Auto" RowDefinitions="Auto,16" VerticalAlignment="Center">
+              <TextBlock Grid.ColumnSpan="2" Classes="AppName" Classes.Active="{Binding IsActive}" Text="{Binding Name}" ToolTip.Tip="{Binding Name}"
+                         AutomationProperties.AccessibilityView="Raw" />
+              <controls:PeakBar Grid.Row="1" Peak="{Binding Peak}" VerticalAlignment="Center" />
+              <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0" Background="Transparent"
+                          ToolTip.Tip="{Binding StateText}" IsVisible="{Binding StateText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Text="{Binding OwnLevelText}" FontSize="12" IsVisible="{Binding HasOwnLevel}" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                <ui:FASymbolIcon Symbol="SpeakerMute" FontSize="14" IsVisible="{Binding HasMuteMark}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                <ui:FASymbolIcon Symbol="Important" FontSize="14" IsVisible="{Binding IsOutside}" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                <PathIcon Data="{StaticResource LockIcon}" Width="12" Height="12" IsVisible="{Binding IsLeftAlone}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+              </StackPanel>
+            </Grid>
+          </Grid>
+        </Button>
+      </DataTemplate>
+
+      <DataTemplate x:Key="IconTemplate" x:DataType="vm:MixerStripViewModel">
+        <Panel Width="20" Height="20" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+          <ui:FASymbolIcon Symbol="Games" FontSize="20" IsVisible="{Binding IsGame}" Foreground="{DynamicResource SoundPurpleBrush}" />
+          <ui:FASymbolIcon Symbol="Comment" FontSize="20" IsVisible="{Binding IsChat}" Foreground="{DynamicResource SoundTealBrush}" />
+          <PathIcon Data="{StaticResource MusicIcon}" Width="17" Height="17" IsVisible="{Binding IsMedia}" Foreground="{DynamicResource SoundPinkBrush}" />
+          <ui:FASymbolIcon Symbol="AllApps" FontSize="20" IsVisible="{Binding IsOther}" Foreground="{DynamicResource SoundBlueBrush}" />
+          <ui:FASymbolIcon Symbol="Microphone" FontSize="20" IsVisible="{Binding IsMicrophone}" />
+          <PathIcon Data="{StaticResource SoundboardIcon}" Width="17" Height="17" IsVisible="{Binding IsSounds}" />
+        </Panel>
+      </DataTemplate>
+
+      <DataTemplate x:Key="BalanceTemplate" x:DataType="vm:MixerPageViewModel">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" Height="36" IsEnabled="{Binding CanMix}">
+          <TextBlock Text="{x:Static texts:Texts.Mixer_Game}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+          <Slider x:Name="BalanceSlider" Grid.Column="1" Theme="{StaticResource BalanceTheme}" Value="{Binding Balance}" MinWidth="80" VerticalAlignment="Center"
+                  AutomationProperties.Name="{x:Static texts:Texts.Mixer_Balance}" AutomationProperties.ItemStatus="{Binding BalanceText}"
+                  ToolTip.Tip="{Binding BalanceText, TargetNullValue={x:Static texts:Texts.Mixer_Balance}}" />
+          <TextBlock Grid.Column="2" Text="{x:Static texts:Texts.Mixer_Chat}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+          <Button x:Name="ResetBalanceButton" Grid.Column="3" Classes="Subtle" Command="{Binding ResetBalanceCommand}"
+                  AutomationProperties.Name="{x:Static texts:Texts.Mixer_ResetBalance}" ToolTip.Tip="{x:Static texts:Texts.Mixer_ResetBalance}">
+            <ui:FASymbolIcon Symbol="Undo" FontSize="16" />
+          </Button>
+        </Grid>
+      </DataTemplate>
+
+      <!-- With room: a strip that stands. -->
+      <DataTemplate x:Key="StripTemplate" x:DataType="vm:MixerStripViewModel">
+        <Border x:Name="Hue" Classes="Hue" Classes.Game="{Binding IsGame}" Classes.Chat="{Binding IsChat}" Classes.Media="{Binding IsMedia}" Classes.Other="{Binding IsOther}">
+          <Panel>
+            <Border Classes="Card" Padding="0" />
+            <Border Classes="Tint" Background="{Binding #Hue.BorderBrush}" IsVisible="{Binding IsChannel}" />
+            <Grid Margin="0,16,0,0">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" MinHeight="170" MaxHeight="330" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" MinHeight="110" />
+              </Grid.RowDefinitions>
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Center" Margin="10,0">
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource IconTemplate}" Focusable="False" />
+                <TextBlock Grid.Column="1" Classes="SectionTitle" FontSize="15" Text="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding Name}" />
+              </Grid>
+              <controls:LevelSlider x:Name="Fader" Grid.Row="1" Theme="{StaticResource LevelFaderTheme}" Margin="0,12,0,9" Header="{Binding Name}"
+                                    Maximum="{Binding Maximum}" Level="{Binding Level}" Peak="{Binding Peak}" HasMeter="{Binding HasMeter}" IsPeakHeard="{Binding IsChannel}"
+                                    IsMuted="{Binding IsSilent}" IsEnabled="{Binding CanChange}" Foreground="{Binding #Hue.BorderBrush}" />
+              <ToggleButton x:Name="MuteButton" Grid.Row="2" Classes="Mute" IsChecked="{Binding IsMuted}" IsEnabled="{Binding CanMute}" Margin="14,0,14,14"
+                            HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding MuteName}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ui:FASymbolIcon Symbol="SpeakerMute" FontSize="16" />
+                  <TextBlock Text="{x:Static texts:Texts.Mixer_Mute}" />
+                </StackPanel>
+              </ToggleButton>
+              <Border Grid.Row="3" Classes="Divider" Height="1" Margin="14,0" />
+              <Panel Grid.Row="4">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsChannel}">
+                  <Panel>
+                    <ItemsControl x:Name="Apps" Margin="7,8" ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource AppTemplate}" AutomationProperties.Name="{Binding Name}" />
+                    <TextBlock Classes="Secondary" Text="{Binding EmptyText}" FontSize="13" Margin="14,14" TextAlignment="Center" IsVisible="{Binding !Apps.Count}" />
+                  </Panel>
+                </ScrollViewer>
+                <StackPanel Margin="7,8" Spacing="4" IsVisible="{Binding !IsChannel}">
+                  <TextBlock Classes="Secondary" Text="{Binding Note}" FontSize="13" Margin="7,6" TextAlignment="Center"
+                             IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <Button x:Name="LinkButton" Classes="Link" Command="{Binding LinkCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
+                    <TextBlock Text="{Binding LinkText}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" />
+                  </Button>
+                </StackPanel>
+              </Panel>
+            </Grid>
+            <Border Classes="Drop" BorderBrush="{Binding #Hue.BorderBrush}" IsVisible="{Binding IsDropTarget}" />
+          </Panel>
+        </Border>
+      </DataTemplate>
+
+      <DataTemplate x:Key="StripsLayout" x:DataType="vm:MixerPageViewModel">
+        <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,*" RowSpacing="12" Margin="0,0,20,28">
+          <!-- Over the two strips that it is about. -->
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource BalanceTemplate}" Focusable="False" />
+            <TextBlock x:Name="BalanceText" Grid.Column="1" Classes="Secondary" Text="{Binding BalanceText}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+          </Grid>
+          <TextBlock Grid.Column="2" Classes="SectionTitle" FontSize="15" Text="SoundNation" VerticalAlignment="Center" />
+          <ItemsControl x:Name="ChannelStrips" AutomationProperties.AccessibilityView="Raw" Grid.Row="1" ClipToBounds="False" ItemsSource="{Binding Channels}" ItemTemplate="{StaticResource StripTemplate}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Rows="1" ColumnSpacing="12" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+          <Border Grid.Column="1" Grid.RowSpan="2" Classes="Divider" Width="1" Margin="18,6" />
+          <ItemsControl AutomationProperties.AccessibilityView="Raw" Grid.Column="2" Grid.Row="1" Width="284" ItemsSource="{Binding Own}" ItemTemplate="{StaticResource StripTemplate}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Rows="1" ColumnSpacing="12" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </Grid>
+      </DataTemplate>
+
+      <!-- With little room: rows under each other. -->
+      <DataTemplate x:Key="RowTemplate" x:DataType="vm:MixerStripViewModel">
+        <Border x:Name="Hue" Classes="Hue" Classes.Game="{Binding IsGame}" Classes.Chat="{Binding IsChat}" Classes.Media="{Binding IsMedia}" Classes.Other="{Binding IsOther}">
+          <Panel>
+            <Border Classes="Card" Padding="0" />
+            <Border Classes="Tint" Background="{Binding #Hue.BorderBrush}" IsVisible="{Binding IsChannel}" />
+            <StackPanel Margin="14,8,10,8" Spacing="2">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource IconTemplate}" Focusable="False" VerticalAlignment="Center" />
+                <controls:LevelSlider x:Name="Fader" Grid.Column="1" Header="{Binding Name}" HeaderWidth="92" Maximum="{Binding Maximum}" Level="{Binding Level}"
+                                      Peak="{Binding Peak}" HasMeter="{Binding HasMeter}" IsPeakHeard="{Binding IsChannel}" IsMuted="{Binding IsSilent}" IsEnabled="{Binding CanChange}" />
+                <ToggleButton x:Name="MuteButton" Grid.Column="2" Classes="Mute" IsChecked="{Binding IsMuted}" IsEnabled="{Binding CanMute}" Padding="8" VerticalAlignment="Center"
+                              AutomationProperties.Name="{Binding MuteName}" ToolTip.Tip="{Binding MuteName}">
+                  <ui:FASymbolIcon Symbol="SpeakerMute" FontSize="16" />
+                </ToggleButton>
+              </Grid>
+              <Panel IsVisible="{Binding IsChannel}">
+                <ItemsControl x:Name="Apps" Margin="-7,0,0,0" ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource AppTemplate}" AutomationProperties.Name="{Binding Name}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <UniformGrid Columns="{Binding #Page.AppColumns}" ColumnSpacing="8" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <TextBlock Classes="Secondary" Text="{Binding EmptyText}" FontSize="13" Margin="0,2,0,6" IsVisible="{Binding !Apps.Count}" />
+              </Panel>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding !IsChannel}">
+                <TextBlock Classes="Secondary" Text="{Binding Note}" FontSize="13" VerticalAlignment="Center" />
+                <Button x:Name="LinkButton" Grid.Column="1" Classes="Link" Command="{Binding LinkCommand}">
+                  <TextBlock Text="{Binding LinkText}" FontSize="13" />
+                </Button>
+              </Grid>
+            </StackPanel>
+            <Border Classes="Drop" BorderBrush="{Binding #Hue.BorderBrush}" IsVisible="{Binding IsDropTarget}" />
+          </Panel>
+        </Border>
+      </DataTemplate>
+
+      <DataTemplate x:Key="RowsLayout" x:DataType="vm:MixerPageViewModel">
+        <!-- The scroll bar is in the margin, and what scrolls goes on to the edge of the window. -->
+        <ScrollViewer x:Name="RowScroller" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="0,0,20,28" Spacing="10">
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource BalanceTemplate}" Focusable="False" />
+            <ItemsControl x:Name="ChannelStrips" AutomationProperties.AccessibilityView="Raw" ItemsSource="{Binding Channels}" ItemTemplate="{StaticResource RowTemplate}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="10" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <TextBlock Classes="SectionTitle" FontSize="15" Text="SoundNation" Margin="0,8,0,0" />
+            <ItemsControl AutomationProperties.AccessibilityView="Raw" ItemsSource="{Binding Own}" ItemTemplate="{StaticResource RowTemplate}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="10" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </DataTemplate>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <Panel>
+    <Grid RowDefinitions="40,Auto,*" Margin="28,23,28,28">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+        <TextBlock Text="{x:Static texts:Texts.Page_Mixer}" Classes="PageTitle" VerticalAlignment="Center" />
+        <ToggleButton x:Name="MuteAllButton" Grid.Column="1" Classes="Mute" Height="36" Padding="16,0" IsChecked="{Binding IsAllMuted}"
+                      AutomationProperties.Name="{x:Static texts:Texts.Mixer_MuteAll}">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:FASymbolIcon Symbol="SpeakerMute" FontSize="16" />
+            <TextBlock Text="{x:Static texts:Texts.Mixer_MuteAll}" />
+          </StackPanel>
+        </ToggleButton>
+        <Button x:Name="MoreButton" Grid.Column="2" Classes="Subtle" AutomationProperties.Name="{x:Static texts:Texts.Mixer_More}"
+                ToolTip.Tip="{x:Static texts:Texts.Mixer_More}">
+          <ui:FASymbolIcon Symbol="More" FontSize="18" />
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedRight">
+              <MenuItem Header="{x:Static texts:Texts.Mixer_ShowChanges}" Command="{Binding ShowChangesCommand}" />
+              <MenuItem Header="{x:Static texts:Texts.Mixer_RestoreMenu}" Command="{Binding RestoreCommand}" />
+              <Separator />
+              <MenuItem Header="{x:Static texts:Texts.Mixer_OpenWindows}" Command="{Binding OpenWindowsMixerCommand}" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+      </Grid>
+
+      <StackPanel Grid.Row="1">
+        <Border x:Name="ProblemStrip" Classes="Strip Warning" Margin="0,12,0,0" Padding="16,10"
+                IsVisible="{Binding ProblemText, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <ui:FASymbolIcon Symbol="Important" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+            <TextBlock x:Name="ProblemText" Grid.Column="1" Text="{Binding ProblemText}" TextWrapping="Wrap" VerticalAlignment="Center" controls:LiveText.IsOn="True" />
+          </Grid>
+        </Border>
+        <Border x:Name="AllMutedStrip" Classes="Strip Muted" Margin="0,12,0,0" Padding="16,10" IsVisible="{Binding IsAllMuted}">
+          <Border.Styles>
+            <Style Selector="Border.Strip.Muted">
+              <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}" />
+            </Style>
+          </Border.Styles>
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <ui:FASymbolIcon Symbol="SpeakerMute" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+            <TextBlock x:Name="AllMutedText" Grid.Column="1" Text="{Binding AllMutedText}" TextWrapping="Wrap" VerticalAlignment="Center" controls:LiveText.IsOn="True" />
+          </Grid>
+        </Border>
+      </StackPanel>
+
+      <!-- One of the two layouts; see MixerPage.axaml.cs. It covers the margins too, which are part of the layouts. -->
+      <ContentControl x:Name="Host" Grid.Row="2" Margin="0,16,-20,-28" Focusable="False"
+                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    </Grid>
+
+    <!-- While an app is dragged. -->
+    <Canvas x:Name="DragLayer" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
+  </Panel>
+
+</UserControl>

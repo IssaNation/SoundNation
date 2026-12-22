@@ -6,6 +6,7 @@ using SoundNation.App.Shell;
 using SoundNation.App.ViewModels;
 using SoundNation.App.Views;
 using SoundNation.Audio;
+using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Tests;
 
@@ -31,20 +32,46 @@ public sealed class AppTrayIconTests
 
         var headers = tray.Menu!.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator).Select(item => item.Header);
 
-        Assert.Equal(["Open SoundNation", "Mute microphone", "Hotkeys", "Stop all sounds", "Quit SoundNation"], headers);
+        Assert.Equal(["Open SoundNation", "Open the mixer", "Mute microphone", "Hotkeys", "Stop all sounds", "Quit SoundNation"], headers);
         Assert.Equal("SoundNation", tray.ToolTipText);
         Assert.NotNull(tray.Icon);
     }
 
     [AvaloniaFact]
-    public void ALeftClickOpensTheWindow()
+    public void ALeftClickOpensTheSmallMixerWithoutTheWindow()
     {
         using var app = new TestApp();
         var (tray, host) = CreateTray(app);
 
         tray.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(host.Window);
+        Assert.True(app.Mixer.IsFollowed);
+        tray.Command.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(app.Mixer.IsFollowed);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OpenTheMixerShowsTheWindowWithItsPage(bool wasShownBefore)
+    {
+        // Without the setup, the window begins on another page.
+        using var app = new TestApp(new AppSettings());
+        var (tray, host) = CreateTray(app);
+        if (wasShownBefore)
+        {
+            host.Show();
+            app.Services.NavigateTo(AppPage.Settings);
+            host.HideToTray();
+        }
+
+        Click(tray, "Open the mixer");
 
         Assert.True(host.Window!.IsVisible);
+        Assert.Equal(AppPage.Mixer, ((MainWindowViewModel)host.Window.DataContext!).Page);
         host.Quit();
     }
 

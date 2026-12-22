@@ -38,6 +38,7 @@ public sealed class AudioDeviceCatalogTests
         using var catalog = new AudioDeviceCatalog(() => source);
 
         Assert.Empty(catalog.Enumerate());
+        Assert.Null(catalog.TryEnumerate());
         Assert.True(SpinWait.SpinUntil(() => source.IsDisposed, TimeSpan.FromSeconds(30)));
     }
 

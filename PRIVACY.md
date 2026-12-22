@@ -18,6 +18,7 @@ Everything SoundNation stores is on your own PC:
 | Settings | `%APPDATA%\SoundNation` |
 | Your sound library and boards | `%LOCALAPPDATA%\SoundNation` |
 | Backups of your settings and the list of your sounds and boards | `%LOCALAPPDATA%\SoundNation` |
+| Which apps' volume the mixer changed | `%LOCALAPPDATA%\SoundNation` |
 | Logs | `%LOCALAPPDATA%\SoundNation` |
 
 In portable mode, all of this is kept beside the SoundNation program file (the `.exe`) instead, and nothing is written to the folders above.
@@ -25,6 +26,8 @@ In portable mode, all of this is kept beside the SoundNation program file (the `
 If you turn on "Start with Windows", SoundNation adds one entry with the path of its program file to your account's list of startup programs in the Windows registry. That is also so in portable mode. Turning it off, or uninstalling, removes the entry. To remove a portable copy, turn it off first.
 
 The settings include the audio devices you chose: the ID Windows gives each one, and its name, to show it while it is unplugged. A device's name can contain a person's name, such as "Anna's headphones". They also include the size of the window. If the settings cannot be saved after you muted the microphone or turned it off, a small file named `microphone-silenced` in the settings or library folder remembers only that, and is deleted once the settings are saved.
+
+The mixer changes the volume of other apps in Windows. The settings, and so their backups, have the file names of the programs you set a level for, moved or left alone, such as `discord.exe`. A file named `mixer-journal.json` has the programs whose volume SoundNation has changed, with their names and folders, the name and ID of the audio device, and their volume before. It is there to give them their volume back, also after a crash. An app's entry goes some seconds after that is done, or at the next start of SoundNation if you quit in between. Beside it, a file with `.bak` at its end has what it was before its last change, for the case that it is damaged, and goes when nothing is left to give back. A journal that could not be read stays there with `unreadable` in its name, until you delete it. Both stay on this PC. No log and no diagnostics have the name of a program.
 
 When you import a sound, SoundNation copies the file into its library folder. The library also stores the file's original name and the date and time you added the sound, but not the folder it came from. SoundNation never changes or deletes the original.
 
@@ -41,7 +44,7 @@ Logs record what the app did. They are never sent anywhere, and are limited to a
 
 "Copy diagnostics" in Settings copies a summary to your clipboard, so that you can paste it into a bug report yourself: the versions of SoundNation, Windows and .NET, how your devices are doing without their names, the sound settings, the number of sounds and boards, and the last 100 lines of `app.log`. Your user name, the name of your PC and your profile folder are replaced should they be in it. Read it all the same before you share it.
 
-Uninstalling SoundNation removes the program but keeps your settings and library, so that a reinstall finds them. To remove everything, delete the folders listed above.
+Uninstalling SoundNation removes the program but keeps your settings and library, so that a reinstall finds them. It also gives the apps their volume back. The one case it cannot reach is an app that was closed after a crash of SoundNation; set its volume in Windows' volume mixer. To remove everything, delete the folders listed above.
 
 ## Network
 

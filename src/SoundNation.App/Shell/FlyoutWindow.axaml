@@ -1,0 +1,90 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:texts="using:SoundNation.Core.Localization"
+        xmlns:controls="using:SoundNation.App.Controls"
+        xmlns:ui="using:FluentAvalonia.UI.Controls"
+        xmlns:shell="using:SoundNation.App.Shell"
+        x:Class="SoundNation.App.Shell.FlyoutWindow"
+        x:ClassModifier="internal"
+        x:DataType="shell:FlyoutViewModel"
+        Title="{x:Static texts:Texts.Flyout_Name}"
+        Width="380"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowDecorations="None"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Win32Properties.WindowCornerPreference="Round"
+        Background="{DynamicResource AcrylicInAppFillColorDefaultBrush}">
+
+  <Border BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1">
+    <ScrollViewer>
+      <StackPanel Margin="16" Spacing="12">
+        <TextBlock x:Name="DeviceText" Classes="Secondary" Text="{Binding DeviceText}" />
+
+        <WrapPanel x:Name="ProblemPanel" ItemSpacing="8" LineSpacing="4" IsVisible="{Binding !IsWorking}">
+          <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" VerticalAlignment="Center"
+                     Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+          <HyperlinkButton x:Name="ProblemLink" Content="{x:Static texts:Texts.Flyout_More}" Command="{Binding OpenMixerCommand}" Padding="4,2" />
+        </WrapPanel>
+
+        <ItemsControl x:Name="Channels" ItemsSource="{Binding Channels}" IsEnabled="{Binding IsWorking}" AutomationProperties.Name="{x:Static texts:Texts.Hotkeys_Mixer}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="shell:FlyoutChannel">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <controls:LevelSlider Header="{Binding Name}" HeaderWidth="64" HasMeter="False" Level="{Binding Level}" IsMuted="{Binding IsSilent}" />
+                <ToggleButton Grid.Column="1" Classes="Mute" IsChecked="{Binding IsMuted}" Padding="8" VerticalAlignment="Center"
+                              AutomationProperties.Name="{Binding MuteName}" ToolTip.Tip="{Binding MuteName}">
+                  <Panel>
+                    <ui:FASymbolIcon Symbol="Speaker2" FontSize="16" IsVisible="{Binding !IsMuted}" />
+                    <ui:FASymbolIcon Symbol="SpeakerMute" FontSize="16" IsVisible="{Binding IsMuted}" />
+                  </Panel>
+                </ToggleButton>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- In steps, so that the middle is easy to find again. -->
+        <Grid ColumnDefinitions="64,*,96" IsEnabled="{Binding IsWorking}">
+          <TextBlock Text="{x:Static texts:Texts.Indicator_Balance}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                     ToolTip.Tip="{x:Static texts:Texts.Mixer_Balance}" AutomationProperties.AccessibilityView="Raw" />
+          <Slider x:Name="BalanceSlider" Grid.Column="1" Theme="{StaticResource BalanceTheme}" Value="{Binding Balance}" TickFrequency="5" IsSnapToTickEnabled="True"
+                  VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.Mixer_Balance}" AutomationProperties.HelpText="{Binding BalanceText}" />
+          <TextBlock x:Name="BalanceText" Grid.Column="2" Text="{Binding BalanceText}" VerticalAlignment="Center" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                     ToolTip.Tip="{Binding BalanceText}" AutomationProperties.AccessibilityView="Raw" />
+        </Grid>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+          <ToggleButton x:Name="MuteMicrophoneButton" Classes="Mute" IsChecked="{Binding IsMicrophoneMuted}" IsEnabled="{Binding CanMuteMicrophone}"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.Common_MuteMicrophone}">
+            <TextBlock Text="{x:Static texts:Texts.Common_MuteMicrophone}" TextWrapping="Wrap" TextAlignment="Center" />
+          </ToggleButton>
+          <ToggleButton x:Name="MuteEverythingButton" Grid.Column="1" Classes="Mute" IsChecked="{Binding IsAllMuted}"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.Mixer_MuteAll}">
+            <TextBlock Text="{x:Static texts:Texts.Mixer_MuteAll}" TextWrapping="Wrap" TextAlignment="Center" />
+          </ToggleButton>
+        </Grid>
+        <TextBlock x:Name="MicrophoneStaysText" Classes="Secondary" Text="{Binding MicrophoneNote}" IsVisible="{Binding MicrophoneNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+          <Button x:Name="OpenMixerButton" Command="{Binding OpenMixerCommand}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  AutomationProperties.Name="{x:Static texts:Texts.Flyout_OpenMixer}">
+            <TextBlock Text="{x:Static texts:Texts.Flyout_OpenMixer}" TextWrapping="Wrap" TextAlignment="Center" />
+          </Button>
+          <Button x:Name="OpenAppButton" Grid.Column="1" Command="{Binding OpenAppCommand}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  AutomationProperties.Name="{Binding OpenAppText}">
+            <TextBlock Text="{Binding OpenAppText}" TextWrapping="Wrap" TextAlignment="Center" />
+          </Button>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+
+</Window>

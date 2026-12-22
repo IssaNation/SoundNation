@@ -1,0 +1,176 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sty="using:FluentAvalonia.Styling"
+                    xmlns:texts="using:SoundNation.Core.Localization"
+                    xmlns:controls="using:SoundNation.App.Controls">
+
+  <!-- The mixer's faders and its balance, and the colours of a mute button. -->
+
+  <ResourceDictionary.ThemeDictionaries>
+    <!-- FluentAvalonia's own accent brush cannot be told from the background in a contrast theme. -->
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="LevelFillBrush" Color="{DynamicResource SystemAccentColor}" />
+      <SolidColorBrush x:Key="FaderCapBrush" Color="#F3F6FC" />
+      <SolidColorBrush x:Key="FaderCapStrokeBrush" Color="#536170" />
+      <SolidColorBrush x:Key="MuteOnBackgroundBrush" Color="{DynamicResource SystemFillColorCriticalBackground}" />
+      <SolidColorBrush x:Key="MuteOnTextBrush" Color="{DynamicResource SystemFillColorCritical}" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Default">
+      <SolidColorBrush x:Key="LevelFillBrush" Color="{DynamicResource SystemAccentColor}" />
+      <SolidColorBrush x:Key="FaderCapBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="FaderCapStrokeBrush" Color="#6B7D90" />
+      <SolidColorBrush x:Key="MuteOnBackgroundBrush" Color="{DynamicResource SystemFillColorCriticalBackground}" />
+      <SolidColorBrush x:Key="MuteOnTextBrush" Color="{DynamicResource SystemFillColorCritical}" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+      <SolidColorBrush x:Key="LevelFillBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="FaderCapBrush" Color="{DynamicResource SystemColorButtonFaceColor}" />
+      <SolidColorBrush x:Key="FaderCapStrokeBrush" Color="{DynamicResource SystemColorButtonTextColor}" />
+      <SolidColorBrush x:Key="MuteOnBackgroundBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+      <SolidColorBrush x:Key="MuteOnTextBrush" Color="{DynamicResource SystemColorHighlightTextColor}" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- The part of a fader above or below its cap. The one below shows the level. -->
+  <ControlTheme x:Key="FaderPartTheme" TargetType="RepeatButton">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="Transparent">
+          <Border Width="6" CornerRadius="0,0,3,3" HorizontalAlignment="Center" Margin="0,-9,0,9" Background="{TemplateBinding Background}" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <ControlTheme x:Key="FaderCapTheme" TargetType="Thumb">
+    <Setter Property="Width" Value="36" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border CornerRadius="5" BorderThickness="1" Background="{DynamicResource FaderCapBrush}" BorderBrush="{DynamicResource FaderCapStrokeBrush}"
+                BoxShadow="0 2 5 0 #40000000">
+          <Border Name="Line" Height="2" CornerRadius="1" Margin="7,0" VerticalAlignment="Center" Background="{DynamicResource FaderCapStrokeBrush}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover /template/ Border#Line, ^:pressed /template/ Border#Line">
+      <Setter Property="Height" Value="4" />
+      <Setter Property="CornerRadius" Value="2" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="FaderTheme" TargetType="Slider">
+    <Setter Property="Orientation" Value="Vertical" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource FocusStrokeColorOuterBrush}" CornerRadius="8">
+          <Border BorderThickness="1" BorderBrush="{DynamicResource FocusStrokeColorInnerBrush}" CornerRadius="6" />
+        </Border>
+      </FocusAdornerTemplate>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <!-- The mark of the focus is around the cap too, and nothing is drawn outside of the slider. -->
+        <Panel Width="44" Background="Transparent">
+          <Border Width="6" Margin="0,11" CornerRadius="3" HorizontalAlignment="Center" Background="{DynamicResource MeterTrackBrush}" />
+          <Track Name="PART_Track" Margin="0,5" Orientation="Vertical" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                 Value="{TemplateBinding Value, Mode=TwoWay}">
+            <Track.DecreaseButton>
+              <RepeatButton Name="PART_DecreaseButton" Theme="{StaticResource FaderPartTheme}" Background="{TemplateBinding Foreground}" />
+            </Track.DecreaseButton>
+            <Track.IncreaseButton>
+              <RepeatButton Name="PART_IncreaseButton" Theme="{StaticResource FaderPartTheme}" />
+            </Track.IncreaseButton>
+            <Thumb Theme="{StaticResource FaderCapTheme}" />
+          </Track>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+  </ControlTheme>
+
+  <!-- A LevelSlider that stands: the level above it, and the meter beside it. The name is only for a screen reader. -->
+  <ControlTheme x:Key="LevelFaderTheme" TargetType="controls:LevelSlider">
+    <Setter Property="Foreground" Value="{DynamicResource LevelFillBrush}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid RowDefinitions="Auto,*" RowSpacing="8">
+          <TextBlock Name="LevelLabel" Text="{TemplateBinding LevelText}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center"
+                     Foreground="{DynamicResource TextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+          <!-- The meter takes no room, so that the fader is in the middle with and without one. -->
+          <Panel Grid.Row="1" Width="44" HorizontalAlignment="Center">
+            <Slider Name="PART_Slider" Theme="{StaticResource FaderTheme}" Minimum="0" SmallChange="1" LargeChange="10"
+                    Foreground="{TemplateBinding Foreground}" AutomationProperties.Name="{TemplateBinding Header}" />
+            <controls:PeakBar IsVisible="{TemplateBinding HasMeter}" Peak="{TemplateBinding MeterPeak}" Orientation="Vertical"
+                              Width="6" Height="NaN" HorizontalAlignment="Right" Margin="0,11,-18,11" />
+          </Panel>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:muted /template/ Slider#PART_Slider">
+      <Setter Property="Foreground" Value="{DynamicResource MeterTrackBrush}" />
+      <Setter Property="AutomationProperties.ItemStatus" Value="{x:Static texts:Texts.Level_Muted}" />
+    </Style>
+    <Style Selector="^:muted /template/ TextBlock#LevelLabel">
+      <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="BalancePartTheme" TargetType="RepeatButton">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent" />
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- A slider from -100 to 100 that shows how far it is from the middle. -->
+  <ControlTheme x:Key="BalanceTheme" TargetType="Slider">
+    <Setter Property="Minimum" Value="-100" />
+    <Setter Property="Maximum" Value="100" />
+    <Setter Property="SmallChange" Value="5" />
+    <Setter Property="LargeChange" Value="20" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource FocusStrokeColorOuterBrush}" CornerRadius="6">
+          <Border BorderThickness="1" BorderBrush="{DynamicResource FocusStrokeColorInnerBrush}" CornerRadius="4" />
+        </Border>
+      </FocusAdornerTemplate>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="Transparent">
+          <controls:BalanceBar Margin="13,0" Value="{TemplateBinding Value}" />
+          <Track Name="PART_Track" Margin="5,0" Orientation="Horizontal" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                 Value="{TemplateBinding Value, Mode=TwoWay}">
+            <Track.DecreaseButton>
+              <RepeatButton Name="PART_DecreaseButton" Theme="{StaticResource BalancePartTheme}" />
+            </Track.DecreaseButton>
+            <Track.IncreaseButton>
+              <RepeatButton Name="PART_IncreaseButton" Theme="{StaticResource BalancePartTheme}" />
+            </Track.IncreaseButton>
+            <Thumb Width="16" Height="24">
+              <Thumb.Template>
+                <ControlTemplate>
+                  <Border CornerRadius="5" BorderThickness="1" Background="{DynamicResource FaderCapBrush}" BorderBrush="{DynamicResource FaderCapStrokeBrush}"
+                          BoxShadow="0 2 5 0 #40000000">
+                    <Border Width="2" CornerRadius="1" Margin="0,5" HorizontalAlignment="Center" Background="{DynamicResource FaderCapStrokeBrush}" />
+                  </Border>
+                </ControlTemplate>
+              </Thumb.Template>
+            </Thumb>
+          </Track>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+  </ControlTheme>
+
+</ResourceDictionary>

@@ -23,6 +23,7 @@ internal sealed partial class HotkeysPageViewModel : PageViewModel
         MuteMicrophone = new(services, HotkeyAction.MuteMicrophone);
         HearYourself = new(services, HotkeyAction.HearYourself);
         Pause = new(services, HotkeyAction.Pause);
+        Mixer = [.. HotkeyService.Actions.Where(action => action >= HotkeyAction.GameLouder).Select(action => new MixerHotkey(services.Hotkeys.NameOf(action), new(services, action)))];
     }
 
     public HotkeyBoxViewModel StopAll { get; }
@@ -32,6 +33,9 @@ internal sealed partial class HotkeysPageViewModel : PageViewModel
     public HotkeyBoxViewModel HearYourself { get; }
 
     public HotkeyBoxViewModel Pause { get; }
+
+    /// <summary>Gets the hotkeys for the volume of other apps.</summary>
+    public IReadOnlyList<MixerHotkey> Mixer { get; }
 
     /// <summary>Gets or sets a value indicating whether hotkeys work.</summary>
     public bool IsOn
@@ -67,6 +71,19 @@ internal sealed partial class HotkeysPageViewModel : PageViewModel
         }
     }
 
+    /// <summary>Gets or sets a value indicating whether the screen shows for a moment what a hotkey changed.</summary>
+    public bool ShowChanges
+    {
+        get => _services.Settings.Current.Hotkeys.EffectiveShowChanges;
+        set
+        {
+            if (value != ShowChanges)
+            {
+                _services.Settings.Save(settings => settings with { Hotkeys = settings.Hotkeys with { ShowChanges = value } });
+            }
+        }
+    }
+
     /// <summary>Gets the sounds that have a hotkey, or had one when the page was opened, by name.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
@@ -95,7 +112,7 @@ internal sealed partial class HotkeysPageViewModel : PageViewModel
         }
     }
 
-    private IEnumerable<HotkeyBoxViewModel> Boxes() => Sounds.Select(row => row.Hotkey).Prepend(Pause).Prepend(HearYourself).Prepend(MuteMicrophone).Prepend(StopAll);
+    private IEnumerable<HotkeyBoxViewModel> Boxes() => Sounds.Select(row => row.Hotkey).Concat(Mixer.Select(row => row.Hotkey)).Prepend(Pause).Prepend(HearYourself).Prepend(MuteMicrophone).Prepend(StopAll);
 
     private void OnChanged(object? sender, EventArgs e)
     {
@@ -109,6 +126,7 @@ internal sealed partial class HotkeysPageViewModel : PageViewModel
         OnPropertyChanged(nameof(Failure));
         OnPropertyChanged(nameof(BlockedText));
         OnPropertyChanged(nameof(MuteTones));
+        OnPropertyChanged(nameof(ShowChanges));
         OnPropertyChanged(nameof(SoundObstacle));
     }
 
@@ -143,3 +161,8 @@ internal sealed partial class HotkeysPageViewModel : PageViewModel
     [RelayCommand]
     private void OpenSoundboard() => _services.NavigateTo(AppPage.Soundboard);
 }
+
+/// <summary>
+/// A hotkey of the mixer with what it does.
+/// </summary>
+internal sealed record MixerHotkey(string Name, HotkeyBoxViewModel Hotkey);

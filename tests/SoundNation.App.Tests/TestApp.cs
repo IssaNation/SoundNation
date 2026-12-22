@@ -1,4 +1,5 @@
 using System.Text;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -79,8 +80,12 @@ internal sealed class TestApp : IDisposable
             StartWithWindows = WindowsStartup.Create(TestViewModels.Info, AppLayout.Installed, programFolder, Registry),
             IsElevated = isElevated,
             BackupReport = backupReport ?? new(),
+            Mixer = Mixer,
         };
     }
+
+    /// <summary>Gets the mixer.</summary>
+    public FakeMixer Mixer { get; } = new();
 
     /// <summary>
     /// Gets the settings of a user who has done the setup: all devices chosen, the microphone on and not muted.
@@ -110,6 +115,8 @@ internal sealed class TestApp : IDisposable
         .. Services.Session.Snapshot.Sounds.SelectMany(sound => (IEnumerable<string?>)[sound.Name, sound.Media?.OriginalFileName]).OfType<string>(),
         .. Services.Session.Snapshot.Boards.Select(board => board.Name),
         .. Names,
+        .. Mixer.State.Apps.SelectMany(app => app.Sessions.Select(session => session.DeviceName).Append(app.Name)),
+        .. Mixer.State.Changes.SelectMany(change => new[] { change.AppName, change.DeviceName }),
         .. Catalog.Devices.Select(device => device.Name),
     ];
 
@@ -213,7 +220,7 @@ internal sealed class TestApp : IDisposable
     /// Checks what a window shows, with <see cref="ScreenCheck"/>, and draws it.
     /// </summary>
     /// <returns>The picture. Its <c>Save</c> writes a PNG.</returns>
-    public static Bitmap Capture(MainWindow window)
+    public static Bitmap Capture(Window window)
     {
         ScreenCheck.Check(window);
         return Draw(window);
@@ -222,7 +229,7 @@ internal sealed class TestApp : IDisposable
     /// <summary>
     /// Draws a window.
     /// </summary>
-    public static Bitmap Draw(MainWindow window)
+    public static Bitmap Draw(Window window)
     {
         // For a picture that is kept, long enough for what glides into place, such as the mark beside the selected page.
         var isKept = Environment.GetEnvironmentVariable("SOUNDNATION_SCREENSHOTS") is { Length: > 0 };

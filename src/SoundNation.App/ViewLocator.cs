@@ -14,6 +14,7 @@ internal sealed class ViewLocator : IDataTemplate
 {
     public Control? Build(object? param) => param switch
     {
+        MixerPageViewModel => new MixerPage(),
         SoundboardPageViewModel => new SoundboardPage(),
         MicrophonePageViewModel => new MicrophonePage(),
         DevicesPageViewModel => new DevicesPage(),
