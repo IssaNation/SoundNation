@@ -105,7 +105,7 @@ SoundNation.Lab audio-check --me <device> --others <device> [--mic <device|none>
     [--unguarded] [--buffer-ms N] [--mic-queue-ms N] [--seconds N] [--library <folder>]
 ```
 
-A self-test of about ten seconds. It plays 1000 Hz to me and 750 Hz to others (and passes the fed
+A self-test of about ten seconds. It plays 1030 Hz to me and 770 Hz to others (and passes the fed
 440 Hz microphone tone to others), records what reached each device, and checks, from one second
 after the tones start (the start-up itself is covered by the engine's own counters):
 

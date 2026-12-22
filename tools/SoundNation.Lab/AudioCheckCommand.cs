@@ -15,8 +15,10 @@ namespace SoundNation.Lab;
 /// </summary>
 internal static class AudioCheckCommand
 {
-    public const int MeToneHz = 1000;
-    public const int OthersToneHz = 750;
+    // Neither has a whole number of cycles in 10 or 20 ms. With 1000 Hz, a lost 10 ms packet would leave a
+    // perfect tone, and the check could not see it.
+    public const int MeToneHz = 1030;
+    public const int OthersToneHz = 770;
 
     private const int LatencyPulses = 5;
     private const int PulseToneHz = 2000;
