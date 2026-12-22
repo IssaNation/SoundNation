@@ -71,7 +71,7 @@ internal sealed class AppServices
         Session = new(paths.LibraryDirectory, engine, settings, decoders.DecodeSound, PictureMaker, log.Write);
         SessionLog = new(log, engine, Session, TimeProvider.System);
         Playback = new(Session, engine, settings, Audio, Poll, Notices, () => NavigateTo(AppPage.Devices));
-        Hotkeys = new(hotkeys, settings, Session, Playback, Audio, Notices, tone => tone.Play(engine), log.Write);
+        Hotkeys = new(hotkeys, settings, Session, Playback, Audio, () => Mixer, Notices, tone => tone.Play(engine), log.Write);
         Pictures = new(Session);
         Backups = new(paths.LibraryDirectory, paths.SettingsFilePath, log: log.Write);
     }

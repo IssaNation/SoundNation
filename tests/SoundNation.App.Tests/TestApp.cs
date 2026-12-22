@@ -1,4 +1,5 @@
 using System.Text;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -217,7 +218,7 @@ internal sealed class TestApp : IDisposable
     /// Checks what a window shows, with <see cref="ScreenCheck"/>, and draws it.
     /// </summary>
     /// <returns>The picture. Its <c>Save</c> writes a PNG.</returns>
-    public static Bitmap Capture(MainWindow window)
+    public static Bitmap Capture(Window window)
     {
         ScreenCheck.Check(window);
         return Draw(window);
@@ -226,7 +227,7 @@ internal sealed class TestApp : IDisposable
     /// <summary>
     /// Draws a window.
     /// </summary>
-    public static Bitmap Draw(MainWindow window)
+    public static Bitmap Draw(Window window)
     {
         // For a picture that is kept, long enough for what glides into place, such as the mark beside the selected page.
         var isKept = Environment.GetEnvironmentVariable("SOUNDNATION_SCREENSHOTS") is { Length: > 0 };

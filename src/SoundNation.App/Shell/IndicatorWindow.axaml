@@ -1,0 +1,37 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:texts="using:SoundNation.Core.Localization"
+        xmlns:shell="using:SoundNation.App.Shell"
+        x:Class="SoundNation.App.Shell.IndicatorWindow"
+        x:ClassModifier="internal"
+        x:DataType="shell:IndicatorContent"
+        Title="{x:Static texts:Texts.Indicator_Name}"
+        SizeToContent="WidthAndHeight"
+        CanResize="False"
+        WindowDecorations="None"
+        ShowActivated="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Focusable="False"
+        Win32Properties.WindowCornerPreference="Round"
+        Background="{DynamicResource AcrylicInAppFillColorDefaultBrush}">
+
+  <!-- Not see-through: that would need another way of drawing. Windows 11 rounds the corners itself. -->
+  <Border Width="280" Padding="16,12,16,14" BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1">
+    <StackPanel Spacing="10">
+      <!-- One below the other when both are long. -->
+      <WrapPanel ItemSpacing="16" LineSpacing="2" ItemsAlignment="Justify">
+        <TextBlock x:Name="NameText" Text="{Binding Name}" TextWrapping="Wrap" />
+        <TextBlock x:Name="ValueText" Text="{Binding Value}" TextWrapping="Wrap" FontWeight="SemiBold" />
+      </WrapPanel>
+      <Grid x:Name="Bar" Height="6" IsVisible="{Binding HasBar}" AutomationProperties.AccessibilityView="Raw">
+        <Border Grid.ColumnSpan="3" Background="{DynamicResource MeterTrackBrush}" CornerRadius="3" />
+        <!-- As in a fader: the accent brush cannot be told from the background in a contrast theme. -->
+        <Border x:Name="Fill" Grid.Column="1" CornerRadius="3" Background="{DynamicResource SliderTrackValueFill}" IsVisible="{Binding !IsMuted}" />
+        <Border Grid.ColumnSpan="3" Width="2" Margin="0,-3" HorizontalAlignment="Center" Background="{DynamicResource TextFillColorPrimaryBrush}"
+                IsVisible="{Binding IsBalance}" />
+      </Grid>
+    </StackPanel>
+  </Border>
+
+</Window>

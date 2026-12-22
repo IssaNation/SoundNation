@@ -2932,4 +2932,147 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Delete backups...</value>
     <comment>Button.</comment>
   </data>
+  <data name="Hotkeys_Mixer" xml:space="preserve">
+    <value>Mixer</value>
+    <comment>Heading above the hotkeys for the volume of other apps.</comment>
+  </data>
+  <data name="Hotkeys_MixerHint" xml:space="preserve">
+    <value>Each press is a step of 5. Hold a key to go on.</value>
+    <comment>Below the heading Mixer. A step: 5 percent louder or quieter.</comment>
+  </data>
+  <data name="Hotkeys_GameLouder" xml:space="preserve">
+    <value>Game louder</value>
+    <comment>Name of a hotkey's action. Game: a channel of the mixer.</comment>
+  </data>
+  <data name="Hotkeys_GameQuieter" xml:space="preserve">
+    <value>Game quieter</value>
+    <comment>Name of a hotkey's action.</comment>
+  </data>
+  <data name="Hotkeys_ChatLouder" xml:space="preserve">
+    <value>Chat louder</value>
+    <comment>Name of a hotkey's action. Chat: a channel of the mixer.</comment>
+  </data>
+  <data name="Hotkeys_ChatQuieter" xml:space="preserve">
+    <value>Chat quieter</value>
+    <comment>Name of a hotkey's action.</comment>
+  </data>
+  <data name="Hotkeys_MediaLouder" xml:space="preserve">
+    <value>Media louder</value>
+    <comment>Name of a hotkey's action. Media: a channel of the mixer, for browsers and players.</comment>
+  </data>
+  <data name="Hotkeys_MediaQuieter" xml:space="preserve">
+    <value>Media quieter</value>
+    <comment>Name of a hotkey's action.</comment>
+  </data>
+  <data name="Hotkeys_OtherLouder" xml:space="preserve">
+    <value>Other apps louder</value>
+    <comment>Name of a hotkey's action. Other apps: a channel of the mixer.</comment>
+  </data>
+  <data name="Hotkeys_OtherQuieter" xml:space="preserve">
+    <value>Other apps quieter</value>
+    <comment>Name of a hotkey's action.</comment>
+  </data>
+  <data name="Hotkeys_BalanceToGame" xml:space="preserve">
+    <value>Balance towards Game</value>
+    <comment>Name of a hotkey's action: chat gets quieter, or the game louder again.</comment>
+  </data>
+  <data name="Hotkeys_BalanceToChat" xml:space="preserve">
+    <value>Balance towards Chat</value>
+    <comment>Name of a hotkey's action: the game gets quieter, or chat louder again.</comment>
+  </data>
+  <data name="Hotkeys_MuteEverything" xml:space="preserve">
+    <value>Mute everything, or end that</value>
+    <comment>Name of a hotkey's action.</comment>
+  </data>
+  <data name="Hotkeys_MuteEverythingHint" xml:space="preserve">
+    <value>"Mute everything" mutes all apps, your sounds and your microphone. The microphone stays muted afterwards, until you unmute it.</value>
+  </data>
+  <data name="Hotkeys_Indicator" xml:space="preserve">
+    <value>Show changes on the screen</value>
+    <comment>Switch. Changes: of a volume or a mute, made with a hotkey.</comment>
+  </data>
+  <data name="Hotkeys_IndicatorHint" xml:space="preserve">
+    <value>For a moment, when a hotkey changes a volume, the balance or a mute. A game in exclusive full screen hides it.</value>
+  </data>
+  <data name="Flyout_Name" xml:space="preserve">
+    <value>Quick mixer</value>
+    <comment>Name of the small window that a click on the tray icon opens, for screen readers.</comment>
+  </data>
+  <data name="Flyout_Game" xml:space="preserve">
+    <value>Game</value>
+    <comment>A channel of the mixer. There is little room.</comment>
+  </data>
+  <data name="Flyout_Chat" xml:space="preserve">
+    <value>Chat</value>
+    <comment>A channel of the mixer: voice chat. There is little room.</comment>
+  </data>
+  <data name="Flyout_Media" xml:space="preserve">
+    <value>Media</value>
+    <comment>A channel of the mixer: browsers and players. There is little room.</comment>
+  </data>
+  <data name="Flyout_Other" xml:space="preserve">
+    <value>Other</value>
+    <comment>A channel of the mixer: all other apps. There is little room.</comment>
+  </data>
+  <data name="Flyout_MuteChannel" xml:space="preserve">
+    <value>Mute {0}</value>
+    <comment>Name and tooltip of a button that stays pressed. {0}: a channel of the mixer, such as Game.</comment>
+  </data>
+  <data name="Flyout_Balance" xml:space="preserve">
+    <value>Balance between Game and Chat</value>
+    <comment>Name of a slider, for screen readers. Game is at its left end, Chat at its right.</comment>
+  </data>
+  <data name="Flyout_MuteEverything" xml:space="preserve">
+    <value>Mute everything</value>
+    <comment>Button that stays pressed.</comment>
+  </data>
+  <data name="Flyout_MicrophoneStays" xml:space="preserve">
+    <value>Your microphone stays muted afterwards.</value>
+    <comment>Shown while everything is muted.</comment>
+  </data>
+  <data name="Flyout_OpenMixer" xml:space="preserve">
+    <value>Open the mixer</value>
+    <comment>Button and menu item that open a page.</comment>
+  </data>
+  <data name="Flyout_NoDevice" xml:space="preserve">
+    <value>SoundNation uses no device for you now.</value>
+  </data>
+  <data name="Flyout_NoAccess" xml:space="preserve">
+    <value>Windows does not let SoundNation change the volume of apps.</value>
+  </data>
+  <data name="Flyout_NoJournal" xml:space="preserve">
+    <value>The mixer is off: SoundNation cannot note down what it changes.</value>
+  </data>
+  <data name="Flyout_More" xml:space="preserve">
+    <value>Learn more</value>
+    <comment>Link beside a message that something does not work. It opens the page of the mixer.</comment>
+  </data>
+  <data name="Indicator_Name" xml:space="preserve">
+    <value>Volume change</value>
+    <comment>Name of a small bar that shows for a moment what a hotkey changed, for screen readers.</comment>
+  </data>
+  <data name="Indicator_Balance" xml:space="preserve">
+    <value>Balance</value>
+    <comment>Beside how the balance between Game and Chat is.</comment>
+  </data>
+  <data name="Indicator_BalanceMiddle" xml:space="preserve">
+    <value>Middle</value>
+    <comment>The balance between Game and Chat favors neither.</comment>
+  </data>
+  <data name="Indicator_BalanceGame" xml:space="preserve">
+    <value>Game +{0}</value>
+    <comment>The balance favors the game. {0}: a number from 1 to 100.</comment>
+  </data>
+  <data name="Indicator_BalanceChat" xml:space="preserve">
+    <value>Chat +{0}</value>
+    <comment>The balance favors voice chat. {0}: a number from 1 to 100.</comment>
+  </data>
+  <data name="Indicator_AllOffMicrophoneMuted" xml:space="preserve">
+    <value>Off, microphone still muted</value>
+    <comment>Beside "Mute everything".</comment>
+  </data>
+  <data name="Indicator_NotWorking" xml:space="preserve">
+    <value>Does not work now</value>
+    <comment>Beside the name of a channel of the mixer, in place of its volume.</comment>
+  </data>
 </root>

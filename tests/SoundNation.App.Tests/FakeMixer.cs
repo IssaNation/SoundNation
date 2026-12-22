@@ -26,6 +26,9 @@ internal sealed class FakeMixer : IMixer
     /// <summary>Gets how many show the meters now.</summary>
     public int Watchers => _watchers.Count;
 
+    /// <summary>Gets a value indicating whether something follows the state now.</summary>
+    public bool IsFollowed => Changed is not null;
+
     /// <summary>Gets or sets what <see cref="RestoreAsync"/> returns.</summary>
     public bool CanRestore { get; set; } = true;
 
