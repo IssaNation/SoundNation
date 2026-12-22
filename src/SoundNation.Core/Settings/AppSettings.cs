@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SoundNation.Core.Mixer;
 using SoundNation.Core.Updates;
 
 namespace SoundNation.Core.Settings;
@@ -78,6 +79,15 @@ public sealed record AppSettings
     /// Gets the audio devices and levels. A missing section reads as nothing set.
     /// </summary>
     public AudioSettings Audio
+    {
+        get;
+        init => field = value ?? new();
+    } = new();
+
+    /// <summary>
+    /// Gets the levels of other apps. A missing section reads as nothing set.
+    /// </summary>
+    public MixerSettings Mixer
     {
         get;
         init => field = value ?? new();
