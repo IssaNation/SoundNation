@@ -98,12 +98,22 @@ output, so it does not matter which thread, device or driver was held up on the 
   external source. Everything up to such a frame is dropped, the frames kept for interpolation included, and the
   queue fills again. That counts as a resync. The 400 ms are what ordinary running can need: 250 ms
   for the slowest wireless microphones, 100 ms for a thread or device that is held up, and the rest for packets.
-- **Without a capture time** (Windows flags it, or it is more than 300 ms old or 50 ms ahead), the bus assumes the
-  oldest one possible, 250 ms before the packet's arrival. The packets follow on from each other, so after a short pause the ones
+- **Without a capture time** (Windows flags it, or it is more than 300 ms old or 50 ms ahead), a packet follows on from
+  the one before it, for up to a second after the last good time. Beyond that the bus assumes the
+  oldest time possible, 250 ms before the packet's arrival. The packets follow on from each other, so after a short pause the ones
   that waited are known to be older. After more than 120 ms, all that can have waited is dropped: 350 ms with the
   default buffers. `VoiceBusStatistics.LatencyMilliseconds` includes the assumed 250 ms.
 
-What has been handed to Windows, up to the device buffer, cannot be taken back.
+What the rules cannot do:
+
+- What has been handed to Windows, up to the device buffer, cannot be taken back. The same goes for the block
+  that an output is making while a mute arrives. It holds what was said before the mute.
+- The capture time is the driver's word. If a wireless microphone does not count the time its radio takes, up to
+  about a quarter of a second from right before an unmute can be heard after it. Dropping that much after every
+  unmute would cut off the first word for everybody, so the engine does not.
+- For packets without a time, the age is an estimate and can be off by a few milliseconds at the limit.
+- A sound for me alone can be heard on the device of others if that device was mine until a moment ago and Windows is
+  slow to close it.
 
 ## The voice bus
 

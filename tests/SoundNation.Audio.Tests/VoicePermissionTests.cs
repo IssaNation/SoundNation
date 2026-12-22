@@ -371,6 +371,21 @@ public sealed class VoicePermissionTests
     }
 
     [Fact]
+    public async Task AVoiceChangerThatDisposesWhatIsNotItsOwnDoesNotKeepTheNextOneFromStarting()
+    {
+        var careless = new FakeVoiceTransport();
+        await using var bench = await StartAsync(careless, external: true);
+        careless.Link!.InputAvailable.Dispose();
+
+        var next = new FakeVoiceTransport();
+        bench.Engine.SetExternalVoiceTransport(next);
+        await bench.SettleAsync();
+
+        Assert.Equal(1, next.Connects);
+        Assert.Equal(ExternalSourceHealth.Ready, bench.Engine.GetStatistics().VoiceBus.Health);
+    }
+
+    [Fact]
     public async Task AVoiceChangerIsAskedForItsTimingOnce()
     {
         var transport = new FakeVoiceTransport();

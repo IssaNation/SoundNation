@@ -329,15 +329,63 @@ public sealed class FeedbackRuleTests
     }
 
     [Fact]
-    public async Task DevicesWithoutANameAreNotTakenForTheSame()
+    public async Task ADeviceWithoutANameIsNeitherRefusedNorTrusted()
     {
         await using var bench = new EngineBench();
-        bench.CableDevice.DeviceName = null;
-        bench.CableFarEnd.DeviceName = null;
+        bench.CableDevice.DeviceName = " ";
 
         await bench.StartAsync(FarEndAsMicrophone);
 
         Assert.Equal(EndpointState.Running, bench.StateOf(EndpointRole.Microphone));
+        Assert.Equal(EndpointProblem.FeedbackUnchecked, bench.ProblemOf(EndpointRole.Microphone));
+        Assert.Equal(0f, HeardWhileSpeaking(bench, CableOutput));
+
+        // Windows can fill in the name without saying so.
+        bench.CableDevice.DeviceName = "Virtual Cable";
+        await bench.AdvanceAsync(TimeSpan.FromSeconds(3));
+        Assert.Equal(EndpointProblem.FeedbackLoop, bench.ProblemOf(EndpointRole.Microphone));
+    }
+
+    [Fact]
+    public async Task AnOthersOutputThatOpensAgainIsCheckedBeforeItGetsTheVoice()
+    {
+        await using var bench = new EngineBench();
+        await bench.StartAsync();
+        Assert.NotEqual(0f, HeardWhileSpeaking(bench, Microphone));
+
+        // It comes back as the microphone's own device, and Windows does not mention that.
+        bench.CableDevice.DeviceName = bench.MicrophoneDevice.DeviceName;
+        bench.MicrophoneDevice.DescribeGate.Hang();
+        try
+        {
+            var first = bench.System.Render(CableInput);
+            first.Lose();
+            await WaitUntilAsync(() => first.IsDisposed, "The lost output was not closed.");
+            bench.Time.Advance(TimeSpan.FromSeconds(1));
+            await WaitUntilAsync(() => bench.StateOf(EndpointRole.Others) == EndpointState.Running, "The output did not come back.");
+
+            Assert.True(bench.System.Capture(Microphone).IsRunning);
+            Assert.Equal(0f, HeardWhileSpeaking(bench, Microphone));
+        }
+        finally
+        {
+            bench.MicrophoneDevice.DescribeGate.Release();
+        }
+
+        await WaitUntilAsync(() => bench.StateOf(EndpointRole.Microphone) == EndpointState.Blocked, "The microphone was not closed.");
+    }
+
+    [Fact]
+    public async Task TheMicrophoneRecoversOnceThereIsNoOthersOutput()
+    {
+        await using var bench = new EngineBench();
+        await bench.StartAsync(FarEndAsMicrophone);
+        Assert.Equal(EndpointProblem.FeedbackLoop, bench.ProblemOf(EndpointRole.Microphone));
+
+        await bench.Engine.SelectEndpointAsync(EndpointRole.Others, EndpointSelection.None, TestContext.Current.CancellationToken);
+        await bench.SettleAsync();
+
+        Assert.Equal((EndpointState.Running, EndpointProblem.None), (bench.StateOf(EndpointRole.Microphone), bench.ProblemOf(EndpointRole.Microphone)));
     }
 
     [Fact]

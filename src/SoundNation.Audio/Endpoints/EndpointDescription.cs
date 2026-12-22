@@ -7,6 +7,9 @@ namespace SoundNation.Audio.Endpoints;
 /// <param name="IsActive">Whether it can be opened now, rather than being unplugged, turned off or disabled.</param>
 internal sealed record EndpointDescription(AudioDeviceInfo Device, bool IsActive)
 {
+    /// <summary>Gets a value indicating whether the name is known that <see cref="IsSameDeviceAs"/> goes by.</summary>
+    public bool HasDeviceName => !string.IsNullOrWhiteSpace(Device.DeviceName);
+
     /// <summary>
     /// Checks whether two endpoints belong to the same Windows device, as both ends of a virtual cable do.
     /// </summary>
@@ -16,6 +19,5 @@ internal sealed record EndpointDescription(AudioDeviceInfo Device, bool IsActive
     /// driver may name its two ends differently.
     /// </remarks>
     public bool IsSameDeviceAs(EndpointDescription other) =>
-        !string.IsNullOrWhiteSpace(Device.DeviceName)
-        && string.Equals(Device.DeviceName, other.Device.DeviceName, StringComparison.OrdinalIgnoreCase);
+        HasDeviceName && string.Equals(Device.DeviceName, other.Device.DeviceName, StringComparison.OrdinalIgnoreCase);
 }

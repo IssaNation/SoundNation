@@ -62,6 +62,10 @@ internal sealed class VoiceBus
     // was lost must not make all the later ones look old for good.
     private const int UntimedCatchUp = 10;
 
+    // How long packets without a time may simply follow on from the last one that had one. After that the
+    // microphone's clock may have run too far away from this PC's.
+    private const long MaxUntimedRun = AudioClock.TicksPerSecond;
+
     private readonly VoiceRouting _routing;
     private readonly MixerParameters _parameters;
     private readonly PeakMeter _meter;
@@ -79,6 +83,9 @@ internal sealed class VoiceBus
 
     // Up to when the microphone's audio has been received, on the clock of its packets.
     private long _receivedUntil = long.MaxValue;
+
+    // The same for the last packet whose time Windows vouched for.
+    private long _timedUntil = long.MaxValue;
 
     // When what is in _output was recorded.
     private long _outputTime;
@@ -172,9 +179,21 @@ internal sealed class VoiceBus
 
         var now = AudioClock.Now(_time);
         var timed = captureTimeValid && now - captureTime is >= -MaxPacketLead and <= MaxPacketAge;
-        if (!timed)
+        if (!timed && FollowsTimedPacket(now))
+        {
+            // It was recorded right after the packet before it. If any were lost in between it is newer than
+            // that, which is the harmless way to be wrong.
+            captureTime = _receivedUntil;
+            timed = true;
+        }
+        else if (!timed)
         {
             captureTime = GuessCaptureTime(now, packet.Length / Channels);
+            _timedUntil = long.MaxValue;
+        }
+        else
+        {
+            _timedUntil = captureTime + AudioClock.FromFrames(packet.Length / Channels);
         }
 
         _receivedUntil = captureTime + AudioClock.FromFrames(packet.Length / Channels);
@@ -235,6 +254,12 @@ internal sealed class VoiceBus
         _discarding = true;
         _discardUntimed = _undeliveredFrames;
     }
+
+    // Whether a packet without a usable time can take it from the ones before it.
+    private bool FollowsTimedPacket(long now) =>
+        _timedUntil != long.MaxValue
+        && _receivedUntil - _timedUntil < MaxUntimedRun
+        && now - _receivedUntil is >= -MaxPacketLead and <= MaxPacketAge;
 
     // Nothing says when the packet was recorded. The slowest driver would have needed its full delay to get it
     // here just now. It also follows on from the packet before it: after this thread was held up, the first

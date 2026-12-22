@@ -157,13 +157,18 @@ internal sealed class EndpointController
     }
 
     /// <summary>
-    /// Checks the microphone and the others output once more, because Windows may know more about them now, as
-    /// when the others output has just opened. What is known about them stays valid until then.
+    /// Checks the microphone and the others output once more, because Windows may know more about them now.
     /// </summary>
-    public void CheckPair()
+    /// <param name="forget">Whether what is known about them no longer counts, or stays valid until then.</param>
+    public void CheckPair(bool forget = false)
     {
         lock (_gate)
         {
+            if (forget)
+            {
+                ForgetPair();
+            }
+
             _checkPairNow = true;
         }
 
@@ -247,7 +252,9 @@ internal sealed class EndpointController
                 ending = _ending;
                 stopped = _stopped;
                 _stopped = null;
-                evaluate = _evaluateNow || Now() >= _dueAt;
+
+                // Without an others output there is no loop any more, and no check that would say so.
+                evaluate = _evaluateNow || Now() >= _dueAt || (!target.HasPair && _status.Problem == EndpointProblem.FeedbackLoop);
 
                 // A check that got no answer may have cost a thread. It is made again only when asked for.
                 checkPair = target.HasPair && (_checkPairNow || Now() >= _pairDueAt || (evaluate && _pair != PairCheck.NoAnswer));
@@ -347,7 +354,8 @@ internal sealed class EndpointController
     }
 
     // Reads properties only; opens nothing. The others output counts even while it is absent: its name is
-    // still known, and it may come back. A device that Windows cannot describe could be anything.
+    // still known, and it may come back. A device that Windows cannot describe, or has no name for, could be
+    // anything.
     private PairCheck ExaminePair(EndpointTarget target)
     {
         var deviceId = target.Device.DeviceId!;
@@ -357,7 +365,7 @@ internal sealed class EndpointController
             return PairCheck.Safe;
         }
 
-        return _system.Describe(deviceId) is { } device && _system.Describe(othersId) is { } others
+        return _system.Describe(deviceId) is { HasDeviceName: true } device && _system.Describe(othersId) is { HasDeviceName: true } others
             ? device.IsSameDeviceAs(others) ? PairCheck.Loop : PairCheck.Safe
             : PairCheck.Unknown;
     }

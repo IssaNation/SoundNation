@@ -91,7 +91,7 @@ internal sealed class ExternalVoiceHost
             // If it fails to stop, cutting its link off is all that can be done about it.
             var old = _transport!;
             await CallAsync(() => old.Disconnect()).ConfigureAwait(false);
-            oldLink.Close();
+            await CallAsync(oldLink.Close).ConfigureAwait(false);
         }
 
         if (transport != _transport)
@@ -126,7 +126,7 @@ internal sealed class ExternalVoiceHost
         {
             // Without a published link the voice bus reports the source as missing. It is silent.
             link.ReportHealth(ExternalSourceHealth.Failed, failure);
-            link.Close();
+            await CallAsync(link.Close).ConfigureAwait(false);
             return;
         }
 
@@ -140,7 +140,8 @@ internal sealed class ExternalVoiceHost
         }
     }
 
-    // Runs the transport's code. Returns what went wrong, or null.
+    // Runs the transport's code, or code that touches what the transport was given and may have broken.
+    // Returns what went wrong, or null.
     private async Task<string?> CallAsync(Action call)
     {
         try

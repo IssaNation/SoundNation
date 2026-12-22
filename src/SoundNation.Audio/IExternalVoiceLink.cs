@@ -27,7 +27,7 @@ public interface IExternalVoiceLink
     /// <summary>Gets the current session's number.</summary>
     uint Session { get; }
 
-    /// <summary>Gets a handle that is signalled after each new input block.</summary>
+    /// <summary>Gets a handle that is signalled after each new input block. It belongs to the link: do not dispose it.</summary>
     WaitHandle InputAvailable { get; }
 
     /// <summary>Takes the next microphone block. Blocks of older sessions are skipped.</summary>

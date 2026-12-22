@@ -486,13 +486,15 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
             }
             else
             {
-                StreamOf(role) = (OutputStream)stream;
-                ConnectVoice();
                 if (role == EndpointRole.Others)
                 {
-                    // Windows can describe it now, if it could not before.
-                    _microphoneController.CheckPair();
+                    // It may have come back as something else, or Windows can describe it only now. So it gets
+                    // no voice before a check that began after it opened.
+                    _microphoneController.CheckPair(forget: true);
                 }
+
+                StreamOf(role) = (OutputStream)stream;
+                ConnectVoice();
             }
         }
 

@@ -145,6 +145,23 @@ public sealed class VoiceAgeTests
         Assert.Equal(0, bench.Engine.GetStatistics().Others.MicrophoneQueue.Resyncs);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APacketWithoutATimeNowAndThenCostsNothing(bool external)
+    {
+        await using var bench = await StartAsync(external);
+        bench.Run(80, Now);
+        for (var i = 0; i < 1000; i++)
+        {
+            bench.PacketFlags = i % 5 == 0 ? AudioClientBufferFlags.TimestampError : AudioClientBufferFlags.None;
+            Assert.Equal(Level(Now, external), bench.Tick(Now)[^1], 3);
+        }
+
+        Assert.Equal(0, bench.Engine.GlitchCount);
+        Assert.Equal(0, bench.Engine.GetStatistics().VoiceBus.Resyncs);
+    }
+
     [Fact]
     public async Task MeHearsNothingFromBeforeItWasTurnedOnAndOthersNoGap()
     {
