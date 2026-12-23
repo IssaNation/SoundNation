@@ -49,6 +49,7 @@
         <ToggleSwitch x:Name="EffectsSwitch" Grid.Column="1" IsChecked="{Binding IsOn}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}"
                       VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.VoiceEffects_Title}" AutomationProperties.HelpText="{x:Static texts:Texts.VoiceEffects_Hint}" />
       </Grid>
+      <TextBlock x:Name="ProfileNote" Text="{Binding ProfileNote}" TextWrapping="Wrap" IsVisible="{Binding ProfileNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
       <StackPanel Spacing="8" IsVisible="{Binding IsOn}">
         <Grid ColumnDefinitions="*,Auto,Auto">

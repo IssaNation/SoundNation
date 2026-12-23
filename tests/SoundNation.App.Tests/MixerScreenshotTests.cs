@@ -25,7 +25,7 @@ public sealed class MixerScreenshotTests
         ["explorer.exe", "notepad.exe", "regedit.exe", @"System32\dxdiag.exe", @"System32\cmd.exe", @"System32\charmap.exe", @"System32\taskmgr.exe", @"System32\msinfo32.exe", @"System32\mmc.exe"];
 
     public static TheoryData<string, string> StatesAndThemes => new MatrixTheoryData<string, string>(
-        ["none", "few", "many", "muted", "marks", "problem", "card", "device", "devices", "no device", "browser", "changes", "not kept", "no changes", "restore", "menu", "drag"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
+        ["none", "profile", "game", "few", "many", "muted", "marks", "problem", "card", "device", "devices", "no device", "browser", "changes", "not kept", "no changes", "restore", "menu", "drag"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(StatesAndThemes))]
@@ -60,8 +60,8 @@ public sealed class MixerScreenshotTests
     // The pseudo language looks at both sizes by itself, except with something open.
     private static (int Width, int Height)[] SizesFor(string state, string theme) => (state, theme) switch
     {
-        ("few" or "many", not PseudoLanguage.Theme) => [(1280, 800), (1920, 1080), (900, 620), (640, 480)],
-        ("none" or "few" or "many" or "muted" or "marks" or "problem", PseudoLanguage.Theme) => [(1280, 800)],
+        ("few" or "many" or "profile" or "game", not PseudoLanguage.Theme) => [(1280, 800), (1920, 1080), (900, 620), (640, 480)],
+        ("none" or "profile" or "game" or "few" or "many" or "muted" or "marks" or "problem", PseudoLanguage.Theme) => [(1280, 800)],
         _ => [(1280, 800), (640, 480)],
     };
 
@@ -114,6 +114,18 @@ public sealed class MixerScreenshotTests
         };
         switch (state)
         {
+            case "profile" or "game":
+                var profile = app.Services.Profiles.Create("Elden Ring", "eldenring.exe");
+                if (state == "game")
+                {
+                    app.StartGame(profile);
+                }
+                else
+                {
+                    app.Services.Profiles.Choose(profile);
+                }
+
+                break;
             case "many":
                 app.Mixer.State = app.Mixer.State with
                 {

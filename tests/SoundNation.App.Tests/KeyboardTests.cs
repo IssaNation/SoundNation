@@ -55,6 +55,11 @@ public sealed class KeyboardTests
     [InlineData("save preset", "Name")]
     [InlineData("rename preset", "Name")]
     [InlineData("delete preset", "Cancel")]
+    [InlineData("new profile", "Game 1")]
+    [InlineData("new profile without programs", "Choose a file...")]
+    [InlineData("add a game", "Game 1")]
+    [InlineData("rename profile", "Name")]
+    [InlineData("delete profile", "Cancel")]
     public async Task ADialogIsUsedWithTheKeyboard(string name, string start)
     {
         using var bench = await OpenAsync(name);
@@ -103,6 +108,8 @@ public sealed class KeyboardTests
     [InlineData("save preset")]
     [InlineData("rename preset")]
     [InlineData("delete preset")]
+    [InlineData("rename profile")]
+    [InlineData("delete profile")]
     public async Task ADialogCanBeTranslated(string name)
     {
         using var language = PseudoLanguage.For(PseudoLanguage.Theme);
@@ -120,6 +127,7 @@ public sealed class KeyboardTests
     [InlineData(nameof(AppPage.Soundboard))]
     [InlineData(nameof(AppPage.Microphone))]
     [InlineData(nameof(AppPage.Devices))]
+    [InlineData(nameof(AppPage.Profiles))]
     [InlineData(nameof(AppPage.Hotkeys))]
     [InlineData(nameof(AppPage.Settings))]
     [InlineData(nameof(AppPage.Setup))]
@@ -161,7 +169,7 @@ public sealed class KeyboardTests
     [InlineData("contrast")]
     public async Task TheFocusCanBeSeen(string theme)
     {
-        foreach (var page in new[] { nameof(AppPage.Mixer), nameof(AppPage.Soundboard), nameof(AppPage.Microphone), nameof(AppPage.Hotkeys), nameof(AppPage.Settings) })
+        foreach (var page in new[] { nameof(AppPage.Mixer), nameof(AppPage.Soundboard), nameof(AppPage.Microphone), nameof(AppPage.Profiles), nameof(AppPage.Hotkeys), nameof(AppPage.Settings) })
         {
             using var bench = await OpenPageAsync(page, theme);
             var window = bench.Window;
@@ -444,6 +452,11 @@ public sealed class KeyboardTests
         await app.AddSoundsAsync("Airhorn", "Crickets");
         await app.Services.Devices.Load();
         bench.Show(app, AppPage.Soundboard, theme).AddBoard("Fun", "Airhorn");
+        if (page is nameof(AppPage.Profiles) or nameof(AppPage.Mixer))
+        {
+            app.Services.Profiles.Choose(app.Services.Profiles.Create("My game", "game.exe"));
+        }
+
         app.Services.NavigateTo(Enum.Parse<AppPage>(page));
         if (((MainWindowViewModel)bench.Window.DataContext!).CurrentPage is MicrophonePageViewModel microphone)
         {
@@ -518,6 +531,27 @@ public sealed class KeyboardTests
                     if (name != "save preset")
                     {
                         ChooseInMenu(bench.Window, name == "rename preset" ? Texts.DeviceName_Rename : Texts.VoiceEffects_Delete);
+                    }
+                };
+                return bench;
+
+            case "new profile" or "new profile without programs" or "add a game" or "rename profile" or "delete profile":
+                await app.StartAsync();
+                if (name != "new profile without programs")
+                {
+                    app.Names.AddRange(["Game 1", "Game 2"]);
+                    app.FindPrograms = () => [new("game1.exe", "Game 1", "", true), new("game2.exe", "Game 2", "", false)];
+                }
+
+                app.Services.Profiles.Choose(app.Services.Profiles.Create("My game", "game.exe"));
+                bench.Show(app, AppPage.Profiles);
+                bench.Focus<Button>(name switch { "add a game" => "AddGameButton", "rename profile" or "delete profile" => "MoreButton", _ => "NewProfileButton" });
+                bench.OpenDialog = () =>
+                {
+                    Press(bench.Window, Key.Enter);
+                    if (name is "rename profile" or "delete profile")
+                    {
+                        ChooseInMenu(bench.Window, name == "rename profile" ? Texts.DeviceName_Rename : Texts.Common_Delete);
                     }
                 };
                 return bench;

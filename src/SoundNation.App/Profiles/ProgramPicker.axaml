@@ -1,0 +1,48 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:texts="using:SoundNation.Core.Localization"
+            xmlns:controls="using:SoundNation.App.Controls"
+            xmlns:ui="using:FluentAvalonia.UI.Controls"
+            xmlns:profiles="using:SoundNation.App.Profiles"
+            x:Class="SoundNation.App.Profiles.ProgramPicker"
+            x:ClassModifier="internal"
+            x:DataType="profiles:ProgramPickerViewModel"
+            Spacing="12">
+
+  <TextBlock Text="{x:Static texts:Texts.Profiles_PickHint}" TextWrapping="Wrap" />
+  <TextBlock x:Name="MessageText" Classes="Secondary" Text="{Binding Message}" controls:LiveText.IsOn="True"
+             IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
+             IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  <ListBox x:Name="ProgramList" ItemsSource="{Binding Programs}" SelectedItem="{Binding Chosen}" MaxHeight="232" Margin="-8,0" IsVisible="{Binding HasPrograms}"
+           AutomationProperties.Name="{x:Static texts:Texts.Profiles_Programs}">
+    <ListBox.Styles>
+      <Style Selector="ListBoxItem" x:DataType="profiles:ProgramRow">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        <Setter Property="AutomationProperties.HelpText" Value="{Binding Note}" />
+        <Setter Property="Padding" Value="12,6,20,6" />
+      </Style>
+    </ListBox.Styles>
+    <ListBox.ItemTemplate>
+      <DataTemplate x:DataType="profiles:ProgramRow">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" MinHeight="36">
+          <Panel Width="24" Height="24" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+            <Image Source="{Binding Icon}" AutomationProperties.AccessibilityView="Raw" RenderOptions.BitmapInterpolationMode="HighQuality" />
+            <ui:FASymbolIcon Symbol="Games" FontSize="20" IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNull}}" />
+          </Panel>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+            <!-- In the color of the row, which is another one while it is selected in high contrast. -->
+            <TextBlock Text="{Binding Note}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </Grid>
+      </DataTemplate>
+    </ListBox.ItemTemplate>
+  </ListBox>
+  <!-- Not in the row of the dialog's own buttons, where a longer text would be cut. -->
+  <WrapPanel ItemSpacing="8" LineSpacing="8">
+    <Button x:Name="FileButton" Content="{x:Static texts:Texts.Profiles_ChooseFile}" Click="OnFileClick" />
+    <Button x:Name="NoGameButton" Content="{x:Static texts:Texts.Profiles_NoGame}" IsVisible="{Binding IsForNew}" />
+  </WrapPanel>
+
+</StackPanel>

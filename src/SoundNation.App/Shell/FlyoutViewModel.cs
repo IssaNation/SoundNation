@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SoundNation.App.Profiles;
 using SoundNation.App.Services;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
@@ -29,10 +30,14 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
 
         _services = services;
         _openWindow = openWindow;
+        Profile = new(services.Profiles);
         Channels = [.. Enum.GetValues<MixerChannel>().Select(channel => new FlyoutChannel(services.Mixer, channel))];
     }
 
     public IReadOnlyList<FlyoutChannel> Channels { get; }
+
+    /// <summary>Gets the list of profiles.</summary>
+    public ProfileChoiceViewModel Profile { get; }
 
     /// <summary>Gets the devices of the user's order, and the one in use if it is another one. Empty without an order.</summary>
     [ObservableProperty]
@@ -130,6 +135,7 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
         if (!_isOpen)
         {
             _isOpen = true;
+            Profile.Open();
             _services.Mixer.Changed += OnChanged;
             _services.Audio.Changed += OnChanged;
             _services.Audio.StatusChanged += OnChanged;
@@ -151,6 +157,7 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
         if (_isOpen)
         {
             _isOpen = false;
+            Profile.Close();
             _services.Mixer.Changed -= OnChanged;
             _services.Audio.Changed -= OnChanged;
             _services.Audio.StatusChanged -= OnChanged;

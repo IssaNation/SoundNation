@@ -14,6 +14,7 @@ using SoundNation.Audio;
 using SoundNation.Core.Backups;
 using SoundNation.Core.Library;
 using SoundNation.Core.Paths;
+using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Tests.Updates;
 using SoundNation.Core.Updates;
@@ -83,11 +84,15 @@ internal sealed class TestApp : IDisposable
             BackupReport = backupReport ?? new(),
             Mixer = Mixer,
             WindowsOutput = WindowsOutput,
+            FindPrograms = () => FindPrograms(),
         };
     }
 
     /// <summary>Gets the mixer.</summary>
     public FakeMixer Mixer { get; } = new();
+
+    /// <summary>Gets or sets what finds the programs with a window. It runs in the background, as in the app.</summary>
+    public Func<IReadOnlyList<RunningProgram>> FindPrograms { get; set; } = () => [];
 
     /// <summary>
     /// Gets the settings of a user who has done the setup: all devices chosen, the microphone on and not muted.
@@ -125,6 +130,7 @@ internal sealed class TestApp : IDisposable
         .. Settings.Current.Outputs.Order.Select(device => device.Name).OfType<string>(),
         .. Settings.Current.Devices.Values.Select(device => device.Name).OfType<string>(),
         .. Settings.Current.Audio.Voice.Presets.Select(preset => preset.Name).OfType<string>(),
+        .. Settings.Current.Profiles.Items.SelectMany(profile => profile.Programs.Append(profile.Name).Append(profile.PlayOn?.Name)).OfType<string>(),
     ];
 
     public string Directory { get; }
@@ -208,6 +214,15 @@ internal sealed class TestApp : IDisposable
         var ids = names.Select(name => Services.Session.Snapshot.Sounds.Single(sound => sound.Name == name).Id).ToArray();
         await Services.Session.Cache!.PreloadAsync(ids);
         return ids;
+    }
+
+    /// <summary>
+    /// Turns a profile on as its game does, so not as what the user chose.
+    /// </summary>
+    public void StartGame(string profile)
+    {
+        _ = Settings.UpdateAsync(settings => ProfileSwitch.To(settings, profile));
+        Dispatcher.UIThread.RunJobs();
     }
 
     /// <summary>
