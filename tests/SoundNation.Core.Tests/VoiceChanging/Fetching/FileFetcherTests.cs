@@ -160,6 +160,22 @@ public sealed class FileFetcherTests : IDisposable
         Assert.Equal(1000 * (FileFetcher.Pauses.Count + 1), new FileInfo(_path).Length);
     }
 
+    // Each time it seems to get on, and never gets further.
+    [Fact]
+    public async Task AServerThatAlwaysBeginsAgainIsGivenUp()
+    {
+        var content = new byte[24 << 20];
+        var file = _server.Add("large", content);
+        _server.Instead = (request, _) => request.Headers.Range is null
+            ? FakeServer.Give(content, breaksAfter: 20 << 20)
+            : new(HttpStatusCode.RequestedRangeNotSatisfiable);
+
+        var exception = await Assert.ThrowsAsync<FetchException>(() => _fetcher.FetchAsync(file, _path, null, _cancellationToken));
+
+        Assert.Equal(FetchProblem.Connection, exception.Problem);
+        Assert.InRange(_server.Requests.Count, 7, 15);
+    }
+
     [Fact]
     public async Task AServerThatSaysNothingIsGivenUp()
     {

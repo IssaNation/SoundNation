@@ -65,6 +65,11 @@ public sealed class VoiceFetchingTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => bench.Fetching.AddAsync(bench.Catalog.Voices, null, stop.Token));
 
         Assert.Equal("Woman, Scottish", Assert.Single(bench.Changer.Voices).Name);
+        var mine = Path.Combine(bench.Folder, "mine.part");
+        File.WriteAllText(mine, "mine");
+        await bench.Fetching.CleanAsync();
+        Assert.Equal([mine], Directory.EnumerateFileSystemEntries(bench.Folder));
+        File.Delete(mine);
         await bench.Fetching.CleanAsync();
         Assert.False(Directory.Exists(bench.Folder));
         await bench.Fetching.CleanAsync();

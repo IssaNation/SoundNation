@@ -86,7 +86,8 @@ public sealed class FileFetcher(HttpClient client, TimeProvider? time = null)
 
     private async Task<bool> CompleteAsync(Download download, CancellationToken cancellation)
     {
-        var (tries, begin) = (0, download.Position);
+        // What was there once and had to be fetched again is no progress.
+        var (tries, most) = (0, download.Position);
         while (!download.IsComplete)
         {
             try
@@ -95,7 +96,7 @@ public sealed class FileFetcher(HttpClient client, TimeProvider? time = null)
             }
             catch (BrokenException broken)
             {
-                if (download.Position - begin >= GoodProgress)
+                if (download.Position - most >= GoodProgress)
                 {
                     tries = 0;
                 }
@@ -105,7 +106,7 @@ public sealed class FileFetcher(HttpClient client, TimeProvider? time = null)
                     throw new FetchException(FetchProblem.Connection, $"The download from {Host(download.File)} broke off: {broken.Message}", broken.InnerException);
                 }
 
-                begin = download.Position;
+                most = Math.Max(most, download.Position);
                 var pause = Pauses[tries++];
                 await Task.Delay(broken.Wait > pause ? broken.Wait : pause, _time, cancellation).ConfigureAwait(false);
             }

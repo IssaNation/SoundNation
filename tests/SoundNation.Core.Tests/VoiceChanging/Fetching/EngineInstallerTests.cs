@@ -52,7 +52,7 @@ public sealed class EngineInstallerTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(engine, @"runtime\Lib\site-packages\library\tests")));
         Assert.False(File.Exists(Path.Combine(engine, @"runtime\Lib\site-packages\library\more\a.lib")));
         Assert.Equal("python312.zip\n.\nLib\\site-packages\n", ReadPathFile(engine));
-        Assert.Equal(["engine", EngineInstaller.MarkerFileName], List(_home));
+        Assert.Equal(["engine", "soundnation-engine-files.txt", EngineInstaller.MarkerFileName], List(_home));
         Assert.Equal(_home, EngineInstaller.FindHome(engine));
 
         // While it compiled, nothing that was downloaded could be loaded but Python itself.
@@ -102,6 +102,9 @@ public sealed class EngineInstallerTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(half)!);
         File.WriteAllBytes(half, new byte[400_000]);
         _server.Requests.Clear();
+
+        // What is there already needs no space any more: neither the archive nor what is unpacked of it.
+        Assert.InRange(installer.GetNeededBytes() - (1L << 30), 0, 10_000);
 
         await installer.InstallAsync(null, _cancellationToken);
 
@@ -239,6 +242,40 @@ public sealed class EngineInstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task FilesThatTheUserPutIntoTheEngineAreKept()
+    {
+        var installer = Create();
+        for (var time = 0; time < 2; time++)
+        {
+            await installer.InstallAsync(null, _cancellationToken);
+            Directory.CreateDirectory(Path.Combine(Engine, @"assets\weights"));
+            File.WriteAllText(Path.Combine(Engine, @"assets\weights\mine.pth"), $"mine {time}");
+            File.WriteAllText(Path.Combine(Engine, @"infer\rtrvc.cpython-312.pyc"), "from Python");
+
+            EngineInstaller.Delete(_home);
+
+            // It is no hindrance for the next engine.
+            Assert.Equal(PlaceProblem.None, EnginePlace.Look(installer, _list with { LongestPath = 1 }, [], _ => "NTFS").Problem);
+        }
+
+        Assert.Equal(["Your files", "Your files 2"], List(_home));
+        Assert.Equal("mine 0", File.ReadAllText(Path.Combine(_home, @"Your files\assets\weights\mine.pth")));
+        Assert.Equal("mine 1", File.ReadAllText(Path.Combine(_home, @"Your files 2\assets\weights\mine.pth")));
+        Assert.Equal(2, Directory.EnumerateFiles(_home, "*", SearchOption.AllDirectories).Count());
+    }
+
+    [Fact]
+    public async Task ACrashBeforeTheFirstNoteIsCompleteIsNoHindrance()
+    {
+        Directory.CreateDirectory(_home);
+        File.WriteAllText(Path.Combine(_home, EngineInstaller.MarkerFileName + ".new"), "{");
+
+        await Create().InstallAsync(null, _cancellationToken);
+
+        Assert.Equal(InstallState.Finished, Create().Look());
+    }
+
+    [Fact]
     public async Task DeletingDoesNotGoThroughALink()
     {
         var installer = Create();
@@ -327,7 +364,7 @@ public sealed class EngineInstallerTests : IDisposable
     [InlineData(PlaceProblem.DiskFull)]
     public void APlaceIsLookedAtBefore(PlaceProblem problem)
     {
-        var list = problem == PlaceProblem.PathTooLong ? _list with { LongestPath = 200 } : _list;
+        var list = _list with { LongestPath = problem == PlaceProblem.PathTooLong ? 259 : 1 };
         var installer = Create(list);
         installer.FindFreeSpace = _ => installer.GetNeededBytes() - (problem == PlaceProblem.DiskFull ? 1 : 0);
         if (problem == PlaceProblem.NotEmpty)

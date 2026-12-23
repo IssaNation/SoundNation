@@ -65,19 +65,21 @@ public sealed record EnginePlace(string Home, PlaceProblem Problem, long NeededB
         ArgumentNullException.ThrowIfNull(installer);
         ArgumentNullException.ThrowIfNull(list);
         var home = installer.Home;
-        var needed = installer.GetNeededBytes();
+        var needed = installer.AllNeededBytes;
         try
         {
+            // Before anything else: another PC that does not answer takes its time.
             if (!EngineFolder.IsOnThisPC(home))
             {
                 return new(home, PlaceProblem.NotOnThisPC, needed, null);
             }
 
+            needed = installer.GetNeededBytes();
             var free = installer.FindFreeSpace(home);
             var problem = !string.Equals(findFormat(Path.GetPathRoot(home)!), "NTFS", StringComparison.OrdinalIgnoreCase) ? PlaceProblem.NotNtfs
                 : synchronized.Any(folder => IsIn(home, folder)) ? PlaceProblem.Synchronized
                 : home.Length + FolderCharacters + list.LongestPath > MaxPath ? PlaceProblem.PathTooLong
-                : installer.Look() == InstallState.None && Directory.Exists(home) && Directory.EnumerateFileSystemEntries(home).Any() ? PlaceProblem.NotEmpty
+                : installer.IsTaken ? PlaceProblem.NotEmpty
                 : free < needed ? PlaceProblem.DiskFull
                 : PlaceProblem.None;
             return new(home, problem, needed, free);

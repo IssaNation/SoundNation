@@ -15,17 +15,29 @@ namespace SoundNation.App.VoiceChanging;
 /// <param name="log">Records an event.</param>
 internal sealed class VoiceFetching(VoiceCatalog catalog, FileFetcher fetcher, string folder, IVoiceChanging changer, Action<string> log)
 {
+    private const string Extension = ".part";
+
     /// <summary>Gets the voices that there are.</summary>
     public VoiceCatalog Catalog => catalog;
 
     /// <summary>
-    /// Deletes what is left of an earlier time. It runs in the background.
+    /// Deletes what is left of an earlier time, and nothing else that is in the folder. It runs in the background.
     /// </summary>
     public Task CleanAsync() => Task.Run(() => TryDelete(() =>
     {
-        if (Directory.Exists(folder))
+        if (!Directory.Exists(folder))
         {
-            Directory.Delete(folder, recursive: true);
+            return;
+        }
+
+        foreach (var file in Directory.EnumerateFiles(folder, "*" + Extension).Where(file => Path.GetFileNameWithoutExtension(file) is { Length: 64 } name && name.All(char.IsAsciiHexDigit)))
+        {
+            File.Delete(file);
+        }
+
+        if (!Directory.EnumerateFileSystemEntries(folder).Any())
+        {
+            Directory.Delete(folder);
         }
     }));
 
@@ -74,7 +86,7 @@ internal sealed class VoiceFetching(VoiceCatalog catalog, FileFetcher fetcher, s
 
         async Task<string> FetchAsync(RemoteFile file)
         {
-            var path = Path.Combine(folder, file.Sha256 + ".part");
+            var path = Path.Combine(folder, file.Sha256 + Extension);
             var start = before;
             await Task.Run(
                 async () =>
