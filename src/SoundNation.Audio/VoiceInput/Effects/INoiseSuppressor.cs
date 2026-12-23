@@ -26,6 +26,6 @@ internal interface INoiseSuppressor
     /// </summary>
     /// <param name="input">Mono samples; 1 is full scale. Every one is a finite number.</param>
     /// <param name="output">Receives as many samples. It does not overlap the input.</param>
-    /// <param name="strength">How far noise is turned down, from 0 (not at all) to 1 (as far as possible).</param>
+    /// <param name="strength">The part of the noise to take away, from 0 (nothing) to 1 (as much as possible).</param>
     void Process(ReadOnlySpan<float> input, Span<float> output, float strength);
 }

@@ -25,7 +25,9 @@ internal sealed class VoiceChainValues
         Way = effects.IsNeutral ? VoiceWay.Untouched : effects.NoiseSuppression ? VoiceWay.Suppressed : VoiceWay.Direct;
         Gain = (float)Math.Pow(10, effects.Gain / 20);
         LowCut = effects.LowCut ? BiquadCoefficients.LowCut(LowCutFrequency) : BiquadCoefficients.Identity;
-        Strength = (float)effects.NoiseSuppressionStrength;
+
+        // The ear hears in decibels. If 80 % left a fifth of the noise, that would be only 14 dB less; like this it is 36.
+        Strength = (float)(1 - ((Math.Pow(100, 1 - effects.NoiseSuppressionStrength) - 1) / 99));
         GateThreshold = effects.Gate ? Math.Pow(10, effects.GateThreshold / 10) : 0;
         Tone = effects.Equalizer
             ? [
@@ -51,7 +53,7 @@ internal sealed class VoiceChainValues
     /// <summary>Gets the filter against rumble.</summary>
     public BiquadCoefficients LowCut { get; }
 
-    /// <summary>Gets how far noise is turned down, from 0 to 1.</summary>
+    /// <summary>Gets the part of the noise that is taken away, from 0 to 1: that of <see cref="INoiseSuppressor.Process"/>.</summary>
     public float Strength { get; }
 
     /// <summary>Gets the mean square that opens the gate. At 0 it is always open.</summary>

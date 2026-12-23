@@ -236,18 +236,22 @@ public sealed class VoiceChainTests
         Assert.Equal(Run(effects, voice), after[delay..]);
     }
 
-    [Fact]
-    public void TheStrengthOfNoiseSuppressionIsPassedOn()
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0.25, -10.2)]
+    [InlineData(0.5, -20.8)]
+    [InlineData(0.8, -36.3)]
+    [InlineData(1, double.NegativeInfinity)]
+    public void TheStrengthOfNoiseSuppressionFollowsTheEar(double strength, double decibelsLeft)
     {
         var suppressor = new LeakySuppressor();
         var chain = new VoiceChain(suppressor, new PeakMeter());
-        chain.Begin(new VoiceChainValues(new() { NoiseSuppression = true, NoiseSuppressionStrength = 0.25 }));
+        chain.Begin(new VoiceChainValues(new() { NoiseSuppression = true, NoiseSuppressionStrength = 0.4 }));
 
+        chain.Use(new VoiceChainValues(new() { NoiseSuppression = true, NoiseSuppressionStrength = strength }));
         Run(chain, new float[Block]);
-        Assert.Equal(0.25f, suppressor.Strength);
-        chain.Use(new VoiceChainValues(new() { NoiseSuppression = true, NoiseSuppressionStrength = 0.75 }));
-        Run(chain, new float[Block]);
-        Assert.Equal(0.75f, suppressor.Strength);
+
+        Assert.Equal(decibelsLeft, 20 * Math.Log10(1 - suppressor.Strength), 0.1);
     }
 
     [Fact]
