@@ -20,6 +20,8 @@ using SoundNation.Core;
 using SoundNation.Core.Backups;
 using SoundNation.Core.Paths;
 using SoundNation.Core.Updates;
+using SoundNation.Core.VoiceChanging.Fetching;
+using SoundNation.Platform.Windows.Graphics;
 using SoundNation.Platform.Windows.Input;
 using SoundNation.Platform.Windows.Startup;
 
@@ -109,6 +111,18 @@ internal sealed partial class App : Application
                 new(start.Paths.VoicesDirectory, start.Log.Write),
                 new EngineCage(start.Info.ProductName, AppContext.BaseDirectory),
                 start.Log.Write);
+            var fetcher = new FileFetcher(FileFetcher.CreateClient());
+            services.EngineFetching = new EngineFetching(
+                settings,
+                services.Audio,
+                services.VoiceChanging,
+                start.Paths.VoiceEngineDirectory,
+                EngineList.Current,
+                fetcher,
+                (engine, cancellation) => EngineCompiler.CompileAsync(engine, start.Log.Write, cancellation),
+                NvidiaCards.Check,
+                start.Log.Write);
+            services.VoiceFetching = new(VoiceCatalog.Current, fetcher, start.Paths.VoiceDownloadsDirectory, services.VoiceChanging, start.Log.Write);
             viewModel = new MainWindowViewModel(services);
 
             // First of all: a page that is left gives back the devices it was trying out, and the saved

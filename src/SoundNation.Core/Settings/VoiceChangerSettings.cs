@@ -22,6 +22,11 @@ public sealed record VoiceChangerSettings
     /// <summary>Gets the full path of the engine's folder.</summary>
     public string? Engine { get; init; }
 
+    /// <summary>
+    /// Gets the full path of the folder in which SoundNation keeps the engine that it fetches, if the user chose another one than usual.
+    /// </summary>
+    public string? EngineHome { get; init; }
+
     /// <summary>Gets whether the voice comes sooner, for more work of the graphics card.</summary>
     public bool? ShortDelay { get; init; }
 

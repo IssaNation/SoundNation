@@ -57,6 +57,8 @@ public sealed class AppPaths : IAppPaths
 
     private const string LibraryFolderName = "Library";
     private const string VoicesFolderName = "Voices";
+    private const string VoiceEngineFolderName = "VoiceEngine";
+    private const string VoiceDownloadsFolderName = "VoiceDownloads";
     private const string LogsFolderName = "Logs";
 
     /// <summary>
@@ -101,6 +103,8 @@ public sealed class AppPaths : IAppPaths
         SettingsFilePath = Path.Combine(SettingsDirectory, SettingsFileName);
         LibraryDirectory = Path.Combine(localRoot, LibraryFolderName);
         VoicesDirectory = Path.Combine(localRoot, VoicesFolderName);
+        VoiceEngineDirectory = Path.Combine(localRoot, VoiceEngineFolderName);
+        VoiceDownloadsDirectory = Path.Combine(localRoot, VoiceDownloadsFolderName);
         MixerJournalPath = Path.Combine(localRoot, MixerJournalFileName);
         MixerDevicesPath = Path.Combine(localRoot, MixerDevicesFileName);
         LogsDirectory = Path.Combine(localRoot, LogsFolderName);
@@ -123,6 +127,12 @@ public sealed class AppPaths : IAppPaths
 
     /// <inheritdoc/>
     public string VoicesDirectory { get; }
+
+    /// <inheritdoc/>
+    public string VoiceEngineDirectory { get; }
+
+    /// <inheritdoc/>
+    public string VoiceDownloadsDirectory { get; }
 
     /// <inheritdoc/>
     public string MixerJournalPath { get; }

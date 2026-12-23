@@ -90,7 +90,8 @@ internal static class UpdaterHook
         }
     }
 
-    // The engine is the user's own and stays. Only the permission on its folder and what Windows keeps for its process go.
+    // An engine that the user brought stays: only the permission on its folder goes. One that SoundNation fetched is deleted, whether it was
+    // complete or not. What Windows keeps for the engine's process goes too.
     private static void CloseEngine()
     {
         try
@@ -98,18 +99,16 @@ internal static class UpdaterHook
             Task.Run(() =>
             {
                 var info = AppInfo.FromAssembly(typeof(UpdaterHook).Assembly);
-                var cage = new EngineCage(info.ProductName, AppContext.BaseDirectory);
+                var paths = AppPaths.ForCurrentProcess(info.ProductName);
+                var changer = new VoiceChangerSettings();
                 try
                 {
-                    using var store = new JsonSettingsStore(AppPaths.ForCurrentProcess(info.ProductName).SettingsFilePath);
-                    if (store.LoadAsync().GetAwaiter().GetResult().Audio.Changer.Engine is { Length: > 0 } engine)
-                    {
-                        cage.Close(engine);
-                    }
+                    using var store = new JsonSettingsStore(paths.SettingsFilePath);
+                    changer = store.LoadAsync().GetAwaiter().GetResult().Audio.Changer;
                 }
                 finally
                 {
-                    cage.Delete();
+                    EngineRemoval.Run(changer, paths.VoiceEngineDirectory, new EngineCage(info.ProductName, AppContext.BaseDirectory));
                 }
             }).Wait(EngineTimeout);
         }

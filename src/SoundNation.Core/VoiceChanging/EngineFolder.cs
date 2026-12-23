@@ -81,10 +81,16 @@ public static class EngineFolder
         }
     }
 
-    // Two separators begin the path of another PC, and also spellings such as \\?\C:\ that nobody chooses.
-    private static bool IsOnThisPC(string? folder) => folder is not null
+    /// <summary>
+    /// Tells whether a folder is on a drive of this PC.
+    /// </summary>
+    /// <param name="folder">The path of the folder. It need not exist.</param>
+    /// <exception cref="IOException">The drive is not there.</exception>
+    internal static bool IsOnThisPC(string? folder) => folder is not null
         && Path.IsPathFullyQualified(folder)
         && Path.GetFullPath(folder) is var full
+
+        // Two separators begin the path of another PC, and also spellings such as \\?\C:\ that nobody chooses.
         && !full.StartsWith(@"\\", StringComparison.Ordinal)
         && new DriveInfo(Path.GetPathRoot(full)!).DriveType != DriveType.Network;
 

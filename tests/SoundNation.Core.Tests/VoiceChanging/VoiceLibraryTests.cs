@@ -37,12 +37,12 @@ public sealed class VoiceLibraryTests : IDisposable
     [Fact]
     public async Task AVoiceIsCopiedWithItsIndexAndWhatIsKnownAboutIt()
     {
-        var voice = Voice(" Secret\u0007 ", index: 2 << 20) with { Origin = " A friend ", Tuning = new(99, -2, 0.25, 1) };
+        var voice = Voice(" Secret\u0007 ", index: 2 << 20) with { Origin = " A friend ", License = " MIT ", Tuning = new(99, -2, 0.25, 1) };
         var steps = new Steps();
 
         var stored = await _library.AddAsync(voice, steps, _cancellationToken);
 
-        Assert.Equal(("Secret", "A friend", null, new VoiceTuning(24, -2, 0.25, 1)), (stored.Name, stored.Origin, stored.License, stored.Tuning));
+        Assert.Equal(("Secret", "A friend", "MIT", new VoiceTuning(24, -2, 0.25, 1)), (stored.Name, stored.Origin, stored.License, stored.Tuning));
         Assert.Equal(ModelBytes + (2 << 20), stored.Bytes);
         Assert.Equal((Path.Combine(_folder, stored.Id, "voice.pth"), Path.Combine(_folder, stored.Id, "voice.index")), (stored.Model, stored.Index));
         Assert.Equal(await File.ReadAllBytesAsync(voice.Model, _cancellationToken), await File.ReadAllBytesAsync(stored.Model, _cancellationToken));

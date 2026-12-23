@@ -145,6 +145,14 @@ internal sealed class AppServices
     /// </summary>
     public IVoiceChanging VoiceChanging { get; set; } = new NoVoiceChanging();
 
+    /// <summary>
+    /// Gets or sets what fetches the engine of the voice changer. The composition root sets it before anything uses it; <see cref="Quit"/> ends it.
+    /// </summary>
+    public IEngineFetching EngineFetching { get; set; } = new NoEngineFetching();
+
+    /// <summary>Gets or sets what fetches free voices, or <see langword="null"/> for nothing.</summary>
+    public VoiceFetching? VoiceFetching { get; set; }
+
     /// <summary>Gets the lists of devices.</summary>
     public DeviceLists Devices { get; }
 
@@ -251,6 +259,8 @@ internal sealed class AppServices
         Profiles.Start();
         VoiceChanging.Cue += OnVoiceCue;
         _ = (VoiceChanging as VoiceChangerControl)?.StartAsync();
+        _ = (EngineFetching as EngineFetching)?.StartAsync();
+        _ = VoiceFetching?.CleanAsync();
     }
 
     private void OpenMicrophonePage() => NavigateTo(AppPage.Microphone);
@@ -299,6 +309,8 @@ internal sealed class AppServices
         Outputs.Dispose();
         var mixer = Mixer as MixerControl;
         mixer?.Dispose();
+        var fetching = EngineFetching as EngineFetching;
+        fetching?.Dispose();
         var changer = VoiceChanging as VoiceChangerControl;
         changer?.Dispose();
         Audio.Dispose();
@@ -334,6 +346,7 @@ internal sealed class AppServices
                 }),
                 // An update may replace the script it runs.
                 ("the voice changer", () => changer?.StopAsync() ?? Task.CompletedTask),
+                ("the download of its engine", () => fetching?.StopAsync() ?? Task.CompletedTask),
                 ("the audio engine", async () => await Engine.DisposeAsync().ConfigureAwait(false)),
                 ("the settings", async () =>
                 {
