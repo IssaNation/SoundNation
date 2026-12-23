@@ -303,6 +303,18 @@ internal sealed class AudioControl : IDisposable
     }
 
     /// <summary>
+    /// Changes settings of which those of the audio are only a part, in one save: this is how a profile goes on. A slider that was moved is
+    /// saved first, so it counts for what was on until now.
+    /// </summary>
+    /// <param name="change">As for <see cref="ChangeVoice"/>.</param>
+    public void ChangeTogether(Func<AppSettings, AppSettings> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        SaveSliders();
+        Save(change);
+    }
+
+    /// <summary>
     /// Sets a channel's level: at once in the engine, and in the settings once the slider rests.
     /// </summary>
     /// <param name="channel">The channel.</param>
@@ -447,17 +459,19 @@ internal sealed class AudioControl : IDisposable
         _statusRefresh.Request();
     }
 
-    private void SaveAudio(Func<AudioSettings, AudioSettings> change, bool completesSetup = false)
+    private void SaveAudio(Func<AudioSettings, AudioSettings> change, bool completesSetup = false) => Save(settings => settings with
+    {
+        Audio = change(settings.Audio),
+        Setup = completesSetup ? settings.Setup with { Completed = true } : settings.Setup,
+    });
+
+    private void Save(Func<AppSettings, AppSettings> change)
     {
         // A change that ends "Only for me" mutes the microphone in the same save: with two, a crash in between would leave it live.
         var tried = _onlyForMe;
-        _settings.Save(settings => settings with
-        {
-            Audio = change(settings.Audio) is var audio && tried?.IsStillChosen(audio) == false
-                ? With(audio, EngineChannel.Microphone, microphone => microphone with { Muted = true })
-                : audio,
-            Setup = completesSetup ? settings.Setup with { Completed = true } : settings.Setup,
-        });
+        _settings.Save(settings => change(settings) is var changed && tried?.IsStillChosen(changed.Audio) == false
+            ? changed with { Audio = With(changed.Audio, EngineChannel.Microphone, microphone => microphone with { Muted = true }) }
+            : changed);
     }
 
     private void Move(Slider slider, double level)

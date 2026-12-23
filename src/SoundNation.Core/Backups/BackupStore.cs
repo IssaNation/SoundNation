@@ -564,13 +564,14 @@ public sealed class BackupStore
     }
 
     // Restoring must not open a microphone, repeat an approval of something risky, or turn update checks on that are
-    // off now.
+    // off now. A switch of the output that is still to be taken back is about this PC as it is now.
     private AppSettings Adjust(AppSettings restored)
     {
-        var present = ReadIfThere(_settingsPath);
+        var present = Parse(ReadIfThere(_settingsPath), SettingsJsonContext.Default.AppSettings);
         return restored with
         {
-            Updates = Parse(present, SettingsJsonContext.Default.AppSettings)?.Updates ?? new(),
+            Updates = present?.Updates ?? new(),
+            Profiles = restored.Profiles with { Output = present?.Profiles.Output },
             Audio = restored.Audio with
             {
                 VoiceSource = VoiceSourceChoice.None,

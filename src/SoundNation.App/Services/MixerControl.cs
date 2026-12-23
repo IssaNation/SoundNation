@@ -146,6 +146,7 @@ internal sealed class MixerControl : IMixer, IDisposable
 
         // The faders before the volumes, and on the disk: after a crash in between, the next start must not apply them again.
         _saveTimer.Stop();
+        _saveTimer.Start();
         _audio.AreSoundsSilenced = false;
         _wish = _wish with { Settings = _wish.Settings.Neutral(), IsAllMuted = false };
         Show();
@@ -177,6 +178,15 @@ internal sealed class MixerControl : IMixer, IDisposable
         return new Watch(this, receive);
     }
 
+    /// <inheritdoc/>
+    public void SaveSliders()
+    {
+        if (_saveTimer.IsEnabled)
+        {
+            Save();
+        }
+    }
+
     /// <summary>
     /// Saves the faders and shows nothing more. The apps keep their levels until <see cref="Stop"/>.
     /// </summary>
@@ -187,11 +197,7 @@ internal sealed class MixerControl : IMixer, IDisposable
             return;
         }
 
-        if (_saveTimer.IsEnabled)
-        {
-            Save();
-        }
-
+        SaveSliders();
         _isDisposed = true;
         _secondLook.Stop();
         _snapshotRefresh.Dispose();
@@ -225,15 +231,11 @@ internal sealed class MixerControl : IMixer, IDisposable
             return;
         }
 
-        SetWish(_wish with { Settings = settings });
-
-        // As the other sliders: once it rests.
+        // As the other sliders: once it rests. While it waits, what is in the settings does not count; see OnSettingsChanged.
         _saveTimer.Stop();
-        if (isSlider)
-        {
-            _saveTimer.Start();
-        }
-        else
+        _saveTimer.Start();
+        SetWish(_wish with { Settings = settings });
+        if (!isSlider)
         {
             Save();
         }
@@ -258,7 +260,12 @@ internal sealed class MixerControl : IMixer, IDisposable
         return _settings.UpdateAsync(settings => settings with { Mixer = mixer });
     }
 
-    private void OnSettingsChanged(object? sender, EventArgs e) => SetWish(_wish with { OthersDeviceId = _settings.Current.Audio.Others?.DeviceId });
+    // The faders change there too when a profile goes on.
+    private void OnSettingsChanged(object? sender, EventArgs e) => SetWish(_wish with
+    {
+        Settings = _saveTimer.IsEnabled ? _wish.Settings : _settings.Current.Mixer,
+        OthersDeviceId = _settings.Current.Audio.Others?.DeviceId,
+    });
 
     private void OnSnapshot()
     {

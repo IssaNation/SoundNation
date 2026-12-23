@@ -10,6 +10,7 @@ using SoundNation.Core.Localization;
 using SoundNation.Core.Mixer;
 using SoundNation.Core.Outputs;
 using SoundNation.Core.Paths;
+using SoundNation.Core.Profiles;
 using SoundNation.Core.Updates;
 using SoundNation.Platform.Windows.Input;
 using SoundNation.Platform.Windows.Startup;
@@ -77,6 +78,7 @@ internal sealed class AppServices
                 Notices.Dismiss();
             }
         };
+        Profiles = new(settings, Audio, () => Mixer);
         Poll = new(engine);
         Devices = new(catalog, settings, DeviceNames);
         Outputs = new(Devices, DeviceNames, Audio, settings, Notices, () => WindowsOutput);
@@ -118,6 +120,12 @@ internal sealed class AppServices
 
     /// <summary>Gets the devices, levels and mutes.</summary>
     public AudioControl Audio { get; }
+
+    /// <summary>Gets the profiles for games.</summary>
+    public ProfileControl Profiles { get; }
+
+    /// <summary>Gets what finds the programs to choose from for a profile, the likely games first. It asks Windows, so not on the UI thread.</summary>
+    public Func<IReadOnlyList<RunningProgram>> FindPrograms { get; init; } = () => [];
 
     /// <summary>
     /// Gets or sets the volume of other apps. The composition root sets it before anything uses it; <see cref="Quit"/> ends it.
