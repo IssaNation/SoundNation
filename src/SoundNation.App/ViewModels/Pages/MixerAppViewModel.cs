@@ -1,9 +1,11 @@
 using System.Windows.Input;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using SoundNation.App.Profiles;
 using SoundNation.App.Services;
 using SoundNation.Core.Localization;
 using SoundNation.Core.Mixer;
+using SoundNation.Core.Profiles;
 
 namespace SoundNation.App.ViewModels.Pages;
 
@@ -130,6 +132,10 @@ internal sealed partial class MixerAppViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? DeviceNote { get; private set; }
 
+    /// <summary>Gets a value indicating whether to offer a profile for it: it is a game and has none.</summary>
+    [ObservableProperty]
+    public partial bool CanMakeProfile { get; private set; }
+
     // The marks beside its name. While it is left alone, the others mean nothing.
 
     /// <summary>Gets a value indicating whether to show its own level, which is not 100 %.</summary>
@@ -167,6 +173,15 @@ internal sealed partial class MixerAppViewModel : ViewModelBase
     public void Look() => _ = _mixer.LookAtDeviceAsync(App.Key);
 
     /// <summary>
+    /// Makes a profile for it, and shows that.
+    /// </summary>
+    public void MakeProfile()
+    {
+        _services.Profiles.Create(_services.Profiles.FindFreeName(Name), new RunningProgram(App.Key, Name, App.ExecutablePath, IsLikelyGame: true));
+        _services.NavigateTo(AppPage.Profiles);
+    }
+
+    /// <summary>
     /// Shows how the app is now. The balance and the channel's fader are part of that.
     /// </summary>
     /// <param name="app">The app.</param>
@@ -187,6 +202,7 @@ internal sealed partial class MixerAppViewModel : ViewModelBase
         var sentences = marks.OfType<string>().ToList();
         StateText = sentences.Count > 0 ? string.Join(' ', sentences) : null;
         WindowsText = string.Join('\n', app.Sessions.Select(Describe).Distinct());
+        CanMakeProfile = app.Channel == MixerChannel.Game && ProgramPickerViewModel.CanHaveProfile(app.Key) && _services.Settings.Current.Profiles.FindByProgram(app.Key) is null;
         RefreshDevices();
         if (app.ExecutablePath is { } path && path != _iconPath)
         {

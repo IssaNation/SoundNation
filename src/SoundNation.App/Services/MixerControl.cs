@@ -21,7 +21,7 @@ internal sealed class MixerControl : IMixer, IDisposable
 
     private readonly SettingsService _settings;
     private readonly AudioControl _audio;
-    private readonly IFullScreenWatcher _screen;
+    private readonly IProgramWatcher _programs;
     private readonly MixerThread _thread;
     private readonly DispatcherTimer _saveTimer;
     private readonly DispatcherTimer _secondLook;
@@ -32,25 +32,26 @@ internal sealed class MixerControl : IMixer, IDisposable
     private volatile MixerMeters? _meters;
     private MixerWish _wish;
     private HashSet<string> _unsorted = [];
+    private bool _isWatching;
     private bool _isDisposed;
 
     /// <param name="settings">The settings, with the faders.</param>
     /// <param name="audio">Mutes SoundNation's own channels.</param>
-    /// <param name="screen">Finds games. This object disposes it.</param>
+    /// <param name="programs">Finds games.</param>
     /// <param name="paths">Where the files are that say what was changed in Windows.</param>
     /// <param name="openSessions">Makes what finds the apps.</param>
     /// <param name="log">Records an event.</param>
     public MixerControl(
-        SettingsService settings, AudioControl audio, IFullScreenWatcher screen, IAppPaths paths, Func<ISessionSink, ISessionSource> openSessions, Action<string> log)
+        SettingsService settings, AudioControl audio, IProgramWatcher programs, IAppPaths paths, Func<ISessionSink, ISessionSource> openSessions, Action<string> log)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(audio);
-        ArgumentNullException.ThrowIfNull(screen);
+        ArgumentNullException.ThrowIfNull(programs);
         ArgumentNullException.ThrowIfNull(paths);
 
         _settings = settings;
         _audio = audio;
-        _screen = screen;
+        _programs = programs;
         _wish = new() { Settings = settings.Current.Mixer, OthersDeviceId = settings.Current.Audio.Others?.DeviceId };
         State = CreateState();
         _saveTimer = new() { Interval = AudioControl.SaveDelay };
@@ -64,7 +65,6 @@ internal sealed class MixerControl : IMixer, IDisposable
         _snapshotRefresh = new(OnSnapshot);
         _metersRefresh = new(OnMeters);
         settings.Changed += OnSettingsChanged;
-        screen.ForegroundChanged += OnForegroundChanged;
 
         _thread = new(paths.MixerJournalPath, paths.MixerDevicesPath, openSessions, _wish, log);
         _thread.Changed += snapshot =>
@@ -146,6 +146,7 @@ internal sealed class MixerControl : IMixer, IDisposable
 
         // The faders before the volumes, and on the disk: after a crash in between, the next start must not apply them again.
         _saveTimer.Stop();
+        _saveTimer.Start();
         _audio.AreSoundsSilenced = false;
         _wish = _wish with { Settings = _wish.Settings.Neutral(), IsAllMuted = false };
         Show();
@@ -174,7 +175,16 @@ internal sealed class MixerControl : IMixer, IDisposable
             });
         }
 
-        return new Watch(this, receive);
+        return new MeterWatch(this, receive);
+    }
+
+    /// <inheritdoc/>
+    public void SaveSliders()
+    {
+        if (_saveTimer.IsEnabled)
+        {
+            Save();
+        }
     }
 
     /// <summary>
@@ -187,18 +197,13 @@ internal sealed class MixerControl : IMixer, IDisposable
             return;
         }
 
-        if (_saveTimer.IsEnabled)
-        {
-            Save();
-        }
-
+        SaveSliders();
         _isDisposed = true;
         _secondLook.Stop();
         _snapshotRefresh.Dispose();
         _metersRefresh.Dispose();
         _settings.Changed -= OnSettingsChanged;
-        _screen.ForegroundChanged -= OnForegroundChanged;
-        _screen.Dispose();
+        Watch(false);
     }
 
     /// <summary>
@@ -225,15 +230,11 @@ internal sealed class MixerControl : IMixer, IDisposable
             return;
         }
 
-        SetWish(_wish with { Settings = settings });
-
-        // As the other sliders: once it rests.
+        // As the other sliders: once it rests. While it waits, what is in the settings does not count; see OnSettingsChanged.
         _saveTimer.Stop();
-        if (isSlider)
-        {
-            _saveTimer.Start();
-        }
-        else
+        _saveTimer.Start();
+        SetWish(_wish with { Settings = settings });
+        if (!isSlider)
         {
             Save();
         }
@@ -258,7 +259,12 @@ internal sealed class MixerControl : IMixer, IDisposable
         return _settings.UpdateAsync(settings => settings with { Mixer = mixer });
     }
 
-    private void OnSettingsChanged(object? sender, EventArgs e) => SetWish(_wish with { OthersDeviceId = _settings.Current.Audio.Others?.DeviceId });
+    // The faders change there too when a profile goes on.
+    private void OnSettingsChanged(object? sender, EventArgs e) => SetWish(_wish with
+    {
+        Settings = _saveTimer.IsEnabled ? _wish.Settings : _settings.Current.Mixer,
+        OthersDeviceId = _settings.Current.Audio.Others?.DeviceId,
+    });
 
     private void OnSnapshot()
     {
@@ -271,10 +277,28 @@ internal sealed class MixerControl : IMixer, IDisposable
             .ToHashSet();
         var isNew = !unsorted.IsSubsetOf(_unsorted);
         _unsorted = unsorted;
-        _screen.IsWatching = unsorted.Count > 0 && !_isDisposed;
+        Watch(unsorted.Count > 0 && !_isDisposed);
         if (isNew)
         {
             OnForegroundChanged(this, EventArgs.Empty);
+        }
+    }
+
+    private void Watch(bool isWatching)
+    {
+        if (isWatching == _isWatching)
+        {
+            return;
+        }
+
+        _isWatching = isWatching;
+        if (isWatching)
+        {
+            _programs.ForegroundChanged += OnForegroundChanged;
+        }
+        else
+        {
+            _programs.ForegroundChanged -= OnForegroundChanged;
         }
     }
 
@@ -288,8 +312,8 @@ internal sealed class MixerControl : IMixer, IDisposable
     private void LookForGame()
     {
         if (!_isDisposed && _unsorted.Count > 0
-            && _screen.FindProgram() is { } program
-            && AppSorting.Identify(program, File.Exists).Key is var key
+            && _programs.FindInFront() is { FillsScreen: true } front
+            && AppSorting.Identify(front.Process.Path, File.Exists).Key is var key
             && _unsorted.Remove(key))
         {
             SetWish(_wish with { SeenGames = _wish.SeenGames.Add(key) });
@@ -333,7 +357,7 @@ internal sealed class MixerControl : IMixer, IDisposable
         }
     }
 
-    private sealed class Watch(MixerControl mixer, Action<MixerMeters> receive) : IDisposable
+    private sealed class MeterWatch(MixerControl mixer, Action<MixerMeters> receive) : IDisposable
     {
         private bool _isDisposed;
 

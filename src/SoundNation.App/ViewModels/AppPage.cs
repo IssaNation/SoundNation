@@ -9,6 +9,7 @@ internal enum AppPage
     Soundboard,
     Microphone,
     Devices,
+    Profiles,
     Hotkeys,
     Settings,
     Setup,

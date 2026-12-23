@@ -74,6 +74,27 @@ public sealed class OutputWatchTests
         Assert.Equal(expected, watch.AreCallsAway);
     }
 
+    // Unlike for the main one, it counts that calls alone have another device now.
+    [Theory]
+    [InlineData(true, "abx a a", "abx a x")]
+    [InlineData(true, "abx a a", "abx x x")]
+    [InlineData(false, "abx a a", "abx a a")]
+    [InlineData(false, "abx a a", "abx x a")]
+    [InlineData(false, "abx a x", "ab a a")]
+    [InlineData(false, "ab a a", "abx a x")]
+    [InlineData(false, "abx a x", "abx a -")]
+    [InlineData(false, "abx a a", "abx a x", "abx a x")]
+    public void AnotherDeviceForCallsIsAChoiceWhileTheDevicesStay(bool expected, params string[] steps)
+    {
+        var watch = new OutputWatch();
+        foreach (var step in steps)
+        {
+            See(watch, step);
+        }
+
+        Assert.Equal(expected, watch.AreCallsChosen);
+    }
+
     private static bool See(OutputWatch watch, string step)
     {
         var parts = step.Split(' ');

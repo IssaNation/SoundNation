@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using SoundNation.Core.Mixer;
+using SoundNation.Core.Profiles;
 using SoundNation.Core.Updates;
 
 namespace SoundNation.Core.Settings;
@@ -111,6 +112,15 @@ public sealed record AppSettings
         get;
         init => field = value ?? ImmutableDictionary<string, DeviceSettings>.Empty;
     } = ImmutableDictionary<string, DeviceSettings>.Empty;
+
+    /// <summary>
+    /// Gets the profiles for games. While one is on, the other sections hold its values. A missing section reads as no profile.
+    /// </summary>
+    public ProfilesSettings Profiles
+    {
+        get;
+        init => field = value ?? new();
+    } = new();
 
     /// <summary>
     /// Gets how the main window was left. A missing section reads as nothing set.

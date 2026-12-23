@@ -18,6 +18,7 @@ internal sealed class ViewLocator : IDataTemplate
         SoundboardPageViewModel => new SoundboardPage(),
         MicrophonePageViewModel => new MicrophonePage(),
         DevicesPageViewModel => new DevicesPage(),
+        ProfilesPageViewModel => new ProfilesPage(),
         HotkeysPageViewModel => new HotkeysPage(),
         SettingsPageViewModel => new SettingsPage(),
         SetupPageViewModel => new SetupPage(),

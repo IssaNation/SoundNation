@@ -33,6 +33,11 @@ public interface IMixer
     /// <param name="isMuted">Whether to mute.</param>
     void SetAllMuted(bool isMuted);
 
+    /// <summary>
+    /// Saves the faders that were moved, if they are not saved yet. Happens by itself a moment after they rest.
+    /// </summary>
+    void SaveSliders();
+
     /// <summary>Sets an app's own level and mute.</summary>
     /// <param name="key">The app's key.</param>
     /// <param name="mix">Its level.</param>

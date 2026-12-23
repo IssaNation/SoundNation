@@ -56,6 +56,10 @@ internal sealed class FakeMixer : IMixer
 
     public void SetBalance(int balance) => State = State with { Balance = Math.Clamp(balance, -100, 100) };
 
+    public void SaveSliders()
+    {
+    }
+
     public void SetAllMuted(bool isMuted) => State = State with { IsAllMuted = isMuted };
 
     public void SetApp(string key, MixLevel mix) => Edit(key, app => app with { Mix = Limit(mix) });

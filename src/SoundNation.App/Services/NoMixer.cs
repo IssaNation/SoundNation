@@ -19,6 +19,10 @@ internal sealed class NoMixer : IMixer
     {
     }
 
+    public void SaveSliders()
+    {
+    }
+
     public void SetBalance(int balance)
     {
     }

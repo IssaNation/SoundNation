@@ -53,7 +53,8 @@ public sealed class VoiceSettingsTests
         Assert.Contains("\"later\": 2", json, StringComparison.Ordinal);
         Assert.Contains("\"gain\": 0,", json, StringComparison.Ordinal);
         Assert.DoesNotContain("isOn", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("chosen", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("chosenEffects", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("chosenPreset", json, StringComparison.Ordinal);
         Assert.DoesNotContain("allPresets", json, StringComparison.Ordinal);
     }
 

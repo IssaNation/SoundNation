@@ -14,6 +14,7 @@ using SoundNation.Audio;
 using SoundNation.Core.Backups;
 using SoundNation.Core.Library;
 using SoundNation.Core.Paths;
+using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Tests.Updates;
 using SoundNation.Core.Updates;
@@ -50,6 +51,7 @@ internal sealed class TestApp : IDisposable
     /// <param name="programFolder">Where the installed program is.</param>
     /// <param name="backupReport">What became of a backup that this start was to restore.</param>
     /// <param name="decoders">What reads files; this process unless given, which is much faster.</param>
+    /// <param name="programs">The programs that run already.</param>
     public TestApp(
         AppSettings? settings = null,
         InMemorySettingsStore? store = null,
@@ -59,7 +61,8 @@ internal sealed class TestApp : IDisposable
         bool isElevated = false,
         string programFolder = @"C:\Programs\SoundNation\current",
         BackupStartReport? backupReport = null,
-        MediaDecoders? decoders = null)
+        MediaDecoders? decoders = null,
+        FakePrograms? programs = null)
     {
         Store = store ?? new(settings ?? SetUp);
         Directory = directory ?? _directory.Path;
@@ -73,9 +76,10 @@ internal sealed class TestApp : IDisposable
         }
 
         Current = this;
+        Programs = programs ?? new();
         WindowsOutput = new(Catalog);
         _log = new(paths.LogsDirectory, TimeProvider.System);
-        Services = new(TestViewModels.Info, paths, Settings, Engine, Catalog, Dialogs, Hotkeys, decoders ?? MediaDecoders.InThisProcess(), _log)
+        Services = new(TestViewModels.Info, paths, Settings, Engine, Catalog, Dialogs, Hotkeys, decoders ?? MediaDecoders.InThisProcess(), Programs, _log)
         {
             Updates = Updates,
             StartWithWindows = WindowsStartup.Create(TestViewModels.Info, AppLayout.Installed, programFolder, Registry),
@@ -83,11 +87,15 @@ internal sealed class TestApp : IDisposable
             BackupReport = backupReport ?? new(),
             Mixer = Mixer,
             WindowsOutput = WindowsOutput,
+            FindPrograms = () => FindPrograms(),
         };
     }
 
     /// <summary>Gets the mixer.</summary>
     public FakeMixer Mixer { get; } = new();
+
+    /// <summary>Gets or sets what finds the programs with a window. It runs in the background, as in the app.</summary>
+    public Func<IReadOnlyList<RunningProgram>> FindPrograms { get; set; } = () => [];
 
     /// <summary>
     /// Gets the settings of a user who has done the setup: all devices chosen, the microphone on and not muted.
@@ -125,6 +133,7 @@ internal sealed class TestApp : IDisposable
         .. Settings.Current.Outputs.Order.Select(device => device.Name).OfType<string>(),
         .. Settings.Current.Devices.Values.Select(device => device.Name).OfType<string>(),
         .. Settings.Current.Audio.Voice.Presets.Select(preset => preset.Name).OfType<string>(),
+        .. Settings.Current.Profiles.Items.SelectMany(profile => profile.Programs.Append(profile.Name).Append(profile.PlayOn?.Name)).OfType<string>(),
     ];
 
     public string Directory { get; }
@@ -136,6 +145,9 @@ internal sealed class TestApp : IDisposable
     public FakeAudioEngine Engine { get; } = new();
 
     public FakeAudioDeviceCatalog Catalog { get; } = new(Headphones, Cable, Microphone);
+
+    /// <summary>Gets the programs that run.</summary>
+    public FakePrograms Programs { get; }
 
     /// <summary>Gets what Windows plays to.</summary>
     public FakeWindowsOutput WindowsOutput { get; }
@@ -208,6 +220,15 @@ internal sealed class TestApp : IDisposable
         var ids = names.Select(name => Services.Session.Snapshot.Sounds.Single(sound => sound.Name == name).Id).ToArray();
         await Services.Session.Cache!.PreloadAsync(ids);
         return ids;
+    }
+
+    /// <summary>
+    /// Turns a profile on as its game does, so not as what the user chose.
+    /// </summary>
+    public void StartGame(string profile)
+    {
+        _ = Settings.UpdateAsync(settings => ProfileSwitch.To(settings, profile));
+        Dispatcher.UIThread.RunJobs();
     }
 
     /// <summary>

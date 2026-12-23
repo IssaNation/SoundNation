@@ -1,5 +1,7 @@
 using Avalonia.Headless.XUnit;
 using SoundNation.App.Settings;
+using SoundNation.Core.Mixer;
+using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Updates;
 
@@ -77,6 +79,123 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Null(modeAfterSave);
         Assert.True(settings.Current.LowImpactMode);
         await TestApp.WaitUntilAsync(() => changes == 1);
+    }
+
+    // By a change of the app's own, or by the updater, which finds it on its own thread before the next change.
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AfterAResetDuringTheRunTheFileHasAllAgainThatTheAppRunsWith(bool isFoundByTheUpdater, bool isDeleted)
+    {
+        var path = _directory.Combine("settings.json");
+        using var store = new JsonSettingsStore(path);
+        await store.SaveAsync(
+            new AppSettings
+            {
+                LowImpactMode = true,
+                Updates = new() { Mode = UpdateMode.Automatic },
+                Profiles = new() { Items = [new() { Id = "game", OwnVolumes = true }] },
+            },
+            TestContext.Current.CancellationToken);
+        var settings = SettingsService.Load(store);
+        if (isDeleted)
+        {
+            File.Delete(path);
+        }
+        else
+        {
+            await File.WriteAllTextAsync(path, "broken", TestContext.Current.CancellationToken);
+        }
+
+        if (isFoundByTheUpdater)
+        {
+            await store.UpdateAsync(stored => stored with { Updates = stored.Updates with { LastCheckUtc = DateTimeOffset.UnixEpoch } }, TestContext.Current.CancellationToken);
+        }
+
+        // Each of them means nothing without the one before, or without the profile. So the first save has all of it at once.
+        await settings.UpdateAsync(current => ProfileSwitch.Choose(current, "game"));
+        Assert.Equal("game", (await store.LoadAsync(TestContext.Current.CancellationToken)).Profiles.Active);
+        settings.Save(current => current with { Mixer = current.Mixer.With(MixerChannel.Chat, new(10, IsMuted: false)) });
+        settings.Save(current => ProfileSwitch.Choose(current, null));
+        await settings.FlushAsync();
+
+        var saved = await store.LoadAsync(TestContext.Current.CancellationToken);
+        Assert.True(saved.LowImpactMode);
+        Assert.Equal((100, 100), (settings.Current.Mixer.Chat.Mix.Percent, saved.Mixer.Chat.Mix.Percent));
+        Assert.Equal(10, Assert.Single(saved.Profiles.Items).Parts.Volumes?.Mixer.Chat.Percent);
+        Assert.Null(saved.Updates.Mode);
+        Assert.Equal(isFoundByTheUpdater ? DateTimeOffset.UnixEpoch : null, saved.Updates.LastCheckUtc);
+
+        // And from then on only what is changed, as before.
+        await store.UpdateAsync(stored => stored with { LowImpactMode = false }, TestContext.Current.CancellationToken);
+        await settings.UpdateAsync(current => current with { CloseToTray = true });
+        saved = await store.LoadAsync(TestContext.Current.CancellationToken);
+        Assert.True(saved is { LowImpactMode: false, CloseToTray: true });
+    }
+
+    // Such as from a backup, after a start without a file or after one that was broken. What tells it is its content, not its time.
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AFileThatSomebodyPutsThereWhileTheAppRunsIsKept(bool wasBroken, bool isSameTime)
+    {
+        var path = _directory.Combine("settings.json");
+        if (wasBroken)
+        {
+            await File.WriteAllTextAsync(path, "broken", TestContext.Current.CancellationToken);
+        }
+
+        using var store = new JsonSettingsStore(path);
+        var settings = SettingsService.Load(store);
+        using (var other = new JsonSettingsStore(_directory.Combine("backup.json")))
+        {
+            await other.SaveAsync(new AppSettings { LowImpactMode = true }, TestContext.Current.CancellationToken);
+        }
+
+        if (isSameTime)
+        {
+            File.SetLastWriteTimeUtc(_directory.Combine("backup.json"), File.GetLastWriteTimeUtc(path));
+        }
+
+        File.Move(_directory.Combine("backup.json"), path, overwrite: true);
+        await settings.UpdateAsync(current => current with { CloseToTray = true });
+        Assert.True(await store.LoadAsync(TestContext.Current.CancellationToken) is { LowImpactMode: true, CloseToTray: true });
+    }
+
+    [AvaloniaFact]
+    public async Task AResetFileThatOnlyGotAnotherTimeIsNoFileOfSomebody()
+    {
+        var path = _directory.Combine("settings.json");
+        using var store = new JsonSettingsStore(path);
+        await store.SaveAsync(new AppSettings { LowImpactMode = true }, TestContext.Current.CancellationToken);
+        var settings = SettingsService.Load(store);
+        await File.WriteAllTextAsync(path, "broken", TestContext.Current.CancellationToken);
+        await store.LoadAsync(TestContext.Current.CancellationToken);
+        File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path).AddMinutes(-1));
+
+        await settings.UpdateAsync(current => current with { CloseToTray = true });
+        Assert.True(await store.LoadAsync(TestContext.Current.CancellationToken) is { LowImpactMode: true, CloseToTray: true });
+    }
+
+    [AvaloniaFact]
+    public async Task IfTheFirstSaveAfterAResetFailsTheNextOneHasAll()
+    {
+        var path = _directory.Combine("settings.json");
+        using var store = new JsonSettingsStore(path);
+        await store.SaveAsync(new AppSettings { LowImpactMode = true }, TestContext.Current.CancellationToken);
+        var settings = SettingsService.Load(store);
+        await File.WriteAllTextAsync(path, "broken", TestContext.Current.CancellationToken);
+        await store.LoadAsync(TestContext.Current.CancellationToken);
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => settings.UpdateAsync(current => current with { CloseToTray = true }));
+        }
+
+        await settings.UpdateAsync(current => current with { StartHidden = true });
+        Assert.True(await store.LoadAsync(TestContext.Current.CancellationToken) is { LowImpactMode: true, CloseToTray: true });
     }
 
     [AvaloniaFact]

@@ -183,6 +183,9 @@ internal sealed class FakeAudioEngine : IAudioEngine
     {
     }
 
+    /// <summary>Gets or sets what happens once a voice plays, before whoever started it knows.</summary>
+    public Action? AfterPlay { get; set; }
+
     public PlayResult PlaySound(SoundClip clip, PlayOptions? options = null)
     {
         options ??= PlayOptions.Default;
@@ -204,6 +207,7 @@ internal sealed class FakeAudioEngine : IAudioEngine
         var voice = new VoiceId(++_lastVoice);
         var length = options.Trim?.FitTo(clip.Duration.TotalSeconds) is { } part ? TimeSpan.FromSeconds(part.End!.Value - part.Start) : clip.Duration;
         _voices.Add(new(voice, options.Tag, VoicePlayState.Playing, playingOn, TimeSpan.Zero, length));
+        AfterPlay?.Invoke();
         return new(voice, playingOn, PlayRefusal.None);
     }
 

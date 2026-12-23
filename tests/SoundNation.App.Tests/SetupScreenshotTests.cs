@@ -106,7 +106,7 @@ public sealed class SetupScreenshotTests
             page.IsMuted = state == "microphone-muted";
             page.HearsSelf = state == "microphone";
             page.IsOn = state != "microphone-off";
-            bench.App.Services.Audio.SilencedBySound = state == "microphone-silenced";
+            bench.App.Services.Audio.SilencingStarts = state == "microphone-silenced" ? [1] : [];
         }
     }
 

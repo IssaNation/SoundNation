@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -32,6 +33,11 @@ internal sealed class JsonDocumentStore<T> : IDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile string? _unreadableCopyPath;
     private volatile bool _isReadOnly;
+
+    // Whether what was saved before is gone, and nothing has been restored since; and the hash of what this store has written since, which only
+    // stands in for it, such as the defaults of a reset. Any other file is one that somebody put there. Only under the gate.
+    private bool _isLost;
+    private byte[]? _standIn;
 
     public JsonDocumentStore(string filePath, JsonTypeInfo<T> typeInfo, JsonDocumentPolicy<T> policy)
     {
@@ -95,7 +101,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var (status, document) = await ReadAsync(_previousCopyPath, cancellationToken).ConfigureAwait(false);
+            var (status, document, _) = await ReadAsync(_previousCopyPath, cancellationToken).ConfigureAwait(false);
             return (status is ReadStatus.Read or ReadStatus.Missing, document);
         }
         finally
@@ -112,6 +118,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         try
         {
             await SaveUnderGateAsync(document, cancellationToken).ConfigureAwait(false);
+            _isLost = false;
         }
         finally
         {
@@ -122,7 +129,11 @@ internal sealed class JsonDocumentStore<T> : IDisposable
     /// <summary>
     /// Loads the document, applies the change and saves the result under one lock.
     /// </summary>
-    public async Task<T> UpdateAsync(Func<T, T> change, CancellationToken cancellationToken = default)
+    /// <param name="change">Returns the new document from the stored one.</param>
+    /// <param name="restore">Used in place of <paramref name="change"/> if what was saved before is gone: there was no file, or it could not be
+    /// read, now or before, and the file has only what this store has written since.</param>
+    /// <param name="cancellationToken">Cancels the change; the previous document is then kept.</param>
+    public async Task<T> UpdateAsync(Func<T, T> change, Func<T, T>? restore = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(change);
 
@@ -132,8 +143,10 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         {
             var load = await LoadUnderGateAsync(cancellationToken).ConfigureAwait(false);
             keptAs = load.KeptAs;
-            var updated = change(load.Document);
+            var isRestoring = _isLost && restore is not null;
+            var updated = isRestoring ? restore!(load.Document) : change(load.Document);
             await SaveUnderGateAsync(updated, cancellationToken).ConfigureAwait(false);
+            _isLost &= !isRestoring;
             return updated;
         }
         finally
@@ -188,10 +201,11 @@ internal sealed class JsonDocumentStore<T> : IDisposable
 
     private async Task<DocumentLoad<T>> LoadUnderGateAsync(CancellationToken cancellationToken)
     {
-        var (status, document) = await ReadAsync(FilePath, cancellationToken).ConfigureAwait(false);
+        var (status, document, hash) = await ReadAsync(FilePath, cancellationToken).ConfigureAwait(false);
         if (status == ReadStatus.Read)
         {
             _isReadOnly = _policy.ReadOnly || !CanSave(document!);
+            _isLost = _isLost && _standIn is not null && _standIn.AsSpan().SequenceEqual(hash);
             return new(document!, DocumentLoadOutcome.Loaded);
         }
 
@@ -201,9 +215,9 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         }
 
         // Both files are read before either is moved, so a previous copy that must be left alone is.
-        var (previousStatus, previous) = _policy.KeepPreviousCopy
+        var (previousStatus, previous, _) = _policy.KeepPreviousCopy
             ? await ReadAsync(_previousCopyPath, cancellationToken).ConfigureAwait(false)
-            : (ReadStatus.Missing, null);
+            : (ReadStatus.Missing, null, null);
         if (LeaveAlone(previousStatus) is { } untouchedPrevious)
         {
             return untouchedPrevious;
@@ -213,6 +227,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         {
             // The defaults, unless this store reset an unreadable document and could not save the
             // reset: the reset document then stays in use for the rest of the run.
+            _isLost = true;
             return new(_unreadableCopyPath is null ? _policy.CreateDefault() : _policy.CreateReset(), DocumentLoadOutcome.NothingSaved);
         }
 
@@ -229,6 +244,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
 
         var recovered = previous ?? _policy.CreateReset();
         var outcome = previous is null ? DocumentLoadOutcome.Reset : DocumentLoadOutcome.RecoveredFromPreviousCopy;
+        _isLost |= previous is null;
         return new(recovered, outcome, keptAs, NeedsSave: !_isReadOnly && !await TryWriteBackAsync(recovered).ConfigureAwait(false));
     }
 
@@ -299,7 +315,8 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
 
-            var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 4096, FileOptions.Asynchronous);
+            byte[]? standIn = null;
+            var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, bufferSize: 4096, FileOptions.Asynchronous);
             await using (stream.ConfigureAwait(false))
             {
                 await JsonSerializer.SerializeAsync(stream, document, _typeInfo, cancellationToken).ConfigureAwait(false);
@@ -312,9 +329,11 @@ internal sealed class JsonDocumentStore<T> : IDisposable
 
                 // The renames below must not reach the disk before the data does.
                 stream.Flush(flushToDisk: true);
+                standIn = await HashIfLostAsync(stream, cancellationToken).ConfigureAwait(false);
             }
 
             await FileRetry.RunAsync(() => PutInPlace(tempPath)).ConfigureAwait(false);
+            _standIn = standIn;
         }
         finally
         {
@@ -337,7 +356,19 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         File.Move(tempPath, FilePath, overwrite: true);
     }
 
-    private async Task<(ReadStatus Status, T? Document)> ReadAsync(string path, CancellationToken cancellationToken)
+    // From the stream that is open, because another program may take the file as soon as it is closed.
+    private async Task<byte[]?> HashIfLostAsync(FileStream stream, CancellationToken cancellationToken)
+    {
+        if (!_isLost)
+        {
+            return null;
+        }
+
+        stream.Position = 0;
+        return await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<(ReadStatus Status, T? Document, byte[]? Hash)> ReadAsync(string path, CancellationToken cancellationToken)
     {
         try
         {
@@ -347,24 +378,24 @@ internal sealed class JsonDocumentStore<T> : IDisposable
             {
                 if (stream.Length > _policy.MaxFileBytes)
                 {
-                    return (ReadStatus.TooLarge, null);
+                    return (ReadStatus.TooLarge, null, null);
                 }
 
                 try
                 {
                     var read = await JsonSerializer.DeserializeAsync(stream, _typeInfo, cancellationToken).ConfigureAwait(false);
-                    return (ReadStatus.Read, _policy.Upgrade(read));
+                    return (ReadStatus.Read, _policy.Upgrade(read), await HashIfLostAsync(stream, cancellationToken).ConfigureAwait(false));
                 }
                 catch (JsonException)
                 {
                     stream.Position = 0;
-                    return (_policy.IsFromNewerBuild?.Invoke(stream) == true ? ReadStatus.NewerVersion : ReadStatus.Unreadable, null);
+                    return (_policy.IsFromNewerBuild?.Invoke(stream) == true ? ReadStatus.NewerVersion : ReadStatus.Unreadable, null, null);
                 }
             }
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            return (ReadStatus.Missing, null);
+            return (ReadStatus.Missing, null, null);
         }
     }
 }

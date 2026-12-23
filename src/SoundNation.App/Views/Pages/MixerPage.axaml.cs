@@ -23,6 +23,9 @@ internal sealed partial class MixerPage : UserControl
     private const double StripsWidth = 900;
     private const double StripsHeight = 528;
 
+    // The least room for the list of profiles between the title and the buttons.
+    private const double HeaderWidth = 860;
+
     // The least room for an app in a row.
     private const double AppWidth = 150;
 
@@ -33,6 +36,7 @@ internal sealed partial class MixerPage : UserControl
         InitializeComponent();
         _drag = new(Host, DragLayer, DeviceBar, OnDragging, OnDrop);
         Host.SizeChanged += (_, e) => Arrange(e.NewSize);
+        SizeChanged += (_, e) => ArrangeHeader(e.NewSize.Width < HeaderWidth);
     }
 
     /// <summary>Gets how many apps are beside each other in a row.</summary>
@@ -47,6 +51,18 @@ internal sealed partial class MixerPage : UserControl
     {
         base.OnDetachedFromVisualTree(e);
         _drag.Cancel();
+    }
+
+    // With little room, the list of profiles is below the title, and Tab goes to it after the buttons.
+    private void ArrangeHeader(bool isNarrow)
+    {
+        Grid.SetRow(ProfilePanel, isNarrow ? 1 : 0);
+        Grid.SetColumn(ProfilePanel, isNarrow ? 0 : 1);
+        Grid.SetColumnSpan(ProfilePanel, isNarrow ? 4 : 1);
+        ProfilePanel.HorizontalAlignment = isNarrow ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+        ProfilePanel.Margin = new(0, isNarrow ? 12 : 0, 0, 0);
+        ProfileBox.Width = isNarrow ? double.NaN : 220;
+        ProfileBox.TabIndex = isNarrow ? 3 : 0;
     }
 
     private void Arrange(Size size)
@@ -92,6 +108,11 @@ internal sealed partial class MixerPage : UserControl
 
             // After the flyout has given back the focus.
             Dispatcher.UIThread.Post(() => Move(app, channel, method), DispatcherPriority.Input);
+        };
+        card.ProfileWanted += () =>
+        {
+            flyout.Hide();
+            Dispatcher.UIThread.Post(app.MakeProfile, DispatcherPriority.Input);
         };
         flyout.ShowAt(button);
     }

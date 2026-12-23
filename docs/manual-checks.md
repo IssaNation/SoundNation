@@ -1,4 +1,4 @@
-# Hand checks for milestones M0 to M8
+# Hand checks for milestones M0 to M9
 
 The automated tests and the agents' own runs covered what a program can check by itself, on virtual devices and with simulated clicks. The checks below need a person, your real headset and microphone, and a real game. Each one says why it matters, what to run, what to do and what counts as a pass. If a check fails, copy the console text (or take a screenshot) and send it in.
 
@@ -407,3 +407,48 @@ You need a microphone, headphones, a virtual cable, and a second person in a cal
 | Noise gate | Turn on **Noise gate** and speak as you usually do, then be silent. Set the slider as its text says. | The bar moves with your voice, and it is easy to see where to put the slider. Your room is not heard between the words, and no word loses its beginning. |
 | Own preset | Change a slider, press **Undo the changes**, change it again and save it as a preset. Restart SoundNation. Rename the preset and delete it. | Everything is as you left it after the restart. After deleting, your voice sounds the same. |
 | Narrator | Go through the card with Tab, with **Gain, low cut and equalizer** open, and move each slider with the arrow keys. | Each slider is read with its name and its value with the unit, such as "The noise gate opens at, -48 dB", also after each step. |
+
+## 17. Profiles for games
+
+**Why:** the automated checks use made-up programs and pretend to be Windows. Whether real games are recognised, and whether the sound of the PC really goes to a profile's device and back, only a person can try. Do section 13 first.
+
+You need two games, one of them in full screen, a browser with quiet music, and two devices on which you can listen. Make a profile for each game on the page **Profiles**. Both have their own volumes. Give the first one the other device under **Play on**.
+
+| Check | What to do | Pass |
+|---|---|---|
+| On | Start the first game and wait. | About a second after its window is in front, the page **Mixer** shows its profile. If it does not, look at how the game was started: a launcher or a store app can have another program in front. |
+| Its own volumes | In the game, set the browser lower with the mixer's hotkeys. Quit the game and wait five seconds. Start it again. | The browser is as loud as before after the game, and lower again in it. |
+| Switching away | Alt+Tab to the browser and back, fast and slowly. | The profile stays on. Neither the game nor the sound stutters. |
+| Two games | Start the second game while the first one runs. Quit the second one. | Its profile takes over. After it, **Everyday** is on until you go back to the first game. |
+| By hand | In the game, choose **Everyday** at the tray icon. Switch to the browser and back. Quit the game and start it again. | **Everyday** stays until the game has ended. The next time its profile goes on again. |
+| Its device | Watch Windows' sound settings while the first game starts and after it has ended. Do it with calls on the same device, and on one of their own. | The sound of the PC moves to the profile's device, and after the game back to the one before. Calls and **You hear** go along only if they were on the same device. A message says so each time. |
+| Your choice stays | While the game runs, choose another output in Windows. Quit the game. | Your choice stays. |
+| Unplugged | Start the game with the profile's device unplugged. Then plug it in. | Nothing is switched by SoundNation, and the game has sound. |
+| Unplugged later | Unplug the profile's device while the game runs, and plug it in again. Quit the game. | Everything plays on the device from before the game. |
+| Quitting in between | Quit SoundNation while the game runs. Quit the game, and start SoundNation. | From the start the volumes are those of **Everyday**, and the sound is on the device from before. |
+| A crash | While the game runs, end SoundNation in the Task Manager. Quit the game, and start SoundNation. | The same. |
+| Hearing yourself | Hear yourself, with **You hear** on Windows' output, and start the first game. | Nothing howls, and you no longer hear yourself. |
+| Another microphone | Give a profile its own microphone. Unplug the everyday one, unmuted, and start the game. | You are muted, and a message says why. After you unmute, others hear you through the profile's microphone. |
+| Another microphone at the start | Unmute, quit SoundNation while the game runs, quit the game, and start SoundNation. | You are muted, and the line at the top of the window says why. |
+| The board | Give a profile its own sound board, open one in the game, and search for a sound while the game ends. | The search stays. After it the board from before is open. |
+| A protected game | Do the first check with a game that has an anti-cheat program. | The profile goes on, or it does not and nothing else happens. The game does not complain. |
+| The log | Open `app.log` after these checks. | One line for each switch, with the reason. No name of a game, a profile or a device. |
+
+## 18. The Profiles page
+
+**Why:** the automated checks press every button, but on made-up programs. Whether somebody finds their game, and understands what a profile is without being told, only people can tell.
+
+You need a game, a second program with a window, and Narrator for the last check. Best is somebody who has not seen the page before.
+
+| Check | What to do | Pass |
+|---|---|---|
+| First look | Open the page **Profiles** without any profile. | It is clear what a profile is good for, and there is one button to press. |
+| Finding the game | Start the game, go back to SoundNation with Alt+Tab and press **New profile**. | The game is at the top or close to it, with its own name and icon. SoundNation and Explorer are not in the list. The window does not freeze while it looks. |
+| A file | Press **Choose a file...** and choose the game's program. | Windows' own dialog opens in front and shows only programs. The game is then first in the list and chosen. |
+| Turning it on by hand | Press **Use now**, move sliders on the page **Mixer**, and choose **Everyday** in the list at the top. Then choose the profile again, there and at the tray icon. | The sliders jump to what they were each time, and what you hear follows. Page, mixer and tray icon show the same profile. |
+| Keeping it on | Start the game and open the page. Press **Keep on after the game**, and quit the game. | The profile stays on. |
+| Turning on a part | While music plays, turn on all four switches of the profile that is on. | Nothing that you hear changes at that moment. |
+| From the mixer | While the game has sound, click it in the channel **Game** and press **New profile for this app**. | The page opens on the new profile, which has the game's name. |
+| Another program's game | Add the game to a second profile. | The list says which profile it belongs to and that it moves. Afterwards only the second one has it. |
+| A missing device | Choose a Bluetooth headset at **Play on** and turn it off. | It stays chosen and says that it is not connected. |
+| Narrator | Go through the page and through **New profile** with Tab and the arrow keys only. Delete a profile. | Each profile is read with its name, its games and whether it is on; each switch with its explanation. After deleting, Narrator reads the profile that is selected now. |

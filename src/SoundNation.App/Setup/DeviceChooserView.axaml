@@ -17,6 +17,7 @@
       <Button x:Name="RenameButton" Grid.Column="1" Margin="8,0,0,0" Content="{x:Static texts:Texts.DeviceName_Rename}" Command="{Binding RenameCommand}"
               IsVisible="{Binding CanRename}" AutomationProperties.Name="{Binding RenameName}" />
     </Grid>
+    <TextBlock x:Name="ProfileNote" Text="{Binding ProfileNote}" TextWrapping="Wrap" IsVisible="{Binding ProfileNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
     <Grid ColumnDefinitions="Auto,*">
       <ui:FASymbolIcon Symbol="Important" FontSize="18" Margin="0,1,8,0" VerticalAlignment="Top" IsVisible="{Binding IsWarning}"
                        Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.AccessibilityView="Raw" />

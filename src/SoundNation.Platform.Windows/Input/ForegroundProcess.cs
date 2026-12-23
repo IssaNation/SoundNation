@@ -57,15 +57,38 @@ public static unsafe class ForegroundProcess
     }
 
     /// <summary>
-    /// Finds the program of a process.
+    /// Finds a process and its program.
     /// </summary>
     /// <param name="processId">The process ID.</param>
-    /// <returns>Its path, or <see langword="null"/> if Windows does not say.</returns>
-    internal static string? FindPath(uint processId)
+    /// <returns>The process, or <see langword="null"/> if Windows does not say what it runs.</returns>
+    internal static ProgramProcess? Find(uint processId)
     {
         using var process = InputNativeMethods.OpenProcess(InputNativeMethods.ProcessQueryLimitedInformation, inheritHandle: false, processId);
-        return process.IsInvalid ? null : ReadPath(process);
+        return !process.IsInvalid && ReadPath(process) is { } path ? new(processId, path, ReadStart(process)) : null;
     }
+
+    /// <summary>
+    /// Tells whether a process still runs.
+    /// </summary>
+    /// <param name="found">The process as <see cref="Find"/> gave it.</param>
+    internal static bool IsRunning(ProgramProcess found)
+    {
+        using var process = InputNativeMethods.OpenProcess(InputNativeMethods.ProcessQueryLimitedInformation, inheritHandle: false, found.Id);
+        if (process.IsInvalid)
+        {
+            // A game may begin to protect itself after its start. It is there all the same.
+            return Marshal.GetLastPInvokeError() == InputNativeMethods.ErrorAccessDenied;
+        }
+
+        // A process that has ended can still be opened while somebody else keeps a handle.
+        return InputNativeMethods.GetExitCodeProcess(process, out var exitCode)
+            && exitCode == InputNativeMethods.StillActive
+            && ReadStart(process) == found.Started
+            && string.Equals(ReadPath(process), found.Path, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // 0 if Windows does not say.
+    private static long ReadStart(SafeProcessHandle process) => InputNativeMethods.GetProcessTimes(process, out var created, out _, out _, out _) ? created : 0;
 
     private static string? ReadName(SafeProcessHandle process) => Path.GetFileName(ReadPath(process));
 

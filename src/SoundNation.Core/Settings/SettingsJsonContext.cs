@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SoundNation.Core.Profiles;
 
 namespace SoundNation.Core.Settings;
 
@@ -13,4 +14,6 @@ namespace SoundNation.Core.Settings;
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(AudioDeviceChoice[]))]
 [JsonSerializable(typeof(VoicePresetSettings[]))]
+[JsonSerializable(typeof(ProfileSettings[]))]
+[JsonSerializable(typeof(string[]))]
 internal sealed partial class SettingsJsonContext : JsonSerializerContext;

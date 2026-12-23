@@ -443,10 +443,15 @@ public sealed class BackupStoreTests : IDisposable
                 AllowedFeedbackPair = new() { OthersDeviceId = "a", MicrophoneDeviceId = "b" },
                 Channels = new() { Microphone = new() { Muted = false, Level = 0.5 } },
             },
+            Profiles = new() { Chosen = "x", Output = new() { Before = "speakers", To = "headset" } },
         };
         WriteSettings(restored);
         Run();
-        var now = new AppSettings { Updates = new() { Mode = UpdateMode.Off, LastCheckUtc = _clock.GetUtcNow() } };
+        var now = new AppSettings
+        {
+            Updates = new() { Mode = UpdateMode.Off, LastCheckUtc = _clock.GetUtcNow() },
+            Profiles = new() { Output = new() { Before = "screen", To = "headset" } },
+        };
         WriteSettings(now);
 
         Store().RequestRestore(Assert.Single(Store().List()), BackupParts.Settings);
@@ -457,6 +462,7 @@ public sealed class BackupStoreTests : IDisposable
             restored with
             {
                 Updates = now.Updates,
+                Profiles = restored.Profiles with { Output = now.Profiles.Output },
                 Audio = restored.Audio with
                 {
                     VoiceSource = VoiceSourceChoice.None,

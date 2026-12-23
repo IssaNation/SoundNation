@@ -36,11 +36,18 @@ internal sealed class FakeWindowsOutput(FakeAudioDeviceCatalog catalog) : IWindo
     /// <summary>Gets or sets what a look waits for.</summary>
     public TaskCompletionSource? HoldRead { get; set; }
 
+    /// <summary>Gets or sets what completes when a look begins.</summary>
+    public TaskCompletionSource? Reading { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the news of a change is not told, because it comes later.</summary>
+    public bool IsNewsLate { get; set; }
+
     /// <summary>Gets or sets what Windows has instead after a change, for one that it did in part.</summary>
     public Func<OutputDefaults, OutputDefaults>? AfterChange { get; set; }
 
     public OutputDefaults? Read()
     {
+        Reading?.TrySetResult();
         HoldRead?.Task.Wait(TimeSpan.FromSeconds(20));
         if (FailingReads > 0)
         {
@@ -68,7 +75,10 @@ internal sealed class FakeWindowsOutput(FakeAudioDeviceCatalog catalog) : IWindo
         }
 
         Communications = calls;
-        catalog.RaiseDevicesChanged();
+        if (!IsNewsLate)
+        {
+            catalog.RaiseDevicesChanged();
+        }
     }
 
     private static bool IsPlayback(AudioDeviceInfo device) => device.Direction == AudioDeviceDirection.Render;

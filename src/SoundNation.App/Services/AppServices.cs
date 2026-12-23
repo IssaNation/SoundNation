@@ -10,6 +10,7 @@ using SoundNation.Core.Localization;
 using SoundNation.Core.Mixer;
 using SoundNation.Core.Outputs;
 using SoundNation.Core.Paths;
+using SoundNation.Core.Profiles;
 using SoundNation.Core.Updates;
 using SoundNation.Platform.Windows.Input;
 using SoundNation.Platform.Windows.Startup;
@@ -37,6 +38,7 @@ internal sealed class AppServices
     /// <param name="dialogs">Shows dialogs.</param>
     /// <param name="hotkeys">The keyboard and mouse hotkeys, not started.</param>
     /// <param name="decoders">What reads sound files and pictures. <see cref="Quit"/> disposes it.</param>
+    /// <param name="programs">Finds the games that have a profile.</param>
     /// <param name="log">The log of the app.</param>
     public AppServices(
         AppInfo info,
@@ -47,6 +49,7 @@ internal sealed class AppServices
         IDialogs dialogs,
         IGlobalHotkeys hotkeys,
         MediaDecoders decoders,
+        IProgramWatcher programs,
         AppLog log)
     {
         ArgumentNullException.ThrowIfNull(info);
@@ -66,6 +69,10 @@ internal sealed class AppServices
         // Before anything can open a device. It may mute the microphone in the settings.
         _guard = new(settings, [paths.SettingsDirectory, paths.LibraryDirectory], log.Write);
         StartNote = _guard.ApplyAtStart();
+
+        // And before anything uses a volume, an effect or a microphone of a game that has ended since.
+        var (game, isMuted) = ProfileControl.ApplyAtStart(settings, programs, log.Write);
+        StartNote ??= isMuted ? Texts.Start_AnotherMicrophone : null;
         DeviceNames = new(settings);
         Audio = new(engine, settings, DeviceNames, log.Write);
         Audio.OnlyForMeEnded += (_, _) => Notices.Show(Texts.OnlyForMe_Ended);
@@ -77,9 +84,11 @@ internal sealed class AppServices
                 Notices.Dismiss();
             }
         };
+        Profiles = new(settings, Audio, () => Mixer, programs, log.Write, game);
+        Profiles.Muted += (_, _) => Notices.Show(Texts.ProfileNotice_Muted);
         Poll = new(engine);
         Devices = new(catalog, settings, DeviceNames);
-        Outputs = new(Devices, DeviceNames, Audio, settings, Notices, () => WindowsOutput);
+        Outputs = new(Devices, DeviceNames, Audio, settings, Notices, () => WindowsOutput, log.Write);
         PictureMaker = new(decoders.DrawPicture);
         Session = new(paths.LibraryDirectory, engine, settings, decoders.DecodeSound, PictureMaker, log.Write);
         SessionLog = new(log, engine, Session, TimeProvider.System);
@@ -118,6 +127,12 @@ internal sealed class AppServices
 
     /// <summary>Gets the devices, levels and mutes.</summary>
     public AudioControl Audio { get; }
+
+    /// <summary>Gets the profiles for games.</summary>
+    public ProfileControl Profiles { get; }
+
+    /// <summary>Gets what finds the programs to choose from for a profile, the likely games first. It asks Windows, so not on the UI thread.</summary>
+    public Func<IReadOnlyList<RunningProgram>> FindPrograms { get; init; } = () => [];
 
     /// <summary>
     /// Gets or sets the volume of other apps. The composition root sets it before anything uses it; <see cref="Quit"/> ends it.
@@ -227,6 +242,7 @@ internal sealed class AppServices
         Session.Open();
         Hotkeys.Start();
         Outputs.Start();
+        Profiles.Start();
     }
 
     /// <summary>
@@ -237,6 +253,9 @@ internal sealed class AppServices
     /// <param name="others">What else to do at the same time, each with a name for the log.</param>
     public void Quit(TimeSpan limit, params (string Name, Action Step)[] others)
     {
+        // What is on stays on: the next start looks whether the game still runs.
+        Profiles.Dispose();
+
         // This saves the sliders, so it comes before the settings are waited for.
         Hotkeys.Dispose();
         Outputs.Dispose();

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FluentAvalonia.UI.Controls;
+using SoundNation.App.Profiles;
 using SoundNation.App.Services;
 using SoundNation.App.Views.Pages;
 using SoundNation.Audio;
@@ -32,6 +33,7 @@ internal sealed partial class MixerPageViewModel : PageViewModel
 
         _services = services;
         _mixer = services.Mixer;
+        Profile = new(services.Profiles);
         Channels =
         [
             CreateChannel(MixerChannel.Game, Texts.Mixer_GameEmpty),
@@ -50,6 +52,9 @@ internal sealed partial class MixerPageViewModel : PageViewModel
 
     /// <summary>Gets the strips of the channels, in their order.</summary>
     public IReadOnlyList<MixerStripViewModel> Channels { get; }
+
+    /// <summary>Gets the list of profiles.</summary>
+    public ProfileChoiceViewModel Profile { get; }
 
     /// <summary>Gets the strips of what SoundNation plays itself.</summary>
     public IReadOnlyList<MixerStripViewModel> Own { get; }
@@ -139,6 +144,7 @@ internal sealed partial class MixerPageViewModel : PageViewModel
 
     public override void OnNavigatedTo()
     {
+        Profile.Open();
         _mixer.Changed += OnChanged;
         _services.Audio.Changed += OnChanged;
         _services.Settings.Changed += OnChanged;
@@ -152,6 +158,7 @@ internal sealed partial class MixerPageViewModel : PageViewModel
 
     public override void OnNavigatedFrom()
     {
+        Profile.Close();
         _mixer.Changed -= OnChanged;
         _services.Audio.Changed -= OnChanged;
         _services.Settings.Changed -= OnChanged;

@@ -4,7 +4,6 @@ using SoundNation.App.Services;
 using SoundNation.Audio;
 using SoundNation.Core.Mixer;
 using SoundNation.Core.Tests.Mixer;
-using SoundNation.Platform.Windows.Input;
 
 namespace SoundNation.App.Tests;
 
@@ -14,7 +13,7 @@ public sealed class MixerControlTests : IDisposable
 
     private readonly TestApp _app = new();
     private readonly FakeWindows _windows = new(TimeProvider.System) { Devices = new() };
-    private readonly FakeScreen _screen = new();
+    private readonly FakePrograms _programs = new();
     private MixerControl? _mixer;
 
     private MixerSettings Saved => _app.Store.Stored.Mixer;
@@ -108,7 +107,7 @@ public sealed class MixerControlTests : IDisposable
         _app.Quit();
         Assert.Equal(new(40, IsMuted: true), Saved[MixerChannel.Other]);
         Assert.Equal((1, false), (session.Volume, session.IsMuted));
-        Assert.True(_screen.IsDisposed);
+        Assert.False(_programs.IsWatched);
     }
 
     [AvaloniaFact]
@@ -265,18 +264,21 @@ public sealed class MixerControlTests : IDisposable
         var mixer = Start();
         _windows.Open("chrome.exe");
         await TestApp.WaitUntilAsync(() => mixer.State.Apps.Length == 1);
-        Assert.False(_screen.IsWatching);
+        Assert.False(_programs.IsWatched);
 
         var session = _windows.Open(Game);
-        await TestApp.WaitUntilAsync(() => _screen.IsWatching);
+        await TestApp.WaitUntilAsync(() => _programs.IsWatched);
         Assert.Equal(MixerChannel.Other, mixer.State.Apps.Single(app => app.Key == Game).Channel);
 
         // Something else is in front, then the game.
-        _screen.Show(@"C:\Programs\chrome.exe");
-        _screen.Show(@"C:\Programs\Game.exe");
+        var game = _programs.Run(@"C:\Programs\Game.exe", 8);
+        _programs.Show(_programs.Run(@"C:\Programs\chrome.exe", 4), fillsScreen: true);
+        _programs.Show(game);
+        Assert.Equal(MixerChannel.Other, mixer.State.Apps.Single(app => app.Key == Game).Channel);
+        _programs.Show(game, fillsScreen: true);
         Assert.Equal(MixerChannel.Game, mixer.State.Apps.Single(app => app.Key == Game).Channel);
         mixer.SetChannel(MixerChannel.Game, new(50, IsMuted: true));
-        await TestApp.WaitUntilAsync(() => session.Volume == 0.5f && !_screen.IsWatching);
+        await TestApp.WaitUntilAsync(() => session.Volume == 0.5f && !_programs.IsWatched);
         Assert.Empty(Saved.Apps);
     }
 
@@ -286,11 +288,11 @@ public sealed class MixerControlTests : IDisposable
         var mixer = Start();
         var session = _windows.Open(Game, isActive: false);
         await TestApp.WaitUntilAsync(() => mixer.State.Apps.Length == 1);
-        Assert.False(_screen.IsWatching);
+        Assert.False(_programs.IsWatched);
         _windows.SetActive(session, true);
-        await TestApp.WaitUntilAsync(() => _screen.IsWatching);
+        await TestApp.WaitUntilAsync(() => _programs.IsWatched);
         _windows.SetActive(session, false);
-        await TestApp.WaitUntilAsync(() => !_screen.IsWatching);
+        await TestApp.WaitUntilAsync(() => !_programs.IsWatched);
     }
 
     [AvaloniaFact]
@@ -332,32 +334,8 @@ public sealed class MixerControlTests : IDisposable
 
     private MixerControl Start()
     {
-        _mixer = new(_app.Settings, _app.Services.Audio, _screen, _app.Services.Paths, _windows.Connect, _app.Services.Log.Write);
+        _mixer = new(_app.Settings, _app.Services.Audio, _programs, _app.Services.Paths, _windows.Connect, _app.Services.Log.Write);
         _app.Services.Mixer = _mixer;
         return _mixer;
-    }
-
-    private sealed class FakeScreen : IFullScreenWatcher
-    {
-        private string? _program;
-
-        public event EventHandler? ForegroundChanged;
-
-        public bool IsWatching { get; set; }
-
-        public bool IsDisposed { get; private set; }
-
-        public string? FindProgram() => _program;
-
-        public void Show(string program)
-        {
-            _program = program;
-            if (IsWatching)
-            {
-                ForegroundChanged?.Invoke(this, EventArgs.Empty);
-            }
-        }
-
-        public void Dispose() => IsDisposed = true;
     }
 }

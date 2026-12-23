@@ -172,6 +172,10 @@
     <value>Devices</value>
     <comment>Name of a page.</comment>
   </data>
+  <data name="Page_Profiles" xml:space="preserve">
+    <value>Profiles</value>
+    <comment>Name of a page.</comment>
+  </data>
   <data name="Page_Hotkeys" xml:space="preserve">
     <value>Hotkeys</value>
     <comment>Name of a page.</comment>
@@ -224,6 +228,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   </data>
   <data name="Start_MicrophoneSilent" xml:space="preserve">
     <value>SoundNation could not save your last change to the microphone, so the microphone starts silent.</value>
+  </data>
+  <data name="Start_AnotherMicrophone" xml:space="preserve">
+    <value>A profile has ended since SoundNation ran last. Your microphone is another one now, so it starts muted.</value>
+    <comment>A profile: settings for a game that go on with it.</comment>
   </data>
 
   <!-- The menu of the icon in the notification area. -->
@@ -3731,5 +3739,223 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   <data name="OnlyForMe_HearYourself" xml:space="preserve">
     <value>"Only for me" is on, so you hear yourself anyway.</value>
     <comment>In place of the description of the switch "Hear yourself". In quotes: another switch.</comment>
+  </data>
+
+  <!-- Profiles for games: their page, the lists that choose one, and notes on other pages. -->
+  <data name="Profiles_Profile" xml:space="preserve">
+    <value>Profile</value>
+    <comment>Label and name of the list to choose the profile that is on.</comment>
+  </data>
+  <data name="Profiles_Everyday" xml:space="preserve">
+    <value>Everyday</value>
+    <comment>How SoundNation is while no profile is on. It is the first line in the list of profiles.</comment>
+  </data>
+  <data name="Profiles_NoName" xml:space="preserve">
+    <value>Without a name</value>
+    <comment>In place of the name of a profile that has none.</comment>
+  </data>
+  <data name="Profiles_About" xml:space="preserve">
+    <value>A profile has its own volumes for a game, and more if you like. It turns on when you play, and when the game ends, everything is as before.</value>
+    <comment>At the top of the Profiles page.</comment>
+  </data>
+  <data name="Profiles_New" xml:space="preserve">
+    <value>New profile</value>
+    <comment>Button, and title of a dialog.</comment>
+  </data>
+  <data name="Profiles_EverydayWhen" xml:space="preserve">
+    <value>When no profile is on</value>
+    <comment>Below "Everyday" in the list of profiles.</comment>
+  </data>
+  <data name="Profiles_NoGame" xml:space="preserve">
+    <value>Without a game</value>
+    <comment>Below the name of a profile in the list, and button in a dialog that makes a profile that no game turns on.</comment>
+  </data>
+  <data name="Profiles_KeepOn" xml:space="preserve">
+    <value>Keep on after the game</value>
+    <comment>Button at a profile that is on because its game is running: as if the user had chosen it.</comment>
+  </data>
+  <data name="Profiles_KeepOnNamed" xml:space="preserve">
+    <value>Keep {0} on after the game</value>
+    <comment>The button "Keep on after the game" for a screen reader. {0}: a profile's name.</comment>
+  </data>
+  <data name="Profiles_OnNow" xml:space="preserve">
+    <value>On now</value>
+    <comment>Beside the profile that is on.</comment>
+  </data>
+  <data name="Profiles_ForGame" xml:space="preserve">
+    <value>On because its game is running. You can still choose another one.</value>
+    <comment>Below the list of profiles on the Mixer page and in the small mixer.</comment>
+  </data>
+  <data name="Profiles_ForGameLong" xml:space="preserve">
+    <value>{0} is on because its game is running. When the game ends, {1} is on again. You can still choose another one now.</value>
+    <comment>{0}: a profile's name. {1}: the name of the profile the user chose before.</comment>
+  </data>
+  <data name="Profiles_OnlyFor" xml:space="preserve">
+    <value>What you change here is only for the profile {0}, which is on now.</value>
+    <comment>At the choice of the microphone and at the voice effects. {0}: a profile's name.</comment>
+  </data>
+  <data name="Profiles_EverydayAbout" xml:space="preserve">
+    <value>This is SoundNation as you set it up on its other pages.</value>
+    <comment>About "Everyday".</comment>
+  </data>
+  <data name="Profiles_Rename" xml:space="preserve">
+    <value>Name of the profile</value>
+    <comment>Title of a dialog with a field for the name.</comment>
+  </data>
+  <data name="Profiles_NameTaken" xml:space="preserve">
+    <value>There is a profile with this name already.</value>
+  </data>
+  <data name="Profiles_DeleteText" xml:space="preserve">
+    <value>What it kept for itself is gone then. Everyday and your other profiles stay as they are.</value>
+    <comment>Below the question whether to delete a profile. Everyday: as in the list of profiles.</comment>
+  </data>
+  <data name="Profiles_DeleteTextOn" xml:space="preserve">
+    <value>What it kept for itself is gone then. It is on now, so {0} takes its place.</value>
+    <comment>Below the question whether to delete a profile. {0}: the name of another profile.</comment>
+  </data>
+  <data name="Profiles_Games" xml:space="preserve">
+    <value>Games</value>
+    <comment>Title of the list of the games that turn a profile on.</comment>
+  </data>
+  <data name="Profiles_GamesHint" xml:space="preserve">
+    <value>The profile turns on when one of these comes to the front, and stays on until it ends.</value>
+  </data>
+  <data name="Profiles_GamesEmpty" xml:space="preserve">
+    <value>No game turns this profile on. You choose it yourself: here, on the Mixer page or at the tray icon.</value>
+  </data>
+  <data name="Profiles_AddGame" xml:space="preserve">
+    <value>Add a game</value>
+    <comment>Button, and title of a dialog.</comment>
+  </data>
+  <data name="Profiles_RemoveGame" xml:space="preserve">
+    <value>Remove {0}</value>
+    <comment>Button. {0}: a game's name.</comment>
+  </data>
+  <data name="Profiles_Own" xml:space="preserve">
+    <value>Only for this profile</value>
+    <comment>Title above four switches.</comment>
+  </data>
+  <data name="Profiles_OwnHint" xml:space="preserve">
+    <value>What you turn on here is separate in this profile. Change it while the profile is on, and it is kept for the next time. Everything else is as in Everyday.</value>
+    <comment>Everyday: as in the list of profiles.</comment>
+  </data>
+  <data name="Profiles_Volumes" xml:space="preserve">
+    <value>Volumes</value>
+    <comment>Name of a switch.</comment>
+  </data>
+  <data name="Profiles_VolumesHint" xml:space="preserve">
+    <value>The sliders and mutes of the mixer, and how loud your sounds are. Never your microphone.</value>
+  </data>
+  <data name="Profiles_Voice" xml:space="preserve">
+    <value>Voice effects</value>
+    <comment>Name of a switch.</comment>
+  </data>
+  <data name="Profiles_VoiceHint" xml:space="preserve">
+    <value>Whether they are on, and how they are set. Your own presets are the same everywhere.</value>
+  </data>
+  <data name="Profiles_Microphone" xml:space="preserve">
+    <value>Microphone</value>
+    <comment>Name of a switch.</comment>
+  </data>
+  <data name="Profiles_MicrophoneHint" xml:space="preserve">
+    <value>Which one is used. Not its level, and not whether it is muted.</value>
+  </data>
+  <data name="Profiles_Board" xml:space="preserve">
+    <value>Sound board</value>
+    <comment>Name of a switch.</comment>
+  </data>
+  <data name="Profiles_BoardHint" xml:space="preserve">
+    <value>Which board is open on the Soundboard page. The sounds on it are the same everywhere.</value>
+  </data>
+  <data name="Profiles_PlayOn" xml:space="preserve">
+    <value>Play on</value>
+    <comment>Title and name of a list of devices.</comment>
+  </data>
+  <data name="Profiles_PlayOnHint" xml:space="preserve">
+    <value>All sound of the PC goes there while the profile is on, and comes back after.</value>
+  </data>
+  <data name="Profiles_AsUsual" xml:space="preserve">
+    <value>As usual</value>
+    <comment>In the list of devices: the profile does not change the device.</comment>
+  </data>
+  <data name="Profiles_PlayOnMissing" xml:space="preserve">
+    <value>It is not connected. Until it is, the profile leaves the sound where it is.</value>
+    <comment>Below the list of devices.</comment>
+  </data>
+  <data name="Profiles_PlayOnForOthers" xml:space="preserve">
+    <value>Others hear what plays on this device. As long as they do, the profile leaves the sound where it is.</value>
+    <comment>Below the list of devices, when a profile's device has become the one others hear.</comment>
+  </data>
+  <data name="Profiles_ForApp" xml:space="preserve">
+    <value>New profile for this app</value>
+    <comment>Button in the card of a game on the Mixer page.</comment>
+  </data>
+  <data name="Profiles_PickHint" xml:space="preserve">
+    <value>Choose the game from the programs that are open now, or choose its file.</value>
+  </data>
+  <data name="Profiles_Searching" xml:space="preserve">
+    <value>Looking for programs that are open...</value>
+  </data>
+  <data name="Profiles_NoPrograms" xml:space="preserve">
+    <value>No program was found. Start the game first, or choose its file.</value>
+  </data>
+  <data name="Profiles_Programs" xml:space="preserve">
+    <value>Open programs</value>
+    <comment>Name of a list.</comment>
+  </data>
+  <data name="Profiles_MovesFrom" xml:space="preserve">
+    <value>Belongs to the profile {0} and moves here</value>
+    <comment>Below a program in the list to choose from. {0}: another profile's name.</comment>
+  </data>
+  <data name="Profiles_HasAlready" xml:space="preserve">
+    <value>This profile has it already.</value>
+    <comment>Below a program that cannot be chosen.</comment>
+  </data>
+  <data name="Profiles_ChooseFile" xml:space="preserve">
+    <value>Choose a file...</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="Profiles_ChooseFileTitle" xml:space="preserve">
+    <value>Choose the file of a game</value>
+    <comment>Title of Windows' window for choosing a file.</comment>
+  </data>
+  <data name="Profiles_ProgramFiles" xml:space="preserve">
+    <value>Programs</value>
+    <comment>A kind of file in Windows' window for choosing one.</comment>
+  </data>
+  <data name="Profiles_NotAProgram" xml:space="preserve">
+    <value>This is not a program. Choose a file that ends in .exe.</value>
+  </data>
+  <data name="Profiles_AlwaysRuns" xml:space="preserve">
+    <value>{0} runs all the time, so it cannot turn a profile on.</value>
+    <comment>{0}: a program's name.</comment>
+  </data>
+  <data name="Profiles_Make" xml:space="preserve">
+    <value>Make profile</value>
+    <comment>Button that confirms a dialog.</comment>
+  </data>
+  <data name="Profiles_Add" xml:space="preserve">
+    <value>Add</value>
+    <comment>Button that confirms a dialog.</comment>
+  </data>
+  <data name="ProfileNotice_Muted" xml:space="preserve">
+    <value>You are muted. The profile uses another microphone, and nobody heard you with the one before. Unmute when you want to be heard.</value>
+    <comment>After a profile went on or off. The microphone before was not connected, or there was none.</comment>
+  </data>
+  <data name="ProfileNotice_Output" xml:space="preserve">
+    <value>Your output is {0} now, because a profile plays there.</value>
+    <comment>{0}: a device's name. A profile: settings for a game that go on with it.</comment>
+  </data>
+  <data name="ProfileNotice_OutputBack" xml:space="preserve">
+    <value>Your output is {0} again.</value>
+    <comment>After a profile that played on another device. {0}: a device's name.</comment>
+  </data>
+  <data name="ProfileNotice_OutputNotSaved" xml:space="preserve">
+    <value>Your output did not switch to {0} for the profile, because SoundNation could not save which one it was before.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="ProfileNotice_OutputNotBack" xml:space="preserve">
+    <value>Your output did not go back to {0} after the profile, because SoundNation could not save that you are muted. You can switch it yourself.</value>
+    <comment>{0}: a device's name.</comment>
   </data>
 </root>

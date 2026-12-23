@@ -297,17 +297,24 @@
   </UserControl.Resources>
 
   <Panel>
-    <Grid RowDefinitions="40,Auto,*" Margin="28,23,28,28">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+    <Grid RowDefinitions="Auto,Auto,*" Margin="28,23,28,28">
+      <!-- The list of profiles moves when there is little room; see MixerPage.axaml.cs. -->
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="40,Auto" ColumnSpacing="12" KeyboardNavigation.TabNavigation="Local">
         <TextBlock Text="{x:Static texts:Texts.Page_Mixer}" Classes="PageTitle" VerticalAlignment="Center" />
-        <ToggleButton x:Name="MuteAllButton" Grid.Column="1" Classes="Mute" Height="36" Padding="16,0" IsChecked="{Binding IsAllMuted}"
+        <Grid x:Name="ProfilePanel" Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="12" IsVisible="{Binding Profile.HasProfiles}">
+          <TextBlock Text="{x:Static texts:Texts.Profiles_Profile}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+          <ComboBox x:Name="ProfileBox" Grid.Column="1" ItemsSource="{Binding Profile.Choices}" SelectedItem="{Binding Profile.Chosen}" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                    DisplayMemberBinding="{Binding Name}" TextBlock.TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Profile.Chosen.Name}"
+                    AutomationProperties.Name="{x:Static texts:Texts.Profiles_Profile}" />
+        </Grid>
+        <ToggleButton x:Name="MuteAllButton" Grid.Column="2" TabIndex="1" Classes="Mute" Height="36" Padding="16,0" IsChecked="{Binding IsAllMuted}"
                       AutomationProperties.Name="{x:Static texts:Texts.Mixer_MuteAll}">
           <StackPanel Orientation="Horizontal" Spacing="10">
             <ui:FASymbolIcon Symbol="SpeakerMute" FontSize="16" />
             <TextBlock Text="{x:Static texts:Texts.Mixer_MuteAll}" />
           </StackPanel>
         </ToggleButton>
-        <Button x:Name="MoreButton" Grid.Column="2" Classes="Subtle" AutomationProperties.Name="{x:Static texts:Texts.Mixer_More}"
+        <Button x:Name="MoreButton" Grid.Column="3" TabIndex="2" Classes="Subtle" AutomationProperties.Name="{x:Static texts:Texts.Mixer_More}"
                 ToolTip.Tip="{x:Static texts:Texts.Mixer_More}">
           <ui:FASymbolIcon Symbol="More" FontSize="18" />
           <Button.Flyout>
@@ -322,6 +329,8 @@
       </Grid>
 
       <StackPanel Grid.Row="1">
+        <TextBlock x:Name="ProfileReason" Classes="Secondary" Margin="0,8,0,0" Text="{Binding Profile.Reason}" controls:LiveText.IsOn="True"
+                   IsVisible="{Binding Profile.Reason, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <Border x:Name="ProblemStrip" Classes="Strip Warning" Margin="0,12,0,0" Padding="16,10"
                 IsVisible="{Binding ProblemText, Converter={x:Static ObjectConverters.IsNotNull}}">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">

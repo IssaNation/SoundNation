@@ -1,0 +1,153 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:controls="using:SoundNation.App.Controls"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             xmlns:profiles="using:SoundNation.App.Profiles"
+             x:Class="SoundNation.App.Views.Pages.ProfilesPage"
+             x:ClassModifier="internal"
+             x:DataType="vm:ProfilesPageViewModel"
+             AutomationProperties.Name="{x:Static texts:Texts.Page_Profiles}"
+             AutomationProperties.LandmarkType="Main">
+
+  <ScrollViewer>
+    <Grid Margin="28,24,28,28">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MaxWidth="720" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Spacing="16">
+        <TextBlock Text="{x:Static texts:Texts.Page_Profiles}" Classes="PageTitle" />
+
+        <Border Classes="Card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Profiles_About}" />
+            <ListBox x:Name="ProfileList" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" MaxHeight="313" Margin="-8,0" IsVisible="{Binding !IsEmpty}"
+                     AutomationProperties.Name="{x:Static texts:Texts.Page_Profiles}">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem" x:DataType="profiles:ProfileRow">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                  <Setter Property="AutomationProperties.HelpText" Value="{Binding About}" />
+                  <Setter Property="AutomationProperties.ItemStatus" Value="{Binding StateText}" />
+                  <Setter Property="Padding" Value="12,8,20,8" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="profiles:ProfileRow">
+                  <!-- The texts have the color of the row, which is another one while it is selected in high contrast. -->
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <Panel Width="24" Height="24" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+                      <Image Source="{Binding Icon}" AutomationProperties.AccessibilityView="Raw" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                      <ui:FASymbolIcon Symbol="Home" FontSize="20" IsVisible="{Binding IsEveryday}" />
+                      <ui:FASymbolIcon Symbol="Games" FontSize="20" IsVisible="{Binding NeedsGameSymbol}" />
+                      <ui:FASymbolIcon Symbol="Bookmark" FontSize="20" IsVisible="{Binding NeedsPlainSymbol}" />
+                    </Panel>
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding About}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding About}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                                IsVisible="{Binding StateText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                      <ui:FASymbolIcon Symbol="Checkmark" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
+                      <TextBlock Text="{Binding StateText}" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="ReasonText" Text="{Binding Reason}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
+                       IsVisible="{Binding Reason, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Button x:Name="NewProfileButton" Content="{x:Static texts:Texts.Profiles_New}" Click="OnNewClick" />
+          </StackPanel>
+        </Border>
+
+        <StackPanel Spacing="16" IsVisible="{Binding !IsEmpty}">
+          <!-- As high without the buttons as with them. -->
+          <Grid ColumnDefinitions="*,Auto,Auto" MinHeight="34" Margin="0,8,0,0">
+            <TextBlock x:Name="ProfileName" Text="{Binding Selected.Name}" Classes="SectionTitle" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button x:Name="UseButton" Grid.Column="1" Margin="12,0,0,0" Content="{Binding UseText}" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}"
+                    VerticalAlignment="Center" AutomationProperties.Name="{Binding UseName}" />
+            <Button x:Name="MoreButton" Grid.Column="2" Classes="Subtle" Margin="4,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasProfile}" Click="OnMoreClick"
+                    AutomationProperties.Name="{Binding MoreName}" ToolTip.Tip="{Binding MoreName}">
+              <ui:FASymbolIcon Symbol="More" FontSize="18" />
+            </Button>
+          </Grid>
+
+          <Border Classes="Card" IsVisible="{Binding !HasProfile}">
+            <TextBlock x:Name="EverydayText" Text="{x:Static texts:Texts.Profiles_EverydayAbout}" TextWrapping="Wrap" />
+          </Border>
+
+          <StackPanel Spacing="16" IsVisible="{Binding HasProfile}">
+            <Border Classes="Card">
+              <StackPanel Spacing="12">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{x:Static texts:Texts.Profiles_Games}" />
+                  <TextBlock x:Name="GamesHintText" Classes="Secondary" Text="{Binding GamesHint}" />
+                </StackPanel>
+                <ItemsControl x:Name="GameList" ItemsSource="{Binding Games}" IsVisible="{Binding !!Games.Count}" AutomationProperties.Name="{x:Static texts:Texts.Profiles_Games}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="profiles:ProgramRow">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinHeight="40">
+                        <Panel Width="24" Height="24" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+                          <Image Source="{Binding Icon}" AutomationProperties.AccessibilityView="Raw" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                          <ui:FASymbolIcon Symbol="Games" FontSize="20" IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNull}}" />
+                        </Panel>
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <Button Grid.Column="2" Classes="Subtle" VerticalAlignment="Center" Click="OnRemoveClick"
+                                AutomationProperties.Name="{Binding RemoveName}" ToolTip.Tip="{Binding RemoveName}">
+                          <ui:FASymbolIcon Symbol="Dismiss" FontSize="16" />
+                        </Button>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button x:Name="AddGameButton" Content="{x:Static texts:Texts.Profiles_AddGame}" Command="{Binding AddGameCommand}" />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="Card">
+              <StackPanel Spacing="16">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{x:Static texts:Texts.Profiles_Own}" />
+                  <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Profiles_OwnHint}" />
+                </StackPanel>
+                <ItemsControl x:Name="PartList" ItemsSource="{Binding Parts}" AutomationProperties.Name="{x:Static texts:Texts.Profiles_Own}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Spacing="16" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="profiles:ProfilePartRow">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                          <TextBlock Classes="Secondary" Text="{Binding Hint}" />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsOwn}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}"
+                                      VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Hint}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="Card">
+              <StackPanel Spacing="12">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{x:Static texts:Texts.Profiles_PlayOn}" />
+                  <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Profiles_PlayOnHint}" />
+                </StackPanel>
+                <ComboBox x:Name="PlayOnBox" ItemsSource="{Binding Devices}" SelectedItem="{Binding Device}" HorizontalAlignment="Stretch" DisplayMemberBinding="{Binding Name}"
+                          TextBlock.TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Device.Name}" AutomationProperties.Name="{x:Static texts:Texts.Profiles_PlayOn}" />
+                <TextBlock x:Name="DeviceProblemText" Classes="Secondary" Text="{Binding DeviceProblem}" IsVisible="{Binding DeviceProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+
+</UserControl>

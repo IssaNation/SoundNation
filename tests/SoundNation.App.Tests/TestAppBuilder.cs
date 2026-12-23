@@ -5,6 +5,10 @@ using Avalonia.Headless;
 
 [assembly: AvaloniaTestApplication(typeof(SoundNation.App.Tests.TestAppBuilder))]
 
+// Avalonia keeps lists of its controls' properties and events that only one thread may write. A test beside the UI thread that is the first to
+// use a control would write them while a test on the UI thread does, and then all others fail. Most run on that one thread anyway.
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 namespace SoundNation.App.Tests;
 
 /// <summary>
