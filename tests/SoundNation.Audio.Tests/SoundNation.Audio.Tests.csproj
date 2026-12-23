@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <None Update="Corpus\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="RnNoise\*.bin" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
