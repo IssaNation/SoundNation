@@ -1610,6 +1610,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Sound</value>
     <comment>The name of a sound without one.</comment>
   </data>
+  <data name="VoiceChanger_VoiceName" xml:space="preserve">
+    <value>Voice</value>
+    <comment>The name of a voice of the voice changer that has none.</comment>
+  </data>
   <data name="Library_BoardName" xml:space="preserve">
     <value>Board {0}</value>
     <comment>The name of a board that the user gave none. {0}: its place among the boards.</comment>

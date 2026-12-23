@@ -4,9 +4,11 @@ using System.Text.Json;
 using Microsoft.Extensions.Time.Testing;
 using SoundNation.Core.Backups;
 using SoundNation.Core.Library;
+using SoundNation.Core.Paths;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Storage;
 using SoundNation.Core.Updates;
+using SoundNation.Core.VoiceChanging;
 
 namespace SoundNation.Core.Tests.Backups;
 
@@ -207,6 +209,39 @@ public sealed class BackupStoreTests : IDisposable
 
         Assert.Equal(2, _log.Count);
         Assert.All(_log, line => Assert.DoesNotContain(_directory.Path, line, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task VoicesAreInNoBackupAndARestoreLeavesThemAlone()
+    {
+        var paths = new AppPaths(_directory.Combine("Program"), _directory.Combine("AppData"), _directory.Combine("LocalAppData"), "App", _ => false);
+        foreach (var folder in new[] { paths.LibraryDirectory, paths.SettingsDirectory, _directory.Combine("Source") })
+        {
+            Directory.CreateDirectory(folder);
+        }
+
+        await File.WriteAllTextAsync(paths.SettingsFilePath, """{ "future": 1 }""", _cancellationToken);
+        var source = _directory.Combine(Path.Combine("Source", "Anna.pth"));
+        await File.WriteAllBytesAsync(source, new byte[2 << 20], _cancellationToken);
+        var voices = new VoiceLibrary(paths.VoicesDirectory, _log.Add);
+        var voice = await voices.AddAsync(VoiceFinder.FromFile(source)!, null, _cancellationToken);
+        var store = new BackupStore(paths.LibraryDirectory, paths.SettingsFilePath, _clock, _log.Add);
+        store.RunAtStart(Version);
+
+        var backup = Assert.Single(store.List());
+        var file = Assert.Single(Directory.GetFiles(Path.Combine(Path.GetDirectoryName(paths.LibraryDirectory)!, BackupStore.FolderName)));
+        using (var archive = ZipFile.OpenRead(file))
+        {
+            Assert.Equal(["backup.json", "settings.json"], archive.Entries.Select(entry => entry.FullName).Order(StringComparer.Ordinal));
+        }
+
+        // Changed after the backup, which does not matter to a restore.
+        voices.Rename(voice.Id, "Bella");
+        await File.WriteAllTextAsync(paths.SettingsFilePath, "{}", _cancellationToken);
+        Assert.Null(store.RequestRestore(backup, BackupParts.Settings));
+        Assert.Equal(RestoreOutcome.Restored, store.RunAtStart(Version).Restore);
+        Assert.Equal(voice with { Name = "Bella" }, Assert.Single(voices.Load()));
+        Assert.Equal(2 << 20, new FileInfo(voice.Model).Length);
     }
 
     // ---- Files that backups need ----
