@@ -245,6 +245,7 @@ internal sealed class AppServices
     public void Start()
     {
         Audio.Start();
+        _ = (VoiceChanging as VoiceChangerControl)?.StartAsync();
         Session.Open();
         Hotkeys.Start();
         Outputs.Start();
@@ -267,6 +268,8 @@ internal sealed class AppServices
         Outputs.Dispose();
         var mixer = Mixer as MixerControl;
         mixer?.Dispose();
+        var changer = VoiceChanging as VoiceChangerControl;
+        changer?.Dispose();
         Audio.Dispose();
         Playback.Dispose();
         Poll.Dispose();
@@ -298,6 +301,8 @@ internal sealed class AppServices
                     _decoders.Dispose();
                     return Task.CompletedTask;
                 }),
+                // An update may replace the script it runs.
+                ("the voice changer", () => changer?.StopAsync() ?? Task.CompletedTask),
                 ("the audio engine", async () => await Engine.DisposeAsync().ConfigureAwait(false)),
                 ("the settings", async () =>
                 {

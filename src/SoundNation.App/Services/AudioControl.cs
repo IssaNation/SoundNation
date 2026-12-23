@@ -232,7 +232,7 @@ internal sealed class AudioControl : IDisposable
     {
         if (!on)
         {
-            TurnVoiceOff();
+            LeaveMicrophone(VoiceSource.None);
         }
 
         SaveAudio(audio => audio with { VoiceSource = on ? VoiceSourceChoice.Microphone : VoiceSourceChoice.None }, completesSetup: on);
@@ -320,6 +320,23 @@ internal sealed class AudioControl : IDisposable
         ArgumentNullException.ThrowIfNull(change);
         SaveSliders();
         SaveAudio(audio => audio with { Voice = change(audio.Voice) });
+    }
+
+    /// <summary>
+    /// Changes the settings of the voice changer, and saves it. When it is turned on, the real voice is not heard any more when this returns.
+    /// </summary>
+    /// <param name="change">As for <see cref="ChangeVoice"/>.</param>
+    /// <param name="mutesRealVoice">Whether the microphone is muted if the changer is off after this and was on before.</param>
+    public void ChangeChanger(Func<VoiceChangerSettings, VoiceChangerSettings> change, bool mutesRealVoice = false)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        SaveAudio(audio =>
+        {
+            var changed = audio with { Changer = change(audio.Changer) };
+            return mutesRealVoice && audio.Changer.IsOn && !changed.Changer.IsOn
+                ? With(changed, EngineChannel.Microphone, microphone => microphone with { Muted = true })
+                : changed;
+        });
     }
 
     /// <summary>
@@ -584,15 +601,21 @@ internal sealed class AudioControl : IDisposable
             configuration = configuration with { VoiceSource = VoiceSource.None };
         }
 
+        if (configuration.VoiceSource == VoiceSource.Microphone && _current.Changer.IsOn)
+        {
+            // Also if there is no changed voice yet, or none any more: then others hear nothing, and not the real one.
+            configuration = configuration with { VoiceSource = VoiceSource.External };
+        }
+
         // Silence first, then the devices, and what makes the microphone heard last.
         if (_sent.MicrophoneMix.Muted)
         {
             _engine.SetChannelMuted(EngineChannel.Microphone, true);
         }
 
-        if (configuration.VoiceSource == VoiceSource.None)
+        if (configuration.VoiceSource != VoiceSource.Microphone)
         {
-            TurnVoiceOff();
+            LeaveMicrophone(configuration.VoiceSource);
         }
 
         _wanted = configuration;
@@ -618,19 +641,20 @@ internal sealed class AudioControl : IDisposable
         }
     }
 
-    // The engine lets this win over every configuration it was given before, also over one that still waits.
-    private void TurnVoiceOff()
+    // Ends that the real voice is heard. The engine lets this win over every configuration it was given before, also over one that still waits.
+    private void LeaveMicrophone(VoiceSource source)
     {
-        _wanted = _wanted with { VoiceSource = VoiceSource.None };
-        if (_told.VoiceSource == VoiceSource.None)
+        _wanted = _wanted with { VoiceSource = source };
+        if (_told.VoiceSource == source || (_told.VoiceSource == VoiceSource.None && source == VoiceSource.External))
         {
+            // Nothing is heard now, and a microphone is opened with the configuration that names it.
             return;
         }
 
         try
         {
-            _engine.SetVoiceSource(VoiceSource.None);
-            _told = _told with { VoiceSource = VoiceSource.None };
+            _engine.SetVoiceSource(source);
+            _told = _told with { VoiceSource = source };
         }
         catch (InvalidOperationException)
         {

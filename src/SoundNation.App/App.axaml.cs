@@ -12,6 +12,7 @@ using SoundNation.App.Startup;
 using SoundNation.App.Themes;
 using SoundNation.App.ViewModels;
 using SoundNation.App.Views;
+using SoundNation.App.VoiceChanging;
 using SoundNation.Audio;
 using SoundNation.Audio.Outputs;
 using SoundNation.Audio.Sessions;
@@ -100,6 +101,13 @@ internal sealed partial class App : Application
                 programs,
                 start.Paths,
                 sink => new WindowsSessions(sink, catalog, WindowsSessions.CreateFilter(Environment.GetEnvironmentVariable(WindowsSessions.OnlyVariable), Environment.ProcessPath), start.Log.Write),
+                start.Log.Write);
+            services.VoiceChanging = new VoiceChangerControl(
+                services.Engine,
+                settings,
+                services.Audio,
+                new(start.Paths.VoicesDirectory, start.Log.Write),
+                new EngineCage(start.Info.ProductName, AppContext.BaseDirectory),
                 start.Log.Write);
             viewModel = new MainWindowViewModel(services);
 

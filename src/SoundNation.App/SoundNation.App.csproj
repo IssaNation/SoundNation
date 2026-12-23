@@ -34,6 +34,11 @@
     <None Include="Assets\StarterSounds.snpack" Link="StarterSounds.snpack" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup Label="Voice changer">
+    <!-- What the RVC engine's own Python runs. The engine itself never comes with the app. -->
+    <None Include="..\SoundNation.VoiceHelper\voice_helper.py" Link="voice_helper.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <PropertyGroup Label="Native AOT">
     <PublishAot>true</PublishAot>
   </PropertyGroup>

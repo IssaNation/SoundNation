@@ -77,6 +77,6 @@ internal enum VoiceCue
     /// <summary>The real voice is heard from now on.</summary>
     Real,
 
-    /// <summary>The changed voice was heard, and now nothing is.</summary>
+    /// <summary>Nothing is heard any more, because the voice changer does not work.</summary>
     Lost,
 }

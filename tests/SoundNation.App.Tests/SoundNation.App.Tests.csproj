@@ -22,6 +22,12 @@
     <Compile Include="..\SoundNation.Core.Tests\Mixer\FakeWindows.cs" Link="Mixer\FakeWindows.cs" />
   </ItemGroup>
 
+  <!-- The voice changer's process without an engine, as the tests of the voice changer itself use it. -->
+  <ItemGroup>
+    <Compile Include="..\SoundNation.Audio.Tests\Fakes\FakeVoiceHelper.cs" Link="VoiceChanging\FakeVoiceHelper.cs" />
+    <Compile Include="..\SoundNation.Audio.Tests\Import\Workers\FakeWorkerProcess.cs" Link="VoiceChanging\FakeWorkerProcess.cs" />
+  </ItemGroup>
+
   <!-- Test sounds for the process that decodes. -->
   <ItemGroup>
     <None Include="..\SoundNation.Audio.Tests\Corpus\**" Exclude="**\README.md;**\generate.sh" LinkBase="Corpus" CopyToOutputDirectory="PreserveNewest" />
