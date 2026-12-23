@@ -81,10 +81,16 @@ internal sealed class OutputControl : IDisposable
     // Presses of the hotkey that have not become a wish yet.
     private int _presses;
 
+    // What SoundNation has switched to that no list of the devices has shown yet, the oldest first. The lists come later, and not one for each.
+    private readonly List<string> _unseen = [];
+
     // Only while the user wants their order to be followed.
     private OutputFollower? _follower;
     private bool _hasLooked;
     private int _rereads;
+
+    // The last wish of the order, unless something else counts more by now.
+    private Wish? _ordered;
     private bool _disposed;
 
     /// <param name="devices">The PC's devices.</param>
@@ -226,6 +232,9 @@ internal sealed class OutputControl : IDisposable
     public void SwitchTo(string id, OutputReason reason)
     {
         ArgumentNullException.ThrowIfNull(id);
+
+        // The hotkey was pressed before.
+        _presses = 0;
         Ask(new(id, reason));
     }
 
@@ -257,8 +266,16 @@ internal sealed class OutputControl : IDisposable
             // Somebody may have switched in Windows a moment ago.
             var windows = _waiting is null && _running is null ? _windows() : null;
             var now = windows is null ? null : await Task.Run(windows.Read);
-            if (!_disposed)
+            if (!_disposed && _presses > 0)
             {
+                if (windows is not null && now is null)
+                {
+                    // The next one after which?
+                    Answered?.Invoke(this, Texts.Outputs_NotSwitchedShort);
+                    AwaitQuiet();
+                    return;
+                }
+
                 SwitchToNext(now is null ? CurrentId : now.Main);
             }
         }
@@ -309,7 +326,8 @@ internal sealed class OutputControl : IDisposable
         _hasLooked = true;
         if (step is not null)
         {
-            Ask(new(step.Target, OutputReason.Order) { Left = step.Left });
+            _ordered = new(step.Target, OutputReason.Order) { Left = step.Left };
+            Ask(_ordered);
         }
     }
 
@@ -325,9 +343,16 @@ internal sealed class OutputControl : IDisposable
             _rereads = 0;
 
             // What SoundNation itself has just switched to is known already.
-            if (_watch.See(Connected, Defaults) && !OutputSwitch.IsSame(before, CurrentId))
+            var own = _unseen.FindIndex(id => OutputSwitch.IsSame(id, CurrentId));
+            _unseen.RemoveRange(0, own + 1);
+            if (_watch.See(Connected, Defaults) && !OutputSwitch.IsSame(before, CurrentId) && own < 0)
             {
+                _unseen.Clear();
                 _follower?.OnChosen(Defaults, Connected);
+                if (!OutputSwitch.IsSame(_ordered?.Target, CurrentId))
+                {
+                    _ordered = null;
+                }
             }
         }
 
@@ -359,6 +384,7 @@ internal sealed class OutputControl : IDisposable
         _quiet.Stop();
         _hasLooked = false;
         _rereads = 0;
+        _ordered = null;
         _follower = _follower is null ? new() : null;
         if (_devices.IsLoaded)
         {
@@ -441,6 +467,12 @@ internal sealed class OutputControl : IDisposable
             return;
         }
 
+        if (wish.Reason == OutputReason.Order && !ReferenceEquals(wish, _ordered))
+        {
+            // The user has chosen another one in Windows, or does not want the order to be followed any more.
+            return;
+        }
+
         // Only now: it may have gone meanwhile, or become the device others hear.
         var target = FindOutput(wish.Target);
         if (target is null || windows is null || before is null)
@@ -455,6 +487,11 @@ internal sealed class OutputControl : IDisposable
         var after = before;
         if (plan.ChangesMain || plan.ChangesCommunications)
         {
+            if (plan.ChangesMain)
+            {
+                _unseen.Add(target.Id);
+            }
+
             after = await Task.Run(() =>
             {
                 windows.Change(target.Id, plan.ChangesMain, plan.ChangesCommunications);
@@ -469,6 +506,7 @@ internal sealed class OutputControl : IDisposable
 
         if (after is null || !OutputSwitch.IsSame(after.Main, target.Id))
         {
+            _unseen.Remove(target.Id);
             Refuse(wish, hasBegun: after is not null && (OutputSwitch.IsSame(after.Console, target.Id) || (plan.ChangesCommunications && OutputSwitch.IsSame(after.Communications, target.Id))));
             return;
         }
@@ -494,14 +532,16 @@ internal sealed class OutputControl : IDisposable
             return false;
         }
 
-        if (_audio is { IsMicrophoneOn: true, Microphone.Me: > 0 })
+        if (!_audio.IsMicrophoneOn)
         {
-            _audio.SelectHearingWithoutMicrophone(target);
-            return true;
+            _audio.SelectDevice(EndpointRole.Me, target);
+            return false;
         }
 
-        _audio.SelectDevice(EndpointRole.Me, target);
-        return false;
+        // Also if it is silent by now: the settings may not have that yet.
+        var isHeard = _audio.Microphone.Me > 0;
+        _audio.SelectHearingWithoutMicrophone(target);
+        return isHeard;
     }
 
     private void Tell(Wish wish, OutputSwitch plan, string name, bool isMicrophoneLeftOut, bool isDone)

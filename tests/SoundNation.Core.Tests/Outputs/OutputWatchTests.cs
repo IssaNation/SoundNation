@@ -36,11 +36,15 @@ public sealed class OutputWatchTests
 
     // The one for calls goes, and Windows uses another one for them, at once or in a second step.
     [InlineData(true, "abx a x", "ab a a")]
-    [InlineData(true, "abx a x", "ab a -", "ab a a")]
     [InlineData(true, "abx a x", "ab a b", "a a a")]
 
     // Other devices come and go meanwhile, and the main one changes.
     [InlineData(true, "abx a x", "ab a a", "abc a a", "bc b b", "bc c b")]
+
+    // Windows has none for calls at first.
+    [InlineData(true, "abx a x", "abx a -", "ab a a")]
+    [InlineData(true, "abx a x", "ab a -", "ab a a")]
+    [InlineData(false, "abx a x", "abx a -", "abx a a", "ab a a")]
 
     // Both go.
     [InlineData(true, "abx a x", "b b b")]

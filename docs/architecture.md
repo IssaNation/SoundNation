@@ -240,14 +240,14 @@ A switch moves the default for console and multimedia. Two things go along only 
 
 If calls have a device of their own and it goes, Windows uses the main one for them until it is back. A switch then leaves the device for calls alone, until it is back or somebody chooses another one. SoundNation knows this only from what it saw itself, and stores nothing of it.
 
-The hotkey goes on from the default that Windows has at that moment.
+The hotkey goes on from the default that Windows has at that moment. If Windows does not say, nothing is switched. A device chosen on a page after the press counts more than the press.
 
 **Following the order** compares the devices once they have been quiet for two seconds. If the device in use goes, the first connected one of the order is next. If one comes that is higher up, it is next, unless the user has chosen a device outside of the order. Anything else, a switch by hand too, stays as it is until a device comes or goes again. The first look after the start only remembers.
 
 What the user does counts more than the order:
 
 - A switch by hand counts from the moment it is asked for. While it waits or runs the order does nothing, and what came or went before it is settled. If Windows refuses it, the order has its say again after another two seconds.
-- A choice made in Windows during the two seconds stays. It is told from what Windows does by itself: the connected devices are the same as before, and the device that is left is still connected. If the order wants the same device, the switch is made all the same, because "You hear" has to go along.
+- A choice made in Windows during the two seconds stays. It is told from what Windows does by itself: the connected devices are the same as before, and the device that is left is still connected. If the order wants the same device, the switch is made all the same, because "You hear" has to go along. A switch of the order that has begun, but of which Windows was not told yet, is given up too, also when the order is turned off.
 
 If Windows does not give the list of devices, for example while its audio service starts again, nothing is known to have gone. The list is read again at the next press of the hotkey, when a page that shows devices or the small mixer is opened, and, while the order is followed, up to five times with a longer pause each time.
 

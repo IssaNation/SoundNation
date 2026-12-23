@@ -27,6 +27,9 @@ internal sealed class FakeWindowsOutput(FakeAudioDeviceCatalog catalog) : IWindo
     /// <summary>Gets or sets a value indicating whether Windows does not even say what it uses.</summary>
     public bool IsSilent { get; set; }
 
+    /// <summary>Gets or sets how many of the next looks get no answer.</summary>
+    public int FailingReads { get; set; }
+
     /// <summary>Gets or sets what a change waits for.</summary>
     public TaskCompletionSource? Hold { get; set; }
 
@@ -39,6 +42,12 @@ internal sealed class FakeWindowsOutput(FakeAudioDeviceCatalog catalog) : IWindo
     public OutputDefaults? Read()
     {
         HoldRead?.Task.Wait(TimeSpan.FromSeconds(20));
+        if (FailingReads > 0)
+        {
+            FailingReads--;
+            return null;
+        }
+
         var defaults = new OutputDefaults(Main, Communications);
         return IsSilent ? null : Changes.Count > 0 && AfterChange is { } after ? after(defaults) : defaults;
     }

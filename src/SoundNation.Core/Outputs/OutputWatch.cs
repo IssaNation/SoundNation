@@ -30,7 +30,9 @@ public sealed class OutputWatch
         ArgumentNullException.ThrowIfNull(defaults);
 
         var (before, last) = (_connected, _defaults);
-        (_connected, _defaults) = (connected, defaults);
+
+        // While a device goes, Windows can have none for calls for a moment. The one before that is still the user's.
+        (_connected, _defaults) = (connected, defaults with { Communications = defaults.Communications ?? last.Communications });
         if (_callsAway is not null)
         {
             if (OutputSwitch.Contains(connected, _callsAway) || IsChoice(last.Communications, defaults.Communications))

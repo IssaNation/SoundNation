@@ -368,6 +368,22 @@ public sealed class OutputControlTests
         Assert.True(calls.IndexOf("Send Microphone Me 0") < calls.FindLastIndex(call => call.StartsWith("Configure", StringComparison.Ordinal)));
     }
 
+    [AvaloniaFact]
+    public async Task HearingOneselfThatWasJustTurnedDownIsOffInThatSaveToo()
+    {
+        using var app = await StartAsync();
+        app.Services.Audio.SetSend(EngineChannel.Microphone, AudioOutputs.Me, 1);
+        app.Services.Audio.SaveSliders();
+        app.Services.Audio.SetSend(EngineChannel.Microphone, AudioOutputs.Me, 0);
+
+        app.Services.Outputs.SwitchTo(Speakers.Id, OutputReason.Page);
+        await SettleAsync(app);
+        await app.Settings.FlushAsync();
+
+        Assert.Equal(0, app.Store.Saved.First(saved => saved.Audio.Me!.DeviceId == Speakers.Id).Audio.MicrophoneMix.Me);
+        Assert.Null(app.Services.Notices.Text);
+    }
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
@@ -449,6 +465,36 @@ public sealed class OutputControlTests
 
         Assert.Equal(Headset.Id, app.WindowsOutput.Main);
         Assert.Equal("Headset", answers[^1]);
+    }
+
+    [AvaloniaFact]
+    public async Task AChoiceOnThePageCountsMoreThanAPressBeforeIt()
+    {
+        using var app = await StartAsync();
+        var hold = app.WindowsOutput.HoldRead = new();
+
+        var pressed = app.Services.Outputs.SwitchToNextAsync();
+        app.Services.Outputs.SwitchTo(Headset.Id, OutputReason.Page);
+        hold.SetResult();
+        await pressed;
+        await SettleAsync(app);
+
+        Assert.Equal([Headset.Id], app.WindowsOutput.Changes.Select(change => change.Id));
+    }
+
+    [AvaloniaFact]
+    public async Task APressDoesNotGuessWhatWindowsHas()
+    {
+        using var app = await StartAsync();
+        string? answer = null;
+        app.Services.Outputs.Answered += (_, text) => answer = text;
+        app.WindowsOutput.FailingReads = 1;
+
+        await app.Services.Outputs.SwitchToNextAsync();
+        await SettleAsync(app);
+
+        Assert.Empty(app.WindowsOutput.Changes);
+        Assert.Equal("Not switched", answer);
     }
 
     [AvaloniaFact]
@@ -555,6 +601,69 @@ public sealed class OutputControlTests
         Assert.Equal(Monitor.Id, app.Services.Outputs.CurrentId);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASwitchOfTheOrderIsGivenUpWhenItIsNotWantedAnyMore(bool isTurnedOff)
+    {
+        using var app = await StartAsync(isFollowed: true);
+        await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Headset with { IsDefault = true }, Monitor);
+        var hold = app.WindowsOutput.HoldRead = new();
+        app.Services.Outputs.Look();
+        Assert.True(app.Services.Outputs.IsSwitching);
+
+        if (isTurnedOff)
+        {
+            app.Settings.Save(settings => settings with { Outputs = settings.Outputs with { Followed = false } });
+        }
+        else
+        {
+            await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Headset, Monitor with { IsDefault = true });
+        }
+
+        hold.SetResult();
+        await SettleAsync(app);
+
+        Assert.Empty(app.WindowsOutput.Changes);
+        Assert.Null(app.Services.Notices.Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ItsOwnSwitchIsNotTakenForAChoiceInWindows(bool isTwice)
+    {
+        using var app = await StartAsync(isFollowed: true);
+        await ChangeDevicesAsync(app, Headphones, Speakers, TestApp.Cable, Headset, Monitor);
+        await LookAsync(app);
+        await ChangeDevicesAsync(app, Headphones with { IsDefault = false }, Speakers, TestApp.Cable, Headset, Monitor with { IsDefault = true });
+        await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Headset, Monitor with { IsDefault = true });
+        await LookAsync(app);
+
+        // Windows has switched, twice, but the list is still the one from before. Then the headphones are back.
+        (app.WindowsOutput.Refuses, app.WindowsOutput.AfterChange) = (true, _ => new(app.WindowsOutput.Changes[^1].Id, app.WindowsOutput.Changes[^1].Id));
+        app.Services.Outputs.SwitchTo(Speakers.Id, OutputReason.Page);
+        await SettleAsync(app);
+        if (isTwice)
+        {
+            app.Services.Outputs.SwitchTo(Headset.Id, OutputReason.Page);
+            await SettleAsync(app);
+        }
+
+        (app.WindowsOutput.Refuses, app.WindowsOutput.AfterChange) = (false, null);
+        var back = Headphones with { IsDefault = false };
+        await ChangeDevicesAsync(app, back, Speakers, TestApp.Cable, Headset, Monitor with { IsDefault = true });
+        await ChangeDevicesAsync(app, back, Speakers with { IsDefault = true }, TestApp.Cable, Headset, Monitor);
+        if (isTwice)
+        {
+            await ChangeDevicesAsync(app, back, Speakers, TestApp.Cable, Headset with { IsDefault = true }, Monitor);
+        }
+
+        await LookAsync(app);
+
+        Assert.Equal(isTwice ? [Speakers.Id, Headset.Id, Headphones.Id] : [Speakers.Id, Headphones.Id], app.WindowsOutput.Changes.Select(change => change.Id));
+    }
+
     [AvaloniaFact]
     public async Task ASwitchByHandCountsWhileItRuns()
     {
@@ -607,6 +716,7 @@ public sealed class OutputControlTests
         await ChangeDevicesAsync(app, Speakers, TestApp.Cable, Headset, Monitor with { IsDefault = true });
         var hold = app.WindowsOutput.Hold = new();
         app.Services.Outputs.Look();
+        await TestApp.WaitUntilAsync(() => app.WindowsOutput.Changes.Count == 1);
         app.Services.Outputs.SwitchTo(Headset.Id, OutputReason.Page);
 
         // This comes after the wish, so it counts again, but only when that is done.
