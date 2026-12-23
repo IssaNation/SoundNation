@@ -3535,4 +3535,24 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Some apps get their device back later. "What SoundNation changed" shows which ones.</value>
     <comment>Shown after restoring. In quotes: a menu item.</comment>
   </data>
+  <data name="VoicePreset_Clear" xml:space="preserve">
+    <value>Clear voice</value>
+    <comment>Name of a preset for the effects on the user's voice.</comment>
+  </data>
+  <data name="VoicePreset_NoisyRoom" xml:space="preserve">
+    <value>Noisy room</value>
+    <comment>Name of a preset for the effects on the user's voice.</comment>
+  </data>
+  <data name="VoicePreset_Broadcast" xml:space="preserve">
+    <value>Broadcast</value>
+    <comment>Name of a preset for the effects on the user's voice: full and close, as on the radio.</comment>
+  </data>
+  <data name="VoicePreset_QuietMicrophone" xml:space="preserve">
+    <value>Quiet microphone</value>
+    <comment>Name of a preset for the effects on the user's voice.</comment>
+  </data>
+  <data name="VoicePreset_NoiseSuppressionOnly" xml:space="preserve">
+    <value>Only noise suppression</value>
+    <comment>Name of a preset for the effects on the user's voice.</comment>
+  </data>
 </root>

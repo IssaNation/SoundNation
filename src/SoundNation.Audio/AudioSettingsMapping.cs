@@ -36,7 +36,7 @@ public static class AudioSettingsMapping
     }
 
     /// <summary>
-    /// Sets the levels, mutes and sends of both channels. Call it before the engine starts: a new engine's
+    /// Sets the levels, mutes and sends of both channels, and the effects on the voice. Call it before the engine starts: a new engine's
     /// microphone is not muted, while the settings mute it until the user says otherwise.
     /// </summary>
     /// <param name="engine">The engine.</param>
@@ -45,25 +45,9 @@ public static class AudioSettingsMapping
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(settings);
-        SetChannel(engine, EngineChannel.Microphone, settings.MicrophoneMix);
-        SetChannel(engine, EngineChannel.Sounds, settings.SoundsMix);
-    }
-
-    private static void SetChannel(IAudioEngine engine, EngineChannel channel, ChannelMix mix)
-    {
-        // Muted before the levels change and unmuted after, so that nothing is heard at a level in between.
-        if (mix.Muted)
-        {
-            engine.SetChannelMuted(channel, true);
-        }
-
-        engine.SetChannelLevel(channel, mix.Level);
-        engine.SetSendLevel(channel, AudioOutputs.Me, mix.Me);
-        engine.SetSendLevel(channel, AudioOutputs.Others, mix.Others);
-        if (!mix.Muted)
-        {
-            engine.SetChannelMuted(channel, false);
-        }
+        engine.SetVoiceEffects(settings.Voice.ActiveEffects);
+        engine.SetChannel(EngineChannel.Microphone, settings.MicrophoneMix);
+        engine.SetChannel(EngineChannel.Sounds, settings.SoundsMix);
     }
 
     private static EndpointSelection Select(AudioDeviceChoice? choice) => string.IsNullOrWhiteSpace(choice?.DeviceId)

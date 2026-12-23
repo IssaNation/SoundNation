@@ -4,6 +4,8 @@ using SoundNation.Audio.Mixing;
 using SoundNation.Audio.Realtime;
 using SoundNation.Audio.VoiceInput;
 using SoundNation.Audio.Wasapi;
+using SoundNation.Core.Settings;
+using SoundNation.Core.Voice;
 
 namespace SoundNation.Audio;
 
@@ -392,6 +394,24 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         {
             _parameters.SetSend(channel, outputs, level);
         }
+    }
+
+    /// <inheritdoc/>
+    public void SetChannel(EngineChannel channel, ChannelMix mix)
+    {
+        ValidateChannel(channel);
+        ValidateGain(mix.Level);
+        ValidateGain(mix.Me);
+        ValidateGain(mix.Others);
+        lock (_gate)
+        {
+            _parameters.SetMix(channel, mix);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void SetVoiceEffects(VoiceEffects effects)
+    {
     }
 
     /// <inheritdoc/>

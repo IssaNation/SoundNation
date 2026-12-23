@@ -82,6 +82,26 @@ public sealed class SoundAndAudioSettingsTests : IDisposable
                   "sounds": { "level": 1.5, "muted": true, "me": 0, "others": 1, "x": 7 },
                   "x": 8
                 },
+                "voice": {
+                  "on": true,
+                  "preset": "a",
+                  "effects": {
+                    "gain": -3, "lowCut": false, "noiseSuppression": false, "noiseSuppressionStrength": 0.5, "gate": true, "gateThreshold": -40, "equalizer": false,
+                    "bass": 1, "warmth": 2, "mids": 3, "clarity": 4, "brightness": 5, "compressor": false, "compressorAmount": 0.75, "x": 11
+                  },
+                  "presets": [
+                    {
+                      "id": "a",
+                      "name": "Mine",
+                      "effects": {
+                        "gain": -3, "lowCut": false, "noiseSuppression": false, "noiseSuppressionStrength": 0.5, "gate": true, "gateThreshold": -40, "equalizer": false,
+                        "bass": 1, "warmth": 2, "mids": 3, "clarity": 4, "brightness": 5, "compressor": false, "compressorAmount": 0.75, "x": 12
+                      },
+                      "x": 13
+                    }
+                  ],
+                  "x": 14
+                },
                 "x": 9
               }
             }
@@ -97,6 +117,10 @@ public sealed class SoundAndAudioSettingsTests : IDisposable
         Assert.True(JsonNode.DeepEquals(expected["audio"], saved["audio"]), saved["audio"]!.ToJsonString());
         Assert.Equal(TimeSpan.FromMilliseconds(60), settings.Audio.EffectiveBufferDuration);
         Assert.Equal(new ChannelMix(0.5f, Muted: false, 0.25f, 2), settings.Audio.MicrophoneMix);
+        Assert.Equal((-3, 0.5, -40, 5, 0.75), settings.Audio.Voice.ActiveEffects switch
+        {
+            var voice => (voice.Gain, voice.NoiseSuppressionStrength, voice.GateThreshold, voice.Brightness, voice.CompressorAmount),
+        });
     }
 
     [Fact]

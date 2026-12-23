@@ -1,4 +1,6 @@
 using SoundNation.Audio;
+using SoundNation.Core.Settings;
+using SoundNation.Core.Voice;
 
 namespace SoundNation.App.Tests;
 
@@ -65,6 +67,9 @@ internal sealed class FakeAudioEngine : IAudioEngine
         [EngineChannel.Microphone] = new(),
         [EngineChannel.Sounds] = new(),
     };
+
+    /// <summary>Gets the effects on the voice.</summary>
+    public VoiceEffects VoiceEffects { get; private set; }
 
     /// <summary>Gets the problems that devices have when they are to be opened.</summary>
     public Dictionary<EndpointRole, EndpointProblem> Problems { get; } = [];
@@ -252,6 +257,42 @@ internal sealed class FakeAudioEngine : IAudioEngine
         {
             Channels[channel].Others = level;
         }
+    }
+
+    // Written down as the single calls would be, so that a test does not depend on which of them the app uses.
+    public void SetChannel(EngineChannel channel, ChannelMix mix)
+    {
+        var now = Channels[channel];
+        if (mix.Muted && !now.Muted)
+        {
+            SetChannelMuted(channel, true);
+        }
+
+        if (mix.Level != now.Level)
+        {
+            SetChannelLevel(channel, mix.Level);
+        }
+
+        if (mix.Me != now.Me)
+        {
+            SetSendLevel(channel, AudioOutputs.Me, mix.Me);
+        }
+
+        if (mix.Others != now.Others)
+        {
+            SetSendLevel(channel, AudioOutputs.Others, mix.Others);
+        }
+
+        if (!mix.Muted && now.Muted)
+        {
+            SetChannelMuted(channel, false);
+        }
+    }
+
+    public void SetVoiceEffects(VoiceEffects effects)
+    {
+        Record("Effects");
+        VoiceEffects = effects;
     }
 
     public AudioEngineStatistics GetStatistics() => new() { IsRunning = IsRunning };

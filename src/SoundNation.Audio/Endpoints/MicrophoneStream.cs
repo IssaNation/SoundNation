@@ -128,6 +128,7 @@ internal sealed class MicrophoneStream : IEndpointStream, ICaptureCallback
         DroppedFrames = Volatile.Read(ref _droppedFrames),
         MaxPacketIntervalMilliseconds = _packetInterval.Max,
         AudioThreadAllocatedBytes = Volatile.Read(ref _allocatedBytes),
+        MaxEffectsMilliseconds = double.NaN,
         AudioThreadPriority = Volatile.Read(ref _threadPriority),
     };
 

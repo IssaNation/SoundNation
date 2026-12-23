@@ -50,6 +50,13 @@ public sealed record AudioSettings
         init => field = value ?? new();
     } = new();
 
+    /// <summary>Gets the effects on the user's voice.</summary>
+    public VoiceSettings Voice
+    {
+        get;
+        init => field = value ?? new();
+    } = new();
+
     /// <summary>
     /// Gets where the user's voice comes from. Nowhere unless something is chosen: a microphone is opened
     /// only after the user turned it on, so also not after a reset.

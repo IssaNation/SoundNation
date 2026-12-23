@@ -402,24 +402,9 @@ internal sealed class AudioControl : IDisposable
 
     private void SetChannel(EngineChannel channel, ChannelMix before, ChannelMix now)
     {
-        if (now.Level != before.Level)
+        if (now != before)
         {
-            _engine.SetChannelLevel(channel, now.Level);
-        }
-
-        if (now.Me != before.Me)
-        {
-            _engine.SetSendLevel(channel, AudioOutputs.Me, now.Me);
-        }
-
-        if (now.Others != before.Others)
-        {
-            _engine.SetSendLevel(channel, AudioOutputs.Others, now.Others);
-        }
-
-        if (now.Muted != before.Muted)
-        {
-            _engine.SetChannelMuted(channel, now.Muted);
+            _engine.SetChannel(channel, now);
         }
     }
 

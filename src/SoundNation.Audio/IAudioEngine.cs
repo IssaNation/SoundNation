@@ -1,3 +1,6 @@
+using SoundNation.Core.Settings;
+using SoundNation.Core.Voice;
+
 namespace SoundNation.Audio;
 
 /// <summary>
@@ -221,6 +224,20 @@ public interface IAudioEngine : IAsyncDisposable
     /// <param name="outputs">The outputs whose send to set.</param>
     /// <param name="level">The linear send level, from 0 to 16; 1 is unity.</param>
     void SetSendLevel(EngineChannel channel, AudioOutputs outputs, float level);
+
+    /// <summary>
+    /// Sets a channel's level, mute and both sends at once: no audio is ever mixed with only a part of them.
+    /// </summary>
+    /// <param name="channel">The channel.</param>
+    /// <param name="mix">The values, within the limits of the methods that set one of them.</param>
+    void SetChannel(EngineChannel channel, ChannelMix mix);
+
+    /// <summary>
+    /// Sets the effects on the user's voice. They belong to the engine, not to a run, as the levels do. A value that changes glides;
+    /// turning noise suppression or all effects on or off interrupts the voice for about a tenth of a second.
+    /// </summary>
+    /// <param name="effects">The values. The default leaves the voice as it is.</param>
+    void SetVoiceEffects(VoiceEffects effects);
 
     /// <summary>
     /// Takes a snapshot of the glitch counters, buffer levels and timings. Allocates nothing.
