@@ -276,7 +276,7 @@ public sealed class VoicePermissionTests
     {
         var time = new FakeTimeProvider();
         var routing = new VoiceRouting { Source = VoiceSource.External };
-        var link = new ExternalVoiceLink(routing.Session, linkEpoch, VoiceBlockFormat.FrameCount, TimeSpan.FromMilliseconds(100));
+        var link = new ExternalVoiceLink(routing.Session, linkEpoch, TimeSpan.FromMilliseconds(100));
         routing.Link = link;
         var bus = new VoiceBus(
             routing, new MixerParameters(routing.Session, time), new PeakMeter(), time, busEpoch, TimeSpan.Zero, TimeSpan.Zero);

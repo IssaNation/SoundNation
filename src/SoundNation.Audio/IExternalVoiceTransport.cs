@@ -6,26 +6,21 @@ namespace SoundNation.Audio;
 /// </summary>
 /// <remarks>
 /// The rules for the audio itself are on <see cref="IExternalVoiceLink"/>. The engine calls everything here on a
-/// pool thread, one call after the other, and gives up on a call after two seconds. It reads the two
-/// properties once, before <see cref="Connect"/>, and keeps the values for as long as it uses the transport.
+/// pool thread, one call after the other, and gives up on a call after two seconds. It reads
+/// <see cref="Delay"/> once, before <see cref="Connect"/>, and keeps the value for as long as it uses the transport.
 /// </remarks>
 public interface IExternalVoiceTransport
 {
     /// <summary>
-    /// Gets the number of samples the voice changer processes at a time, and so delivers at once: a
-    /// multiple of <see cref="VoiceBlockFormat.FrameCount"/>, up to 24000 (500 ms).
-    /// </summary>
-    int ChunkFrames { get; }
-
-    /// <summary>
-    /// Gets the longest time from an input block to its output block in normal running, up to one second.
-    /// It includes the wait for the rest of the chunk, so it cannot be shorter than <see cref="ChunkFrames"/>.
+    /// Gets how long after an input block its output block is played, up to one second. All of a session is played
+    /// with this delay, so it has to be enough for the longest that an answer takes in normal running, with the wait
+    /// for the rest of the piece that the voice changer works on.
     /// </summary>
     /// <remarks>
-    /// Output that is clearly older is not played, because a transport that was stuck would otherwise go on
-    /// with what was said long ago. The engine starts a new session instead, so declare enough.
+    /// Output that comes later is not played, because a transport that was stuck would otherwise go on with what was
+    /// said long ago. The engine starts a new session instead.
     /// </remarks>
-    TimeSpan MaxLatency { get; }
+    TimeSpan Delay { get; }
 
     /// <summary>
     /// Starts exchanging audio. Called on a pool thread; it should return at once and connect in the

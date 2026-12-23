@@ -30,10 +30,10 @@ public sealed class VoiceAgeTests
             Speak(bench, Old);
         }
 
-        // The last blocks that were said are still with the voice changer, and as new as it promises.
+        // The last blocks that were said are still with the voice changer. They are as new as its delay of 60 ms allows.
         var heard = bench.Run(80, Now);
         var loud = heard.Count(sample => sample > Level(Now, external) + 0.001f) / (2 * Block);
-        Assert.InRange(loud, 0, external ? 4 : 0);
+        Assert.InRange(loud, 0, external ? 8 : 0);
         Assert.Equal(Level(Now, external), heard[^1], 3);
         var queue = bench.Engine.GetStatistics().Others.MicrophoneQueue;
         Assert.Equal((0L, 1L), (queue.Underruns, queue.Resyncs));
@@ -205,7 +205,7 @@ public sealed class VoiceAgeTests
 
     private static async Task<EngineBench> StartAsync(bool external)
     {
-        var transport = new FakeVoiceTransport { MaxLatency = TimeSpan.FromMilliseconds(100) };
+        var transport = new FakeVoiceTransport { Delay = TimeSpan.FromMilliseconds(100) };
         var bench = new EngineBench { AfterMicrophone = transport.Tick };
         bench.Engine.SetExternalVoiceTransport(transport);
         await bench.StartAsync(Configuration with { VoiceSource = external ? VoiceSource.External : VoiceSource.Microphone });

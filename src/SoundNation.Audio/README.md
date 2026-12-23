@@ -100,7 +100,7 @@ output, so it does not matter which thread, device or driver was held up on the 
   nothing from the queue, not even for a fade: it fades out the last frame that it played. It looks at the
   settings again after it has read the queue. When it opens again, it plays only what was recorded since. Me
   follows the same rule, so turning on your own voice takes until the queue has filled with new audio.
-- **Too old** means older than the queue's target (50 ms by default) plus 400 ms, the declared latency of an
+- **Too old** means older than the queue's target (50 ms by default) plus 400 ms, the declared delay of an
   external source, and the 20 ms that noise suppression holds the voice back. Everything up to such a frame is dropped, the frames kept for interpolation included, and the
   queue fills again. That counts as a resync. The 400 ms are what ordinary running can need: 250 ms
   for the slowest wireless microphones, 100 ms for a thread or device that is held up, and the rest for packets.
@@ -133,8 +133,9 @@ fails, hangs or cannot work, the source counts as failed (`VoiceBusStatistics.He
 
 - The settings choose nothing until the user turned the microphone on. "Nothing" closes the microphone; a mute
   keeps it open. A `SetVoiceSource` wins over a `ConfigureAsync` called before it, also over one that still waits.
-- The microphone is the clock: one block is played for every 10 ms recorded. A source that delivers
-  300 ms at a time therefore plays without gaps, as long as each batch is on time.
+- The microphone is the clock: one block is played for every 10 ms recorded. A block of an external source is played
+  exactly as long after it was recorded as the source declared (`Delay`). So one that delivers 300 ms at a time, or takes
+  now longer and now shorter, plays without gaps, as long as each block is there by then.
 - Every mute, unmute, source change, reopened microphone, stall and `ResetVoiceBus` begins a new
   **session**, and so does turning all voice effects or noise suppression on or off, connecting others, or turning the microphone's level or its send to others
   up from zero. Everything from before it is dropped, wherever it is on its way, so that nothing said
@@ -146,9 +147,9 @@ fails, hangs or cannot work, the source counts as failed (`VoiceBusStatistics.He
   without a usable time is dropped until one with a time has shown that the old ones are through. With a
   driver that never gives a time, as much audio is dropped as the driver and the device buffer can
   hold: with the default buffers, the first 350 ms after an unmute.
-- A source answers within the latency it declared. When its answer is clearly older, because it was
+- A source answers within the delay it declared. When its answer is clearly older, because it was
   stuck or slow to start, a new session begins, so that it never plays what was said long ago. After
-  the declared latency plus two seconds without an answer in time, `VoiceBusNotResponding` is raised.
+  the declared delay plus two seconds without an answer in time, `VoiceBusNotResponding` is raised.
 - When the source delivers nothing for 100 ms, the voice goes silent and `VoiceBusStalled` is
   raised. The unchanged microphone never takes its place.
 

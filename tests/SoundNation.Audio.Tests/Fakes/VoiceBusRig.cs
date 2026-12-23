@@ -26,7 +26,7 @@ internal sealed class VoiceBusRig
         Routing.Effects = new VoiceChainValues(effects);
         if (external)
         {
-            _link = new ExternalVoiceLink(Routing.Session, epoch: 0, VoiceBlockFormat.FrameCount, TimeSpan.FromMilliseconds(100));
+            _link = new ExternalVoiceLink(Routing.Session, epoch: 0, TimeSpan.FromMilliseconds(100));
             Routing.Link = _link;
             Routing.Source = VoiceSource.External;
         }

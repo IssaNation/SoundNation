@@ -20,12 +20,8 @@ public sealed class ExternalVoiceTests
     [InlineData(50)]
     public async Task AHealthyVoiceChangerPlaysWithoutAGapWhateverItsChunkSize(int chunkBlocks)
     {
-        // Each chunk takes 30 ms, and some 10 ms more or less than the first one did.
-        var transport = new FakeVoiceTransport(chunkBlocks)
-        {
-            ProcessingTicks = chunk => 3 + (((chunk + 1) % 3) - 1),
-            MaxLatency = TimeSpan.FromMilliseconds((chunkBlocks * 10) + 50),
-        };
+        // The first chunk is done at once, and later ones take anything that the declared delay leaves them.
+        var transport = new FakeVoiceTransport(chunkBlocks) { ProcessingTicks = chunk => chunk * 3 % 6 };
         await using var bench = await StartAsync(transport);
 
         var heard = bench.Run(2000, Spoken);
@@ -40,7 +36,7 @@ public sealed class ExternalVoiceTests
         Assert.Equal((0L, 0L, 0L), (bus.LateBlocks, bus.StaleBlocks, bus.InputBlocksDropped));
         Assert.Equal(VoiceBusState.ExternalRunning, bus.State);
         Assert.Equal(ExternalSourceHealth.Ready, bus.Health);
-        Assert.InRange(bus.LatencyMilliseconds, (chunkBlocks * 10) + 20, (chunkBlocks * 10) + 80);
+        Assert.InRange(bus.LatencyMilliseconds, transport.Delay.TotalMilliseconds, transport.Delay.TotalMilliseconds + 20);
         Assert.Equal(0, statistics.GlitchCount);
         Assert.Empty(bench.Events);
     }
@@ -106,16 +102,16 @@ public sealed class ExternalVoiceTests
         // One hiccup is one glitch: the blocks that had missed their time are not also excess.
         Assert.Equal((1L, 0L), (bus.Gaps, bus.Resyncs));
         Assert.Equal(1, bench.Engine.GlitchCount);
-        Assert.InRange(bus.LatencyMilliseconds, 10, 60);
+        Assert.InRange(bus.LatencyMilliseconds, 60, 80);
     }
 
     [Fact]
     public async Task AVoiceChangerThatNeverAnswersIsReportedOnce()
     {
-        var transport = new FakeVoiceTransport { IsFrozen = true };
+        var transport = new FakeVoiceTransport { Delay = TimeSpan.FromMilliseconds(500), IsFrozen = true };
         await using var bench = await StartAsync(transport);
 
-        // It has the latency it declared, 500 ms, plus two seconds.
+        // It has the delay it declared plus two seconds.
         Assert.Equal(0f, TestAudio.Peak(bench.Run(245, Spoken)));
         await bench.SettleAsync();
         Assert.Empty(bench.Events);
@@ -155,7 +151,7 @@ public sealed class ExternalVoiceTests
     [Fact]
     public async Task OneThatIsAlwaysSlowerThanItSaysIsReportedAndNotHeard()
     {
-        var transport = new FakeVoiceTransport { MaxLatency = TimeSpan.FromMilliseconds(100), ProcessingTicks = _ => 50 };
+        var transport = new FakeVoiceTransport { Delay = TimeSpan.FromMilliseconds(100), ProcessingTicks = _ => 50 };
         await using var bench = await StartAsync(transport);
 
         Assert.Equal(0f, TestAudio.Peak(bench.Run(1000, Spoken)));
@@ -181,19 +177,18 @@ public sealed class ExternalVoiceTests
     }
 
     [Fact]
-    public async Task ExcessThatIsDroppedIsAGlitch()
+    public async Task ASessionThatBeginsALittleLateKeepsThatDelay()
     {
-        // It gets faster, so that more and more is waiting.
-        var transport = new FakeVoiceTransport(chunkBlocks: 10) { ProcessingTicks = chunk => chunk < 2 ? 8 : 1 };
+        // The first chunk takes 30 ms more than the delay allows, which is not enough to begin again.
+        var transport = new FakeVoiceTransport(chunkBlocks: 10) { ProcessingTicks = chunk => chunk < 1 ? 8 : 1 };
         await using var bench = await StartAsync(transport);
-        bench.Run(13);
-        bench.Run(4, 0.8f);
 
-        Assert.Equal(0f, TestAudio.Peak(bench.Run(83)));
+        bench.Run(200, Spoken);
 
         var statistics = bench.Engine.GetStatistics();
-        Assert.Equal((1L, 0L), (statistics.VoiceBus.Resyncs, statistics.VoiceBus.Gaps));
-        Assert.Equal(1, statistics.GlitchCount);
+        Assert.InRange(statistics.VoiceBus.LatencyMilliseconds, transport.Delay.TotalMilliseconds + 20, transport.Delay.TotalMilliseconds + 50);
+        Assert.Equal((0L, 0L), (statistics.VoiceBus.Resyncs, statistics.VoiceBus.Gaps));
+        Assert.Equal(0, statistics.GlitchCount);
     }
 
     [Fact]
@@ -394,15 +389,12 @@ public sealed class ExternalVoiceTests
     }
 
     [Theory]
-    [InlineData(0, 100)]
-    [InlineData(100, 100)]
-    [InlineData(24480, 100)]
-    [InlineData(480, 0)]
-    [InlineData(480, 1001)]
-    [InlineData(9600, 199)]
-    public async Task ATimingThatCannotWorkLeavesTheVoiceSilentAndSaysWhy(int chunkFrames, int latencyMilliseconds)
+    [InlineData(-10)]
+    [InlineData(0)]
+    [InlineData(1001)]
+    public async Task ADelayThatCannotWorkLeavesTheVoiceSilentAndSaysWhy(int milliseconds)
     {
-        var transport = new FakeVoiceTransport { ChunkFrames = chunkFrames, MaxLatency = TimeSpan.FromMilliseconds(latencyMilliseconds) };
+        var transport = new FakeVoiceTransport { Delay = TimeSpan.FromMilliseconds(milliseconds) };
         await using var bench = await StartAsync(transport);
 
         var bus = bench.Engine.GetStatistics().VoiceBus;
