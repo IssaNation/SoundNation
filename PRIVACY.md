@@ -67,7 +67,7 @@ SoundNation watches the keyboard and mouse buttons through Windows Raw Input, so
 
 ## Microphone
 
-SoundNation opens your microphone only while a feature that needs it is on, such as sending your voice through to the virtual cable. Windows shows its microphone-in-use indicator while the microphone is open. Microphone audio is not saved. A feature to record a new sound from the microphone is planned for later; it will record only when you start it, and save only where you choose.
+SoundNation opens your microphone only while a feature that needs it is on, such as sending your voice through to the virtual cable. Windows shows its microphone-in-use indicator while the microphone is open. Microphone audio is not saved. The voice effects, noise suppression included, work on your PC and need no internet. Their settings, and the presets you save with their names, are part of the settings. A feature to record a new sound from the microphone is planned for later; it will record only when you start it, and save only where you choose.
 
 ## Changes to this page
 
