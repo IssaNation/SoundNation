@@ -225,13 +225,24 @@ Where this differs from the list above, this is what counts.
 - **A real voice is never a surprise.** When a profile goes on or off by itself, for example because a game crashed, and the changed voice would become the real one, the microphone is muted and the app says so. Not when the user chose the profile by hand. The same when the engine or the voice in use is removed.
 - **A shorter delay is a switch:** 0.1 seconds for a piece instead of 0.25, which brings the whole delay from 0.55 to about 0.35 seconds and the graphics card's work from 6 to 15 %.
 
+### Getting the engine and voices (M13, designed on 2026-12-23)
+
+- **Not the package that RVC offers, but the parts of it that are needed.** RVC's own package for Windows is a 7.8 GB download, 15 GB unpacked, and needs 23 GB while it is unpacked. It also comes in two versions for NVIDIA cards, an old and a new one. Most of it is for training, for its own window and for other tasks. What the helper uses are Python, PyTorch, 31 small Python packages, 18 files of RVC, and the weights of two models: **3.8 GB to download and 5.6 GB on the disk**. This was tried the same day: it runs in the cage, needs 13 instead of 14 ms for a piece of voice, starts sooner, and sounds the same (correlation 0.997 with the same random numbers; the package has an older PyTorch).
+- **Each part comes from where its makers publish it:** python.org, pytorch.org, PyPI, RVC's repository on GitHub, and RVC's page on Hugging Face. SoundNation has a list of them with the address, the size and the SHA256 of each. The files of RVC and the weights are the same, byte for byte, as in RVC's package. SoundNation passes none of it on.
+- **One engine for all NVIDIA cards from the GTX 10 series to the RTX 50 series** with 4 GB of memory or more. SoundNation asks the driver first. Without such a card, or with a driver that is too old, it says so instead of downloading 3.8 GB for nothing.
+- **Nothing is unpacked before it is checked.** Each file is downloaded into a folder of its own, checked for size and SHA256, unpacked, and deleted. A download that broke off goes on where it was, also after a restart of SoundNation, but never by itself: the user presses "Continue". The engine is put together beside its final place and moved there once it is complete, so there is never half an engine.
+- **The space on the disk is checked first,** at the start and whenever it goes on. About 8 GB are needed at the peak. The user can choose another drive; it has to be one in this PC with NTFS, because the cage needs its permissions.
+- **Before it starts,** a window says what is downloaded, from where, under which licenses, how much, and where it goes.
+- **Removing it deletes it,** because SoundNation made it, and uninstalling SoundNation does too. An engine that the user brought stays as it is, as before. A folder is only deleted if a file in it says that it is SoundNation's, and only what SoundNation puts there.
+- **Free voices:** seven women and three men of the VCTK corpus, as models that somebody trained for RVC and published on Hugging Face under Apache-2.0, about 200 MB each. The list says what the corpus says about each speaker (where the accent is from) and names both sources. They are checked like the engine, go into the folder of voices like any other, and keep their license.
+
 ### Milestones
 
 **M11. A changed voice in the Lab.** Built on 2026-12-23. The helper, the pipes, the transport for the voice bus, the fixed delay, and a stand-in for the engine that needs no graphics card, for the automatic tests. A command of the Lab sends a recording through the real helper at the speed of real time and measures delay, gaps and memory. Nothing in the app yet.
 
 **M12. The voice changer in the app.** Built on 2026-12-23, and tried that day as the finished program with a real engine and a real voice, on devices that make no sound. First the cage. Then finding an engine on this PC, voices and presets, a card on the Microphone page (voice, pitch, how much of the index, on or off), a hotkey between changed and real voice with a sound for each, what is shown while it loads or fails, and the voice as a part of a profile.
 
-**M13. Getting the engine and voices.** The download with its license, the check of size and SHA256, going on after an interruption, enough space on the disk, unpacking, and removing it again. The free voices made from the VCTK corpus as a small catalog, with both attributions: the models are under Apache-2.0, the recordings they were made from under CC BY 4.0.
+**M13. Getting the engine and voices.** In progress since 2026-12-23. The download with its licenses, the check of size and SHA256, going on after an interruption, enough space on the disk, unpacking, and removing it again. The free voices made from the VCTK corpus as a small catalog, with both attributions: the models are under Apache-2.0, the recordings they were made from under CC BY 4.0.
 
 Not in these milestones: training voices, engines for AMD and Intel graphics cards, and changing the voice of a recording.
 
@@ -259,7 +270,7 @@ Not in these milestones: training voices, engines for AMD and Intel graphics car
 | Hotkeys don't reach games that run as administrator | Detect it and tell the user. Running SoundNation as administrator is not recommended (it breaks drag-and-drop and widens risk) |
 | VB-CABLE is outside our control, and already-used cables carry other audio | Support any loopback cable; the wizard tests the route with a tone and asks you to confirm it |
 | Unsigned betas trigger SmartScreen, and Smart App Control can block them | Checksums, attestations, clear README; SignPath application after the first releases; paid certificate as contingency |
-| The 7.8 GB engine differs per GPU family | One pinned download per GPU variant |
+| A part of the engine disappears from where it is published, or changes | Every part is pinned by size and SHA256, so a changed one is refused. Before each release a script asks for all of them. Whoever has the engine already is not affected |
 | A malicious voice model file | Read by code of our own that takes only numbers, integrity checks, provenance confirmation, restricted helper process, models kept out of sound packs |
 | The mixer leaves audio wrong after a crash (an app stuck quiet or on the wrong device) | The change journal, restore on next start, the "Restore Windows audio" button |
 | Windows changes the undocumented per-app device interface (it has changed twice before) | The feature turns itself off when the interface is not the known one, and links to Windows' own setting instead |
