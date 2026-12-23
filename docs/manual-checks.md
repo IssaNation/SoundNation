@@ -1,4 +1,4 @@
-# Hand checks for milestones M0 to M9
+# Hand checks for milestones M0 to M13
 
 The automated tests and the agents' own runs covered what a program can check by itself, on virtual devices and with simulated clicks. The checks below need a person, your real headset and microphone, and a real game. Each one says why it matters, what to run, what to do and what counts as a pass. If a check fails, copy the console text (or take a screenshot) and send it in.
 
@@ -478,7 +478,7 @@ You need a PC with an NVIDIA graphics card, the folder of RVC, two voices of whi
 
 **Why:** the automated checks used a server and an engine that were made up. Whether the real download works on another PC and in another network, whether the time that it says is about right, and whether somebody knows what they agree to, only a person can tell.
 
-You need a PC with an NVIDIA graphics card, an internet connection, and 8 GB of free space on an SSD. A second PC without such a card is good for the first check.
+You need a PC with an NVIDIA graphics card, an internet connection, and 9 GB of free space on an SSD. A second PC without such a card is good for the first check.
 
 | Check | What to do | Pass |
 |---|---|---|

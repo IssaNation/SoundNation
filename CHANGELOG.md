@@ -31,6 +31,6 @@ The first public version. It is a soundboard with a volume mixer for your apps, 
 - The program files are not signed yet, so Windows warns the first time you start the installer.
 - Windows 11 is supported. Windows 10 22H2 may work.
 - To let others hear you, you need a virtual audio cable, which is not part of SoundNation.
-- The voice changer needs an NVIDIA graphics card, from the GTX 10 series on and with 4 GB of memory or more, and 8 GB of free space while its engine is downloaded, of which 5.2 GB stay in use. The changed voice comes about half a second late.
+- The voice changer needs an NVIDIA graphics card, from the GTX 10 series on and with 4 GB of memory or more, and 9 GB of free space while its engine is downloaded, of which 5.2 GB stay in use. The changed voice comes about half a second late.
 
 [Unreleased]: https://github.com/IssaNation/SoundNation/commits/main
