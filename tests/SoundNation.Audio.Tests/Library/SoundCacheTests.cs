@@ -46,6 +46,31 @@ public sealed class SoundCacheTests : LibraryTestBase
     }
 
     [Fact]
+    public async Task SoundsThatAreNextGoBeforeThoseThatWaitButStillStopAtTheBudget()
+    {
+        UseCache(budgetBytes: 4500 * FrameBytes);
+        Decoder.Hold("a", "b");
+        var sounds = new List<SoundId>();
+        foreach (var name in new[] { "a", "b", "c", "d", "e", "f" })
+        {
+            sounds.Add((await AddAsync(name, analysis: ControlledDecoder.Analysis(1000))).Id);
+        }
+
+        await Decoder.WaitForStartsAsync(2);
+        var next = Cache.PreloadAsync([sounds[4], sounds[5]], isNext: true);
+        var all = Cache.PreloadAsync(sounds);
+        Decoder.Release("a");
+        await next;
+        Decoder.Release("b");
+
+        Assert.Equal(
+            [SoundLoadOutcome.Loaded, SoundLoadOutcome.Loaded, SoundLoadOutcome.NoRoom, SoundLoadOutcome.NoRoom, SoundLoadOutcome.Loaded, SoundLoadOutcome.Loaded],
+            (await all).Select(result => result.Outcome));
+        Assert.Equal(["e", "f"], Decoder.Started.Skip(2));
+        Assert.Equal(SoundLoadOutcome.NoRoom, Assert.Single(await Cache.PreloadAsync([sounds[2]], isNext: true)).Outcome);
+    }
+
+    [Fact]
     public async Task SoundsThatShareAFileAndCallersThatWantItAtOnceShareOneDecoding()
     {
         Decoder.Hold("horn");

@@ -54,6 +54,7 @@ internal sealed class SoundSession : IDisposable
     // The library as soon as it is open, which is before the UI thread hears of it. Quitting waits for this.
     private Task<Parts>? _opening;
     private Parts? _parts;
+    private string? _lastBoard;
 
     /// <param name="directory">The library folder.</param>
     /// <param name="engine">The engine sounds are played on.</param>
@@ -408,19 +409,31 @@ internal sealed class SoundSession : IDisposable
     // What the user will probably play first, then the rest while there is room.
     private void Preload()
     {
-        var snapshot = Snapshot;
-        var last = _settings.Current.Window.LastBoard;
-        var first = last == WindowSettings.Favorites
-            ? snapshot.Sounds.Where(sound => sound.IsFavorite == true).Select(sound => sound.Id)
-            : snapshot.Boards.Where(board => board.Id.ToString() == last).SelectMany(board => board.Items).Select(item => item.Sound);
-        _ = _parts!.Cache.PreloadAsync(first.Concat(snapshot.Sounds.Select(sound => sound.Id)).Distinct());
+        _lastBoard = _settings.Current.Window.LastBoard;
+        _ = _parts!.Cache.PreloadAsync(FindOpenSounds().Concat(Snapshot.Sounds.Select(sound => sound.Id)).Distinct());
     }
+
+    private IEnumerable<SoundId> FindOpenSounds() => _lastBoard == WindowSettings.Favorites
+        ? Snapshot.Sounds.Where(sound => sound.IsFavorite == true).Select(sound => sound.Id)
+        : Snapshot.Boards.Where(board => board.Id.ToString() == _lastBoard).SelectMany(board => board.Items).Select(item => item.Sound);
 
     private void OnSettingsChanged(object? sender, EventArgs e)
     {
-        if (_parts is not null && ApplySettings())
+        if (_parts is null)
+        {
+            return;
+        }
+
+        if (ApplySettings())
         {
             Preload();
+        }
+
+        if (_settings.Current.Window.LastBoard is var last && last != _lastBoard)
+        {
+            // The user or a profile opened another board. The rest may still wait for its turn.
+            _lastBoard = last;
+            _ = _parts.Cache.PreloadAsync(FindOpenSounds(), isNext: true);
         }
     }
 

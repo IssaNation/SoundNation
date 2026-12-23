@@ -1,8 +1,12 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using SoundNation.App.Services;
 using SoundNation.Audio;
+using SoundNation.Audio.Import;
 using SoundNation.Core.Library;
+using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Tests;
@@ -196,6 +200,43 @@ public sealed class SoundSessionTests
 
         Assert.True(ran);
         Assert.Contains(app.LogLines, line => line.Contains("two", StringComparison.Ordinal) && line.Contains("IOException", StringComparison.Ordinal) && !line.Contains("Broken.", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public async Task TheSoundsOfTheBoardThatAProfileOpensAreLoadedFirst()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var sounds = await app.AddSoundsAsync("A", "B", "C", "D", "E");
+        var board = app.Services.Session.Library!.AddBoard("One").Id;
+        app.Services.Session.Library.AddToBoard(board, sounds[4]);
+        var profiles = app.Services.Profiles;
+        var id = profiles.Create("Game");
+        profiles.SetOwn(id, ProfilePart.Board, isOwn: true);
+        profiles.Choose(id);
+        app.Settings.Save(settings => settings with { Window = settings.Window with { LastBoard = board.ToString() } });
+        profiles.Choose(null);
+        var last = app.Services.Session.Library.Snapshot.Sounds.Single(sound => sound.Id == sounds[4]).Media!.Sha256;
+        app.Quit();
+
+        // The first two are being decoded when the profile goes on.
+        using var release = new ManualResetEventSlim();
+        var started = new ConcurrentQueue<string>();
+        using var again = new TestApp(store: app.Store, directory: app.Directory, decoders: MediaDecoders.InThisProcess((file, name, options, token) =>
+        {
+            started.Enqueue(Convert.ToHexStringLower(SHA256.HashData(file)));
+            file.Position = 0;
+            release.Wait(TimeSpan.FromSeconds(20), token);
+            return new SoundFileDecoder().Decode(file, name, options, token);
+        }));
+        await again.StartAsync();
+        await TestApp.WaitUntilAsync(() => started.Count == 2);
+        again.Services.Profiles.Choose(id);
+        release.Set();
+        await TestApp.WaitUntilAsync(() => started.Count == 5);
+
+        // Two begin at the same moment.
+        Assert.Contains(last, started.Skip(2).Take(2), StringComparer.OrdinalIgnoreCase);
     }
 
     [AvaloniaFact]
