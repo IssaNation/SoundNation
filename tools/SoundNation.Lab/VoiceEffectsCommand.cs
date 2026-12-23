@@ -59,7 +59,18 @@ internal static class VoiceEffectsCommand
 
             RnNoise.Prepare();
             var run = VoiceEffectsRun.Process(clip, preset.Effects, new RnNoise());
-            ImportCommand.WriteWav(result, run.Output);
+
+            // Beside it first: --out can be the same file as --in by another name.
+            var written = $"{result}.{Guid.NewGuid():N}.tmp";
+            try
+            {
+                ImportCommand.WriteWav(written, run.Output);
+                File.Move(written, result, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(written);
+            }
 
             output.WriteLine($"preset:     {preset.Id}");
             output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"sound:      {clip.Duration.TotalSeconds:0.000} s, {run.PacketMilliseconds.Length} packets of 10 ms"));
