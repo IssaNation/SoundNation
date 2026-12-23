@@ -69,6 +69,14 @@ internal sealed class AppServices
         DeviceNames = new(settings);
         Audio = new(engine, settings, DeviceNames, log.Write);
         Audio.OnlyForMeEnded += (_, _) => Notices.Show(Texts.OnlyForMe_Ended);
+        Audio.Changed += (_, _) =>
+        {
+            // It says that the user is muted, and what comes after it may repeat it.
+            if (!Audio.Microphone.Muted && Notices.Text?.StartsWith(Texts.OnlyForMe_Ended, StringComparison.Ordinal) == true)
+            {
+                Notices.Dismiss();
+            }
+        };
         Poll = new(engine);
         Devices = new(catalog, settings, DeviceNames);
         Outputs = new(Devices, DeviceNames, Audio, settings, Notices, () => WindowsOutput);

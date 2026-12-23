@@ -50,7 +50,9 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
     }
 
     /// <summary>Gets the words on the mute button.</summary>
-    public string MuteText => IsMuted ? Texts.Microphone_Muted : Texts.Microphone_Mute;
+    public string MuteText => !IsMuted ? Texts.Microphone_Mute
+        : _services.Audio.IsOnlyForMe ? Texts.OnlyForMe_Muted
+        : Texts.Microphone_Muted;
 
     /// <summary>Gets or sets the level.</summary>
     public double Level

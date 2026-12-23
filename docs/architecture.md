@@ -282,7 +282,7 @@ The microphone has rules without exceptions, each with a test:
 
 - The user ends it, with its switch or by leaving the page or the window: what was before comes back.
 - The user uses a mute, whichever it is: the microphone is then muted, even if the same press would otherwise unmute it. Somebody who was muted before and presses the hotkey to be silent must not go live by it. One more press unmutes.
-- It ends by itself, because the microphone or the device the user hears stopped or changed, or the output was switched: the microphone is then muted, also in the settings, and a message says so. The user did not ask for the end, and must not be heard without knowing it.
+- It ends by itself, because the microphone or the device the user hears stopped or changed, or the output was switched: the microphone is then muted, also in the settings and in the same save as the new device, and a message says so. A device that runs again before anybody looked counts too. The user did not ask for the end, and must not be heard without knowing it.
 
 `OnlyForMeTests` has a test for each of these, and one that does hundreds of such things at random. They look at every call to the engine, not only at the end.
 

@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using SoundNation.App.Services;
 using SoundNation.App.Shell;
 using SoundNation.App.ViewModels;
+using SoundNation.App.ViewModels.Pages;
 using SoundNation.Audio;
 using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Library;
@@ -123,18 +124,22 @@ public sealed class OnlyForMeTests
         var flyout = new FlyoutWindow(new(app.Services, _ => { }), TimeProvider.System);
         flyout.Toggle();
         Dispatcher.UIThread.RunJobs();
+        var page = (MicrophonePageViewModel)((MainWindowViewModel)window.DataContext!).CurrentPage;
         var onPage = window.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == "MuteButton");
         foreach (var button in new[] { onPage, flyout.MuteMicrophoneButton })
         {
             app.Services.Audio.SetMuted(Mic, true);
+            Assert.Equal(Texts.Microphone_Muted, page.MuteText);
             Begin(app);
             Dispatcher.UIThread.RunJobs();
             Assert.True(button.IsChecked);
+            Assert.Equal(Texts.OnlyForMe_Muted, page.MuteText);
 
             ControlAutomationPeer.CreatePeerForElement(button).GetProvider<IToggleProvider>()!.Toggle();
             Dispatcher.UIThread.RunJobs();
 
             Assert.False(app.Services.Audio.IsOnlyForMe || app.Engine.WasMicrophoneHeard);
+            Assert.Equal(Texts.Microphone_Muted, page.MuteText);
             Assert.True(onPage.IsChecked);
             Assert.True(flyout.MuteMicrophoneButton.IsChecked);
 
@@ -146,6 +151,86 @@ public sealed class OnlyForMeTests
         }
 
         flyout.Close();
+    }
+
+    // Two saves would leave the microphone live after a crash between them.
+    [AvaloniaFact]
+    public async Task TheSaveThatEndsItAlsoMutes()
+    {
+        (string Name, Action<AudioControl> Ends)[] ends =
+        [
+            ("other microphone", audio => audio.SelectDevice(EndpointRole.Microphone, OtherMicrophone)),
+            ("no microphone", audio => audio.SelectDevice(EndpointRole.Microphone, null)),
+            ("other output", audio => audio.SelectDevice(EndpointRole.Me, OtherOutput)),
+            ("output switched", audio => audio.SelectHearingWithoutMicrophone(OtherOutput)),
+            ("off", audio => audio.SetMicrophoneOn(false)),
+        ];
+        foreach (var (name, end) in ends)
+        {
+            using var app = await StartAsync();
+            Assert.False(app.Services.Audio.Microphone.Muted);
+            Begin(app);
+            var saves = app.Store.Saved.Count;
+
+            end(app.Services.Audio);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(app.Services.Audio.IsOnlyForMe, name);
+            Assert.True(app.Store.Saved.Count > saves, name);
+            Assert.All(app.Store.Saved.Skip(saves), saved => Assert.True(saved.Audio.MicrophoneMix.Muted, name));
+            Assert.False(app.Engine.WasMicrophoneHeard, name);
+            Assert.Equal(Texts.OnlyForMe_Ended, app.Services.Notices.Text);
+        }
+    }
+
+    // The engine tells it on a thread of its own, and the device can be back by the time that anybody looks.
+    [AvaloniaTheory]
+    [InlineData(EndpointRole.Microphone, false)]
+    [InlineData(EndpointRole.Microphone, true)]
+    [InlineData(EndpointRole.Me, false)]
+    [InlineData(EndpointRole.Me, true)]
+    public async Task ADeviceThatIsBackAtOnceEndsItMutedToo(EndpointRole role, bool endsBeforeTheNews)
+    {
+        using var app = await StartAsync();
+        Begin(app);
+        var status = app.Engine.GetEndpointStatus(role);
+        app.Engine.SetStatus(status with { Problem = EndpointProblem.NotPresent, State = EndpointState.Waiting });
+        app.Engine.SetStatus(status);
+        Assert.True(app.Services.Audio.IsOnlyForMe);
+
+        if (endsBeforeTheNews)
+        {
+            app.Services.Audio.SetOnlyForMe(false);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(app.Services.Audio.IsOnlyForMe);
+        Assert.False(app.Engine.WasMicrophoneHeard || app.Engine.IsMicrophoneHeardByUser);
+        Assert.True(app.Store.Stored.Audio.MicrophoneMix.Muted);
+        Assert.Equal(Texts.OnlyForMe_Ended, app.Services.Notices.Text);
+
+        // The next time is not ended by it.
+        Begin(app);
+        Dispatcher.UIThread.RunJobs();
+        AssertOnlyForMe(app);
+    }
+
+    [AvaloniaFact]
+    public async Task TheMessageThatOneIsMutedGoesWithTheMute()
+    {
+        using var app = await StartAsync();
+        Begin(app);
+        SetStatus(app, EndpointRole.Me, EndpointProblem.NotPresent);
+        Assert.Equal(Texts.OnlyForMe_Ended, app.Services.Notices.Text);
+
+        app.Services.Audio.SetLevel(Mic, 0.5);
+        Assert.Equal(Texts.OnlyForMe_Ended, app.Services.Notices.Text);
+        app.Services.Audio.SetMuted(Mic, false);
+        Assert.Null(app.Services.Notices.Text);
+
+        app.Services.Notices.Show("Airhorn is ready now.");
+        app.Services.Audio.SetLevel(Mic, 0.6);
+        Assert.Equal("Airhorn is ready now.", app.Services.Notices.Text);
     }
 
     // As when the settings were changed meanwhile, or two buttons are pressed at once.

@@ -56,6 +56,9 @@ internal sealed class AudioControl : IDisposable
     private AudioSettings _sent;
     private OnlyForMe? _onlyForMe;
 
+    // Set on the engine's threads when one of the two devices stops. It may run again before the UI thread looks.
+    private volatile bool _hasDeviceStopped;
+
     // What the engine should run with, and what it was last told. They differ while a call waits.
     private AudioEngineConfiguration _wanted = new() { VoiceSource = VoiceSource.None };
     private AudioEngineConfiguration _told = new() { VoiceSource = VoiceSource.None };
@@ -252,6 +255,14 @@ internal sealed class AudioControl : IDisposable
             return;
         }
 
+        if (_onlyForMe is { } tried && !IsStillOnlyForMe(tried))
+        {
+            // It has ended by itself, and the news of it is still on its way.
+            EndOnlyForMeMuted();
+            return;
+        }
+
+        _hasDeviceStopped = false;
         _onlyForMe = on ? new(_settings.Current.Audio.Microphone?.DeviceId, _settings.Current.Audio.Me?.DeviceId, OwnLevel: 1) : null;
         Apply();
         Changed?.Invoke(this, EventArgs.Empty);
@@ -426,14 +437,28 @@ internal sealed class AudioControl : IDisposable
 
     private void OnSettingsChanged(object? sender, EventArgs e) => Apply();
 
-    private void OnEndpointStatusChanged(object? sender, EndpointStatus status) => _statusRefresh.Request();
+    private void OnEndpointStatusChanged(object? sender, EndpointStatus status)
+    {
+        if (status is { Role: EndpointRole.Microphone or EndpointRole.Me, State: not EndpointState.Running })
+        {
+            _hasDeviceStopped = true;
+        }
 
-    private void SaveAudio(Func<AudioSettings, AudioSettings> change, bool completesSetup = false) =>
+        _statusRefresh.Request();
+    }
+
+    private void SaveAudio(Func<AudioSettings, AudioSettings> change, bool completesSetup = false)
+    {
+        // A change that ends "Only for me" mutes the microphone in the same save: with two, a crash in between would leave it live.
+        var tried = _onlyForMe;
         _settings.Save(settings => settings with
         {
-            Audio = change(settings.Audio),
+            Audio = change(settings.Audio) is var audio && tried?.IsStillChosen(audio) == false
+                ? With(audio, EngineChannel.Microphone, microphone => microphone with { Muted = true })
+                : audio,
             Setup = completesSetup ? settings.Setup with { Completed = true } : settings.Setup,
         });
+    }
 
     private void Move(Slider slider, double level)
     {
@@ -472,9 +497,7 @@ internal sealed class AudioControl : IDisposable
     }
 
     // Whether what the user tries is still what they began to try. The statuses come later than the settings.
-    private bool IsStillOnlyForMe(OnlyForMe tried) => CanBeOnlyForMe
-        && _settings.Current.Audio.Microphone?.DeviceId == tried.MicrophoneId
-        && _settings.Current.Audio.Me?.DeviceId == tried.MeId;
+    private bool IsStillOnlyForMe(OnlyForMe tried) => CanBeOnlyForMe && !_hasDeviceStopped && tried.IsStillChosen(_settings.Current.Audio);
 
     private void Apply()
     {
@@ -673,5 +696,10 @@ internal sealed class AudioControl : IDisposable
     private readonly record struct Slider(EngineChannel Channel, AudioOutputs Output);
 
     /// <summary>With which devices the user tries the microphone, and how loud they hear it.</summary>
-    private sealed record OnlyForMe(string? MicrophoneId, string? MeId, double OwnLevel);
+    private sealed record OnlyForMe(string? MicrophoneId, string? MeId, double OwnLevel)
+    {
+        public bool IsStillChosen(AudioSettings audio) => audio.EffectiveVoiceSource != VoiceSourceChoice.None
+            && audio.Microphone?.DeviceId == MicrophoneId
+            && audio.Me?.DeviceId == MeId;
+    }
 }

@@ -3724,6 +3724,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>"Only for me" has ended, because your microphone or your output changed. You are muted now.</value>
     <comment>In quotes: the switch of that name.</comment>
   </data>
+  <data name="OnlyForMe_Muted" xml:space="preserve">
+    <value>Muted. Press to end "Only for me"</value>
+    <comment>On the button that mutes the microphone, while the switch "Only for me" is on and the microphone was muted before. The user stays muted then.</comment>
+  </data>
   <data name="OnlyForMe_HearYourself" xml:space="preserve">
     <value>"Only for me" is on, so you hear yourself anyway.</value>
     <comment>In place of the description of the switch "Hear yourself". In quotes: another switch.</comment>
