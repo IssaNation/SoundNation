@@ -14,7 +14,7 @@ SoundNation is a free, open-source soundboard and app volume mixer for Windows. 
 - **Soundboard.** Play sound clips into your microphone feed, so people in Discord or a game hear them, and into your own headphones at the same time. There are boards, favorites, search, pictures, global hotkeys, several play modes, trimming with fades and a guided setup. Boards can be given to others as sound packs, in an [open format](docs/pack-format.md). A few [starter sounds](tools/starter-pack/README.md) are included.
 - **Mixer.** Faders and meters for your games, voice chats, media and other apps, a balance between game and chat, a level for each app, and one button that mutes everything. It has hotkeys and a small version at the tray icon. One more hotkey switches between your headset and your speakers, and an app can play on a device of its own. Your apps get their own volume back when you quit; devices stay as you chose them.
 - **Voice effects.** Take the noise out of your microphone and make your voice fuller and more even, with noise suppression, a noise gate, an equalizer and a compressor. Start from a preset or make your own. "Only for me" lets you hear yourself with the effects while others hear nothing.
-- **Profiles (planned).** Levels, devices, voice effects and sounds of their own for each game.
+- **Profiles for games.** Volumes, voice effects, microphone, sound board and output of its own for each game. They come by themselves with the game and go when it ends. What you change while you play is remembered for that game.
 - **Voice changer (planned, later).** A voice changer that runs on your own PC, with no online service. It comes after the soundboard and the mixer.
 
 ## Principles
@@ -48,7 +48,7 @@ dotnet run --project src\SoundNation.App
 
 ## Roadmap
 
-The plan and its milestones are in [docs/PLAN.md](docs/PLAN.md). The soundboard is built (milestones M0 to M5). So are the mixer for apps (M6), switching devices (M7) and the voice effects (M8). Next are profiles for games (M9), and then the voice changer.
+The plan and its milestones are in [docs/PLAN.md](docs/PLAN.md). The soundboard is built (milestones M0 to M5). So are the mixer for apps (M6), switching devices (M7), the voice effects (M8) and profiles for games (M9). Next is the voice changer.
 
 ## Contributing
 
