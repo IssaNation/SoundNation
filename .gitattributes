@@ -35,6 +35,7 @@ LICENSE  -text
 *.snpack binary
 
 # Other binaries
+*.bin    binary
 *.dll    binary
 *.exe    binary
 *.zip    binary
