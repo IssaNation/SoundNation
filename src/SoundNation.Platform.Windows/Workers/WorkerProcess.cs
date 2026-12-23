@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
 using SoundNation.Core.Workers;
 using static SoundNation.Platform.Windows.Workers.WorkerNativeMethods;
@@ -73,11 +74,27 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
     /// <param name="memoryLimitBytes">The most memory it may use.</param>
     /// <param name="readsNothing">Whether it can read only what all users can. A PC can have a reason not to start it
     /// like that. Otherwise it can read what the user can, but change nothing either.</param>
-    /// <param name="makesCode">Whether the program makes code while it runs, as Python does. A native one that does not is
-    /// kept from it.</param>
     /// <returns>The process, which may still fail to start up.</returns>
     /// <exception cref="Win32Exception">Windows did not start it.</exception>
-    public static WorkerProcess Start(string program, string arguments, long memoryLimitBytes, bool readsNothing, bool makesCode = false)
+    public static WorkerProcess Start(string program, string arguments, long memoryLimitBytes, bool readsNothing) =>
+        Start(program, arguments, memoryLimitBytes, readsNothing, container: null);
+
+    /// <summary>
+    /// Starts the program in a container. Unlike the other one it may make code while it runs, as Python does.
+    /// </summary>
+    /// <param name="program">The full path of the program. The container must be able to read it.</param>
+    /// <param name="arguments">Its arguments. The handles of its two pipes follow them.</param>
+    /// <param name="memoryLimitBytes">The most memory it may use.</param>
+    /// <param name="container">The container.</param>
+    /// <returns>The process, which may still fail to start up.</returns>
+    /// <exception cref="Win32Exception">Windows did not start it.</exception>
+    public static WorkerProcess Start(string program, string arguments, long memoryLimitBytes, WorkerContainer container)
+    {
+        ArgumentNullException.ThrowIfNull(container);
+        return Start(program, arguments, memoryLimitBytes, readsNothing: true, container);
+    }
+
+    private static WorkerProcess Start(string program, string arguments, long memoryLimitBytes, bool readsNothing, WorkerContainer? container)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(program);
         ArgumentException.ThrowIfNullOrWhiteSpace(arguments);
@@ -93,7 +110,7 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
             answers = new(PipeDirection.In, HandleInheritability.Inheritable, PipeBytes);
             var pipes = stackalloc nint[] { requests.ClientSafePipeHandle.DangerousGetHandle(), answers.ClientSafePipeHandle.DangerousGetHandle() };
             var commandLine = $"\"{program}\" {arguments} {pipes[0]} {pipes[1]}";
-            var process = Start(program, commandLine, pipes, job, readsNothing, isNative, makesCode);
+            var process = Start(program, commandLine, pipes, job, readsNothing, isNative, container);
             return new((int)process.ProcessId, new(process.Process, ownsHandle: true), job, requests, answers);
         }
         catch
@@ -203,9 +220,9 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
         }
     }
 
-    private static PROCESS_INFORMATION Start(string program, string commandLine, nint* pipes, SafeWaitHandle job, bool readsNothing, bool isNative, bool makesCode)
+    private static PROCESS_INFORMATION Start(string program, string commandLine, nint* pipes, SafeWaitHandle job, bool readsNothing, bool isNative, WorkerContainer? container)
     {
-        const int MaxAttributes = 4;
+        const int MaxAttributes = 5;
         nuint size = 0;
         InitializeProcThreadAttributeList(null, MaxAttributes, 0, ref size);
         var list = NativeMemory.Alloc(size);
@@ -219,12 +236,22 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
             var jobHandle = job.DangerousGetHandle();
             ThrowIfFailed(UpdateProcThreadAttribute(list, 0, AttributeJobList, &jobHandle, (nuint)sizeof(nint), null, null));
             ThrowIfFailed(UpdateProcThreadAttribute(list, 0, AttributeHandleList, pipes, 2 * (nuint)sizeof(nint), null, null));
-            var mitigations = isNative && !makesCode ? Mitigations | NoDynamicCode : Mitigations;
+            var mitigations = isNative && container is null ? Mitigations | NoDynamicCode : Mitigations;
             uint noChildren = 1;
+            var sid = stackalloc byte[SecurityIdentifier.MaxBinaryLength];
+            var capabilities = new SECURITY_CAPABILITIES { AppContainerSid = sid };
             if (readsNothing)
             {
                 ThrowIfFailed(UpdateProcThreadAttribute(list, 0, AttributeMitigationPolicy, &mitigations, sizeof(ulong), null, null));
                 ThrowIfFailed(UpdateProcThreadAttribute(list, 0, AttributeChildProcessPolicy, &noChildren, sizeof(uint), null, null));
+            }
+
+            if (container is not null)
+            {
+                var bytes = new byte[container.Sid.BinaryLength];
+                container.Sid.GetBinaryForm(bytes, 0);
+                bytes.CopyTo(new Span<byte>(sid, bytes.Length));
+                ThrowIfFailed(UpdateProcThreadAttribute(list, 0, AttributeSecurityCapabilities, &capabilities, (nuint)sizeof(SECURITY_CAPABILITIES), null, null));
             }
 
             // Without the flag the pointer would turn into the busy one for a few seconds.
@@ -232,9 +259,10 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
             const uint Flags = ExtendedStartupInfoPresent | NormalPriorityClass | CreateUnicodeEnvironment;
 
             // Not in the folder this process works in, which it would keep in use.
-            fixed (char* application = program, arguments = (commandLine + '\0').ToCharArray(), folder = Environment.SystemDirectory, environment = WorkerEnvironment.Create())
+            fixed (char* application = program, arguments = (commandLine + '\0').ToCharArray(), folder = Environment.SystemDirectory, environment = WorkerEnvironment.Create(inContainer: container is not null))
             {
-                var needsLoan = readsNothing && isNative;
+                // In a container it is the container that says what it can read.
+                var needsLoan = readsNothing && isNative && container is null;
                 using var token = WorkerToken.Create(needsLoan ? WorkerReach.NothingOfTheUser : WorkerReach.AllOfTheUser);
                 ThrowIfFailed(CreateProcessAsUser(token, application, arguments, null, null, true, Flags | (needsLoan ? CreateSuspended : 0), environment, folder, &startup, out var process));
                 if (needsLoan)

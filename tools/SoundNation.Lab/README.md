@@ -47,13 +47,15 @@ Exit codes: 0 done, 1 the file could not be read or written, or something was al
 ### Voice changer
 
 ```
-SoundNation.Lab voice-changer --in <file> --out <file.wav> --engine <folder> --voice <file.pth> [--index <file.index>]
+SoundNation.Lab voice-changer --yes-open-engine --in <file> --out <file.wav> --engine <folder> --voice <file.pth> [--index <file.index>]
                 [--pitch -24..24] [--formant -12..12] [--index-rate 0..1] [--volume-rate 0..1]
                 [--piece 5..50] [--allowance 1..50] [--times N]
 ```
 
 speaks a recording through the voice changer at the speed of real time, as a microphone would, and writes what others would
-hear. `--engine` is the folder of an RVC engine for Windows with its own Python in `runtime`; nothing in it is changed. It needs the
+hear. `--engine` is the folder of an RVC engine for Windows with its own Python in `runtime`. The engine runs in a container
+that can read only what is opened to it, so the folder gets one more permission. That takes some seconds, is taken back at the end,
+and is not done without `--yes-open-engine`. If the Lab is killed, the permission stays until the next run. It needs the
 graphics card, so do not measure beside a game unless that is what you want to know. `--piece` is how much is changed at once and
 `--allowance` how long that may take, both in steps of 10 ms: a shorter piece means less delay and more work. `--times` says the
 recording several times in a row.
@@ -61,7 +63,7 @@ recording several times in a row.
 It prints how long the start took, how long the engine and the whole way there and back took per piece, the delay, what the voice
 bus counted, and the most memory the process used. It opens no audio device, and overwrites the file you name with `--out`.
 
-Exit codes: 0 done without a gap, 1 it failed or there was a gap, 2 bad command line.
+Exit codes: 0 done without a gap, 1 it failed or there was a gap, 2 bad command line, 3 `--yes-open-engine` is missing, nothing was done.
 
 ### Sound libraries
 

@@ -10,11 +10,14 @@ namespace SoundNation.Lab;
 
 /// <summary>
 /// <c>voice-changer</c>: speaks a recording through the voice changer as a microphone would, writes what others would hear, and measures
-/// it. It opens no audio device.
+/// it. It opens no audio device. The engine runs in a container that is only the Lab's, and nothing of it is left at the end.
 /// </summary>
 internal static class VoiceChangerCommand
 {
     private const int Failed = 1;
+    private const int Refused = 3;
+    private const string ContainerName = "SoundNation.Lab.VoiceChanger";
+    private const string OpenEngine = "--yes-open-engine";
 
     public static int Run(string[] args, TextWriter output, TextWriter error)
     {
@@ -24,12 +27,14 @@ internal static class VoiceChangerCommand
         ChangedVoice voice;
         VoiceChangerTiming timing;
         int times;
+        bool mayOpenEngine;
         try
         {
             var arguments = LabArguments.Parse(
                 args,
                 ["--in", "--out", "--engine", "--voice", "--index", "--pitch", "--formant", "--index-rate", "--volume-rate", "--piece", "--allowance", "--times"],
-                []);
+                [OpenEngine]);
+            mayOpenEngine = arguments.HasFlag(OpenEngine);
             input = GetFile(arguments.GetRequired("--in"));
             result = Path.GetFullPath(arguments.GetRequired("--out"));
             engine = Path.GetFullPath(arguments.GetRequired("--engine"));
@@ -52,9 +57,9 @@ internal static class VoiceChangerCommand
         {
             error.WriteLine(exception.Message);
             error.WriteLine("""
-                Usage: SoundNation.Lab voice-changer --in <file> --out <file.wav> --engine <folder> --voice <file.pth> [--index <file.index>]
+                Usage: SoundNation.Lab voice-changer --yes-open-engine --in <file> --out <file.wav> --engine <folder> --voice <file.pth> [--index <file.index>]
                        [--pitch -24..24] [--formant -12..12] [--index-rate 0..1] [--volume-rate 0..1] [--piece 5..50] [--allowance 1..50] [--times N]
-                --piece and --allowance are in steps of 10 ms.
+                --piece and --allowance are in steps of 10 ms. --yes-open-engine lets the engine's process read the engine's folder, until it ends.
                 """);
             return LabCommandLine.UsageError;
         }
@@ -69,9 +74,31 @@ internal static class VoiceChangerCommand
                 return Failed;
             }
 
-            return SpeakAsync(clip, times, voice, timing, engine, result, output, error).GetAwaiter().GetResult();
+            if (!mayOpenEngine)
+            {
+                error.WriteLine($"""
+                    The engine runs in a container that can read nothing but what is opened to it. For that, the folder {engine}
+                    gets one more permission, which is taken back at the end. Run this again with {OpenEngine} if that is fine.
+                    """);
+                return Refused;
+            }
+
+            var helper = Path.Combine(AppContext.BaseDirectory, "voice_helper.py");
+            var container = WorkerContainer.Create(ContainerName);
+            try
+            {
+                container.Open(helper);
+                container.Open(engine);
+                return SpeakAsync(clip, times, voice, timing, engine, helper, container, result, output, error).GetAwaiter().GetResult();
+            }
+            finally
+            {
+                container.Close(engine);
+                container.Close(helper);
+                WorkerContainer.Delete(ContainerName);
+            }
         }
-        catch (Exception exception) when (exception is SoundDecodeException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is SoundDecodeException or IOException or UnauthorizedAccessException or Win32Exception)
         {
             error.WriteLine(exception.Message);
             return Failed;
@@ -84,19 +111,19 @@ internal static class VoiceChangerCommand
         ChangedVoice voice,
         VoiceChangerTiming timing,
         string engine,
+        string helper,
+        WorkerContainer container,
         string result,
         TextWriter output,
         TextWriter error)
     {
-        var helper = Path.Combine(AppContext.BaseDirectory, "voice_helper.py");
         WorkerProcess? process = null;
         using var changer = new VoiceChanger(
             () => process = WorkerProcess.Start(
                 Path.Combine(engine, "runtime", "python.exe"),
                 VoiceChanger.Arguments(helper, engine),
                 VoiceChanger.MemoryBytes,
-                readsNothing: true,
-                makesCode: true),
+                container),
             timing,
             error.WriteLine);
         var watch = Stopwatch.StartNew();

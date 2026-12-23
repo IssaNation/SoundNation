@@ -31,6 +31,7 @@ internal static unsafe partial class WorkerNativeMethods
     public const uint JobUiLimitAll = 0x00FF;
 
     public const nuint AttributeHandleList = 0x00020002;
+    public const nuint AttributeSecurityCapabilities = 0x00020009;
     public const nuint AttributeMitigationPolicy = 0x00020007;
     public const nuint AttributeJobList = 0x0002000D;
     public const nuint AttributeChildProcessPolicy = 0x0002000E;
@@ -162,11 +163,32 @@ internal static unsafe partial class WorkerNativeMethods
     [LibraryImport("kernel32.dll")]
     public static partial uint SetErrorMode(uint mode);
 
+    [LibraryImport("userenv.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int CreateAppContainerProfile(string name, string displayName, string description, void* capabilities, uint capabilityCount, out nint sid);
+
+    [LibraryImport("userenv.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int DeriveAppContainerSidFromAppContainerName(string name, out nint sid);
+
+    [LibraryImport("userenv.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int DeleteAppContainerProfile(string name);
+
+    [LibraryImport("advapi32.dll")]
+    public static partial void* FreeSid(nint sid);
+
     [StructLayout(LayoutKind.Sequential)]
     public struct SID_AND_ATTRIBUTES
     {
         public void* Sid;
         public uint Attributes;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SECURITY_CAPABILITIES
+    {
+        public void* AppContainerSid;
+        public SID_AND_ATTRIBUTES* Capabilities;
+        public uint CapabilityCount;
+        public uint Reserved;
     }
 
     [StructLayout(LayoutKind.Sequential)]

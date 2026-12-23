@@ -7,9 +7,9 @@ SoundNation starts it with the Python of the RVC engine, and talks to it through
 It gets a voice, and then gives back a changed piece of audio for each piece that it gets. It opens no audio
 device, no window and no network connection, and writes no file. It ends when its requests do.
 
-A voice can be from anywhere. So this process gives back the right to read the user's files once it has loaded the
-engine, and only then gets the files of a voice, already open. It reads them with read_voice() and Index and not with
-what the engine has for that, which can be made to run a program that hides in such a file.
+A voice can be from anywhere. So this process runs in a container of Windows that lets it read the engine and nothing of
+the user's, and gets the files of a voice already open. It reads them with read_voice() and Index and not with what the
+engine has for that, which can be made to run a program that hides in such a file.
 
 Changer.change() and Changer.prepare() follow start_vc() and audio_callback() of the engine's realtime_gui.py:
 
@@ -273,7 +273,6 @@ class Changer:
         os.chdir(folder)
         sys.path.insert(0, folder)
         sys.argv = sys.argv[:1]  # the engine reads them
-        repair_random_numbers()
         sys.modules["numba"] = stand_in_for_numba()
 
         import faiss
@@ -299,8 +298,7 @@ class Changer:
         rtrvc.printt = lambda *_: None  # it would report on every piece whose index search found too little
         self._rvc = None
 
-        # Whatever the engine loads only when it needs it, it cannot load later on. So it works once with a voice of
-        # random numbers, which also takes the time that the first piece needs more.
+        # The engine loads much only when it needs it, which takes seconds. So it works once with a voice of random numbers.
         voice = self._make_voice()
         self._rvc = rtrvc.RVC(0, 0.0, io.BytesIO(voice), None, 0, self._config, None)
         if getattr(self._rvc, "net_g", None) is None:
@@ -483,24 +481,6 @@ def describe(error):
     return f"{type(error).__name__}: {lines[0][:300] if lines else ''}"
 
 
-def repair_random_numbers():
-    """Python asks Windows for random numbers in a way that a process with so few rights may not use."""
-    try:
-        os.urandom(1)
-    except OSError:
-        import ctypes
-        import random
-
-        fill = ctypes.WinDLL("bcryptprimitives").ProcessPrng
-
-        def urandom(size):
-            buffer = ctypes.create_string_buffer(size)
-            fill(buffer, ctypes.c_size_t(size))
-            return buffer.raw
-
-        os.urandom = random._urandom = urandom
-
-
 def stand_in_for_numba():
     """numba compiles parts of librosa that nothing here uses. That takes 10 seconds, or a folder it can write to."""
     def leave(*arguments, **options):
@@ -511,14 +491,6 @@ def stand_in_for_numba():
         setattr(module, name, leave)
     module.prange = range
     return module
-
-
-def give_back_rights():
-    """See LendRights in WorkerProcess.cs: only the first thread has them, and this is that thread."""
-    import ctypes
-
-    if not ctypes.WinDLL("advapi32").RevertToSelf():
-        raise OSError("The rights could not be given back.")
 
 
 def open_shared(handle):
@@ -536,7 +508,6 @@ def main(folder, requests, answers):
     pipes.write(HELLO, bytes([VERSION]))
     try:
         changer = Changer(folder)
-        give_back_rights()
         gc.collect()
         gc.freeze()
         pipes.write_state("waiting")
