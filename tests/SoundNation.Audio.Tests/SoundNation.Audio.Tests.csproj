@@ -19,6 +19,11 @@
     <Compile Include="..\..\tools\SoundNation.Lab\OutputTrial.cs" Link="Outputs\OutputTrial.cs" />
   </ItemGroup>
 
+  <!-- What the Lab measures the voice effects with. -->
+  <ItemGroup>
+    <Compile Include="..\..\tools\SoundNation.Lab\VoiceEffectsRun.cs" Link="VoiceEffectsRun.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Update="Corpus\**" CopyToOutputDirectory="PreserveNewest" />
     <None Update="RnNoise\*.bin" CopyToOutputDirectory="PreserveNewest" />

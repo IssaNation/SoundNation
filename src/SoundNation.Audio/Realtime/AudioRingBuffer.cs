@@ -102,24 +102,31 @@ internal sealed class AudioRingBuffer
     /// <returns>The number of frames written; fewer than offered when the ring is full.</returns>
     public int Write(ReadOnlySpan<float> interleaved, long captureTime)
     {
-        var written = _written;
-        var free = CapacityFrames - (int)(written - Volatile.Read(ref _read));
-        var frames = Math.Min(free, interleaved.Length / Channels);
-        if (frames <= 0)
-        {
-            return 0;
-        }
-
-        var start = (int)(written % CapacityFrames);
-        var firstPart = Math.Min(frames, CapacityFrames - start);
-        interleaved[..(firstPart * Channels)].CopyTo(_samples.AsSpan(start * Channels));
-        interleaved.Slice(firstPart * Channels, (frames - firstPart) * Channels).CopyTo(_samples);
+        var frames = Store(interleaved);
         for (var frame = 0; frame < frames; frame++)
         {
-            _times[(int)((written + frame) % CapacityFrames)] = captureTime + AudioClock.FromFrames(frame);
+            _times[(int)((_written + frame) % CapacityFrames)] = captureTime + AudioClock.FromFrames(frame);
         }
 
-        Volatile.Write(ref _written, written + frames);
+        Volatile.Write(ref _written, _written + frames);
+        return frames;
+    }
+
+    /// <summary>
+    /// Writes as many whole frames as fit, each with a time of its own. Writer thread only.
+    /// </summary>
+    /// <param name="interleaved">Interleaved stereo samples.</param>
+    /// <param name="times">When each frame was recorded, on the <see cref="AudioClock"/>; as many as there are frames.</param>
+    /// <returns>The number of frames written; fewer than offered when the ring is full.</returns>
+    public int Write(ReadOnlySpan<float> interleaved, ReadOnlySpan<long> times)
+    {
+        var frames = Store(interleaved);
+        for (var frame = 0; frame < frames; frame++)
+        {
+            _times[(int)((_written + frame) % CapacityFrames)] = times[frame];
+        }
+
+        Volatile.Write(ref _written, _written + frames);
         return frames;
     }
 
@@ -181,6 +188,23 @@ internal sealed class AudioRingBuffer
         }
 
         Volatile.Write(ref _read, read + frames);
+        return frames;
+    }
+
+    // Copies the samples that fit to where they belong. The reader does not see them before _written has moved on.
+    private int Store(ReadOnlySpan<float> interleaved)
+    {
+        var free = CapacityFrames - (int)(_written - Volatile.Read(ref _read));
+        var frames = Math.Min(free, interleaved.Length / Channels);
+        if (frames <= 0)
+        {
+            return 0;
+        }
+
+        var start = (int)(_written % CapacityFrames);
+        var firstPart = Math.Min(frames, CapacityFrames - start);
+        interleaved[..(firstPart * Channels)].CopyTo(_samples.AsSpan(start * Channels));
+        interleaved.Slice(firstPart * Channels, (frames - firstPart) * Channels).CopyTo(_samples);
         return frames;
     }
 }

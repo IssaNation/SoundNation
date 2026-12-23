@@ -3,6 +3,7 @@ using SoundNation.Audio.Endpoints;
 using SoundNation.Audio.Mixing;
 using SoundNation.Audio.Realtime;
 using SoundNation.Audio.VoiceInput;
+using SoundNation.Audio.VoiceInput.Effects;
 using SoundNation.Audio.Wasapi;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Voice;
@@ -39,6 +40,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
 
     private readonly IEndpointSystem _system;
     private readonly TimeProvider _time;
+    private readonly Func<INoiseSuppressor> _createSuppressor;
     private readonly VoiceRouting _routing = new();
     private readonly MixerParameters _parameters;
     private readonly ExternalVoiceHost _externalVoice;
@@ -87,9 +89,10 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
     {
     }
 
-    /// <summary>Creates an engine on other devices and another clock, for tests.</summary>
-    internal AudioEngine(IEndpointSystem system, TimeProvider time)
+    /// <summary>Creates an engine on other devices and another clock, and perhaps with other noise suppression, for tests.</summary>
+    internal AudioEngine(IEndpointSystem system, TimeProvider time, Func<INoiseSuppressor>? createSuppressor = null)
     {
+        _createSuppressor = createSuppressor ?? (() => new RnNoise());
         _system = system;
         _time = time;
         _parameters = new MixerParameters(_routing.Session, time);
@@ -412,6 +415,42 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
     /// <inheritdoc/>
     public void SetVoiceEffects(VoiceEffects effects)
     {
+        ValidateRange(effects.Gain, VoiceEffects.MinGain, VoiceEffects.MaxGain);
+        ValidateRange(effects.NoiseSuppressionStrength, 0, 1);
+        if (effects.Gate)
+        {
+            // While the gate is off there need not be one: the default has none.
+            ValidateRange(effects.GateThreshold, VoiceEffects.MinGateThreshold, VoiceEffects.MaxGateThreshold);
+        }
+
+        ValidateRange(effects.Bass, -VoiceEffects.MaxTone, VoiceEffects.MaxTone);
+        ValidateRange(effects.Warmth, -VoiceEffects.MaxTone, VoiceEffects.MaxTone);
+        ValidateRange(effects.Mids, -VoiceEffects.MaxTone, VoiceEffects.MaxTone);
+        ValidateRange(effects.Clarity, -VoiceEffects.MaxTone, VoiceEffects.MaxTone);
+        ValidateRange(effects.Brightness, -VoiceEffects.MaxTone, VoiceEffects.MaxTone);
+        ValidateRange(effects.CompressorAmount, 0, 1);
+        if (effects.NoiseSuppression)
+        {
+            // Not under the lock: it may read from the disk.
+            RnNoise.Prepare();
+        }
+
+        lock (_gate)
+        {
+            var current = _routing.Effects;
+            if (current.Effects == effects)
+            {
+                return;
+            }
+
+            // The values before the session: see VoiceSession.
+            var next = new VoiceChainValues(effects);
+            _routing.Effects = next;
+            if (next.Way != current.Way)
+            {
+                ResetVoiceBus();
+            }
+        }
     }
 
     /// <inheritdoc/>
@@ -493,7 +532,8 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
                 epoch = _captureEpoch;
             }
 
-            var bus = new VoiceBus(_routing, _parameters, Meters.Voice, _time, epoch, target.Buffer, CaptureDelay);
+            var effects = new VoiceChain(_createSuppressor(), Meters.Gate);
+            var bus = new VoiceBus(_routing, _parameters, Meters.Voice, _time, epoch, target.Buffer, CaptureDelay, effects);
             var microphone = new MicrophoneStream(
                 description, _system.OpenCapture(deviceId, target.Buffer), bus, Meters.Microphone, onStopped, _time);
             return Start(microphone, microphone.Start, isWanted);
@@ -580,6 +620,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
 
         Meters.Microphone.Clear();
         Meters.Voice.Clear();
+        Meters.Gate.Clear();
         lock (_gate)
         {
             if (abandoned)
@@ -621,6 +662,14 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
         if (!(gain is >= 0f and <= MaxGain))
         {
             throw new ArgumentOutOfRangeException(name, gain, $"Must be between 0 and {MaxGain}.");
+        }
+    }
+
+    private static void ValidateRange(double value, double min, double max, [CallerArgumentExpression(nameof(value))] string? name = null)
+    {
+        if (!(value >= min && value <= max))
+        {
+            throw new ArgumentOutOfRangeException(name, value, $"Must be between {min} and {max}.");
         }
     }
 
@@ -775,6 +824,7 @@ public sealed class AudioEngine : IAudioEngine, IEndpointHost
             ResetVoiceBus();
             Meters.Microphone.Clear();
             Meters.Voice.Clear();
+            Meters.Gate.Clear();
         }
 
         var mayFeedMe = _me is not null && !_configuration.IsMeSameAsOthers

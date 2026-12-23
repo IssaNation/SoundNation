@@ -51,6 +51,9 @@ internal static class LabCommandLine
           library import|list|load|relink ... --library <folder>
                     Import into a sound library, list it, load it into memory with times
                     and memory use, or look for missing files. Never uses your own library.
+          voice-effects --in <file> --out <file.wav> [--preset <id>]
+                    Send a sound file through the app's voice effects, write what others
+                    would hear, and print how long the effects take. Opens no audio device.
           decoders  List the sound decoders on this PC.
           hotkeys   Print every key and mouse button event the global hotkey listener
                     sees, sample hotkeys firing, and the window in front with its
@@ -83,6 +86,11 @@ internal static class LabCommandLine
         if (string.Equals(args[0], "library", StringComparison.OrdinalIgnoreCase))
         {
             return LibraryCommands.Run(args[1..], output, error);
+        }
+
+        if (string.Equals(args[0], "voice-effects", StringComparison.OrdinalIgnoreCase))
+        {
+            return VoiceEffectsCommand.Run(args[1..], output, error);
         }
 
         if (args.Length > 1)

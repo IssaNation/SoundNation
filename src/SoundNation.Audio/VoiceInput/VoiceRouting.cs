@@ -1,4 +1,5 @@
 using SoundNation.Audio.Realtime;
+using SoundNation.Audio.VoiceInput.Effects;
 
 namespace SoundNation.Audio.VoiceInput;
 
@@ -14,6 +15,7 @@ internal sealed class VoiceRouting
 {
     private int _source = (int)VoiceSource.Microphone;
     private ExternalVoiceLink? _link;
+    private VoiceChainValues _effects = new(default);
 
     public VoiceSession Session { get; } = new();
 
@@ -28,5 +30,14 @@ internal sealed class VoiceRouting
     {
         get => Volatile.Read(ref _link);
         set => Volatile.Write(ref _link, value);
+    }
+
+    /// <summary>
+    /// Gets or sets the effects on the voice. Only values that need another <see cref="VoiceChainValues.Way"/> also need a new session.
+    /// </summary>
+    public VoiceChainValues Effects
+    {
+        get => Volatile.Read(ref _effects);
+        set => Volatile.Write(ref _effects, value);
     }
 }

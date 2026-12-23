@@ -1,4 +1,4 @@
-# Hand checks for milestones M0 to M7
+# Hand checks for milestones M0 to M8
 
 The automated tests and the agents' own runs covered what a program can check by itself, on virtual devices and with simulated clicks. The checks below need a person, your real headset and microphone, and a real game. Each one says why it matters, what to run, what to do and what counts as a pass. If a check fails, copy the console text (or take a screenshot) and send it in.
 
@@ -370,3 +370,21 @@ You need two playback devices, such as a headset and speakers. Play music in a b
 | Unplugging | Send the browser to the headset and unplug that. Open the card. Plug the headset in again. | The card shows the headset as not connected, and the music goes on elsewhere. It comes back to the headset by itself. |
 | Putting back | Send two apps to another device and close one of them. Press **...** > **Restore Windows audio...** and read the question. Open the closed app again. | The question says that one app gets its device back later. The other one moves at once. The closed app plays on its old device soon after it starts. |
 | Uninstall | With the test build of section 7, send an app to another device and uninstall the test build while the app plays. | The app plays on its old device again. |
+
+## 15. Voice effects
+
+**Why:** the automated checks show that the effects do what their numbers say and that nothing said while muted comes out of them. Whether a voice sounds good, and how a real microphone behaves, only ears can tell.
+
+You need your headset and your real microphone. Record on the cable's output ("CABLE Output") with Windows' Sound Recorder, or ask a friend in a Discord call to listen. In Discord, turn off its own noise suppression first (**User Settings > Voice & Video**), so that you do not hear that instead.
+
+| Check | What to do | Pass |
+|---|---|---|
+| Each preset | Read the same few sentences with the effects off, and then with each preset. | Every preset sounds like you, and clearer than without. Nothing crackles, pumps or cuts off the start or end of a word. |
+| Noise | With the preset **Clear voice**, type on your keyboard, let a fan run, and say nothing. Then speak while you type. | The noise is almost gone in the pauses. While you speak, your voice stays whole. |
+| Gate | With the preset **Noisy room**, whisper, speak softly, and end sentences quietly. | Everything you say is heard to its end. Between sentences it is silent. |
+| Loud | Shout, laugh and blow into the microphone. | It gets loud, but does not crackle. |
+| Moving a slider | Speak without a pause and move every slider slowly and fast. | You hear the change and no clicks. |
+| Turning effects on and off | Speak without a pause. Turn all effects off and on, then only noise suppression. | The voice stops for about a tenth of a second and comes back. No click, and no word from before is repeated. |
+| Mute | With noise suppression on, count aloud, mute at "three", unmute at "six" and count on. Do it ten times, also with a wireless microphone. | Nothing between the mute and the unmute is heard. A wireless microphone may let through the last quarter of a second before the unmute. |
+| Hearing yourself | Hear yourself with noise suppression on, and then off. | Your voice comes a little later with it, but you can still talk normally. |
+| In a game | Play a demanding game for half an hour with **Clear voice** on, in a call. Then look at the glitch count in the settings. | Nobody hears gaps, and the count grows no faster than without effects. |

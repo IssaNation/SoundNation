@@ -25,6 +25,8 @@
     <InternalsVisibleTo Include="SoundNation.Audio.Tests" />
     <!-- For the meters of the app tests' fake engine. -->
     <InternalsVisibleTo Include="SoundNation.App.Tests" />
+    <!-- For the chain of voice effects, which the Lab runs over a file. -->
+    <InternalsVisibleTo Include="SoundNation.Lab" />
   </ItemGroup>
 
 </Project>
