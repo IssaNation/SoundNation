@@ -165,6 +165,114 @@ public sealed class ProfileControlTests
         Assert.Equal(isAnother ? Texts.Start_AnotherMicrophone : null, next.Services.StartNote);
     }
 
+    // What others heard was the changed voice, and the profile that goes on has the real one.
+    [AvaloniaTheory]
+    [InlineData("the game ends")]
+    [InlineData("the profile is deleted")]
+    [InlineData("the profile gives it back")]
+    [InlineData("the user chooses")]
+    public async Task TheRealVoiceIsMutedUnlessTheUserChoseTheProfile(string how)
+    {
+        using var app = new TestApp(WithChangedVoiceInGame(TestApp.SetUp));
+        var game = app.Programs.Run(@"C:\game.exe", 1);
+        await app.StartAsync();
+        var profiles = app.Services.Profiles;
+        app.Programs.Show(game);
+        profiles.Settle();
+        Assert.Equal((true, false), (app.Settings.Current.Audio.Changer.IsOn, app.Services.Audio.Microphone.Muted));
+        var saves = app.Store.Saved.Count;
+        switch (how)
+        {
+            case "the game ends":
+                app.Programs.End(game);
+                profiles.Check();
+                break;
+            case "the profile is deleted":
+                profiles.Delete("a");
+                break;
+            case "the profile gives it back":
+                profiles.SetOwn("a", ProfilePart.Changer, isOwn: false);
+                break;
+            default:
+                profiles.Choose(null);
+                break;
+        }
+
+        var isMuted = how != "the user chooses";
+        Assert.False(app.Settings.Current.Audio.Changer.IsOn);
+        Assert.Equal(isMuted, app.Services.Audio.Microphone.Muted);
+        Assert.Equal(isMuted ? Texts.ProfileNotice_RealVoice : null, app.Services.Notices.Text);
+
+        // In one save: with two, a crash in between would leave it live.
+        await app.Settings.FlushAsync();
+        Assert.All(app.Store.Saved.Skip(saves), saved => Assert.Equal(isMuted, saved.Audio.MicrophoneMix.Muted || saved.Audio.Changer.IsOn));
+    }
+
+    // They may be talking when the game comes to the front, too.
+    [AvaloniaFact]
+    public async Task AGameWhoseProfileHasTheRealVoiceMutesItToo()
+    {
+        var settings = WithChangedVoiceInGame(TestApp.SetUp);
+        settings = settings with
+        {
+            Audio = settings.Audio with { Changer = new() { On = true, Voice = "anna" } },
+            Profiles = settings.Profiles with { Items = [settings.Profiles.Items[0] with { Parts = new() { Changer = new() { On = false } } }] },
+        };
+        using var app = new TestApp(settings);
+        await app.StartAsync();
+        app.Programs.Show(app.Programs.Run(@"C:\game.exe", 1));
+        app.Services.Profiles.Settle();
+        Assert.Equal((false, true), (app.Settings.Current.Audio.Changer.IsOn, app.Services.Audio.Microphone.Muted));
+        Assert.Equal(Texts.ProfileNotice_RealVoice, app.Services.Notices.Text);
+    }
+
+    // By hand, a microphone that did not work is still a reason, and the voice changer is none.
+    [AvaloniaFact]
+    public async Task AChoiceByHandIsNotMutedForTheRealVoiceAlsoIfNobodyHeardTheMicrophone()
+    {
+        using var app = new TestApp(WithChangedVoiceInGame(TestApp.SetUp));
+        await app.StartAsync();
+        app.Services.Profiles.Choose("a");
+        app.Engine.SetStatus(app.Engine.GetEndpointStatus(EndpointRole.Microphone) with { State = EndpointState.Waiting, Problem = EndpointProblem.NotPresent });
+        app.Services.Profiles.Choose(null);
+        Assert.Equal((false, false), (app.Settings.Current.Audio.Changer.IsOn, app.Services.Audio.Microphone.Muted));
+        Assert.Null(app.Services.Notices.Text);
+    }
+
+    // Only the user hears it now, and others would once that ends.
+    [AvaloniaFact]
+    public async Task TheRealVoiceIsMutedForWhatComesAfterOnlyForMe()
+    {
+        using var app = new TestApp(WithChangedVoiceInGame(TestApp.SetUp));
+        var game = app.Programs.Run(@"C:\game.exe", 1);
+        await app.StartAsync();
+        app.Programs.Show(game);
+        app.Services.Profiles.Settle();
+        app.Services.Audio.SetOnlyForMe(true);
+        app.Programs.End(game);
+        app.Services.Profiles.Check();
+        Assert.True(app.Services.Audio.IsOnlyForMe);
+        Assert.Equal(Texts.ProfileNotice_RealVoice, app.Services.Notices.Text);
+        app.Services.Audio.SetOnlyForMe(false);
+        Assert.False(app.Engine.IsMicrophoneHeard);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheRealVoiceIsMutedAtTheNextStart(bool wasMuted)
+    {
+        var settings = ProfileSwitch.To(WithChangedVoiceInGame(TestApp.SetUp), "a");
+        settings = settings with { Audio = settings.Audio with { Channels = new() { Microphone = new() { Muted = wasMuted } } } };
+        using var app = new TestApp(settings);
+        app.Engine.WatchMicrophone();
+        await app.StartAsync();
+        Assert.Null(app.Services.Profiles.Active);
+        Assert.Equal((false, true), (app.Settings.Current.Audio.Changer.IsOn, app.Services.Audio.Microphone.Muted));
+        Assert.False(app.Engine.WasMicrophoneHeard);
+        Assert.Equal(wasMuted ? null : Texts.Start_RealVoice, app.Services.StartNote);
+    }
+
     // A sound that asks for a silent microphone, such as music for a pause, is not heard by others in the profile.
     [AvaloniaFact]
     public async Task ASoundThatSilencesTheMicrophoneDoesSoThroughAllProfiles()
@@ -386,6 +494,12 @@ public sealed class ProfileControlTests
         Assert.False(profiles.IsOnForGame);
         Assert.Equal(id, profiles.Chosen?.Id);
     }
+
+    // "Everyday" has the real voice, and the profile of a game a changed one.
+    private static AppSettings WithChangedVoiceInGame(AppSettings settings) => settings with
+    {
+        Profiles = new() { Items = [new() { Id = "a", Programs = ["game.exe"], OwnChanger = true, Parts = new() { Changer = new() { On = true, Voice = "anna" } } }] },
+    };
 
     // One where nobody hears the sounds. "Everyday" is on afterwards.
     private static string CreateQuiet(TestApp app)

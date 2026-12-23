@@ -447,7 +447,7 @@ You need a game, a second program with a window, and Narrator for the last check
 | A file | Press **Choose a file...** and choose the game's program. | Windows' own dialog opens in front and shows only programs. The game is then first in the list and chosen. |
 | Turning it on by hand | Press **Use now**, move sliders on the page **Mixer**, and choose **Everyday** in the list at the top. Then choose the profile again, there and at the tray icon. | The sliders jump to what they were each time, and what you hear follows. Page, mixer and tray icon show the same profile. |
 | Keeping it on | Start the game and open the page. Press **Keep on after the game**, and quit the game. | The profile stays on. |
-| Turning on a part | While music plays, turn on all four switches of the profile that is on. | Nothing that you hear changes at that moment. |
+| Turning on a part | While music plays, turn on all five switches of the profile that is on. | Nothing that you hear changes at that moment. |
 | From the mixer | While the game has sound, click it in the channel **Game** and press **New profile for this app**. | The page opens on the new profile, which has the game's name. |
 | Another program's game | Add the game to a second profile. | The list says which profile it belongs to and that it moves. Afterwards only the second one has it. |
 | A missing device | Choose a Bluetooth headset at **Play on** and turn it off. | It stays chosen and says that it is not connected. |

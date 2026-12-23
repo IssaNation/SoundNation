@@ -96,6 +96,41 @@ public sealed class ProfileSwitchTests
     }
 
     [Fact]
+    public void AProfileHasOnlyWhetherTheVoiceChangerIsOnAndWhichVoice()
+    {
+        var tunings = ImmutableDictionary<string, VoiceTuningSettings>.Empty.Add("anna", new() { Pitch = 3 });
+        var settings = Changer(new() { Audio = new() { Changer = new() { Voice = "anna", Engine = "E", KeepReady = true, Tunings = tunings } } }, isOn: false);
+        settings = ProfileSwitch.To(Add(settings, "a", ProfilePart.Changer), "a");
+        settings = settings with { Audio = settings.Audio with { Changer = new() { On = true, Voice = "bob", Engine = "F", ShortDelay = true, Tunings = tunings.SetItem("anna", new() { Pitch = 5 }) } } };
+
+        settings = ProfileSwitch.To(settings, null);
+
+        Assert.Equal(new VoiceChangerSettings { On = true, Voice = "bob" }, settings.Profiles.Find("a")!.Parts.Changer);
+        var everyday = settings.Audio.Changer;
+        Assert.Equal((false, "anna", "F", true, false, 5), (everyday.IsOn, everyday.Voice, everyday.Engine, everyday.HasShortDelay, everyday.KeepsReady, everyday.Tunings["anna"].Pitch));
+        Assert.Equal((true, "bob", "F"), (ProfileSwitch.To(settings, "a").Audio.Changer.IsOn, ProfileSwitch.To(settings, "a").Audio.Changer.Voice, settings.Audio.Changer.Engine));
+    }
+
+    [Theory]
+    [InlineData(true, false, true, true)]
+    [InlineData(true, true, true, false)]
+    [InlineData(false, false, true, false)]
+    [InlineData(false, true, true, false)]
+    [InlineData(true, false, false, false)] // the microphone's own switch is off
+    public void TheRealVoiceIsMutedWhereTheChangedOneWas(bool wasOn, bool isOn, bool hasMicrophone, bool isMuted)
+    {
+        var before = Changer(Unmuted(Microphone(new(), "desk")), wasOn);
+        before = before with { Audio = before.Audio with { VoiceSource = hasMicrophone ? VoiceSourceChoice.Microphone : VoiceSourceChoice.None } };
+        var after = Changer(before, isOn);
+
+        Assert.Equal(isMuted, ProfileSwitch.BringsRealVoice(before, after));
+        Assert.Equal(isMuted, ProfileSwitch.MuteIfReal(before, after).Audio.MicrophoneMix.Muted);
+
+        // The same microphone as before is no reason.
+        Assert.Same(after, ProfileSwitch.MuteIfAnother(before, after));
+    }
+
+    [Fact]
     public void NoMicrophoneAndAllSoundsAreChoicesToo()
     {
         var settings = Microphone(new() { Window = new() { LastBoard = "board" } }, "desk");
@@ -214,7 +249,7 @@ public sealed class ProfileSwitchTests
         {
             var ids = settings.Profiles.Items.Select(profile => profile.Id).ToArray();
             var id = ids.Length == 0 || random.Next(4) == 0 ? null : ids[random.Next(ids.Length)];
-            var part = (ProfilePart)random.Next(4);
+            var part = (ProfilePart)random.Next(5);
             switch (random.Next(12))
             {
                 case 0 when ids.Length < 4:
@@ -274,6 +309,12 @@ public sealed class ProfileSwitchTests
             case ProfilePart.Voice:
                 model.Set(part, "preset", $"{value}");
                 return settings with { Audio = settings.Audio with { Voice = settings.Audio.Voice with { On = true, Preset = $"{value}" } } };
+            case ProfilePart.Changer when app == 0:
+                model.Set(part, "changer", value % 2 == 0 ? "True" : "False");
+                return Changer(settings, value % 2 == 0);
+            case ProfilePart.Changer:
+                model.Set(part, "changed voice", $"{value}");
+                return settings with { Audio = settings.Audio with { Changer = settings.Audio.Changer with { Voice = $"{value}" } } };
             case ProfilePart.Microphone:
                 model.Set(part, "microphone", value == 0 ? "" : $"{value}");
                 return Microphone(settings, value == 0 ? null : $"{value}");
@@ -290,6 +331,8 @@ public sealed class ProfileSwitchTests
         settings.Mixer.App(Discord).Mix.Percent,
         settings.Mixer.App(Spotify).Mix.Percent,
         settings.Audio.Voice.Preset,
+        settings.Audio.Changer.IsOn,
+        settings.Audio.Changer.Voice,
         settings.Audio.Microphone?.DeviceId,
         settings.Window.LastBoard);
 
@@ -305,6 +348,9 @@ public sealed class ProfileSwitchTests
     private static AppSettings Microphone(AppSettings settings, string? id) =>
         settings with { Audio = settings.Audio with { Microphone = id is null ? null : new() { DeviceId = id } } };
 
+    private static AppSettings Changer(AppSettings settings, bool isOn) =>
+        settings with { Audio = settings.Audio with { Changer = settings.Audio.Changer with { On = isOn } } };
+
     private static AppSettings Unmuted(AppSettings settings) => settings with
     {
         Audio = settings.Audio with { Channels = settings.Audio.Channels with { Microphone = new() { Muted = false } } },
@@ -315,7 +361,8 @@ public sealed class ProfileSwitchTests
         private static readonly (ProfilePart Part, string Name, string Default)[] All =
         [
             (ProfilePart.Volumes, "chat", "100"), (ProfilePart.Volumes, "sounds", "100"), (ProfilePart.Volumes, Discord, "100"), (ProfilePart.Volumes, Spotify, "100"),
-            (ProfilePart.Voice, "preset", ""), (ProfilePart.Microphone, "microphone", ""), (ProfilePart.Board, "board", ""),
+            (ProfilePart.Voice, "preset", ""), (ProfilePart.Changer, "changer", "False"), (ProfilePart.Changer, "changed voice", ""),
+            (ProfilePart.Microphone, "microphone", ""), (ProfilePart.Board, "board", ""),
         ];
 
         private readonly Dictionary<string, string> _everyday = [];

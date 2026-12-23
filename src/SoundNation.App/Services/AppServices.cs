@@ -72,8 +72,8 @@ internal sealed class AppServices
         StartNote = _guard.ApplyAtStart();
 
         // And before anything uses a volume, an effect or a microphone of a game that has ended since.
-        var (game, isMuted) = ProfileControl.ApplyAtStart(settings, programs, log.Write);
-        StartNote ??= isMuted ? Texts.Start_AnotherMicrophone : null;
+        var (game, note) = ProfileControl.ApplyAtStart(settings, programs, log.Write);
+        StartNote ??= note;
         DeviceNames = new(settings);
         Audio = new(engine, settings, DeviceNames, log.Write);
         Audio.OnlyForMeEnded += (_, _) => Notices.Show(Texts.OnlyForMe_Ended);
@@ -86,7 +86,7 @@ internal sealed class AppServices
             }
         };
         Profiles = new(settings, Audio, () => Mixer, programs, log.Write, game);
-        Profiles.Muted += (_, _) => Notices.Show(Texts.ProfileNotice_Muted);
+        Profiles.Muted += (_, text) => Notices.Show(text);
         Poll = new(engine);
         Devices = new(catalog, settings, DeviceNames);
         Outputs = new(Devices, DeviceNames, Audio, settings, Notices, () => WindowsOutput, log.Write);

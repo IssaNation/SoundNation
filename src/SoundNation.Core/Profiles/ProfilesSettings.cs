@@ -99,6 +99,9 @@ public sealed record ProfileSettings
     /// <summary>Gets whether it keeps the effects on the voice for itself.</summary>
     public bool? OwnVoice { get; init; }
 
+    /// <summary>Gets whether it keeps for itself whether the voice changer is on, and with which voice.</summary>
+    public bool? OwnChanger { get; init; }
+
     /// <summary>Gets whether it keeps the choice of the microphone for itself.</summary>
     public bool? OwnMicrophone { get; init; }
 
@@ -131,6 +134,7 @@ public sealed record ProfileSettings
     {
         ProfilePart.Volumes => OwnVolumes,
         ProfilePart.Voice => OwnVoice,
+        ProfilePart.Changer => OwnChanger,
         ProfilePart.Microphone => OwnMicrophone,
         ProfilePart.Board => OwnBoard,
         _ => null,
@@ -141,6 +145,7 @@ public sealed record ProfileSettings
     {
         ProfilePart.Volumes => this with { OwnVolumes = isOwn },
         ProfilePart.Voice => this with { OwnVoice = isOwn },
+        ProfilePart.Changer => this with { OwnChanger = isOwn },
         ProfilePart.Microphone => this with { OwnMicrophone = isOwn },
         ProfilePart.Board => this with { OwnBoard = isOwn },
         _ => this,
@@ -173,6 +178,9 @@ public enum ProfilePart
     /// <summary>The effects on the voice.</summary>
     Voice,
 
+    /// <summary>Whether the voice changer is on, and with which voice. Never how a voice is used, nor anything about the engine.</summary>
+    Changer,
+
     /// <summary>Which microphone is used. Never whether it is on, muted or how loud.</summary>
     Microphone,
 
@@ -193,6 +201,9 @@ public sealed record ProfileParts
 
     /// <summary>Gets the effects on the voice. The user's own presets are never here.</summary>
     public VoiceSettings? Voice { get; init; }
+
+    /// <summary>Gets the voice changer. Only whether it is on and which voice are ever here.</summary>
+    public VoiceChangerSettings? Changer { get; init; }
 
     /// <summary>Gets the microphone. One without an ID means none.</summary>
     public AudioDeviceChoice? Microphone { get; init; }

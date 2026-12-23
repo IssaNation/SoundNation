@@ -233,6 +233,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>A profile has ended since SoundNation ran last. Your microphone is another one now, so it starts muted.</value>
     <comment>A profile: settings for a game that go on with it.</comment>
   </data>
+  <data name="Start_RealVoice" xml:space="preserve">
+    <value>A profile has ended since SoundNation ran last. Your microphone starts muted, because your real voice would be heard now.</value>
+    <comment>A profile: settings for a game that go on with it. Before, others heard the voice of the voice changer.</comment>
+  </data>
 
   <!-- The menu of the icon in the notification area. -->
   <data name="Tray_Hotkeys" xml:space="preserve">
@@ -3837,7 +3841,7 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   </data>
   <data name="Profiles_Own" xml:space="preserve">
     <value>Only for this profile</value>
-    <comment>Title above four switches.</comment>
+    <comment>Title above five switches.</comment>
   </data>
   <data name="Profiles_OwnHint" xml:space="preserve">
     <value>What you turn on here is separate in this profile. Change it while the profile is on, and it is kept for the next time. Everything else is as in Everyday.</value>
@@ -3856,6 +3860,13 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   </data>
   <data name="Profiles_VoiceHint" xml:space="preserve">
     <value>Whether they are on, and how they are set. Your own presets are the same everywhere.</value>
+  </data>
+  <data name="Profiles_Changer" xml:space="preserve">
+    <value>Voice changer</value>
+    <comment>Name of a switch.</comment>
+  </data>
+  <data name="Profiles_ChangerHint" xml:space="preserve">
+    <value>Whether it is on, and which voice you speak with. How a voice is set is the same everywhere.</value>
   </data>
   <data name="Profiles_Microphone" xml:space="preserve">
     <value>Microphone</value>
@@ -3945,6 +3956,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   <data name="ProfileNotice_Muted" xml:space="preserve">
     <value>You are muted. The profile uses another microphone, and nobody heard you with the one before. Unmute when you want to be heard.</value>
     <comment>After a profile went on or off. The microphone before was not connected, or there was none.</comment>
+  </data>
+  <data name="ProfileNotice_RealVoice" xml:space="preserve">
+    <value>Your microphone is muted, because your real voice would be heard now.</value>
+    <comment>After a profile went on or off by itself, for example because its game ended. Before, others heard the voice of the voice changer.</comment>
   </data>
   <data name="ProfileNotice_Output" xml:space="preserve">
     <value>Your output is {0} now, because a profile plays there.</value>

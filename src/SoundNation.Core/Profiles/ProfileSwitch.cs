@@ -13,6 +13,8 @@ namespace SoundNation.Core.Profiles;
 /// it is on, the device others hear, or whether others hear the sounds. The microphone's mute they can only set: when somebody had no
 /// microphone and gets one, since they were silent and may not know that they would be heard. For one that did not work, see
 /// <see cref="MuteIfAnother"/>.</para>
+/// <para><b>A real voice is never a surprise.</b> A profile can have the voice changer on or off, so a switch can bring the real voice back.
+/// Unless the user chose that profile by hand, <see cref="MuteIfReal"/> has to follow the switch.</para>
 /// </remarks>
 public static class ProfileSwitch
 {
@@ -156,10 +158,31 @@ public static class ProfileSwitch
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
 
-        var (audio, channels) = (after.Audio, after.Audio.Channels);
+        var audio = after.Audio;
         return audio.EffectiveVoiceSource == VoiceSourceChoice.None || audio.Microphone is not { } microphone || microphone.DeviceId == before.Audio.Microphone?.DeviceId
             ? after
-            : after with { Audio = audio with { Channels = channels with { Microphone = channels.Microphone with { Muted = true } } } };
+            : WithMutedMicrophone(after);
+    }
+
+    /// <summary>
+    /// Mutes the microphone if a switch turns the voice changer off, so that others would hear the real voice. Call it unless the user chose
+    /// the profile by hand.
+    /// </summary>
+    /// <param name="before">The settings before the switch.</param>
+    /// <param name="after">The settings after it.</param>
+    /// <returns>The new settings.</returns>
+    public static AppSettings MuteIfReal(AppSettings before, AppSettings after) => BringsRealVoice(before, after) ? WithMutedMicrophone(after) : after;
+
+    /// <summary>
+    /// Tells whether a switch gives others the real voice, or would if the microphone were not muted, where they got the changed one before.
+    /// </summary>
+    /// <param name="before">The settings before the switch.</param>
+    /// <param name="after">The settings after it.</param>
+    public static bool BringsRealVoice(AppSettings before, AppSettings after)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        return before.Audio.Changer.IsOn && !after.Audio.Changer.IsOn && after.Audio.EffectiveVoiceSource != VoiceSourceChoice.None;
     }
 
     // Gives "Everyday" back all that the active profile took the place of. That is what Usual says, whatever the profile says by now.
@@ -179,6 +202,12 @@ public static class ProfileSwitch
         {
             parts = parts with { Voice = VoiceOf(settings) };
             settings = WithVoice(settings, voice);
+        }
+
+        if (usual.Changer is { } changer)
+        {
+            parts = parts with { Changer = ChangerOf(settings) };
+            settings = WithChanger(settings, changer);
         }
 
         if (usual.Microphone is { } microphone)
@@ -216,6 +245,12 @@ public static class ProfileSwitch
         {
             usual = usual with { Voice = VoiceOf(settings) };
             settings = profile.Parts.Voice is { } voice ? WithVoice(settings, voice) : settings;
+        }
+
+        if (profile.Keeps(ProfilePart.Changer))
+        {
+            usual = usual with { Changer = ChangerOf(settings) };
+            settings = profile.Parts.Changer is { } changer ? WithChanger(settings, changer) : settings;
         }
 
         if (profile.Keeps(ProfilePart.Microphone))
@@ -300,6 +335,19 @@ public static class ProfileSwitch
     {
         Audio = settings.Audio with { Voice = settings.Audio.Voice with { On = voice.On, Preset = voice.Preset, Effects = voice.Effects } },
     };
+
+    private static VoiceChangerSettings ChangerOf(AppSettings settings) => new() { On = settings.Audio.Changer.On, Voice = settings.Audio.Changer.Voice };
+
+    private static AppSettings WithChanger(AppSettings settings, VoiceChangerSettings changer) => settings with
+    {
+        Audio = settings.Audio with { Changer = settings.Audio.Changer with { On = changer.On, Voice = changer.Voice } },
+    };
+
+    private static AppSettings WithMutedMicrophone(AppSettings settings)
+    {
+        var channels = settings.Audio.Channels;
+        return settings with { Audio = settings.Audio with { Channels = channels with { Microphone = channels.Microphone with { Muted = true } } } };
+    }
 
     private static AudioDeviceChoice MicrophoneOf(AppSettings settings) => settings.Audio.Microphone ?? new();
 

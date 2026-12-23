@@ -223,7 +223,7 @@ public sealed class ProfilesPageTests
 
         page.Selected = page.Rows[1];
         SoundboardDriver.Settle();
-        Assert.Equal([true, false, false, false], page.Parts.Select(part => part.IsOwn));
+        Assert.Equal([true, false, false, false, false], page.Parts.Select(part => part.IsOwn));
         page.UseCommand.Execute(null);
         Assert.Equal(id, profiles.Active?.Id);
         Assert.Equal([null, "On now"], page.Rows.Select(row => row.StateText));
@@ -232,10 +232,11 @@ public sealed class ProfilesPageTests
         // What it keeps begins as it is now, so nothing changes at once.
         var (audio, mixer) = (app.Settings.Current.Audio, app.Settings.Current.Mixer);
         var switches = Find<ItemsControl>(window, "PartList").GetVisualDescendants().OfType<ToggleSwitch>().ToList();
-        Assert.Equal(["Volumes", "Voice effects", "Microphone", "Sound board"], switches.Select(AutomationProperties.GetName));
+        Assert.Equal(["Volumes", "Voice effects", "Voice changer", "Microphone", "Sound board"], switches.Select(AutomationProperties.GetName));
         switches[1].IsChecked = true;
         switches[2].IsChecked = true;
         switches[3].IsChecked = true;
+        switches[4].IsChecked = true;
         Assert.All(Enum.GetValues<ProfilePart>(), part => Assert.True(profiles.IsOwn(part)));
         Assert.Equal((audio, mixer), (app.Settings.Current.Audio, app.Settings.Current.Mixer));
 

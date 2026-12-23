@@ -33,6 +33,7 @@ internal sealed partial class ProfilesPageViewModel : PageViewModel
         [
             new(ProfilePart.Volumes, Texts.Profiles_Volumes, Texts.Profiles_VolumesHint, SetOwn),
             new(ProfilePart.Voice, Texts.Profiles_Voice, Texts.Profiles_VoiceHint, SetOwn),
+            new(ProfilePart.Changer, Texts.Profiles_Changer, Texts.Profiles_ChangerHint, SetOwn),
             new(ProfilePart.Microphone, Texts.Profiles_Microphone, Texts.Profiles_MicrophoneHint, SetOwn),
             new(ProfilePart.Board, Texts.Profiles_Board, Texts.Profiles_BoardHint, SetOwn),
         ];

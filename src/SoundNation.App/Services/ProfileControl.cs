@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Avalonia.Threading;
 using SoundNation.App.Profiles;
 using SoundNation.App.Settings;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Mixer;
 using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
@@ -19,6 +20,8 @@ namespace SoundNation.App.Services;
 /// <see cref="SettleTime"/>, and its profile goes on. It stays the game until it has ended, or until another one takes its place; Windows is
 /// asked every <see cref="CheckTime"/>. After it comes what the user chose last. A choice by hand while there is a game counts more than that
 /// process for as long as it runs: it is remembered, and does not become the game again.</para>
+/// <para><b>The voice changer.</b> When a switch turns it off and the user did not choose the profile by hand, the microphone is muted: they
+/// may be talking, and nobody is to hear their real voice without their knowing it.</para>
 /// <para>Nothing of this is stored but which profile is on. While the setup tries devices, none goes on or off by itself, and the window in
 /// front is only looked at while there is a profile with a program.</para>
 /// </remarks>
@@ -78,9 +81,10 @@ internal sealed class ProfileControl : IDisposable
     public event EventHandler? Changed;
 
     /// <summary>
-    /// Raised after the microphone was muted because it is another one now, and the user could not be heard with the one before.
+    /// Raised after the microphone was muted, with what to tell the user: it is another one now, and they could not be heard with the one
+    /// before, or their real voice would be heard in place of the changed one.
     /// </summary>
-    public event EventHandler? Muted;
+    public event EventHandler<string>? Muted;
 
     /// <summary>Gets the profiles, in the order they were made.</summary>
     public ImmutableArray<ProfileSettings> All => _settings.Current.Profiles.Items;
@@ -125,12 +129,13 @@ internal sealed class ProfileControl : IDisposable
     /// <summary>
     /// Goes back to the profile the user chose if the last run ended while the one of a game was on, and the game does not run any more. Call
     /// it once, before anything uses the settings. Another microphone is muted then: nobody knows whether the user was heard with the one before.
+    /// The microphone is muted too if others would get the real voice in place of the changed one.
     /// </summary>
     /// <param name="settings">The settings.</param>
     /// <param name="programs">Finds the game. It is only asked if the profile of one is on.</param>
     /// <param name="log">Records an event.</param>
-    /// <returns>The game, if it runs, and whether the microphone was live before and is muted now.</returns>
-    public static (ProgramProcess? Game, bool IsMuted) ApplyAtStart(SettingsService settings, IProgramWatcher programs, Action<string> log)
+    /// <returns>The game, if it runs, and what to tell the user if the microphone was live before and is muted now.</returns>
+    public static (ProgramProcess? Game, string? Note) ApplyAtStart(SettingsService settings, IProgramWatcher programs, Action<string> log)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(programs);
@@ -144,13 +149,22 @@ internal sealed class ProfileControl : IDisposable
 
         if (profiles.Find(profiles.Active) is { Programs: { IsEmpty: false } names } && programs.FindRunning(names) is { } game)
         {
-            return (game, false);
+            return (game, null);
         }
 
-        var before = settings.Current.Audio;
-        settings.Save(settings => ProfileSwitch.MuteIfAnother(settings, ProfileSwitch.To(settings, settings.Profiles.Chosen)));
+        var before = settings.Current;
+        settings.Save(settings =>
+        {
+            var changed = ProfileSwitch.To(settings, settings.Profiles.Chosen);
+            return ProfileSwitch.MuteIfReal(settings, ProfileSwitch.MuteIfAnother(settings, changed));
+        });
         log(Describe(settings.Current.Profiles, "at the start, because the game does not run any more"));
-        return (null, !before.MicrophoneMix.Muted && settings.Current.Audio.MicrophoneMix.Muted);
+        if (before.Audio.MicrophoneMix.Muted || !settings.Current.Audio.MicrophoneMix.Muted)
+        {
+            return default;
+        }
+
+        return (null, ProfileSwitch.BringsRealVoice(before, settings.Current) ? Texts.Start_RealVoice : Texts.Start_AnotherMicrophone);
     }
 
     /// <summary>
@@ -204,7 +218,7 @@ internal sealed class ProfileControl : IDisposable
         _game ??= _overruled.Find(other => other.Profile == id).Process;
         _overruled.RemoveAll(other => other.Profile == id);
         _next = null;
-        Change(settings => ProfileSwitch.Choose(settings, id), "by hand");
+        Change(settings => ProfileSwitch.Choose(settings, id), "by hand", isByHand: true);
         Follow();
     }
 
@@ -455,18 +469,22 @@ internal sealed class ProfileControl : IDisposable
         return profile.Id;
     }
 
-    // A slider that was moved a moment ago counts for the profile that was on then.
-    private void Change(Func<AppSettings, AppSettings> change, string reason = "")
+    // A slider that was moved a moment ago counts for the profile that was on then. Only a choice by hand may bring the real voice back: who
+    // deletes a profile, or takes the voice changer out of it, need not think of that.
+    private void Change(Func<AppSettings, AppSettings> change, string reason = "", bool isByHand = false)
     {
-        var before = _reason;
-        var wasLive = !_audio.Microphone.Muted && !_audio.IsOnlyForMe;
+        var (before, settings) = (_reason, _settings.Current);
+        var (wasMuted, wasOnlyForMe) = (_audio.Microphone.Muted, _audio.IsOnlyForMe);
         _reason = reason;
         _mixer().SaveSliders();
-        _audio.ChangeTogether(change);
+        _audio.ChangeTogether(isByHand ? change : settings => ProfileSwitch.MuteIfReal(settings, change(settings)));
         _reason = before;
-        if (wasLive && _audio.Microphone.Muted)
+
+        // If this has ended "Only for me", the user is told that they are muted already.
+        if (!wasMuted && _audio.Microphone.Muted && _audio.IsOnlyForMe == wasOnlyForMe)
         {
-            Muted?.Invoke(this, EventArgs.Empty);
+            var isReal = !isByHand && ProfileSwitch.BringsRealVoice(settings, _settings.Current);
+            Muted?.Invoke(this, isReal ? Texts.ProfileNotice_RealVoice : Texts.ProfileNotice_Muted);
         }
     }
 
