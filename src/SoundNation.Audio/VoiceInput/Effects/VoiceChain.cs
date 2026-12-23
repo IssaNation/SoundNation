@@ -43,9 +43,10 @@ internal sealed class VoiceChain
     private const float Knee = 6f;
     private const float DecibelsToLog = 0.11512925f;
 
-    private static readonly double LevelRate = RateOf(milliseconds: 5);
-    private static readonly double CompressorAttack = RateOf(milliseconds: 10);
-    private static readonly double CompressorRelease = RateOf(milliseconds: 120);
+    // Not static: native code works statics out, and allocates them, when they are first used, which would be on the capture thread.
+    private readonly double _levelRate = RateOf(milliseconds: 5);
+    private readonly double _compressorAttack = RateOf(milliseconds: 10);
+    private readonly double _compressorRelease = RateOf(milliseconds: 120);
 
     private readonly INoiseSuppressor _suppressor;
     private readonly PeakMeter _gateMeter;
@@ -258,7 +259,7 @@ internal sealed class VoiceChain
         var highest = 0.0;
         for (var i = 0; i < voice.Length; i++)
         {
-            _gateLevel += (((double)voice[i] * voice[i]) - _gateLevel) * LevelRate;
+            _gateLevel += (((double)voice[i] * voice[i]) - _gateLevel) * _levelRate;
             highest = Math.Max(highest, _gateLevel);
             if (_gateLevel >= (from + (step * (i + 1))) * (_gateIsOpen ? GateCloses : 1))
             {
@@ -287,7 +288,7 @@ internal sealed class VoiceChain
         var step = (to - from) / voice.Length;
         for (var i = 0; i < voice.Length; i++)
         {
-            _compressorLevel += (((double)voice[i] * voice[i]) - _compressorLevel) * LevelRate;
+            _compressorLevel += (((double)voice[i] * voice[i]) - _compressorLevel) * _levelRate;
             var amount = from + (step * (i + 1));
 
             // The ratio is 1 + 3 * amount. The slope is how many dB of each one above the threshold are taken away.
@@ -296,7 +297,7 @@ internal sealed class VoiceChain
             var reduction = above <= -Knee / 2 ? 0f
                 : above >= Knee / 2 ? slope * above
                 : slope * (above + (Knee / 2)) * (above + (Knee / 2)) / (2 * Knee);
-            _reduction += (reduction - _reduction) * (reduction > _reduction ? CompressorAttack : CompressorRelease);
+            _reduction += (reduction - _reduction) * (reduction > _reduction ? _compressorAttack : _compressorRelease);
 
             var makeUp = (2 * amount) + (8 * amount * slope);
             voice[i] *= MathF.Exp((makeUp - (float)_reduction) * DecibelsToLog);
