@@ -20,6 +20,11 @@ internal sealed partial class MixerAppCard : UserControl
     /// </summary>
     public event Action<MixerChannel, NavigationMethod>? ChannelChosen;
 
+    /// <summary>
+    /// Raised when the user wants a profile for the app.
+    /// </summary>
+    public event Action? ProfileWanted;
+
     /// <inheritdoc/>
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -38,6 +43,8 @@ internal sealed partial class MixerAppCard : UserControl
             DeviceBox.Focus();
         }
     }
+
+    private void OnMakeProfileClick(object? sender, RoutedEventArgs e) => ProfileWanted?.Invoke();
 
     private void OnChannelClick(object? sender, RoutedEventArgs e)
     {

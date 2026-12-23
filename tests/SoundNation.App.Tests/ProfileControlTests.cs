@@ -96,4 +96,41 @@ public sealed class ProfileControlTests
         Assert.Empty(profiles.All);
         Assert.Null(profiles.Active);
     }
+
+    [AvaloniaFact]
+    public void ANewNameIsFreeAndNotTooLong()
+    {
+        using var app = new TestApp();
+        var profiles = app.Services.Profiles;
+        Assert.Equal("Game", profiles.FindFreeName(" Game "));
+        var id = profiles.Create("Game");
+        Assert.True(profiles.IsTaken("GAME"));
+        Assert.False(profiles.IsTaken("GAME", except: id));
+        Assert.Equal("game (2)", profiles.FindFreeName("game"));
+        Assert.Equal("Everyday (2)", profiles.FindFreeName("Everyday"));
+
+        profiles.Create(profiles.FindFreeName("game"));
+        Assert.Equal("Game (3)", profiles.FindFreeName("Game"));
+        var name = new string('a', 60);
+        Assert.Equal(name[..40], profiles.FindFreeName(name));
+        profiles.Create(profiles.FindFreeName(name));
+        Assert.Equal(name[..36] + " (2)", profiles.FindFreeName(name));
+    }
+
+    [AvaloniaFact]
+    public void AProfileIsOnForAGameUntilTheUserChoosesIt()
+    {
+        using var app = new TestApp();
+        var profiles = app.Services.Profiles;
+        var id = profiles.Create("Game", "game.exe");
+        Assert.False(profiles.IsOnForGame);
+
+        app.StartGame(id);
+        Assert.True(profiles.IsOnForGame);
+        Assert.Null(profiles.Chosen);
+
+        profiles.Choose(id);
+        Assert.False(profiles.IsOnForGame);
+        Assert.Equal(id, profiles.Chosen?.Id);
+    }
 }

@@ -46,11 +46,6 @@
              VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
       <TextBlock Grid.Column="1" Text="{Binding Title}" Margin="10,0,0,0" VerticalAlignment="Center"
                  FontWeight="Medium" />
-      <!-- Room for the profile picker (milestone 9), clear of the caption buttons on the right.
-           Interactive content here needs chrome:WindowDecorationProperties.ElementRole="User",
-           or a click on it drags the window instead. -->
-      <ContentControl x:Name="TitleBarContent" Grid.Column="2" Margin="12,0,150,0" Focusable="False"
-                      HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Grid>
 
     <!-- The status strip: only there when something needs the user. -->
@@ -112,6 +107,8 @@
             <ui:FAPathIconSource Data="{StaticResource HeadphonesIcon}" Stretch="Uniform" />
           </views:NavigationItem.IconSource>
         </views:NavigationItem>
+        <views:NavigationItem Content="{x:Static texts:Texts.Page_Profiles}" IconSource="Games" Tag="{x:Static vm:AppPage.Profiles}"
+                              AutomationProperties.Name="{x:Static texts:Texts.Page_Profiles}" AutomationProperties.AutomationId="ProfilesNavigationItem" />
         <views:NavigationItem Content="{x:Static texts:Texts.Page_Hotkeys}" IconSource="Keyboard" Tag="{x:Static vm:AppPage.Hotkeys}"
                               AutomationProperties.Name="{x:Static texts:Texts.Page_Hotkeys}" AutomationProperties.AutomationId="HotkeysNavigationItem" />
       </ui:FANavigationView.MenuItems>

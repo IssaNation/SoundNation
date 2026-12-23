@@ -20,6 +20,7 @@ public sealed class MainWindowViewModelTests
     [InlineData(nameof(AppPage.Soundboard), typeof(SoundboardPageViewModel))]
     [InlineData(nameof(AppPage.Microphone), typeof(MicrophonePageViewModel))]
     [InlineData(nameof(AppPage.Devices), typeof(DevicesPageViewModel))]
+    [InlineData(nameof(AppPage.Profiles), typeof(ProfilesPageViewModel))]
     [InlineData(nameof(AppPage.Settings), typeof(SettingsPageViewModel))]
     [InlineData(nameof(AppPage.Setup), typeof(SetupPageViewModel))]
     public void NavigateToShowsThePage(string page, Type expected)

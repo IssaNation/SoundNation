@@ -1,13 +1,9 @@
-using Avalonia.Automation;
-using Avalonia.Controls;
-using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using FluentAvalonia.UI.Controls;
-using SoundNation.App.Controls;
+using SoundNation.App.Profiles;
 using SoundNation.App.Services;
-using SoundNation.App.Setup;
 using SoundNation.Core.Localization;
+using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Voice;
 
@@ -20,9 +16,6 @@ namespace SoundNation.App.ViewModels.Pages;
 /// <remarks>It follows the services only between <see cref="Open"/> and <see cref="Close"/>.</remarks>
 internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
 {
-    /// <summary>The most characters in the name of a preset.</summary>
-    internal const int MaxNameLength = 40;
-
     private readonly AppServices _services;
     private bool _isRefreshing;
 
@@ -195,6 +188,9 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
     /// <summary>Gets what it does, or what is missing for it.</summary>
     public string OnlyForMeHint => CanBeOnlyForMe ? Texts.OnlyForMe_Hint : Texts.OnlyForMe_NotNow;
 
+    /// <summary>Gets that the effects are only for the profile that is on, or <see langword="null"/>.</summary>
+    public string? ProfileNote => ProfileTexts.DescribeOwn(_services.Profiles, ProfilePart.Voice);
+
     private VoiceSettings Voice => _services.Audio.Voice;
 
     /// <summary>
@@ -204,6 +200,7 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
     {
         _services.Audio.Changed += OnChanged;
         _services.Audio.StatusChanged += OnChanged;
+        _services.Profiles.Changed += OnChanged;
         _services.Poll.WindowVisibleChanged += OnWindowVisibleChanged;
         OnChanged(this, EventArgs.Empty);
     }
@@ -216,6 +213,7 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
         _services.Audio.SetOnlyForMe(false);
         _services.Audio.Changed -= OnChanged;
         _services.Audio.StatusChanged -= OnChanged;
+        _services.Profiles.Changed -= OnChanged;
         _services.Poll.WindowVisibleChanged -= OnWindowVisibleChanged;
     }
 
@@ -311,6 +309,7 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
         _isRefreshing = false;
         IsChanged = Preset is { } preset && preset.Effects != Effects;
 
+        OnPropertyChanged(nameof(ProfileNote));
         OnPropertyChanged(nameof(IsOn));
         OnPropertyChanged(nameof(HasNoiseSuppression));
         OnPropertyChanged(nameof(HasGate));
@@ -336,35 +335,10 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
         }
     }
 
-    // A name that is empty, or that another preset has, cannot be saved.
-    private async Task<string?> AskNameAsync(string title, VoicePreset? renamed)
-    {
-        var box = new TextBox { Text = renamed?.Name, PlaceholderText = Texts.Common_Name, MaxLength = MaxNameLength };
-        AutomationProperties.SetName(box, Texts.Common_Name);
-        var problem = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        LiveText.SetIsOn(problem, true);
-        LiveText.SetFollowsTyping(problem, true);
-        var dialog = new FAContentDialog
-        {
-            Title = title,
-            Content = new StackPanel { Spacing = 8, Children = { box, problem } },
-            PrimaryButtonText = Texts.Common_Save,
-            CloseButtonText = Texts.Common_Cancel,
-            DefaultButton = FAContentDialogButton.Primary,
-        };
-        DeviceNameDialog.TakeName(dialog, box);
-        box.TextChanged += (_, _) => Check();
-        Check();
-        return await _services.Dialogs.ShowAsync(dialog) == FAContentDialogResult.Primary && Check() ? Name() : null;
-
-        string Name() => box.Text?.Trim() ?? "";
-
-        bool Check()
-        {
-            var isTaken = Voice.AllPresets.Any(preset => preset.Id != renamed?.Id && string.Equals(preset.Name, Name(), StringComparison.OrdinalIgnoreCase));
-            problem.Text = isTaken ? Texts.VoiceEffects_NameTaken : null;
-            problem.IsVisible = isTaken;
-            return dialog.IsPrimaryButtonEnabled = Name().Length > 0 && !isTaken;
-        }
-    }
+    private Task<string?> AskNameAsync(string title, VoicePreset? renamed) => NameDialog.AskAsync(
+        _services.Dialogs,
+        title,
+        renamed?.Name,
+        name => Voice.AllPresets.Any(preset => preset.Id != renamed?.Id && string.Equals(preset.Name, name, StringComparison.OrdinalIgnoreCase)),
+        Texts.VoiceEffects_NameTaken);
 }

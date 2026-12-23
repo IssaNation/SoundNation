@@ -266,7 +266,7 @@ public sealed class FlyoutTests
     }
 
     public static TheoryData<string, string> Pictures => new MatrixTheoryData<string, string>(
-        ["usual", "muted", "problem", "outputs"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
+        ["usual", "muted", "problem", "outputs", "profile", "game"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(Pictures))]
@@ -285,6 +285,19 @@ public sealed class FlyoutTests
             Problem = state == "problem" ? MixerProblem.NoAccess : MixerProblem.None,
         };
         app.Services.Audio.SetMuted(EngineChannel.Microphone, state == "muted");
+        if (state is "profile" or "game")
+        {
+            var profile = app.Services.Profiles.Create("Elden Ring", "eldenring.exe");
+            if (state == "game")
+            {
+                app.StartGame(profile);
+            }
+            else
+            {
+                app.Services.Profiles.Choose(profile);
+            }
+        }
+
         var flyout = Create(app);
         flyout.RequestedThemeVariant = PlayerBarTests.Themes.Named(theme);
         Click(flyout);

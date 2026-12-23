@@ -91,6 +91,8 @@
       </UniformGrid>
     </StackPanel>
 
+    <Button x:Name="MakeProfileButton" Content="{x:Static texts:Texts.Profiles_ForApp}" Click="OnMakeProfileClick" HorizontalAlignment="Stretch" IsVisible="{Binding CanMakeProfile}" />
+
     <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
 
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">

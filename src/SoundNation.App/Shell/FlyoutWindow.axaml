@@ -20,6 +20,15 @@
   <Border BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1">
     <ScrollViewer>
       <StackPanel Margin="16" Spacing="12">
+        <StackPanel x:Name="ProfilePanel" Spacing="6" IsVisible="{Binding Profile.HasProfiles}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <TextBlock Text="{x:Static texts:Texts.Profiles_Profile}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+            <ComboBox x:Name="ProfileBox" Grid.Column="1" ItemsSource="{Binding Profile.Choices}" SelectedItem="{Binding Profile.Chosen}" HorizontalAlignment="Stretch"
+                      DisplayMemberBinding="{Binding Name}" TextBlock.TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Profile.Chosen.Name}"
+                      AutomationProperties.Name="{x:Static texts:Texts.Profiles_Profile}" />
+          </Grid>
+          <TextBlock x:Name="ProfileReason" Classes="Secondary" Text="{Binding Profile.Reason}" IsVisible="{Binding Profile.Reason, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" IsVisible="{Binding HasOutputs}">
           <TextBlock Text="{x:Static texts:Texts.Outputs_Output}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
           <ComboBox x:Name="OutputBox" Grid.Column="1" ItemsSource="{Binding Outputs}" SelectedItem="{Binding Output}" HorizontalAlignment="Stretch"

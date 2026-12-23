@@ -1,4 +1,4 @@
-# Hand checks for milestones M0 to M8
+# Hand checks for milestones M0 to M9
 
 The automated tests and the agents' own runs covered what a program can check by itself, on virtual devices and with simulated clicks. The checks below need a person, your real headset and microphone, and a real game. Each one says why it matters, what to run, what to do and what counts as a pass. If a check fails, copy the console text (or take a screenshot) and send it in.
 
@@ -407,3 +407,21 @@ You need a microphone, headphones, a virtual cable, and a second person in a cal
 | Noise gate | Turn on **Noise gate** and speak as you usually do, then be silent. Set the slider as its text says. | The bar moves with your voice, and it is easy to see where to put the slider. Your room is not heard between the words, and no word loses its beginning. |
 | Own preset | Change a slider, press **Undo the changes**, change it again and save it as a preset. Restart SoundNation. Rename the preset and delete it. | Everything is as you left it after the restart. After deleting, your voice sounds the same. |
 | Narrator | Go through the card with Tab, with **Gain, low cut and equalizer** open, and move each slider with the arrow keys. | Each slider is read with its name and its value with the unit, such as "The noise gate opens at, -48 dB", also after each step. |
+
+## 17. The Profiles page
+
+**Why:** the automated checks press every button, but on made-up programs. Whether somebody finds their game, and understands what a profile is without being told, only people can tell.
+
+You need a game, a second program with a window, and Narrator for the last check. Best is somebody who has not seen the page before.
+
+| Check | What to do | Pass |
+|---|---|---|
+| First look | Open the page **Profiles** without any profile. | It is clear what a profile is good for, and there is one button to press. |
+| Finding the game | Start the game, go back to SoundNation with Alt+Tab and press **New profile**. | The game is at the top or close to it, with its own name and icon. SoundNation and Explorer are not in the list. The window does not freeze while it looks. |
+| A file | Press **Choose a file...** and choose the game's program. | Windows' own dialog opens in front and shows only programs. The game is then first in the list and chosen. |
+| Turning it on by hand | Press **Use now**, move sliders on the page **Mixer**, and choose **Everyday** in the list at the top. Then choose the profile again, there and at the tray icon. | The sliders jump to what they were each time, and what you hear follows. Page, mixer and tray icon show the same profile. |
+| Turning on a part | While music plays, turn on all four switches of the profile that is on. | Nothing that you hear changes at that moment. |
+| From the mixer | While the game has sound, click it in the channel **Game** and press **New profile for this app**. | The page opens on the new profile, which has the game's name. |
+| Another program's game | Add the game to a second profile. | The list says which profile it belongs to and that it moves. Afterwards only the second one has it. |
+| A missing device | Choose a Bluetooth headset at **Play on** and turn it off. | It stays chosen and says that it is not connected. |
+| Narrator | Go through the page and through **New profile** with Tab and the arrow keys only. Delete a profile. | Each profile is read with its name, its games and whether it is on; each switch with its explanation. After deleting, Narrator reads the profile that is selected now. |

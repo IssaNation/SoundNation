@@ -18,7 +18,7 @@ namespace SoundNation.App.Tests;
 
 public sealed class MainWindowTests
 {
-    private static readonly string[] ExpectedNavigation = ["Mixer", "Soundboard", "Microphone", "Devices", "Hotkeys", "Settings"];
+    private static readonly string[] ExpectedNavigation = ["Mixer", "Soundboard", "Microphone", "Devices", "Profiles", "Hotkeys", "Settings"];
 
     public static TheoryData<string, Type, Type> Pages => new()
     {
@@ -26,6 +26,7 @@ public sealed class MainWindowTests
         { "Soundboard", typeof(SoundboardPageViewModel), typeof(SoundboardPage) },
         { "Microphone", typeof(MicrophonePageViewModel), typeof(MicrophonePage) },
         { "Devices", typeof(DevicesPageViewModel), typeof(DevicesPage) },
+        { "Profiles", typeof(ProfilesPageViewModel), typeof(ProfilesPage) },
         { "Hotkeys", typeof(HotkeysPageViewModel), typeof(HotkeysPage) },
         { "Settings", typeof(SettingsPageViewModel), typeof(SettingsPage) },
     };

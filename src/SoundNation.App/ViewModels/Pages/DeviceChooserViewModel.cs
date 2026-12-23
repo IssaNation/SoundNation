@@ -1,9 +1,11 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using SoundNation.App.Profiles;
 using SoundNation.App.Services;
 using SoundNation.App.Setup;
 using SoundNation.Audio;
 using SoundNation.Core.Localization;
+using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.ViewModels.Pages;
@@ -50,6 +52,10 @@ internal sealed partial class DeviceChooserViewModel(AppServices services, Endpo
     [ObservableProperty]
     public partial bool IsFeedback { get; private set; }
 
+    /// <summary>Gets that the choice is only for the profile that is on, or <see langword="null"/>.</summary>
+    [ObservableProperty]
+    public partial string? ProfileNote { get; private set; }
+
     /// <summary>
     /// Shows what is so now.
     /// </summary>
@@ -65,6 +71,7 @@ internal sealed partial class DeviceChooserViewModel(AppServices services, Endpo
         Chosen = services.Devices.GetChosen(role);
         Status = services.Audio.GetAdvice(role);
         IsFeedback = services.Audio.GetStatus(role).Problem == EndpointProblem.FeedbackLoop;
+        ProfileNote = role == EndpointRole.Microphone ? ProfileTexts.DescribeOwn(services.Profiles, ProfilePart.Microphone) : null;
         _isRefreshing = false;
     }
 
