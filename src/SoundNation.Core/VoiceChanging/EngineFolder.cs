@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using SoundNation.Core.VoiceChanging.Fetching;
 
 namespace SoundNation.Core.VoiceChanging;
 
@@ -63,7 +64,7 @@ public static class EngineFolder
     }
 
     /// <summary>
-    /// Finds the engine in a folder, or up to two folders deeper.
+    /// Finds the engine in a folder, or up to two folders deeper. One that SoundNation has not finished yet is none.
     /// </summary>
     /// <param name="folder">The full path of the folder.</param>
     /// <returns>The full path of the engine's folder, or <see langword="null"/> if there is none.</returns>
@@ -72,7 +73,7 @@ public static class EngineFolder
         try
         {
             return IsOnThisPC(folder) && !IsLink(folder)
-                ? FolderSearch.Walk(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), depth: 2, MaxFolders).FirstOrDefault(IsEngine)
+                ? FolderSearch.Walk(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), depth: 2, MaxFolders).FirstOrDefault(found => IsEngine(found) && !EngineInstaller.IsUnfinished(found))
                 : null;
         }
         catch (Exception exception) when (FolderSearch.IsPathProblem(exception))

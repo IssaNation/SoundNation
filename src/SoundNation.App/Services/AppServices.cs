@@ -30,6 +30,7 @@ internal sealed class AppServices
     private readonly MicrophoneGuard _guard;
     private readonly IGlobalHotkeys _hotkeys;
     private readonly MediaDecoders _decoders;
+    private FetchState _fetchState;
 
     /// <param name="info">The name and version of the app.</param>
     /// <param name="paths">The data folders.</param>
@@ -258,6 +259,7 @@ internal sealed class AppServices
         Outputs.Start();
         Profiles.Start();
         VoiceChanging.Cue += OnVoiceCue;
+        EngineFetching.Changed += OnFetchingChanged;
         _ = (VoiceChanging as VoiceChangerControl)?.StartAsync();
         _ = (EngineFetching as EngineFetching)?.StartAsync();
         _ = VoiceFetching?.CleanAsync();
@@ -291,6 +293,23 @@ internal sealed class AppServices
         }
     }
 
+    // It takes minutes, so the user is somewhere else when it ends. When they have stopped it themselves, they know.
+    private void OnFetchingChanged(object? sender, EventArgs e)
+    {
+        var before = _fetchState;
+        _fetchState = EngineFetching.State;
+        var text = _fetchState switch
+        {
+            FetchState.None when EngineFetching.IsOwn => Texts.EngineNotice_Ready,
+            FetchState.Failed => Texts.EngineNotice_Failed,
+            _ => null,
+        };
+        if (before == FetchState.Running && text is not null)
+        {
+            Notices.Show(text, Texts.Strip_OpenMicrophone, OpenMicrophonePage);
+        }
+    }
+
     /// <summary>
     /// Saves and closes everything, and waits for it, but not longer than the limit. The UI thread is blocked
     /// meanwhile, so nothing here needs it.
@@ -300,6 +319,7 @@ internal sealed class AppServices
     public void Quit(TimeSpan limit, params (string Name, Action Step)[] others)
     {
         VoiceChanging.Cue -= OnVoiceCue;
+        EngineFetching.Changed -= OnFetchingChanged;
 
         // What is on stays on: the next start looks whether the game still runs.
         Profiles.Dispose();

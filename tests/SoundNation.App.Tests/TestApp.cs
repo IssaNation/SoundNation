@@ -77,6 +77,7 @@ internal sealed class TestApp : IDisposable
 
         Current = this;
         Programs = programs ?? new();
+        Fetching = new(Changer);
         WindowsOutput = new(Catalog);
         _log = new(paths.LogsDirectory, TimeProvider.System);
         Services = new(TestViewModels.Info, paths, Settings, Engine, Catalog, Dialogs, Hotkeys, decoders ?? MediaDecoders.InThisProcess(), Programs, _log)
@@ -88,6 +89,7 @@ internal sealed class TestApp : IDisposable
             Mixer = Mixer,
             WindowsOutput = WindowsOutput,
             VoiceChanging = Changer,
+            EngineFetching = Fetching,
             FindPrograms = () => FindPrograms(),
         };
     }
@@ -97,6 +99,9 @@ internal sealed class TestApp : IDisposable
 
     /// <summary>Gets the voice changer. It has no engine at first.</summary>
     public FakeVoiceChanging Changer { get; } = new();
+
+    /// <summary>Gets what fetches the voice changer's engine. Nothing was begun at first.</summary>
+    public FakeEngineFetching Fetching { get; }
 
     /// <summary>Gets or sets what finds the programs with a window. It runs in the background, as in the app.</summary>
     public Func<IReadOnlyList<RunningProgram>> FindPrograms { get; set; } = () => [];
