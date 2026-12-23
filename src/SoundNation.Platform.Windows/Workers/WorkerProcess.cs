@@ -256,7 +256,10 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
 
             // Without the flag the pointer would turn into the busy one for a few seconds.
             var startup = new STARTUPINFOEXW { Size = (uint)sizeof(STARTUPINFOEXW), Flags = StartfForceOffFeedback, AttributeList = list };
-            const uint Flags = ExtendedStartupInfoPresent | NormalPriorityClass | CreateUnicodeEnvironment;
+
+            // A console program, such as Python, gets no console. If this process has none to share, as an app with a window, Windows would start
+            // another process to make one, the job does not allow that, and the program would wait for it for ever.
+            const uint Flags = ExtendedStartupInfoPresent | NormalPriorityClass | CreateUnicodeEnvironment | DetachedProcess;
 
             // Not in the folder this process works in, which it would keep in use.
             fixed (char* application = program, arguments = (commandLine + '\0').ToCharArray(), folder = Environment.SystemDirectory, environment = WorkerEnvironment.Create(inContainer: container is not null))

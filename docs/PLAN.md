@@ -229,7 +229,7 @@ Where this differs from the list above, this is what counts.
 
 **M11. A changed voice in the Lab.** Built on 2026-12-23. The helper, the pipes, the transport for the voice bus, the fixed delay, and a stand-in for the engine that needs no graphics card, for the automatic tests. A command of the Lab sends a recording through the real helper at the speed of real time and measures delay, gaps and memory. Nothing in the app yet.
 
-**M12. The voice changer in the app.** Built on 2026-12-23. First the cage. Then finding an engine on this PC, voices and presets, a card on the Microphone page (voice, pitch, how much of the index, on or off), a hotkey between changed and real voice with a sound for each, what is shown while it loads or fails, and the voice as a part of a profile.
+**M12. The voice changer in the app.** Built on 2026-12-23, and tried that day as the finished program with a real engine and a real voice, on devices that make no sound. First the cage. Then finding an engine on this PC, voices and presets, a card on the Microphone page (voice, pitch, how much of the index, on or off), a hotkey between changed and real voice with a sound for each, what is shown while it loads or fails, and the voice as a part of a profile.
 
 **M13. Getting the engine and voices.** The download with its license, the check of size and SHA256, going on after an interruption, enough space on the disk, unpacking, and removing it again. The free voices made from the VCTK corpus as a small catalog, with both attributions: the models are under Apache-2.0, the recordings they were made from under CC BY 4.0.
 

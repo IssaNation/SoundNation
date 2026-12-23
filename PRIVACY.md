@@ -40,7 +40,7 @@ A sound pack is a file you make with **Export as a pack** to give sounds to othe
 
 Logs record what the app did. They are never sent anywhere, and are limited to about 1 MB each.
 
-- `app.log` has when SoundNation started and stopped, whether each of its devices works, gaps in the sound, the number of your sounds and boards, and errors. It has no names of sounds, files or devices, no folders and no keys.
+- `app.log` has when SoundNation started and stopped, whether each of its devices works, gaps in the sound, the number of your sounds and boards, what the engine of the voice changer reports, and errors. It has no names of sounds, files or devices, no folders and no keys.
 - `updates.log` has the update checks and downloads. Its errors are written as Windows and GitHub report them, so they can contain a folder or an address.
 
 "Copy diagnostics" in Settings copies a summary to your clipboard, so that you can paste it into a bug report yourself: the versions of SoundNation, Windows and .NET, how your devices are doing without their names, the sound settings, the number of sounds and boards, and the last 100 lines of `app.log`. Your user name, the name of your PC and your profile folder are replaced should they be in it. Read it all the same before you share it.

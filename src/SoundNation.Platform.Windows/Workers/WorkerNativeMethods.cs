@@ -37,6 +37,7 @@ internal static unsafe partial class WorkerNativeMethods
     public const nuint AttributeChildProcessPolicy = 0x0002000E;
 
     public const uint CreateSuspended = 0x00000004;
+    public const uint DetachedProcess = 0x00000008;
     public const uint NormalPriorityClass = 0x00000020;
     public const uint CreateUnicodeEnvironment = 0x00000400;
     public const uint ExtendedStartupInfoPresent = 0x00080000;

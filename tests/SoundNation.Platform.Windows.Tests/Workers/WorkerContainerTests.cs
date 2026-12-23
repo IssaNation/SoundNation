@@ -9,20 +9,71 @@ using SoundNation.Platform.Windows.Workers;
 namespace SoundNation.Platform.Windows.Tests.Workers;
 
 /// <summary>
-/// What a program in a container can and cannot do, with the PowerShell of Windows as the program.
+/// What a program in a container can and cannot do, with a small console program that the compiler of Windows makes.
 /// </summary>
 public sealed class WorkerContainerTests : IDisposable
 {
+    // The last two arguments are the pipes. The compiler knows only an old C#.
+    private const string Probe = """
+        using System;
+        using System.Collections.Generic;
+        using System.IO;
+        using System.IO.Pipes;
+        using System.Net.Sockets;
+        using System.Runtime.InteropServices;
+        using System.Text;
+
+        static class Probe
+        {
+            [DllImport("kernel32.dll")]
+            static extern uint GetConsoleCP();
+
+            static void Try(string what, string with)
+            {
+                switch (what)
+                {
+                    case "read": File.ReadAllText(with); return;
+                    case "write": File.WriteAllText(with, "x"); return;
+                    case "connect": if (new TcpClient().ConnectAsync("127.0.0.1", int.Parse(with)).Wait(2000)) { return; } break;
+                    case "console": if (GetConsoleCP() != 0) { return; } break;
+                }
+
+                throw new InvalidOperationException();
+            }
+
+            static void Main(string[] args)
+            {
+                var worked = new List<string>();
+                for (var i = 0; i < args.Length - 2; i++)
+                {
+                    var attempt = args[i].Split('|');
+                    try { Try(attempt[1], attempt[2]); worked.Add(attempt[0]); } catch (Exception) { }
+                }
+
+                var answers = args[args.Length - 1];
+                using (var stream = answers == "-" ? Console.OpenStandardOutput() : new AnonymousPipeClientStream(PipeDirection.Out, answers))
+                {
+                    var bytes = Encoding.UTF8.GetBytes(string.Join(" ", worked));
+                    stream.Write(bytes, 0, bytes.Length);
+                }
+            }
+        }
+        """;
+
+    private static readonly string Compiler = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Microsoft.NET\Framework64\v4.0.30319\csc.exe");
+
     // Only so that a mistake does not hang the tests.
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(60);
 
     private readonly string _folder = Directory.CreateTempSubdirectory("SoundNation.Tests.").FullName;
+    private readonly string _programs = Directory.CreateTempSubdirectory("SoundNation.Tests.").FullName;
     private readonly string _name = $"SoundNation.Tests.{Guid.NewGuid():N}";
 
     public void Dispose()
     {
         WorkerContainer.Delete(_name);
         Directory.Delete(_folder, recursive: true);
+        Directory.Delete(_programs, recursive: true);
     }
 
     [Fact]
@@ -53,11 +104,20 @@ public sealed class WorkerContainerTests : IDisposable
                 Read("later", later),
                 Read("single", single),
                 Read("secret", secret),
-                $"Try-It write {{ [IO.File]::WriteAllText('{Path.Combine(opened, "new")}', 'x') }}",
-                $"Try-It connect {{ if (-not [Net.Sockets.TcpClient]::new().ConnectAsync('127.0.0.1', {port}).Wait(2000)) {{ throw 'no' }} }}",
+                $"write|write|{Path.Combine(opened, "new")}",
+                $"connect|connect|{port}",
             ];
             return Run(cage, tries);
         }
+    }
+
+    // The app has a window and no console. There, a console program that wants one waits for ever: Windows makes it with one more process, and
+    // the job does not allow that. Here it could share the one of the tests, if they have one, and nobody would notice.
+    [Fact]
+    public void AConsoleProgramGetsNoConsole()
+    {
+        Assert.Equal("console", Run(null, "console|console|"));
+        Assert.Equal("", Run(WorkerContainer.Create(_name), "console|console|"));
     }
 
     [Fact]
@@ -79,7 +139,7 @@ public sealed class WorkerContainerTests : IDisposable
 
         Assert.False(container.IsOpen(_folder));
         Assert.Equal(before, Rules(_folder));
-        Assert.Equal("", Run(container, [Read("file", file)]));
+        Assert.Equal("", Run(container, Read("file", file)));
     }
 
     [Fact]
@@ -110,28 +170,29 @@ public sealed class WorkerContainerTests : IDisposable
         return path;
     }
 
-    private static string Read(string name, string path) => $"Try-It {name} {{ [IO.File]::ReadAllText('{path}') }}";
+    private static string Read(string name, string path) => $"{name}|read|{path}";
 
-    // Makes each try in a PowerShell, in the container or as any other program, and returns the names of those that worked.
-    private static string Run(WorkerContainer? container, string[] tries)
+    // Makes each try in a program, in the container or as any other one, and returns the names of those that worked.
+    private string Run(WorkerContainer? container, params string[] tries)
     {
-        var script = $$"""
-            & { param($requests, $answers)
-            $worked = [Collections.Generic.List[string]]::new()
-            function Try-It($name, $what) { try { [void](& $what); $worked.Add($name) } catch { } }
-            {{string.Join("; ", tries)}}
-            $out = if ($answers) { [IO.Pipes.AnonymousPipeClientStream]::new('Out', $answers) } else { [Console]::OpenStandardOutput() }
-            $bytes = [Text.Encoding]::UTF8.GetBytes($worked -join ' ')
-            $out.Write($bytes, 0, $bytes.Length); $out.Dispose() }
-            """.ReplaceLineEndings("; ").Replace("param($requests, $answers); ", "param($requests, $answers) ", StringComparison.Ordinal);
-        var program = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
-        var arguments = $"-NoProfile -NonInteractive -Command {script}";
+        var program = Path.Combine(_programs, "probe.exe");
+        if (!File.Exists(program))
+        {
+            var source = Path.Combine(_programs, "probe.cs");
+            File.WriteAllText(source, Probe);
+            using var compiler = Process.Start(new ProcessStartInfo(Compiler, ["/nologo", $"/out:{program}", source]) { CreateNoWindow = true })!;
+            compiler.WaitForExit();
+            Assert.Equal(0, compiler.ExitCode);
+        }
+
+        var arguments = string.Join(' ', tries.Select(attempt => $"\"{attempt}\""));
         if (container is null)
         {
-            using var free = Process.Start(new ProcessStartInfo(program, arguments) { RedirectStandardOutput = true, CreateNoWindow = true })!;
+            using var free = Process.Start(new ProcessStartInfo(program, $"{arguments} - -") { RedirectStandardOutput = true, CreateNoWindow = true })!;
             return free.StandardOutput.ReadToEnd();
         }
 
+        container.Open(_programs);
         using var process = WorkerProcess.Start(program, arguments, memoryLimitBytes: 1L << 30, container);
         var reading = new StreamReader(process.Answers).ReadToEndAsync(TestContext.Current.CancellationToken);
         Assert.True(reading.Wait(Limit), "It did not end.");
