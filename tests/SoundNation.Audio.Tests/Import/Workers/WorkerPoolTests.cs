@@ -152,8 +152,10 @@ public sealed class WorkerPoolTests : IDisposable
         Assert.Equal(FakeWorkerProcess.Picture.Pixels, Draw());
     }
 
-    [Fact]
-    public async Task ClosingWaitsForAProcessThatIsBeingStarted()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClosingWaitsForAProcessThatIsBeingStarted(bool startHangs)
     {
         using var isStarting = new ManualResetEventSlim();
         using var goOn = new ManualResetEventSlim();
@@ -168,13 +170,23 @@ public sealed class WorkerPoolTests : IDisposable
 
         var closing = Task.Run(_pool.Dispose, TestContext.Current.CancellationToken);
 
-        // Long enough that closing is over if it does not wait.
+        // Long enough that closing is over if it does not wait. If this takes longer on a busy PC, the clock of the pool stands still all the same.
         await Task.Delay(50, TestContext.Current.CancellationToken);
         Assert.False(closing.IsCompleted);
+        if (startHangs)
+        {
+            // Not for ever: the app wants to end.
+            while (!closing.IsCompleted)
+            {
+                _clock.Advance(WorkerPool.CloseTime);
+                await Task.Delay(1, TestContext.Current.CancellationToken);
+            }
+        }
+
         goOn.Set();
         await closing;
-        Assert.True(Assert.Single(_processes).IsDisposed);
         await Assert.ThrowsAsync<OperationCanceledException>(() => drawing);
+        Assert.True(Assert.Single(_processes).IsDisposed);
     }
 
     [Fact]

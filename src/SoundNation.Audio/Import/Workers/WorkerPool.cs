@@ -20,8 +20,8 @@ public sealed class WorkerPool : IDisposable
     /// <summary>How long no process is started after none would start. A whole library may be waiting to be read.</summary>
     internal static readonly TimeSpan PauseTime = TimeSpan.FromSeconds(10);
 
-    // How long closing waits for a process that is just being started: Windows takes some milliseconds.
-    private static readonly TimeSpan CloseTime = TimeSpan.FromSeconds(5);
+    /// <summary>How long closing waits for a process that is just being started: Windows takes some milliseconds.</summary>
+    internal static readonly TimeSpan CloseTime = TimeSpan.FromSeconds(5);
 
     private readonly Func<bool, IWorkerProcess> _start;
     private readonly Action<string> _log;
@@ -64,7 +64,8 @@ public sealed class WorkerPool : IDisposable
         }
 
         // Those that are being started right now are not in the list yet, and no more will be.
-        SpinWait.SpinUntil(() => Volatile.Read(ref _starting) == 0, CloseTime);
+        var began = _clock.GetTimestamp();
+        SpinWait.SpinUntil(() => Volatile.Read(ref _starting) == 0 || _clock.GetElapsedTime(began) >= CloseTime);
         List<Worker> workers;
         lock (_gate)
         {
