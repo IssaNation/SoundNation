@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
 using NAudio.CoreAudioApi;
 using SoundNation.Audio.Realtime;
+using SoundNation.Audio.VoiceInput.Effects;
 
 namespace SoundNation.Audio.Tests.Fakes;
 
@@ -25,13 +26,14 @@ internal sealed class EngineBench : IAsyncDisposable
     private readonly List<EndpointStatus> _statuses = [];
     private readonly List<EngineEvent> _events = [];
 
-    public EngineBench()
+    /// <param name="createSuppressor">What makes the noise suppression, if not the real one.</param>
+    public EngineBench(Func<INoiseSuppressor>? createSuppressor = null)
     {
         HeadphonesDevice = System.Add(new FakeEndpoint(Headphones, "Headphones (USB Audio)", "USB Audio", AudioDeviceDirection.Render));
         CableDevice = System.Add(new FakeEndpoint(CableInput, "CABLE Input (Virtual Cable)", "Virtual Cable", AudioDeviceDirection.Render));
         CableFarEnd = System.Add(new FakeEndpoint(CableOutput, "CABLE Output (Virtual Cable)", "Virtual Cable", AudioDeviceDirection.Capture));
         MicrophoneDevice = System.Add(new FakeEndpoint(Microphone, "Microphone (Webcam)", "Webcam", AudioDeviceDirection.Capture));
-        Engine = new AudioEngine(System, Time);
+        Engine = new AudioEngine(System, Time, createSuppressor);
         Engine.EndpointStatusChanged += (_, status) =>
         {
             lock (_gate)
