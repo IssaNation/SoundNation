@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using SoundNation.App.Diagnostics;
 using SoundNation.App.ViewModels;
+using SoundNation.App.VoiceChanging;
 using SoundNation.Audio;
 using SoundNation.Platform.Windows;
 
@@ -109,6 +110,7 @@ public sealed class DiagnosticsTests : IDisposable
         }
 
         await app.Services.Devices.Load();
+        app.Changer.Show(VoiceChangingState.Failed, VoiceChangingProblem.Memory);
         app.Engine.SetStatus(app.Engine.GetEndpointStatus(EndpointRole.Me) with
         {
             DeviceSampleRate = 44100,
@@ -119,12 +121,15 @@ public sealed class DiagnosticsTests : IDisposable
 
         Assert.Contains("Me: Running, 44100 Hz, 2 channels", report, StringComparison.Ordinal);
         Assert.Contains("2 sounds", report, StringComparison.Ordinal);
+        Assert.Contains("Failed, problem: Memory, on: yes, delay: ", report, StringComparison.Ordinal);
+        Assert.Contains("Engine chosen: yes, voice chosen: yes, voices: 2, shorter delay: no, kept ready: no", report, StringComparison.Ordinal);
         Assert.Contains("Buffer: 40 ms, voice source: Microphone", report, StringComparison.Ordinal);
         Assert.Equal(DiagnosticsReport.LogLines, report[report.IndexOf("Log" + Environment.NewLine, StringComparison.Ordinal)..].Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Length - 1);
         Assert.Contains("Line 149.", report, StringComparison.Ordinal);
         foreach (var name in new[]
         {
             "Private", "secret", "{0.0", TestApp.Cable.Name, TestApp.Headphones.Name, TestApp.Microphone.Name, app.Directory,
+            FakeVoiceChanging.Mia.Name, FakeVoiceChanging.Robot.Name, app.Changer.EngineFolder!, "RVC", ".pth",
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         })
         {

@@ -207,7 +207,7 @@ public static partial class VoiceFinder
                 settings.IndexRate ?? usual.IndexRate,
                 settings.VolumeRate ?? usual.VolumeRate).Clamp();
             var name = LibraryNames.Clean(preset.Label, VoiceLibrary.MaxNameLength);
-            return Create(name.Length > 0 ? name : voice.Name, new(voice.Model), index is null ? null : new(index), tuning);
+            return Create(name.Length > 0 ? name : voice.Name, new(voice.Model), index is null ? null : new(index), tuning) with { IsPreset = true };
         }
         catch (Exception exception) when (exception is JsonException || FolderSearch.IsPathProblem(exception))
         {

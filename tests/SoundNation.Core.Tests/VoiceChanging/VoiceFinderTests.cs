@@ -139,9 +139,9 @@ public sealed class VoiceFinderTests : IDisposable
 
         var voices = VoiceFinder.FindIn(Path.GetFullPath(_directory.Combine(@"project\" + chosen)));
 
-        Assert.Equal(new NewVoice("Bob", absolute, null, new(VoiceTuning.MaxPitch, 0, 0, 0.5)) { Bytes = Megabyte }, voices[0]);
-        Assert.Equal(new NewVoice("Zoe", model, index, new(7, -1.5, 0.25, 0.75)) { Bytes = Megabyte + 7 }, voices[1]);
-        Assert.Equal("a", Assert.Single(voices[2..]).Name);
+        Assert.Equal(new NewVoice("Bob", absolute, null, new(VoiceTuning.MaxPitch, 0, 0, 0.5)) { Bytes = Megabyte, IsPreset = true }, voices[0]);
+        Assert.Equal(new NewVoice("Zoe", model, index, new(7, -1.5, 0.25, 0.75)) { Bytes = Megabyte + 7, IsPreset = true }, voices[1]);
+        Assert.Equal(("a", false), (Assert.Single(voices[2..]).Name, voices[2].IsPreset));
     }
 
     [Theory]

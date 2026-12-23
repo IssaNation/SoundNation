@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using SoundNation.App.Diagnostics;
 using SoundNation.App.Settings;
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Voice;
@@ -221,7 +222,12 @@ internal sealed class AudioControl : IDisposable
     {
         // The engine is not asked to use a microphone that is on but not chosen, so it does not know of it.
         var isUnchosen = role == EndpointRole.Microphone && Trial is null && IsMicrophoneOn && _settings.Current.Audio.Microphone is null;
-        return EndpointAdvice.For(isUnchosen ? new() { Role = role, Problem = EndpointProblem.NotSelected } : GetStatus(role));
+        var status = isUnchosen ? new() { Role = role, Problem = EndpointProblem.NotSelected } : GetStatus(role);
+
+        // It is closed while the voice changer has no engine or no voice, but the user has not turned it off.
+        return status.Problem == EndpointProblem.VoiceSourceNone && Trial is null && IsMicrophoneOn && _current.Changer.IsOn
+            ? new(Texts.Device_MicrophoneWaits, Severity.None)
+            : EndpointAdvice.For(status);
     }
 
     /// <summary>

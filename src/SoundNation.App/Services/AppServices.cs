@@ -94,7 +94,7 @@ internal sealed class AppServices
         Session = new(paths.LibraryDirectory, engine, settings, decoders.DecodeSound, PictureMaker, log.Write);
         SessionLog = new(log, engine, Session, TimeProvider.System);
         Playback = new(Session, engine, settings, Audio, Poll, Notices, () => NavigateTo(AppPage.Devices));
-        Hotkeys = new(hotkeys, settings, Session, Playback, Audio, () => Mixer, () => _ = Outputs.SwitchToNextAsync(), Notices, tone => tone.Play(engine), log.Write);
+        Hotkeys = new(hotkeys, settings, Session, Playback, Audio, () => Mixer, () => VoiceChanging, () => _ = Outputs.SwitchToNextAsync(), OpenMicrophonePage, Notices, tone => tone.Play(engine), log.Write);
         Pictures = new(Session);
         Backups = new(paths.LibraryDirectory, paths.SettingsFilePath, log: log.Write);
     }
@@ -245,11 +245,38 @@ internal sealed class AppServices
     public void Start()
     {
         Audio.Start();
-        _ = (VoiceChanging as VoiceChangerControl)?.StartAsync();
         Session.Open();
         Hotkeys.Start();
         Outputs.Start();
         Profiles.Start();
+        VoiceChanging.Cue += OnVoiceCue;
+        _ = (VoiceChanging as VoiceChangerControl)?.StartAsync();
+    }
+
+    private void OpenMicrophonePage() => NavigateTo(AppPage.Microphone);
+
+    private void OnVoiceCue(object? sender, VoiceCue cue)
+    {
+        if (Settings.Current.Hotkeys.EffectiveMuteTones)
+        {
+            var tone = cue switch
+            {
+                VoiceCue.Changed => MuteTone.Changed,
+                VoiceCue.Real => MuteTone.Real,
+                _ => MuteTone.Muted,
+            };
+            tone.Play(Engine);
+        }
+
+        if (cue == VoiceCue.Lost)
+        {
+            Notices.Show(Texts.VoiceNotice_Lost, Texts.Strip_OpenMicrophone, OpenMicrophonePage);
+        }
+        else if (Notices.Text == Texts.VoiceNotice_Lost)
+        {
+            // The engine has come back by itself, or the user has turned it off.
+            Notices.Dismiss();
+        }
     }
 
     /// <summary>
@@ -260,6 +287,8 @@ internal sealed class AppServices
     /// <param name="others">What else to do at the same time, each with a name for the log.</param>
     public void Quit(TimeSpan limit, params (string Name, Action Step)[] others)
     {
+        VoiceChanging.Cue -= OnVoiceCue;
+
         // What is on stays on: the next start looks whether the game still runs.
         Profiles.Dispose();
 

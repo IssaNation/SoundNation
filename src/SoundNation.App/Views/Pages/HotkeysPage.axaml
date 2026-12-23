@@ -99,6 +99,14 @@
             <Border Classes="Divider" />
             <Grid Classes="Hotkey" ColumnDefinitions="*,320" ColumnSpacing="20">
               <StackPanel>
+                <TextBlock Text="{x:Static texts:Texts.Hotkeys_VoiceChanger}" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_VoiceChangerHint}" />
+              </StackPanel>
+              <hotkeys:HotkeyBox x:Name="VoiceChangerBox" DataContext="{Binding VoiceChanger}" />
+            </Grid>
+            <Border Classes="Divider" />
+            <Grid Classes="Hotkey" ColumnDefinitions="*,320" ColumnSpacing="20">
+              <StackPanel>
                 <TextBlock Text="{x:Static texts:Texts.Hotkeys_Pause}" TextWrapping="Wrap" />
                 <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_PauseHint}" />
               </StackPanel>

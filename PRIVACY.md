@@ -17,6 +17,7 @@ Everything SoundNation stores is on your own PC:
 |---|---|
 | Settings | `%APPDATA%\SoundNation` |
 | Your sound library and boards | `%LOCALAPPDATA%\SoundNation` |
+| The voices you added for the voice changer | `%LOCALAPPDATA%\SoundNation` |
 | Backups of your settings and the list of your sounds and boards | `%LOCALAPPDATA%\SoundNation` |
 | Which apps' volume and device the mixer changed | `%LOCALAPPDATA%\SoundNation` |
 | Logs | `%LOCALAPPDATA%\SoundNation` |
@@ -59,7 +60,13 @@ The only network request SoundNation makes is the optional update check.
 
 SoundNation does not load ads, web fonts, news or any other online content. Links in the app, such as the VB-CABLE download page, open in your web browser only when you click them.
 
-A later version will add a voice changer. Its engine is large and will be downloaded only when you turn the voice changer on. This page will be updated to describe that download before the feature ships.
+The voice changer makes no requests either. It uses an engine that is on your PC already. A later version will offer to download one. This page will be updated to describe that download before it ships.
+
+## Voice changer
+
+The voice changer works on your PC. Your voice goes from SoundNation to the engine's process and back, is not saved, and is sent nowhere. Windows runs that process shut off from the network and from your files. It can read the engine's folder, for which you give the permission when you choose it, and the files of the voice that is in use. SoundNation takes the permission back when you remove the engine, choose another one, or uninstall SoundNation.
+
+When you add a voice, SoundNation copies its files into its own folder, together with its name, how it is used, and where it is from if you write that down. The copy stays until you delete the voice. No backup and no sound pack has it. The settings have the folder of the engine, which voice is chosen, and how you changed the use of each voice. "Copy diagnostics" says whether the voice changer is on and how it is doing, without the names of voices or folders.
 
 ## Hotkeys
 

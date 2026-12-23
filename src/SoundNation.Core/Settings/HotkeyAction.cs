@@ -52,4 +52,7 @@ public enum HotkeyAction
 
     /// <summary>Switches Windows and what the user hears to the next device of their order.</summary>
     SwitchOutput,
+
+    /// <summary>Turns the voice changer on or off.</summary>
+    VoiceChanger,
 }

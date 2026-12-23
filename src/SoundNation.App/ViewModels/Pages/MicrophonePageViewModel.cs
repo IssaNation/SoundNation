@@ -1,13 +1,14 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
+using SoundNation.App.VoiceChanging;
 using SoundNation.Audio;
 using SoundNation.Core.Localization;
 
 namespace SoundNation.App.ViewModels.Pages;
 
 /// <summary>
-/// The microphone: on or off, which one, mute, level, effects, hearing oneself, and what others hear of it right now.
+/// The microphone: on or off, which one, mute, level, voice changer, effects, hearing oneself, and what others hear of it right now.
 /// </summary>
 internal sealed partial class MicrophonePageViewModel : PageViewModel
 {
@@ -26,11 +27,15 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
 
         _services = services;
         Device = new(services, EndpointRole.Microphone, Texts.Common_YourMicrophone);
+        Changer = new(services);
         Voice = new(services);
     }
 
     /// <summary>Gets the list to choose the microphone from.</summary>
     public DeviceChooserViewModel Device { get; }
+
+    /// <summary>Gets the voice changer.</summary>
+    public VoiceChangerCardViewModel Changer { get; }
 
     /// <summary>Gets the effects on the voice.</summary>
     public VoiceEffectsCardViewModel Voice { get; }
@@ -118,11 +123,13 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
         _services.Audio.Changed += OnChanged;
         _services.Audio.StatusChanged += OnChanged;
         _services.Settings.Changed += OnChanged;
+        _services.VoiceChanging.Changed += OnChanged;
         _poll = _services.Poll.Register(frame =>
         {
             Peak = frame.Microphone;
             Voice.ShowGate(frame.Gate);
         });
+        Changer.Open();
         Voice.Open();
         FollowOwnLevel();
         OnChanged(this, EventArgs.Empty);
@@ -135,6 +142,8 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
         _services.Audio.Changed -= OnChanged;
         _services.Audio.StatusChanged -= OnChanged;
         _services.Settings.Changed -= OnChanged;
+        _services.VoiceChanging.Changed -= OnChanged;
+        Changer.Close();
         Voice.Close();
         _poll?.Dispose();
         _poll = null;
@@ -180,8 +189,10 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
             return (Texts.Microphone_HeardOff, false, false);
         }
 
+        // The microphone is closed while the voice changer has no engine or no voice. That is said further down.
+        var changer = _services.VoiceChanging;
         var microphone = _services.Audio.GetStatus(EndpointRole.Microphone);
-        if (microphone.State != EndpointState.Running)
+        if (microphone.State != EndpointState.Running && !(changer.IsOn && microphone.Problem == EndpointProblem.VoiceSourceNone))
         {
             return (Texts.Microphone_HeardNotRunning, false, false);
         }
@@ -206,6 +217,12 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
                 true);
         }
 
+        // Before a sound that silences the microphone for a moment: this lasts, or the user has to do something.
+        if (changer is { IsOn: true, State: not VoiceChangingState.Ready })
+        {
+            return (changer.State.NeedsUser() ? Texts.Microphone_HeardChangerFailed : Texts.Microphone_HeardChangerLoading, false, false);
+        }
+
         if (microphone.Problem != EndpointProblem.None)
         {
             // It is open, but the engine keeps it from others. The device's own line says why.
@@ -217,7 +234,7 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
             return (Texts.Microphone_HeardSilenced, false, false);
         }
 
-        return (Texts.Microphone_Heard.With(others.DeviceName), true, false);
+        return ((changer.IsOn ? Texts.Microphone_HeardChanged : Texts.Microphone_Heard).With(others.DeviceName), true, false);
     }
 
     [RelayCommand]

@@ -12,6 +12,9 @@ public sealed record NewVoice(string Name, string Model, string? Index, VoiceTun
     /// <summary>Gets where it is from, in the user's words, or <see langword="null"/>.</summary>
     public string? Origin { get; init; }
 
+    /// <summary>Gets a value indicating whether somebody gave it this name and these values, and not only a file.</summary>
+    public bool IsPreset { get; init; }
+
     /// <summary>Gets how large its files are together.</summary>
     public long Bytes { get; init; }
 }

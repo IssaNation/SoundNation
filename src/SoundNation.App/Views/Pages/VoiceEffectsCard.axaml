@@ -10,35 +10,6 @@
              x:DataType="vm:VoiceEffectsCardViewModel"
              AutomationProperties.AccessibilityView="Raw">
 
-  <UserControl.Styles>
-    <Style Selector="Border.Line">
-      <Setter Property="Height" Value="1" />
-      <Setter Property="Background" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
-    </Style>
-
-    <!-- Inside of the header: in a contrast theme its own border is as dark and thick as the mark of the focus. -->
-    <Style Selector="Expander /template/ ToggleButton">
-      <Setter Property="FocusAdorner">
-        <FocusAdornerTemplate>
-          <Border Margin="4" BorderThickness="2" CornerRadius="4" BorderBrush="{DynamicResource FocusStrokeColorOuterBrush}" />
-        </FocusAdornerTemplate>
-      </Setter>
-    </Style>
-  </UserControl.Styles>
-
-  <UserControl.DataTemplates>
-    <!-- The limits come before the value, or a slider that does not know them yet would cut it. -->
-    <DataTemplate DataType="vm:VoiceSliderViewModel">
-      <Grid ColumnDefinitions="88,*,84">
-        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"
-                   AutomationProperties.AccessibilityView="Raw" />
-        <controls:ValueSlider Grid.Column="1" Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" SmallChange="{Binding Step}" LargeChange="{Binding LargeStep}"
-                              Value="{Binding Value}" ValueText="{Binding Text}" VerticalAlignment="Center" AutomationProperties.Name="{Binding FullName}" />
-        <TextBlock Grid.Column="2" Text="{Binding Text}" VerticalAlignment="Center" TextAlignment="Right" AutomationProperties.AccessibilityView="Raw" />
-      </Grid>
-    </DataTemplate>
-  </UserControl.DataTemplates>
-
   <Border Classes="Card">
     <StackPanel Spacing="16">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">

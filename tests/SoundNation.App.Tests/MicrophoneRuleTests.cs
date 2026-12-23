@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using SoundNation.App.Services;
 using SoundNation.App.Settings;
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Tests;
@@ -166,6 +167,24 @@ public sealed class MicrophoneRuleTests
 
         Assert.False(app.Engine.IsMicrophoneOpen);
         Assert.Equal(EndpointAction.ChooseDevice, app.Services.Audio.GetAdvice(EndpointRole.Microphone).Action);
+    }
+
+    [AvaloniaFact]
+    public async Task AMicrophoneThatWaitsForTheVoiceChangerIsNotSaidToBeOff()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        app.Settings.Save(settings => settings with { Audio = settings.Audio with { Changer = new() { On = true } } });
+        app.Services.Audio.SetMicrophoneOn(true);
+        Dispatcher.UIThread.RunJobs();
+
+        // The voice changer has no voice to give yet.
+        Assert.Equal(EndpointProblem.VoiceSourceNone, app.Services.Audio.GetStatus(EndpointRole.Microphone).Problem);
+        Assert.Equal(new(Texts.Device_MicrophoneWaits, Severity.None), app.Services.Audio.GetAdvice(EndpointRole.Microphone));
+
+        app.Services.Audio.SetMicrophoneOn(false);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(new(Texts.Device_MicrophoneOff, Severity.None), app.Services.Audio.GetAdvice(EndpointRole.Microphone));
     }
 
     [AvaloniaFact]

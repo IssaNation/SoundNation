@@ -1,9 +1,12 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using SoundNation.App.Hotkeys;
+using SoundNation.App.ViewModels;
+using SoundNation.App.VoiceChanging;
 using SoundNation.Audio;
 using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Library;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Tests;
@@ -55,6 +58,103 @@ public sealed class HotkeyServiceTests
         Assert.Equal(1, app.Services.Audio.Microphone.Me);
         Press(app, "F7");
         Assert.Equal(0, app.Services.Audio.Microphone.Me);
+    }
+
+    [AvaloniaFact]
+    public async Task TheVoiceChangerIsSwitchedExceptDuringTheSetup()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        Set(app, HotkeyAction.VoiceChanger, "F8");
+        app.Changer.Show(VoiceChangingState.Off);
+        var adjusted = new List<HotkeyAction>();
+        app.Services.Hotkeys.Adjusted += (_, action) => adjusted.Add(action);
+
+        Press(app, "F8");
+        Assert.True(app.Changer.IsOn);
+        app.Services.Audio.Trial = app.Settings.Current.Audio;
+        Press(app, "F8");
+        app.Services.Audio.Trial = null;
+        Press(app, "F8");
+
+        // What is heard is told by the voice changer, not by the key.
+        Assert.Equal(["On", "Off"], app.Changer.Calls);
+        Assert.Equal([HotkeyAction.VoiceChanger, HotkeyAction.VoiceChanger], adjusted);
+        Assert.Empty(app.Engine.PlayedClips);
+        Assert.Null(app.Services.Notices.Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(VoiceChangingState.NoEngine, nameof(Texts.Hotkey_NoVoiceEngine))]
+    [InlineData(VoiceChangingState.PreparingEngine, nameof(Texts.VoiceChanger_Preparing))]
+    [InlineData(VoiceChangingState.NoVoice, nameof(Texts.Hotkey_NoVoice))]
+    internal async Task AVoiceChangerThatCannotBeOnSaysWhatIsMissing(VoiceChangingState state, string expected)
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        Set(app, HotkeyAction.VoiceChanger, "F8");
+        app.Changer.Show(state);
+        AppPage? opened = null;
+        app.Services.Navigator = page => opened = page;
+
+        Press(app, "F8");
+
+        Assert.Empty(app.Changer.Calls);
+        Assert.Equal(Texts.ResourceManager.GetString(expected, null), app.Services.Notices.Text);
+        app.Services.Notices.ActCommand.Execute(null);
+        Assert.Equal(AppPage.Microphone, opened);
+    }
+
+    [AvaloniaFact]
+    public async Task WhatOthersHearOfTheVoiceIsToldToTheUserAlone()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        foreach (var cue in Enum.GetValues<VoiceCue>())
+        {
+            app.Changer.Raise(cue);
+            Assert.Equal(cue == VoiceCue.Lost ? Texts.VoiceNotice_Lost : null, app.Services.Notices.Text);
+        }
+
+        Assert.All(app.Engine.Played, options => Assert.Equal(0, options.OthersSend));
+        var tones = app.Engine.PlayedClips;
+        Assert.Equal(3, tones.Select(tone => string.Join(' ', tone.ToArray())).Distinct().Count());
+        Assert.All(tones, tone =>
+        {
+            Assert.InRange(tone.Duration.TotalSeconds, 0.1, 0.3);
+            Assert.InRange(tone.ToArray().Max(), 0.09f, 0.1001f);
+        });
+
+        // The tone for a microphone that is muted says it: nobody hears them.
+        app.Services.Audio.SetMuted(EngineChannel.Microphone, false);
+        Set(app, HotkeyAction.MuteMicrophone, "F6");
+        Press(app, "F6");
+        Assert.Same(tones[2], tones[3]);
+
+        app.Settings.Save(settings => settings with { Hotkeys = settings.Hotkeys with { MuteTones = false } });
+        app.Services.Notices.Dismiss();
+        app.Changer.Raise(VoiceCue.Lost);
+        Assert.Equal(4, tones.Count);
+        Assert.Equal(Texts.VoiceNotice_Lost, app.Services.Notices.Text);
+    }
+
+    // The engine starts again by itself. What is said about something else stays.
+    [AvaloniaFact]
+    public async Task ThatTheVoiceIsGoneIsNotSaidAnyLongerOnceItIsBack()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        foreach (var cue in new[] { VoiceCue.Changed, VoiceCue.Real })
+        {
+            app.Changer.Raise(VoiceCue.Lost);
+            Assert.NotNull(app.Services.Notices.Text);
+            app.Changer.Raise(cue);
+            Assert.Null(app.Services.Notices.Text);
+
+            app.Services.Notices.Show("Else");
+            app.Changer.Raise(cue);
+            Assert.Equal("Else", app.Services.Notices.Text);
+        }
     }
 
     [AvaloniaFact]
