@@ -11,6 +11,9 @@ internal sealed class FakeAudioDeviceCatalog(params AudioDeviceInfo[] devices) :
 
     public IReadOnlyList<AudioDeviceInfo> Devices { get; set; } = devices;
 
+    /// <summary>Gets or sets what is wrong in the list that is given, and not in <see cref="Devices"/>.</summary>
+    public Func<AudioDeviceInfo, AudioDeviceInfo>? Distort { get; set; }
+
     public int EnumerateCalls { get; private set; }
 
     /// <summary>Gets or sets a value indicating whether Windows' audio service does not answer.</summary>
@@ -25,7 +28,7 @@ internal sealed class FakeAudioDeviceCatalog(params AudioDeviceInfo[] devices) :
     public IReadOnlyList<AudioDeviceInfo>? TryEnumerate()
     {
         var devices = Enumerate();
-        return IsUnavailable ? null : devices;
+        return IsUnavailable ? null : Distort is { } distort ? [.. devices.Select(distort)] : devices;
     }
 
     public void RaiseDevicesChanged() => DevicesChanged?.Invoke(this, EventArgs.Empty);

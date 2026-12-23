@@ -281,7 +281,7 @@ Built. A profile holds settings of its own for one or more games. Without one, "
 - "Only for me" ends muted before the switch. A mute is on the disk before Windows is asked, also on the way back: after a crash the microphone would be live again, and the user on another device. If it cannot be saved, the output stays where it is, a message says so once, and the next change of the devices is the next chance.
 - While the setup tries devices, the switch waits for its end, and is found again then.
 - As soon as the user chooses an output, here or in Windows, the note is gone and their choice stays, also if a profile's switch is on its way at that moment. If they choose another device only for calls, those stay there. For the order of devices, a profile's switch counts as one by hand.
-- If Windows refuses, or does only a part, the note says what is left to take back. If it does not say what it has, the list of the devices is asked. If that cannot be read either, the note stays as it is. Nothing is tried again by itself: the next profile that goes on or off, or the next start, takes it back.
+- If Windows refuses, or does only a part, the note says what is left to take back. If it does not say what it has, the list of the devices is read and Windows is asked once more. If it is still silent then, the note stays as it is. Nothing is tried again by itself: the next profile that goes on or off, or the next start, takes it back.
 - If the profile's device is not connected, nothing is switched, also not when it comes later. If the device before is gone at the end, the sound stays where it is.
 
 What it cannot do:

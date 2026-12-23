@@ -748,9 +748,10 @@ internal sealed class OutputControl : IDisposable
             });
             if (after is null && step is not null && !_disposed)
             {
-                // It may have switched all the same. The list of the devices knows too, and sees that here, not when it could be a choice of the user.
+                // It may have switched all the same. The list of the devices sees that now, not when it could be a choice of the user. But it does
+                // not have all of it, so Windows is asked once more.
                 await _devices.Load();
-                after = _devices.IsRead ? Defaults : null;
+                after = await Task.Run(windows.Read);
             }
         }
 
@@ -762,6 +763,15 @@ internal sealed class OutputControl : IDisposable
         if (after is null || !OutputSwitch.IsSame(after.Main, target.Id))
         {
             _unseen.Remove(target.Id);
+            if (step is not null && _isOvertaken)
+            {
+                // The user has moved on, and what is on now stays.
+                ForgetProfile();
+                _log("Output of a profile: another one was chosen while Windows switched.");
+                Changed?.Invoke(this, EventArgs.Empty);
+                return;
+            }
+
             var hasBegun = after is not null
                 && (OutputSwitch.IsSame(after.Console, target.Id) || (plan.ChangesCommunications && OutputSwitch.IsSame(after.Communications, target.Id)));
             Refuse(wish, target.Id, step, after, hasBegun);

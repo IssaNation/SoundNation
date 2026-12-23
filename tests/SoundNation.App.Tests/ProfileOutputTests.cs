@@ -738,18 +738,13 @@ public sealed class ProfileOutputTests
         Assert.Equal((Headphones.Id, areCalls ? Headset.Id : Headphones.Id, areCalls ? Headphones.Id : Headset.Id), State(app));
     }
 
-    // Windows did not switch, and did not say so at first. The list of the devices does.
+    // Windows did not switch, and did not say so at first.
     [AvaloniaFact]
     public async Task ADeviceThatTheUserChoosesAfterARefusalIsTheirs()
     {
         using var app = await StartAsync();
-        var hold = app.WindowsOutput.Hold = new();
         app.WindowsOutput.Refuses = true;
-        app.Services.Profiles.Choose("a");
-        await TestApp.WaitUntilAsync(() => app.WindowsOutput.Changes.Count == 1);
-        app.WindowsOutput.FailingReads = 1;
-        app.WindowsOutput.Hold = null;
-        hold.SetResult();
+        await ChooseWithoutAnswerAsync(app, () => { });
         await SettleAsync(app);
         Assert.Equal(Headphones.Id, app.Services.Outputs.CurrentId);
         Assert.Null(app.Settings.Current.Profiles.Output);
@@ -766,13 +761,7 @@ public sealed class ProfileOutputTests
     {
         using var app = await StartAsync();
         app.WindowsOutput.IsNewsLate = true;
-        var hold = app.WindowsOutput.Hold = new();
-        app.Services.Profiles.Choose("a");
-        await TestApp.WaitUntilAsync(() => app.WindowsOutput.Changes.Count == 1);
-        app.WindowsOutput.FailingReads = 1;
-        app.WindowsOutput.Hold = null;
-        hold.SetResult();
-        await TestApp.WaitUntilAsync(() => !app.Services.Outputs.IsSwitching);
+        await ChooseWithoutAnswerAsync(app, () => { });
         Assert.Equal(Headset.Id, app.WindowsOutput.Main);
 
         app.WindowsOutput.IsNewsLate = false;
@@ -781,6 +770,64 @@ public sealed class ProfileOutputTests
         Assert.NotNull(app.Settings.Current.Profiles.Output);
         await ChooseAsync(app, null);
         Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(app));
+    }
+
+    // The list has the devices then, but not yet which one is in use for everything or for calls.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IfWindowsIsSilentAfterASwitchAListWithoutTheDeviceInUseLosesNothing(bool isForCalls)
+    {
+        using var app = await StartAsync();
+        app.WindowsOutput.IsNewsLate = true;
+        await ChooseWithoutAnswerAsync(app, () =>
+            app.Catalog.Distort = device => isForCalls ? device with { IsDefaultForCalls = false } : device with { IsDefault = false });
+        app.Catalog.Distort = null;
+        app.WindowsOutput.IsNewsLate = false;
+        await SettleAsync(app);
+        Assert.Equal((Headset.Id, Headset.Id, Headset.Id), State(app));
+
+        await ChooseAsync(app, null);
+        Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(app));
+    }
+
+    // Windows did only the first of its steps. The list does not have that one.
+    [AvaloniaFact]
+    public async Task IfWindowsIsSilentAfterItSwitchedOnlyTheConsoleThatGoesBackToo()
+    {
+        using var app = await StartAsync();
+        app.WindowsOutput.Refuses = true;
+        await ChooseWithoutAnswerAsync(app, () => app.WindowsOutput.AfterChange = now => now with { Console = Headset.Id });
+        Assert.Equal(Headphones.Id, app.WindowsOutput.Main);
+
+        app.WindowsOutput.Refuses = false;
+        await ChooseAsync(app, null);
+        Assert.Equal((Headphones.Id, true, false), app.WindowsOutput.Changes[^1]);
+    }
+
+    [AvaloniaFact]
+    public async Task IfWindowsIsSilentAfterASwitchAndTheUserGoesBackAtOnceTheRestIsTheirs()
+    {
+        using var app = await StartAsync();
+        app.WindowsOutput.IsNewsLate = true;
+        await ChooseWithoutAnswerAsync(app, () => app.Services.Devices.Changed += GoBack);
+        await SettleAsync(app);
+        Assert.Equal((Headphones.Id, Headset.Id, Headphones.Id), State(app));
+        Assert.Null(app.Settings.Current.Profiles.Output);
+
+        await ChooseAsync(app, null);
+        Assert.Equal((Headphones.Id, Headset.Id, Headphones.Id), State(app));
+
+        // As soon as the list has the switch, and before the app goes on.
+        void GoBack(object? sender, EventArgs e)
+        {
+            if (app.Services.Outputs.CurrentId == Headset.Id)
+            {
+                app.Services.Devices.Changed -= GoBack;
+                app.WindowsOutput.Change(Headphones.Id, main: true, communications: false);
+                _ = app.Services.Devices.Load();
+            }
+        }
     }
 
     // Such as from a backup. The next save, which is that of the profile, puts only its own change into it.
@@ -1311,6 +1358,19 @@ public sealed class ProfileOutputTests
                 }
             }
         }
+    }
+
+    // Profile "a", for whose switch Windows does not say what came of it at first.
+    private static async Task ChooseWithoutAnswerAsync(TestApp app, Action prepare)
+    {
+        var hold = app.WindowsOutput.Hold = new();
+        app.Services.Profiles.Choose("a");
+        await TestApp.WaitUntilAsync(() => app.WindowsOutput.Changes.Count == 1);
+        app.WindowsOutput.FailingReads = 1;
+        prepare();
+        app.WindowsOutput.Hold = null;
+        hold.SetResult();
+        await TestApp.WaitUntilAsync(() => !app.Services.Outputs.IsSwitching);
     }
 
     // As the user does it: calls in Windows, and what they hear of SoundNation on the page Devices.

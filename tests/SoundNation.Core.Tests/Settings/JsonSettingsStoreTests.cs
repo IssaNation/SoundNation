@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using SoundNation.Core.Settings;
+using SoundNation.Core.Storage;
 using SoundNation.Core.Updates;
 
 namespace SoundNation.Core.Tests.Settings;
@@ -11,6 +12,35 @@ public sealed class JsonSettingsStoreTests : IDisposable
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
 
     public void Dispose() => _directory.Dispose();
+
+    // Such as a virus scanner, which takes the file as soon as the store has closed it and lets go before the save.
+    [Fact]
+    public async Task AFileThatIsLockedRightAfterItWasReadIsStillKnown()
+    {
+        var path = _directory.Combine("settings.json");
+        FileStream? scanner = null;
+        using var store = new JsonDocumentStore<AppSettings>(path, SettingsJsonContext.Default.AppSettings, new()
+        {
+            CreateDefault = () => new(),
+            CreateReset = () => new(),
+            Upgrade = read => read ?? new(),
+            CanSave = _ =>
+            {
+                scanner = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None);
+                return true;
+            },
+        });
+        await store.UpdateAsync(settings => settings, cancellationToken: _cancellationToken);
+        var saved = await store.UpdateAsync(
+            settings => settings,
+            settings =>
+            {
+                scanner!.Dispose();
+                return settings with { LowImpactMode = true };
+            },
+            _cancellationToken);
+        Assert.True(saved.LowImpactMode);
+    }
 
     [Fact]
     public async Task LoadReturnsDefaultsWhenNothingWasSaved()

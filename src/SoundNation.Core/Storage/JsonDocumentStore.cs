@@ -101,7 +101,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var (status, document) = await ReadAsync(_previousCopyPath, cancellationToken).ConfigureAwait(false);
+            var (status, document, _) = await ReadAsync(_previousCopyPath, cancellationToken).ConfigureAwait(false);
             return (status is ReadStatus.Read or ReadStatus.Missing, document);
         }
         finally
@@ -201,11 +201,11 @@ internal sealed class JsonDocumentStore<T> : IDisposable
 
     private async Task<DocumentLoad<T>> LoadUnderGateAsync(CancellationToken cancellationToken)
     {
-        var (status, document) = await ReadAsync(FilePath, cancellationToken).ConfigureAwait(false);
+        var (status, document, hash) = await ReadAsync(FilePath, cancellationToken).ConfigureAwait(false);
         if (status == ReadStatus.Read)
         {
             _isReadOnly = _policy.ReadOnly || !CanSave(document!);
-            _isLost = _isLost && _standIn is { } standIn && IsSame(standIn, await HashAsync(FilePath, cancellationToken).ConfigureAwait(false));
+            _isLost = _isLost && _standIn is not null && _standIn.AsSpan().SequenceEqual(hash);
             return new(document!, DocumentLoadOutcome.Loaded);
         }
 
@@ -215,9 +215,9 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         }
 
         // Both files are read before either is moved, so a previous copy that must be left alone is.
-        var (previousStatus, previous) = _policy.KeepPreviousCopy
+        var (previousStatus, previous, _) = _policy.KeepPreviousCopy
             ? await ReadAsync(_previousCopyPath, cancellationToken).ConfigureAwait(false)
-            : (ReadStatus.Missing, null);
+            : (ReadStatus.Missing, null, null);
         if (LeaveAlone(previousStatus) is { } untouchedPrevious)
         {
             return untouchedPrevious;
@@ -315,7 +315,8 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
 
-            var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 4096, FileOptions.Asynchronous);
+            byte[]? standIn = null;
+            var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, bufferSize: 4096, FileOptions.Asynchronous);
             await using (stream.ConfigureAwait(false))
             {
                 await JsonSerializer.SerializeAsync(stream, document, _typeInfo, cancellationToken).ConfigureAwait(false);
@@ -328,9 +329,9 @@ internal sealed class JsonDocumentStore<T> : IDisposable
 
                 // The renames below must not reach the disk before the data does.
                 stream.Flush(flushToDisk: true);
+                standIn = await HashIfLostAsync(stream, cancellationToken).ConfigureAwait(false);
             }
 
-            var standIn = _isLost ? await HashAsync(tempPath, cancellationToken).ConfigureAwait(false) : null;
             await FileRetry.RunAsync(() => PutInPlace(tempPath)).ConfigureAwait(false);
             _standIn = standIn;
         }
@@ -355,48 +356,46 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         File.Move(tempPath, FilePath, overwrite: true);
     }
 
-    // Sharing Delete lets another process's save rename the file while it is read here.
-    private static FileStream OpenToRead(string path) =>
-        new(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, bufferSize: 4096, FileOptions.Asynchronous);
-
-    private static bool IsSame(byte[] first, byte[] second) => first.AsSpan().SequenceEqual(second);
-
-    private static async Task<byte[]> HashAsync(string path, CancellationToken cancellationToken)
+    // From the stream that is open, because another program may take the file as soon as it is closed.
+    private async Task<byte[]?> HashIfLostAsync(FileStream stream, CancellationToken cancellationToken)
     {
-        var stream = OpenToRead(path);
-        await using (stream.ConfigureAwait(false))
+        if (!_isLost)
         {
-            return await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
+            return null;
         }
+
+        stream.Position = 0;
+        return await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<(ReadStatus Status, T? Document)> ReadAsync(string path, CancellationToken cancellationToken)
+    private async Task<(ReadStatus Status, T? Document, byte[]? Hash)> ReadAsync(string path, CancellationToken cancellationToken)
     {
         try
         {
-            var stream = OpenToRead(path);
+            // Sharing Delete lets another process's save rename the file while it is read here.
+            var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, bufferSize: 4096, FileOptions.Asynchronous);
             await using (stream.ConfigureAwait(false))
             {
                 if (stream.Length > _policy.MaxFileBytes)
                 {
-                    return (ReadStatus.TooLarge, null);
+                    return (ReadStatus.TooLarge, null, null);
                 }
 
                 try
                 {
                     var read = await JsonSerializer.DeserializeAsync(stream, _typeInfo, cancellationToken).ConfigureAwait(false);
-                    return (ReadStatus.Read, _policy.Upgrade(read));
+                    return (ReadStatus.Read, _policy.Upgrade(read), await HashIfLostAsync(stream, cancellationToken).ConfigureAwait(false));
                 }
                 catch (JsonException)
                 {
                     stream.Position = 0;
-                    return (_policy.IsFromNewerBuild?.Invoke(stream) == true ? ReadStatus.NewerVersion : ReadStatus.Unreadable, null);
+                    return (_policy.IsFromNewerBuild?.Invoke(stream) == true ? ReadStatus.NewerVersion : ReadStatus.Unreadable, null, null);
                 }
             }
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            return (ReadStatus.Missing, null);
+            return (ReadStatus.Missing, null, null);
         }
     }
 }
