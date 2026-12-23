@@ -24,6 +24,9 @@ internal sealed class SettingsService
     private volatile AppSettings _current;
     private volatile AppSettings? _lastSaved;
     private volatile bool _isSaveFailing;
+
+    // Whether the file was reset since the last save that worked. It has only what was changed since then.
+    private volatile bool _isReset;
     private Task _lastSave = Task.CompletedTask;
 
     // Changes whose save failed. The next save applies them again, so the file catches up with what
@@ -41,7 +44,7 @@ internal sealed class SettingsService
         _current = loaded;
         if (store is JsonSettingsStore file)
         {
-            file.SettingsReset += (_, _) => ForgetUpdateAnswer();
+            file.SettingsReset += (_, _) => OnReset();
         }
     }
 
@@ -130,9 +133,10 @@ internal sealed class SettingsService
     {
         ArgumentNullException.ThrowIfNull(change);
 
+        AppSettings updated;
         lock (_gate)
         {
-            var updated = change(_current);
+            updated = change(_current);
             if (updated == _current)
             {
                 return Task.CompletedTask;
@@ -142,7 +146,7 @@ internal sealed class SettingsService
         }
 
         // Before the event: whoever changes something more because of this change is saved after it, as it is in Current.
-        var save = SaveAfterAsync(_lastSave, change);
+        var save = SaveAfterAsync(_lastSave, change, updated);
         _lastSave = save;
         Changed?.Invoke(this, EventArgs.Empty);
         return save;
@@ -151,7 +155,7 @@ internal sealed class SettingsService
     /// <summary>
     /// Tries to save the changes again whose save failed.
     /// </summary>
-    public void RetrySave() => _lastSave = SaveAfterAsync(_lastSave, static settings => settings);
+    public void RetrySave() => _lastSave = SaveAfterAsync(_lastSave, static settings => settings, _current);
 
     /// <summary>
     /// Waits until every change made so far has been saved or has failed.
@@ -161,8 +165,12 @@ internal sealed class SettingsService
     // The settings file turned out to be unreadable while the app runs. The app goes on with the
     // settings it has, except for the permission to use the network: the file may have held a newer
     // no, so the user is asked again. Called on the thread that read the file, before anything else
-    // can act on the old answer.
-    private void ForgetUpdateAnswer() => SetUpdateMode(static _ => null);
+    // can act on the old answer. The next save writes everything again.
+    private void OnReset()
+    {
+        _isReset = true;
+        SetUpdateMode(static _ => null);
+    }
 
     private void SetUpdateMode(Func<UpdateMode?, UpdateMode?> change)
     {
@@ -180,7 +188,8 @@ internal sealed class SettingsService
         Dispatcher.UIThread.Post(() => Changed?.Invoke(this, EventArgs.Empty));
     }
 
-    private async Task SaveAfterAsync(Task previous, Func<AppSettings, AppSettings> change)
+    // State is what the app runs with after the change.
+    private async Task SaveAfterAsync(Task previous, Func<AppSettings, AppSettings> change, AppSettings state)
     {
         // Saves run in order. A failed earlier save was already reported to its caller, so only its completion matters here.
         await Task.WhenAny(previous).ConfigureAwait(false);
@@ -189,13 +198,22 @@ internal sealed class SettingsService
         var changes = unsaved is null ? change : stored => change(unsaved(stored));
         try
         {
-            _lastSaved = await _store.UpdateAsync(changes).ConfigureAwait(false);
+            var saved = await _store.UpdateAsync(changes).ConfigureAwait(false);
+            if (_isReset)
+            {
+                // This save found the file unreadable, or something else did before it. A change means little without what it was made for: a
+                // profile that goes off would find none, and leave its volumes. The updater's part is not known here.
+                saved = await _store.UpdateAsync(stored => state with { Updates = stored.Updates }).ConfigureAwait(false);
+                _isReset = false;
+            }
+
+            _lastSaved = saved;
             _unsaved = null;
             _isSaveFailing = false;
 
             // When this save found the file unreadable, the answer was forgotten; but it may be the
             // answer that was just given, and saved.
-            SetUpdateMode(mode => mode ?? _lastSaved.Updates.Mode);
+            SetUpdateMode(mode => mode ?? saved.Updates.Mode);
             SaveEnded?.Invoke(this, null);
         }
         catch (Exception exception)

@@ -1,5 +1,7 @@
 using Avalonia.Headless.XUnit;
 using SoundNation.App.Settings;
+using SoundNation.Core.Mixer;
+using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Updates;
 
@@ -77,6 +79,49 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Null(modeAfterSave);
         Assert.True(settings.Current.LowImpactMode);
         await TestApp.WaitUntilAsync(() => changes == 1);
+    }
+
+    // By a change of the app's own, or by the updater, which finds it on its own thread before the next change.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AfterAResetDuringTheRunTheFileHasAllAgainThatTheAppRunsWith(bool isFoundByTheUpdater)
+    {
+        var path = _directory.Combine("settings.json");
+        using var store = new JsonSettingsStore(path);
+        await store.SaveAsync(
+            new AppSettings
+            {
+                LowImpactMode = true,
+                Updates = new() { Mode = UpdateMode.Automatic },
+                Profiles = new() { Items = [new() { Id = "game", OwnVolumes = true }] },
+            },
+            TestContext.Current.CancellationToken);
+        var settings = SettingsService.Load(store);
+        await File.WriteAllTextAsync(path, "broken", TestContext.Current.CancellationToken);
+        if (isFoundByTheUpdater)
+        {
+            await store.UpdateAsync(stored => stored with { Updates = stored.Updates with { LastCheckUtc = DateTimeOffset.UnixEpoch } }, TestContext.Current.CancellationToken);
+        }
+
+        // Each of them means nothing without the one before, or without the profile.
+        settings.Save(current => ProfileSwitch.Choose(current, "game"));
+        settings.Save(current => current with { Mixer = current.Mixer.With(MixerChannel.Chat, new(10, IsMuted: false)) });
+        settings.Save(current => ProfileSwitch.Choose(current, null));
+        await settings.FlushAsync();
+
+        var saved = await store.LoadAsync(TestContext.Current.CancellationToken);
+        Assert.True(saved.LowImpactMode);
+        Assert.Equal((100, 100), (settings.Current.Mixer.Chat.Mix.Percent, saved.Mixer.Chat.Mix.Percent));
+        Assert.Equal(10, Assert.Single(saved.Profiles.Items).Parts.Volumes?.Mixer.Chat.Percent);
+        Assert.Null(saved.Updates.Mode);
+        Assert.Equal(isFoundByTheUpdater ? DateTimeOffset.UnixEpoch : null, saved.Updates.LastCheckUtc);
+
+        // And from then on only what is changed, as before.
+        await store.UpdateAsync(stored => stored with { LowImpactMode = false }, TestContext.Current.CancellationToken);
+        await settings.UpdateAsync(current => current with { CloseToTray = true });
+        saved = await store.LoadAsync(TestContext.Current.CancellationToken);
+        Assert.True(saved is { LowImpactMode: false, CloseToTray: true });
     }
 
     [AvaloniaFact]

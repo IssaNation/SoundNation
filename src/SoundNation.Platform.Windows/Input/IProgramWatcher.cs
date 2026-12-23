@@ -39,7 +39,8 @@ public interface IProgramWatcher
 /// </summary>
 /// <param name="Id">The process ID.</param>
 /// <param name="Path">The path of the program.</param>
-public sealed record ProgramProcess(uint Id, string Path);
+/// <param name="Started">When it was started, in the unit Windows counts in. The next process of the same program can have the same ID.</param>
+public sealed record ProgramProcess(uint Id, string Path, long Started);
 
 /// <summary>
 /// The program with the window in front.

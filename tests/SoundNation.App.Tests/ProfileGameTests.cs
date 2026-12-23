@@ -53,6 +53,20 @@ public sealed class ProfileGameTests
     }
 
     [AvaloniaFact]
+    public async Task TheNextRunOfAGameIsAnotherOneAlsoWithTheSameProcessId()
+    {
+        using var app = await StartAsync();
+        var game = Start(app, A, 1);
+        app.Services.Profiles.Choose(null);
+
+        app.Programs.End(game);
+        Show(app, A, 1);
+        app.Services.Profiles.Check();
+        app.Services.Profiles.Settle();
+        Assert.Equal("a", Active(app));
+    }
+
+    [AvaloniaFact]
     public async Task ItsOwnTimersDoThat()
     {
         using var app = await StartAsync();

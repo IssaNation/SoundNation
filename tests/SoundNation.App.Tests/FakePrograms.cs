@@ -10,6 +10,7 @@ internal sealed class FakePrograms : IProgramWatcher
 {
     private readonly List<ProgramProcess> _running = [];
     private ProgramInFront? _front;
+    private long _starts;
 
     public event EventHandler? ForegroundChanged;
 
@@ -31,11 +32,11 @@ internal sealed class FakePrograms : IProgramWatcher
 
     public IReadOnlyList<RunningProgram> FindWithWindow() => [];
 
-    /// <summary>Starts a program, behind the window in front.</summary>
+    /// <summary>Starts a program, behind the window in front. Windows can give it the ID of one that has ended.</summary>
     public ProgramProcess Run(string path, uint id)
     {
         _running.RemoveAll(process => process.Id == id);
-        var process = new ProgramProcess(id, path);
+        var process = new ProgramProcess(id, path, ++_starts);
         _running.Add(process);
         return process;
     }

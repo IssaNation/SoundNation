@@ -77,6 +77,11 @@ internal sealed class ProfileControl : IDisposable
     /// </summary>
     public event EventHandler? Changed;
 
+    /// <summary>
+    /// Raised after the microphone was muted because it is another one now, and the user could not be heard with the one before.
+    /// </summary>
+    public event EventHandler? Muted;
+
     /// <summary>Gets the profiles, in the order they were made.</summary>
     public ImmutableArray<ProfileSettings> All => _settings.Current.Profiles.Items;
 
@@ -453,10 +458,15 @@ internal sealed class ProfileControl : IDisposable
     private void Change(Func<AppSettings, AppSettings> change, string reason = "")
     {
         var before = _reason;
+        var wasLive = !_audio.Microphone.Muted && !_audio.IsOnlyForMe;
         _reason = reason;
         _mixer().SaveSliders();
         _audio.ChangeTogether(change);
         _reason = before;
+        if (wasLive && _audio.Microphone.Muted)
+        {
+            Muted?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void OnSettingsChanged(object? sender, EventArgs e)

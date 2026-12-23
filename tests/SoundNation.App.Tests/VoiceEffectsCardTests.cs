@@ -16,6 +16,7 @@ using SoundNation.App.Views;
 using SoundNation.App.Views.Pages;
 using SoundNation.Audio;
 using SoundNation.Core.Localization;
+using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Voice;
 
@@ -235,6 +236,34 @@ public sealed class VoiceEffectsCardTests
         Assert.Null(page.Card.Preset);
         Assert.False(page.Card.IsChanged || page.Card.IsOwn);
         Assert.Equal(-1, page.Find<ComboBox>("PresetBox").SelectedIndex);
+    }
+
+    // While the user types the name of the preset, the game ends or another profile goes on.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APresetHasTheEffectsThatWereThereWhenItsNameWasAskedFor(bool isStillOn)
+    {
+        using var app = await StartAsync(new() { On = true });
+        var profiles = app.Services.Profiles;
+        var id = profiles.Create("Game");
+        profiles.SetOwn(id, ProfilePart.Voice, isOwn: true);
+        profiles.Choose(id);
+        using var page = new Page(app);
+        page.Slider("StrengthSlider").Value = 42;
+        app.Dialogs.OnShow = dialog =>
+        {
+            profiles.Choose(isStillOn ? id : null);
+            return Type(dialog, "Evening");
+        };
+
+        page.Press("SavePresetButton");
+
+        var voice = app.Store.Stored.Audio.Voice;
+        var own = Assert.Single(voice.Presets);
+        Assert.Equal(0.42, own.Effects.NoiseSuppressionStrength);
+        Assert.Equal(isStillOn, voice.Preset == own.Id);
+        Assert.Equal(isStillOn, voice.ChosenEffects.NoiseSuppressionStrength == 0.42);
     }
 
     [AvaloniaTheory]

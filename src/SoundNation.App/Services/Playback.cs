@@ -61,7 +61,6 @@ internal sealed class Playback : IDisposable
         _refresh = new(FollowVoices);
         engine.EventRaised += OnEventRaised;
         engine.EndpointStatusChanged += OnEndpointStatusChanged;
-        audio.Changed += OnAudioChanged;
         session.LibraryChanged += OnLibraryChanged;
     }
 
@@ -280,7 +279,6 @@ internal sealed class Playback : IDisposable
     {
         _engine.EventRaised -= OnEventRaised;
         _engine.EndpointStatusChanged -= OnEndpointStatusChanged;
-        _audio.Changed -= OnAudioChanged;
         _session.LibraryChanged -= OnLibraryChanged;
         _refresh.Dispose();
     }
@@ -288,9 +286,6 @@ internal sealed class Playback : IDisposable
     private void OnEventRaised(object? sender, EngineEvent engineEvent) => _refresh.Request();
 
     private void OnEndpointStatusChanged(object? sender, EndpointStatus status) => _refresh.Request();
-
-    // Not at once: SilenceBefore comes here too, before the sound it is for has started.
-    private void OnAudioChanged(object? sender, EventArgs e) => _refresh.Request();
 
     private void OnLibraryChanged(object? sender, EventArgs e) => FollowVoices();
 
@@ -345,11 +340,9 @@ internal sealed class Playback : IDisposable
 
     // Before the sound starts or goes on, so that not a moment of the microphone is heard with it. FollowVoices
     // takes it back if the sound did not start.
-    private void SilenceBefore(Sound sound) => _audio.SilencedBySound |= CanSilence(sound);
+    private void SilenceBefore(Sound sound) => _audio.IsMutingSoundPlaying |= CanSilence(sound);
 
-    private bool CanSilence(Sound sound) =>
-        sound.EffectivePlay is { MuteMicrophone: true, Audience: not SoundAudience.Me }
-        && _audio.Sounds is { Muted: false, Level: > 0, Others: > 0 };
+    private static bool CanSilence(Sound sound) => sound.EffectivePlay is { MuteMicrophone: true, Audience: not SoundAudience.Me };
 
     // What follows from which sounds play now. One that is being loaded counts too, because the player starts it
     // by itself on another thread.
@@ -359,7 +352,7 @@ internal sealed class Playback : IDisposable
             .Where(voice => voice.State == VoicePlayState.Playing && voice.PlayingOn.HasFlag(AudioOutputs.Others))
             .Select(voice => TryGetSound(voice.Tag, out var id) ? id : default)
             .Concat(_loading.Keys.Where(key => !key.IsPreview).Select(key => key.Id));
-        _audio.SilencedBySound = silencing.Any(id => _session.Snapshot.TryGetSound(id, out var sound) && CanSilence(sound));
+        _audio.IsMutingSoundPlaying = silencing.Any(id => _session.Snapshot.TryGetSound(id, out var sound) && CanSilence(sound));
         _poll.Wake();
         Changed?.Invoke(this, EventArgs.Empty);
     }

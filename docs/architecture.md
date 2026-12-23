@@ -195,7 +195,7 @@ The program decides which case applies from files on disk:
 - The install folder must never be one of these folders or contain them, because an uninstall removes the whole install folder.
 - Settings files carry a version number and are written atomically, so a crash during a save cannot leave a half-written file. A file without a version number is read as the oldest version, so every migration runs on it.
 - Settings degrade one value at a time. A value stored by name that this build does not know, such as an update mode added by a newer build, reads as its safe default (update mode Off, the build's own update channel), and the rest of the file is kept. So are keys this build does not know, in every section, when it saves.
-- A file that cannot be read at all is kept aside as `settings.json.unreadable-<UTC time>`, never replacing an earlier copy. The settings are then reset to the defaults, and the reset is saved at once. The answer about updates is gone with them, so nothing is checked until the user has been asked again. Every reset is noted in `app.log`, whether it is found at startup or later in the run, when the updater or the Settings page reads the file again.
+- A file that cannot be read at all is kept aside as `settings.json.unreadable-<UTC time>`, never replacing an earlier copy. The settings are then reset to the defaults, and the reset is saved at once. The answer about updates is gone with them, so nothing is checked until the user has been asked again. If it is found later in the run, the next change saves all again that the app runs with, except for that answer. Every reset is noted in `app.log`, whether it is found at startup or later in the run, when the updater or the Settings page reads the file again.
 - One settings store is opened on the file, in `Program`. The Settings page and the updater both save through it. Each change is applied to the stored document under the store's lock, so neither overwrites the other's change.
 - The library is one file, `library.json`, with the sounds and boards, and a `Media` folder with a copy of every imported sound file, named by its content. [library-format.md](library-format.md) describes both.
 - `SoundLibrary` keeps the library in memory and is the only one that changes it. A lock file makes any second copy open it read-only. So does a library that only a newer version may change.
@@ -256,9 +256,12 @@ If Windows does not give the list of devices, for example while its audio servic
 
 ## Profiles
 
-Built, but for their page. A profile holds settings of its own for one or more games. Without one, "Everyday" is on.
+Built. A profile holds settings of its own for one or more games. Without one, "Everyday" is on.
 
-**The settings are always the ones in use.** While a profile is on, the ordinary settings hold its values for the parts it keeps for itself (volumes, voice effects, which microphone, the open board), and what "Everyday" has for them is put aside. So nothing else has to know of profiles: the engine, the mixer, the soundboard and the cache follow the settings, as always. A switch is one save. **`ProfileSwitch`** (Core) makes it. It changes how loud something is, never who hears it.
+**The settings are always the ones in use.** While a profile is on, the ordinary settings hold its values for the parts it keeps for itself (volumes, voice effects, which microphone, the open board), and what "Everyday" has for them is put aside. So nothing else has to know of profiles: the engine, the mixer, the soundboard and the cache follow the settings, as always. A switch is one save. **`ProfileSwitch`** (Core) makes it. It changes how loud something is, never who hears it:
+
+- Somebody who had no microphone, or was not heard because theirs was not connected, is muted when a switch gives them another one, in the same save. They may not know that they would be heard. A message says so.
+- While a sound plays that asks for a silent microphone, a switch never makes the microphone heard: neither when it turns the sounds up, nor when it turns them down. The microphone is back when the sound is over.
 
 **`ProfileControl`** (App) decides which one is on. **`ProgramWatcher`** (Platform.Windows) tells it who is in front and whether a process still runs. Windows is only asked to tell of another window in front while a profile has a program, or the mixer looks for games.
 
@@ -272,9 +275,12 @@ Built, but for their page. A profile holds settings of its own for one or more g
 **The output of a profile.** `OutputControl` switches to it and back, with the same rules as for a switch by hand. `ProfileOutputStep` (Core) finds what to do.
 
 - What it is about to change is noted in the settings, and the note is on the disk before Windows is asked: the device before, the one of the profile, and whether calls and "You hear" go along. If it cannot be saved, nothing is switched. So the way back is known also after a crash at any moment.
+- After each switch the note is compared with what Windows says. It keeps the devices on which a part of the sound still is because of a profile. Whatever an earlier switch left behind goes along with the next one, and all of it goes back. A device that nothing is on any more belongs to the user again.
 - Going back takes only what went along, and only from the devices of profiles. If one profile follows another, the first device stays the one to come back to.
-- As soon as the user chooses an output, here or in Windows, the note is gone and their choice stays. For the order of devices, a profile's switch counts as one by hand.
-- If Windows refuses to go to the device, the note is dropped, unless a part of the sound has moved or was with another profile's device. If it refuses to go back, or does not say what it has, the note stays. Nothing is tried again by itself: the next profile that goes on or off, or the next start, takes it back.
+- "Only for me" ends muted before the switch, and that is on the disk before Windows is asked too.
+- While the setup tries devices, the switch waits for its end, and is found again then.
+- As soon as the user chooses an output, here or in Windows, the note is gone and their choice stays, also if a profile's switch is on its way at that moment. If they choose another device only for calls, those stay there. For the order of devices, a profile's switch counts as one by hand.
+- If Windows refuses, or does only a part, the note says what is left to take back. If it does not say what it has, the note stays as it is. Nothing is tried again by itself: the next profile that goes on or off, or the next start, takes it back.
 - If the profile's device is not connected, nothing is switched, also not when it comes later. If the device before is gone at the end, the sound stays where it is.
 
 What it cannot do:

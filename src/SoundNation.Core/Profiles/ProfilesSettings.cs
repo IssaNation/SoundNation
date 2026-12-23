@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using SoundNation.Core.Mixer;
+using SoundNation.Core.Outputs;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.Core.Profiles;
@@ -252,10 +253,15 @@ public sealed record ProfileOutput
     public string? To { get; init; }
 
     /// <summary>
-    /// Gets the ID of the device of an earlier profile that Windows played to when this switch began, if it was so. After a crash or a refusal
-    /// it may still play there, or calls may.
+    /// Gets the IDs of the devices of earlier switches on which a part of the sound still was when this one began. After a crash or a refusal
+    /// it may still be there. Once it is known that nothing is, they are gone from here: from then on, the user may choose one of them.
     /// </summary>
-    public string? Left { get; init; }
+    [JsonConverter(typeof(LenientListConverter<string>))]
+    public ImmutableArray<string> Left
+    {
+        get;
+        init => field = value.IsDefaultOrEmpty ? [] : [.. value.Where(device => !string.IsNullOrWhiteSpace(device))];
+    } = [];
 
     /// <summary>Gets whether calls went with it. If not, they were on a device of their own and stay there.</summary>
     public bool? Calls { get; init; }
@@ -267,4 +273,26 @@ public sealed record ProfileOutput
     [JsonExtensionData]
     [JsonInclude]
     public IDictionary<string, JsonElement>? UnknownKeys { get; internal set; }
+
+    /// <summary>Gets all devices on which a part of the sound may be because of a profile.</summary>
+    internal IEnumerable<string> Devices => To is null ? Left : Left.Append(To);
+
+    /// <summary>
+    /// Finds what is still to be taken back, once it is known where the sound is.
+    /// </summary>
+    /// <param name="now">What Windows plays to now.</param>
+    /// <param name="hearing">The ID of the device the user hears SoundNation on, or <see langword="null"/> for none.</param>
+    /// <returns>The new note, or <see langword="null"/> if nothing is.</returns>
+    public ProfileOutput? Keep(OutputDefaults now, string? hearing)
+    {
+        ArgumentNullException.ThrowIfNull(now);
+
+        var used = Devices.Where(IsUsed).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return used.Count == 0 ? null : this with { To = used[^1], Left = [.. used.SkipLast(1)] };
+
+        bool IsUsed(string device) => OutputSwitch.IsSame(device, now.Main)
+            || OutputSwitch.IsSame(device, now.Console)
+            || (Calls == true && OutputSwitch.IsSame(device, now.Communications))
+            || (Hearing == true && OutputSwitch.IsSame(device, hearing));
+    }
 }

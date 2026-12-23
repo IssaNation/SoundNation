@@ -13,6 +13,7 @@ using SoundNation.App.ViewModels;
 using SoundNation.App.ViewModels.Pages;
 using SoundNation.App.Views;
 using SoundNation.App.Views.Pages;
+using SoundNation.Audio;
 using SoundNation.Core.Mixer;
 using SoundNation.Core.Profiles;
 
@@ -264,18 +265,28 @@ public sealed class ProfilesPageTests
 
         page.Device = page.Devices[2];
         Assert.Equal((SetupBench.Speakers.Id, SetupBench.Speakers.Name), (profiles.Active!.PlayOn?.DeviceId, profiles.Active.PlayOn?.Name));
-        Assert.False(page.IsDeviceMissing);
+        Assert.Null(page.DeviceProblem);
 
         app.Catalog.Devices = [SetupBench.Headphones, SetupBench.Microphone];
         await app.Services.Devices.Load();
         SoundboardDriver.Settle();
         Assert.Equal("Big speakers (not connected)", page.Device!.Name);
-        Assert.True(Find<TextBlock>(window, "DeviceMissingText").IsEffectivelyVisible);
+        var problem = Find<TextBlock>(window, "DeviceProblemText");
+        Assert.True(problem.IsEffectivelyVisible);
+        Assert.StartsWith("It is not connected.", problem.Text);
         Assert.Equal(SetupBench.Speakers.Id, profiles.Active!.PlayOn?.DeviceId);
+
+        // It is back, and others hear it now.
+        app.Catalog.Devices = [SetupBench.Headphones, SetupBench.Speakers, SetupBench.Microphone];
+        app.Services.Audio.SelectDevice(EndpointRole.Others, SetupBench.Speakers);
+        await app.Services.Devices.Load();
+        SoundboardDriver.Settle();
+        Assert.Equal("Big speakers", page.Device!.Name);
+        Assert.StartsWith("Others hear what plays on this device.", problem.Text);
 
         page.Device = page.Devices[0];
         Assert.Null(profiles.Active!.PlayOn);
-        Assert.False(page.IsDeviceMissing);
+        Assert.Null(page.DeviceProblem);
         window.Close();
     }
 
@@ -357,6 +368,19 @@ public sealed class ProfilesPageTests
         SoundboardDriver.Settle();
         Assert.Equal("Game is on because its game is running. When the game ends, Everyday is on again. You can still choose another one now.", Page(driver.Window).Reason);
         Assert.Equal("Game", Page(driver.Window).Selected!.Name);
+
+        // It is on, and stays on after the game if the user wants that.
+        var keep = Find<Button>(driver.Window, "UseButton");
+        Assert.Equal(("Keep on after the game", "Keep Game on after the game"), (keep.Content, NameOf(keep)));
+        Assert.True(keep.IsEffectivelyVisible);
+        keep.Command!.Execute(null);
+        SoundboardDriver.Settle();
+        Assert.Equal(("Game", "Game"), (profiles.Active?.Name, profiles.Chosen?.Name));
+        Assert.Null(Page(driver.Window).Reason);
+        Assert.False(keep.IsEffectivelyVisible);
+        profiles.Choose(null);
+        app.StartGame(game);
+        SoundboardDriver.Settle();
 
         app.Services.NavigateTo(AppPage.Mixer);
         SoundboardDriver.Settle();

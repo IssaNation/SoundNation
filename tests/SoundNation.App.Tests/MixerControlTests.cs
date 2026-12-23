@@ -271,10 +271,11 @@ public sealed class MixerControlTests : IDisposable
         Assert.Equal(MixerChannel.Other, mixer.State.Apps.Single(app => app.Key == Game).Channel);
 
         // Something else is in front, then the game.
-        _programs.Show(new(4, @"C:\Programs\chrome.exe"), fillsScreen: true);
-        _programs.Show(new(8, @"C:\Programs\Game.exe"));
+        var game = _programs.Run(@"C:\Programs\Game.exe", 8);
+        _programs.Show(_programs.Run(@"C:\Programs\chrome.exe", 4), fillsScreen: true);
+        _programs.Show(game);
         Assert.Equal(MixerChannel.Other, mixer.State.Apps.Single(app => app.Key == Game).Channel);
-        _programs.Show(new(8, @"C:\Programs\Game.exe"), fillsScreen: true);
+        _programs.Show(game, fillsScreen: true);
         Assert.Equal(MixerChannel.Game, mixer.State.Apps.Single(app => app.Key == Game).Channel);
         mixer.SetChannel(MixerChannel.Game, new(50, IsMuted: true));
         await TestApp.WaitUntilAsync(() => session.Volume == 0.5f && !_programs.IsWatched);

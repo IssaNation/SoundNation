@@ -51,8 +51,11 @@ public class ProgramWatcherTests
         using var process = Process.Start(new ProcessStartInfo("cmd.exe", "/k") { CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
         try
         {
-            var found = new ProgramProcess((uint)process.Id, process.MainModule!.FileName);
+            var found = new ProgramProcess((uint)process.Id, process.MainModule!.FileName, process.StartTime.ToFileTimeUtc());
             Assert.True(_watcher.IsRunning(found));
+
+            // The one before it with the same ID.
+            Assert.False(_watcher.IsRunning(found with { Started = found.Started - 1 }));
             Assert.False(_watcher.IsRunning(found with { Path = @"C:\Games\game.exe" }));
             Assert.EndsWith("cmd.exe", _watcher.FindRunning(["nothing.exe", "CMD.exe"])?.Path, StringComparison.OrdinalIgnoreCase);
 
@@ -68,7 +71,7 @@ public class ProgramWatcherTests
         }
 
         // Process IDs are multiples of 4, so this one never exists.
-        Assert.False(_watcher.IsRunning(new(3, @"C:\Games\game.exe")));
+        Assert.False(_watcher.IsRunning(new(3, @"C:\Games\game.exe", 0)));
         Assert.Null(_watcher.FindRunning(["nothing.exe"]));
     }
 

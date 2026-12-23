@@ -6,14 +6,14 @@ using SoundNation.Core.Profiles;
 namespace SoundNation.Platform.Windows.Input;
 
 /// <inheritdoc cref="IProgramWatcher"/>
-/// <remarks>There is one on a thread at most: it is the one that Windows' event reaches.</remarks>
 public sealed unsafe class ProgramWatcher : IProgramWatcher
 {
     // Windows shows the desktop, folders and the windows of apps from its store with them.
     private static readonly string[] PartsOfWindows = ["explorer.exe", "applicationframehost.exe"];
 
+    // By the hook that Windows tells with its event. It does so on the thread that has set the hook.
     [ThreadStatic]
-    private static ProgramWatcher? _current;
+    private static Dictionary<nint, ProgramWatcher>? _hooked;
 
     private EventHandler? _foregroundChanged;
     private nint _hook;
@@ -26,9 +26,12 @@ public sealed unsafe class ProgramWatcher : IProgramWatcher
             _foregroundChanged += value;
             if (_foregroundChanged is not null && _hook == 0)
             {
-                _current = this;
                 _hook = InputNativeMethods.SetWinEventHook(
                     InputNativeMethods.EventSystemForeground, InputNativeMethods.EventSystemForeground, 0, &OnWinEvent, 0, 0, InputNativeMethods.WinEventOutOfContext);
+                if (_hook != 0)
+                {
+                    (_hooked ??= [])[_hook] = this;
+                }
             }
         }
 
@@ -38,6 +41,7 @@ public sealed unsafe class ProgramWatcher : IProgramWatcher
             if (_foregroundChanged is null && _hook != 0)
             {
                 _ = InputNativeMethods.UnhookWinEvent(_hook);
+                _hooked?.Remove(_hook);
                 _hook = 0;
             }
         }
@@ -57,15 +61,14 @@ public sealed unsafe class ProgramWatcher : IProgramWatcher
             return null;
         }
 
-        var processId = FindProcess(window);
-        return ForegroundProcess.FindPath(processId) is { } path ? new(new(processId, path), FillsScreen(window)) : null;
+        return ForegroundProcess.Find(FindProcess(window)) is { } process ? new(process, FillsScreen(window)) : null;
     }
 
     /// <inheritdoc/>
     public bool IsRunning(ProgramProcess process)
     {
         ArgumentNullException.ThrowIfNull(process);
-        return ForegroundProcess.IsRunning(process.Id, process.Path);
+        return ForegroundProcess.IsRunning(process);
     }
 
     /// <inheritdoc/>
@@ -79,7 +82,7 @@ public sealed unsafe class ProgramWatcher : IProgramWatcher
         {
             return processes
                 .Where(process => fileNames.Contains(process.ProcessName + ".exe", StringComparer.OrdinalIgnoreCase))
-                .Select(process => ForegroundProcess.FindPath((uint)process.Id) is { } path ? new ProgramProcess((uint)process.Id, path) : null)
+                .Select(process => ForegroundProcess.Find((uint)process.Id))
                 .FirstOrDefault(process => process is not null);
         }
         finally
@@ -109,7 +112,7 @@ public sealed unsafe class ProgramWatcher : IProgramWatcher
                let processId = FindProcess(window)
                where processId != 0 && processId != (uint)Environment.ProcessId && IsForTheUser(window)
                group FillsScreen(window) by processId into process
-               let path = ForegroundProcess.FindPath(process.Key)
+               let path = ForegroundProcess.Find(process.Key)?.Path
                where path is not null && !string.Equals(path, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)
                let app = AppSorting.Identify(path, File.Exists)
                where !PartsOfWindows.Contains(app.Key)
@@ -162,7 +165,7 @@ public sealed unsafe class ProgramWatcher : IProgramWatcher
     [UnmanagedCallersOnly]
     private static void OnWinEvent(nint hook, uint eventType, nint window, int objectId, int childId, uint thread, uint time)
     {
-        if (_current is { } watcher)
+        if (_hooked?.GetValueOrDefault(hook) is { } watcher)
         {
             watcher._foregroundChanged?.Invoke(watcher, EventArgs.Empty);
         }

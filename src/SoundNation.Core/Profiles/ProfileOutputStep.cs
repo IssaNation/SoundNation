@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using SoundNation.Core.Outputs;
 
 namespace SoundNation.Core.Profiles;
@@ -13,10 +14,12 @@ namespace SoundNation.Core.Profiles;
 /// <param name="MayMoveHearing">Whether what the user hears of SoundNation may go with it.</param>
 public sealed record ProfileOutputStep(string? Target, string? Before, bool IsBack, bool KeepsNote, bool MayMoveCalls, bool MayMoveHearing)
 {
-    // The devices that a profile switched to, of which Windows plays to one now or did until a moment ago.
-    private string? To { get; init; }
+    // The devices on which a part of the sound may be because of a profile, and whether calls and "You hear" can be among it.
+    private ImmutableArray<string> Ours { get; init; } = [];
 
-    private string? Left { get; init; }
+    private bool HasCalls { get; init; }
+
+    private bool HasHearing { get; init; }
 
     /// <summary>
     /// Finds it. A profile's switch is taken back only as long as Windows still plays to its device; else the user has chosen another one.
@@ -30,19 +33,26 @@ public sealed record ProfileOutputStep(string? Target, string? Before, bool IsBa
     {
         ArgumentNullException.ThrowIfNull(canUse);
 
-        var isOurs = current is not null && (OutputSwitch.IsSame(note?.To, current) || OutputSwitch.IsSame(note?.Left, current));
-        var (mayMoveCalls, mayMoveHearing) = isOurs ? (note!.Calls == true, note.Hearing == true) : (true, true);
-        if (wanted is not null && canUse(wanted))
+        var isOurs = current is not null && note?.Devices.Contains(current, StringComparer.OrdinalIgnoreCase) == true;
+
+        // Windows is back already, or never went: it can stop in the middle, or the app can, and then a part of the sound is still away.
+        var isBefore = current is not null && OutputSwitch.IsSame(note?.Before, current);
+        var step = new ProfileOutputStep(Target: null, Before: null, IsBack: false, KeepsNote: false, !isOurs || note!.Calls == true, !isOurs || note!.Hearing == true)
+        {
+            Ours = isOurs || isBefore ? [.. note!.Devices.Distinct(StringComparer.OrdinalIgnoreCase)] : [],
+            HasCalls = note?.Calls == true,
+            HasHearing = note?.Hearing == true,
+        };
+        if (wanted is not null && canUse(wanted) && !(isBefore && OutputSwitch.IsSame(wanted, current)))
         {
             return OutputSwitch.IsSame(wanted, current)
-                ? new(Target: null, Before: null, IsBack: false, KeepsNote: isOurs, mayMoveCalls, mayMoveHearing)
-                : new(wanted, isOurs ? note!.Before : current, IsBack: false, KeepsNote: false, mayMoveCalls, mayMoveHearing) { Left = isOurs ? current : null };
+                ? step with { KeepsNote = isOurs }
+                : step with { Target = wanted, Before = isOurs ? note!.Before : current };
         }
 
-        // Also if Windows is back already, or never went: it can stop in the middle, or the app can, and then only a part of the sound is here.
-        return note?.Before is { } before && (isOurs || OutputSwitch.IsSame(before, current)) && canUse(before)
-            ? new(before, Before: null, IsBack: true, KeepsNote: false, note.Calls == true, note.Hearing == true) { To = note.To, Left = note.Left }
-            : new(Target: null, Before: null, IsBack: false, KeepsNote: false, mayMoveCalls, mayMoveHearing);
+        return note?.Before is { } before && (isOurs || isBefore) && canUse(before)
+            ? step with { Target = before, IsBack = true, MayMoveCalls = note.Calls == true, MayMoveHearing = note.Hearing == true }
+            : step;
     }
 
     /// <summary>
@@ -59,21 +69,41 @@ public sealed record ProfileOutputStep(string? Target, string? Before, bool IsBa
             throw new InvalidOperationException("There is nothing to switch to.");
         }
 
-        var plan = IsBack
-            ? new(Target, !OutputSwitch.IsSame(now.Main, Target) || IsToTakeBack(now.Console), !areCallsAway && IsToTakeBack(now.Communications), IsToTakeBack(hearing))
-            : OutputSwitch.Plan(Target, now, hearing, areCallsAway: areCallsAway);
-        return plan with { ChangesCommunications = plan.ChangesCommunications && MayMoveCalls, ChangesHearing = plan.ChangesHearing && MayMoveHearing };
+        // What an earlier switch has left behind goes along too.
+        var areCallsLeft = HasCalls && !areCallsAway && IsLeft(now.Communications);
+        var isHearingLeft = HasHearing && IsLeft(hearing);
+        if (IsBack)
+        {
+            return new(Target, !OutputSwitch.IsSame(now.Main, Target) || IsLeft(now.Console), areCallsLeft, isHearingLeft);
+        }
 
-        bool IsToTakeBack(string? id) => id is not null && !OutputSwitch.IsSame(id, Target) && (OutputSwitch.IsSame(id, To) || OutputSwitch.IsSame(id, Left));
+        var plan = OutputSwitch.Plan(Target, now, hearing, areCallsAway: areCallsAway);
+        return plan with { ChangesCommunications = areCallsLeft || (MayMoveCalls && plan.ChangesCommunications), ChangesHearing = isHearingLeft || (MayMoveHearing && plan.ChangesHearing) };
+
+        bool IsLeft(string? id) => !OutputSwitch.IsSame(id, Target) && IsOurs(id);
     }
 
     /// <summary>
-    /// Gets what to save before the switch to a profile's device, so that it can be taken back.
+    /// Gets what to save before the switch to a profile's device, so that it can be taken back. Only what goes along may come back.
     /// </summary>
-    /// <param name="plan">What the switch changes: only that may come back.</param>
-    public ProfileOutput ToNote(OutputSwitch plan)
+    /// <param name="plan">What the switch changes.</param>
+    /// <param name="now">What Windows plays to now.</param>
+    /// <param name="hearing">As for <see cref="Plan"/>.</param>
+    public ProfileOutput ToNote(OutputSwitch plan, OutputDefaults now, string? hearing)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        return new() { Before = Before, To = Target, Left = Left, Calls = plan.ChangesCommunications, Hearing = plan.ChangesHearing };
+        ArgumentNullException.ThrowIfNull(now);
+        return new()
+        {
+            Before = Before,
+            To = Target,
+            Left = Ours.RemoveAll(device => OutputSwitch.IsSame(device, Target)),
+
+            // It can be on the new device already, if a switch was not done to its end.
+            Calls = plan.ChangesCommunications || (HasCalls && IsOurs(now.Communications)),
+            Hearing = plan.ChangesHearing || (HasHearing && IsOurs(hearing)),
+        };
     }
+
+    private bool IsOurs(string? id) => id is not null && Ours.Contains(id, StringComparer.OrdinalIgnoreCase);
 }

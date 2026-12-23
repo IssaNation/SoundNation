@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using SoundNation.App.Services;
 using SoundNation.Audio;
 using SoundNation.Core.Settings;
+using SoundNation.Platform.Windows.Input;
 
 namespace SoundNation.App.Tests;
 
@@ -297,6 +298,49 @@ public sealed class ProfileOutputTests
         Assert.Null(app.Settings.Current.Profiles.Output);
     }
 
+    // Windows takes back the main output and not that for calls.
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData("b")]
+    [InlineData("back")]
+    public async Task WhatDidNotComeBackDoesSoWithTheNextProfileOrAtTheNextStart(string? next)
+    {
+        using var app = await StartAsync();
+        app.Services.Profiles.SetPlayOn("none", TestApp.Choose(Headphones));
+        await ChooseAsync(app, "a");
+        app.WindowsOutput.AfterChange = now => now with { Communications = Headset.Id };
+        await ChooseAsync(app, null);
+        app.WindowsOutput.AfterChange = null;
+        app.WindowsOutput.Communications = Headset.Id;
+        Assert.Equal((Headphones.Id, Headset.Id, Headphones.Id), State(app));
+        Assert.Equal(new() { Before = Headphones.Id, To = Headset.Id, Calls = true, Hearing = true }, app.Settings.Current.Profiles.Output);
+
+        if (next is null)
+        {
+            await app.Settings.FlushAsync();
+            app.Quit();
+            using var again = await StartAsync(settings: app.Store.Stored, devices: app.Catalog.Devices);
+            await SettleAsync(again);
+            AssertIsBack(again);
+            return;
+        }
+
+        await ChooseAsync(app, next == "back" ? "none" : next);
+        if (next == "b")
+        {
+            Assert.Equal((Monitor.Id, Monitor.Id, Monitor.Id), State(app));
+            await ChooseAsync(app, null);
+        }
+
+        AssertIsBack(app);
+
+        static void AssertIsBack(TestApp app)
+        {
+            Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(app));
+            Assert.Null(app.Settings.Current.Profiles.Output);
+        }
+    }
+
     [AvaloniaFact]
     public async Task IfWindowsDoesNotSayWhatItHasTheNoteStays()
     {
@@ -377,6 +421,72 @@ public sealed class ProfileOutputTests
     }
 
     [AvaloniaFact]
+    public async Task AChoiceInWindowsBeforeTheProfileKnowsWhatIsThereCountsMore()
+    {
+        using var app = await StartAsync();
+        var hold = app.WindowsOutput.HoldRead = new();
+        app.Services.Profiles.Choose("a");
+        app.WindowsOutput.Change(Speakers.Id, main: true, communications: true);
+        await TestApp.WaitUntilAsync(() => app.Services.Outputs.CurrentId == Speakers.Id);
+        app.WindowsOutput.HoldRead = null;
+        hold.SetResult();
+        await SettleAsync(app);
+        Assert.Equal(Speakers.Id, app.WindowsOutput.Main);
+        Assert.Null(app.Settings.Current.Profiles.Output);
+
+        await ChooseAsync(app, null);
+        Assert.Equal(Speakers.Id, app.WindowsOutput.Main);
+        await ChooseAsync(app, "a");
+        Assert.Equal(Headset.Id, app.WindowsOutput.Main);
+    }
+
+    [AvaloniaFact]
+    public async Task CallsThatGetADeviceOfTheirOwnWhileTheNoteIsSavedStayThere()
+    {
+        using var app = await StartAsync();
+        var hold = app.Store.HoldSaves = new();
+        app.Services.Profiles.Choose("a");
+        await TestApp.WaitUntilAsync(() => app.Settings.Current.Profiles.Output is not null);
+        app.WindowsOutput.Change(Speakers.Id, main: false, communications: true);
+        Release(app, hold);
+        await SettleAsync(app);
+        Assert.Equal((Headset.Id, Speakers.Id, Headset.Id), State(app));
+        Assert.Equal(new() { Before = Headphones.Id, To = Headset.Id, Calls = false, Hearing = true }, app.Settings.Current.Profiles.Output);
+
+        await ChooseAsync(app, null);
+        Assert.Equal((Headphones.Id, Speakers.Id, Headphones.Id), State(app));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhileTheSetupTriesDevicesTheOutputWaits(bool isStillOn)
+    {
+        using var app = await StartAsync();
+        var hold = app.Store.HoldSaves = new();
+        app.Services.Profiles.Choose("a");
+        await TestApp.WaitUntilAsync(() => app.Settings.Current.Profiles.Output is not null);
+        app.Services.Audio.Trial = app.Settings.Current.Audio;
+        Release(app, hold);
+        await SettleAsync(app);
+        Assert.Empty(app.WindowsOutput.Changes);
+
+        if (!isStillOn)
+        {
+            await ChooseAsync(app, null);
+        }
+
+        Assert.Empty(app.WindowsOutput.Changes);
+        app.Services.Audio.Trial = null;
+        await SettleAsync(app);
+        var expected = isStillOn ? Headset.Id : Headphones.Id;
+        Assert.Equal((expected, expected, expected), State(app));
+        await ChooseAsync(app, null);
+        Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(app));
+        Assert.Null(app.Settings.Current.Profiles.Output);
+    }
+
+    [AvaloniaFact]
     public async Task AProfileThatGoesOffWhileItsSwitchRunsIsTakenBack()
     {
         using var app = await StartAsync();
@@ -447,6 +557,74 @@ public sealed class ProfileOutputTests
         Assert.Equal(0, app.Services.Audio.Microphone.Me);
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnlyForMeHasEndedMutedOnTheDiskBeforeWindowsIsAsked(bool isBack)
+    {
+        using var app = await StartAsync();
+        if (isBack)
+        {
+            await ChooseAsync(app, "a");
+        }
+
+        app.Services.Audio.SetOnlyForMe(true);
+        Assert.True(app.Services.Audio.IsOnlyForMe);
+        Assert.False(app.Store.Stored.Audio.MicrophoneMix.Muted);
+        bool? wasMuted = null;
+        app.Catalog.DevicesChanged += (_, _) => wasMuted ??= app.Store.Stored.Audio.MicrophoneMix.Muted;
+
+        await ChooseAsync(app, isBack ? null : "a");
+
+        Assert.True(wasMuted);
+        Assert.False(app.Services.Audio.IsOnlyForMe);
+        Assert.Equal(isBack ? Headphones.Id : Headset.Id, app.WindowsOutput.Main);
+    }
+
+    [AvaloniaFact]
+    public async Task ADeviceThatProfilesHaveLeftIsTheUsersAgain()
+    {
+        using var app = await StartAsync();
+        await ChooseAsync(app, "a");
+        await ChooseAsync(app, "b");
+        await app.Settings.FlushAsync();
+        app.Quit();
+
+        // Chosen in Windows while the app does not run.
+        app.WindowsOutput.Change(Headset.Id, main: true, communications: true);
+        using var next = await StartAsync(settings: app.Store.Stored, devices: app.Catalog.Devices);
+        await ChooseAsync(next, null);
+        Assert.Equal((Headset.Id, Headset.Id), (next.WindowsOutput.Main, next.WindowsOutput.Communications));
+        Assert.Null(next.Settings.Current.Profiles.Output);
+    }
+
+    [AvaloniaFact]
+    public async Task WhatACrashBetweenTwoProfilesLeftBehindGoesAlongAndComesBack()
+    {
+        using var app = await StartAsync();
+        await ChooseAsync(app, "a");
+        var hold = app.WindowsOutput.Hold = new();
+        app.Services.Profiles.Choose("b");
+        await TestApp.WaitUntilAsync(() => app.WindowsOutput.Changes.Count == 2);
+        var settings = app.Store.Stored;
+
+        // Windows has done only the first of what it was asked.
+        var devices = app.Catalog.Devices.Select(device => device with { IsDefault = device.Id == Monitor.Id }).ToList();
+        app.WindowsOutput.Hold = null;
+        hold.SetResult();
+        await SettleAsync(app);
+
+        using var next = await StartAsync(settings: settings, devices: devices);
+        await SettleAsync(next);
+        Assert.Equal((Monitor.Id, Headset.Id, Headset.Id), State(next));
+        next.Services.Profiles.SetPlayOn("b", TestApp.Choose(Speakers));
+        await SettleAsync(next);
+        Assert.Equal((Speakers.Id, Speakers.Id, Speakers.Id), State(next));
+        await ChooseAsync(next, null);
+        Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(next));
+        Assert.Null(next.Settings.Current.Profiles.Output);
+    }
+
     [AvaloniaFact]
     public async Task AProfileThatIsOnAtTheStartDoesNotSwitchAgain()
     {
@@ -497,16 +675,16 @@ public sealed class ProfileOutputTests
             };
 
             // As a game does it: "Everyday" stays chosen.
-            foreach (var program in new[] { "a", "b" })
+            List<ProgramProcess> games = [app.Programs.Run(@"C:\a.exe", 1), app.Programs.Run(@"C:\b.exe", 2)];
+            foreach (var game in games)
             {
-                app.Programs.Show(app.Programs.Run($@"C:\{program}.exe", program[0]));
+                app.Programs.Show(game);
                 app.Services.Profiles.Settle();
                 await SettleAsync(app);
             }
 
             Assert.Equal("b", app.Services.Profiles.Active?.Id);
-            app.Programs.End(new('a', @"C:\a.exe"));
-            app.Programs.End(new('b', @"C:\b.exe"));
+            games.ForEach(app.Programs.End);
             app.Services.Profiles.Check();
             await SettleAsync(app);
             await app.Settings.FlushAsync();

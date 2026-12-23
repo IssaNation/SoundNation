@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using SoundNation.App.Services;
 using SoundNation.Audio;
 using SoundNation.Core.Localization;
@@ -69,6 +70,86 @@ public sealed class ProfileControlTests
         await TestApp.WaitUntilAsync(() => app.Store.Saved.Count > saves);
         Assert.True(app.Store.Saved[saves].Audio.MicrophoneMix.Muted);
         Assert.Equal("{other}", app.Store.Saved[saves].Audio.Microphone?.DeviceId);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(EndpointState.Waiting, EndpointProblem.NotPresent, true)]
+    [InlineData(EndpointState.Failed, EndpointProblem.InUseExclusive, true)]
+    [InlineData(EndpointState.Running, EndpointProblem.FeedbackUnchecked, true)]
+    [InlineData(EndpointState.Opening, EndpointProblem.None, false)]
+    [InlineData(EndpointState.Running, EndpointProblem.None, false)]
+    public async Task WhoWasNotHeardWithTheirMicrophoneIsMutedWithAnother(EndpointState state, EndpointProblem problem, bool isMuted)
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var profiles = app.Services.Profiles;
+        var id = profiles.Create("Game");
+        profiles.SetOwn(id, ProfilePart.Microphone, isOwn: true);
+        profiles.Choose(id);
+        app.Services.Audio.SelectDevice(EndpointRole.Microphone, new("{other}", "Other", AudioDeviceDirection.Capture, 48000, 1));
+        profiles.Choose(null);
+        Assert.False(app.Services.Audio.Microphone.Muted);
+
+        app.Engine.SetStatus(app.Engine.GetEndpointStatus(EndpointRole.Microphone) with { State = state, Problem = problem });
+        var calls = app.Engine.Calls.Count;
+        profiles.Choose(id);
+
+        Assert.Equal("{other}", app.Settings.Current.Audio.Microphone?.DeviceId);
+        Assert.Equal(EndpointState.Running, app.Engine.GetEndpointStatus(EndpointRole.Microphone).State);
+        Assert.Equal((isMuted, !isMuted), (app.Services.Audio.Microphone.Muted, app.Engine.IsMicrophoneHeard));
+
+        // Before its device is opened.
+        Assert.Equal(isMuted ? "Mute Microphone" : "Configure Microphone", app.Engine.Calls[calls]);
+        Assert.Equal(isMuted ? Texts.ProfileNotice_Muted : null, app.Services.Notices.Text);
+        await app.Settings.FlushAsync();
+        Assert.Equal(isMuted, app.Store.Stored.Audio.MicrophoneMix.Muted);
+
+        // It is the user's again from now on.
+        app.Services.Audio.SetMuted(EngineChannel.Microphone, false);
+        profiles.Choose(null);
+        Assert.False(app.Services.Audio.Microphone.Muted);
+    }
+
+    // A sound that asks for a silent microphone, such as music for a pause, is not heard by others in the profile.
+    [AvaloniaFact]
+    public async Task ASoundThatSilencesTheMicrophoneDoesSoThroughAllProfiles()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var sound = (await app.AddSoundsAsync("Loop"))[0];
+        app.Services.Session.Library!.SetSoundPlay(sound, new() { Loop = true, MuteMicrophone = true });
+        var profiles = app.Services.Profiles;
+        var id = profiles.Create("Quiet");
+        profiles.Choose(id);
+        app.Services.Audio.SetLevel(EngineChannel.Sounds, 0);
+
+        // It begins where nobody hears it, so the microphone stays on until others do.
+        app.Services.Playback.Press(sound);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(app.Engine.IsMicrophoneHeard);
+        profiles.Choose(null);
+        Assert.Equal(1, app.Engine.Channels[EngineChannel.Sounds].Level);
+        Assert.False(app.Engine.IsMicrophoneHeard);
+
+        // The profile makes it silent, and the microphone does not come on because of that.
+        app.Engine.WatchMicrophone();
+        profiles.Choose(id);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(0, app.Engine.Channels[EngineChannel.Sounds].Level);
+        Assert.False(app.Engine.WasMicrophoneHeard);
+        Assert.True(app.Services.Audio.SilencedBySound);
+        Assert.False(app.Services.Audio.Microphone.Muted);
+
+        // When the sound is over it does.
+        app.Services.Playback.StopAll();
+        Assert.True(app.Engine.IsMicrophoneHeard);
+
+        // What the user does with the slider counts as ever.
+        profiles.Choose(null);
+        app.Services.Playback.Press(sound);
+        Assert.False(app.Engine.IsMicrophoneHeard);
+        app.Services.Audio.SetLevel(EngineChannel.Sounds, 0);
+        Assert.True(app.Engine.IsMicrophoneHeard);
     }
 
     [AvaloniaFact]

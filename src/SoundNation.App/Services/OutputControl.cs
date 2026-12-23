@@ -72,6 +72,8 @@ internal sealed class OutputControl : IDisposable
     // How often a list that could not be read is read again while the order is followed, with a longer wait each time.
     private const int MaxRereads = 5;
 
+    private const string Overtaken = "Output of a profile: left as it is, because another one was chosen meanwhile.";
+
     private readonly DeviceLists _devices;
     private readonly DeviceNames _names;
     private readonly AudioControl _audio;
@@ -92,6 +94,12 @@ internal sealed class OutputControl : IDisposable
 
     // Whether it could not be found what the profile wants, because Windows did not say what is connected or in use.
     private bool _isProfileLeft;
+
+    // Whether what the profile wants waits for the setup, which tries devices.
+    private bool _isProfileHeldBack;
+
+    // Whether somebody has chosen another output in Windows since the wish of the profile that runs now.
+    private bool _isOvertaken;
 
     // Completes when somebody wants something else while what a profile will have switched is being saved.
     private TaskCompletionSource? _newerWish;
@@ -140,6 +148,7 @@ internal sealed class OutputControl : IDisposable
         _quiet.Tick += (_, _) => Look();
         devices.Changed += OnDevicesChanged;
         settings.Changed += OnSettingsChanged;
+        audio.TrialEnded += OnTrialEnded;
     }
 
     /// <summary>
@@ -170,6 +179,11 @@ internal sealed class OutputControl : IDisposable
 
     // Whether the user wants a switch that is not done yet.
     private bool IsByHand => _presses > 0 || _running is { Reason: not OutputReason.Order } || _waiting.Exists(wish => wish.Reason != OutputReason.Order);
+
+    // Before the setup is done, and while it tries devices, it has the say about where the user hears SoundNation.
+    private bool IsSetupInCharge => _audio.Trial is not null || !_settings.Current.Setup.Completed;
+
+    private string? Hearing => _settings.Current.Audio.Me?.DeviceId;
 
     private ProfileOutput? Note => _settings.Current.Profiles.Output;
 
@@ -330,6 +344,7 @@ internal sealed class OutputControl : IDisposable
         _quiet.Stop();
         _devices.Changed -= OnDevicesChanged;
         _settings.Changed -= OnSettingsChanged;
+        _audio.TrialEnded -= OnTrialEnded;
     }
 
     /// <summary>
@@ -391,7 +406,9 @@ internal sealed class OutputControl : IDisposable
                     _ordered = null;
                 }
 
-                // While a profile's own switch runs, that looks itself whether somebody was faster.
+                // What a profile wanted before that counts no more. If its switch runs, that ends it itself.
+                _waiting.RemoveAll(wish => wish.Reason == OutputReason.Profile);
+                _isOvertaken = true;
                 if (_running is not { Reason: OutputReason.Profile })
                 {
                     ForgetProfile();
@@ -420,6 +437,7 @@ internal sealed class OutputControl : IDisposable
     private void OnSettingsChanged(object? sender, EventArgs e)
     {
         FollowOrNot();
+        AskAfterSetup();
         if (ReadProfile() is var profile && profile != _profile)
         {
             _profile = profile;
@@ -430,6 +448,17 @@ internal sealed class OutputControl : IDisposable
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnTrialEnded(object? sender, EventArgs e) => AskAfterSetup();
+
+    private void AskAfterSetup()
+    {
+        if (_isProfileHeldBack && !IsSetupInCharge)
+        {
+            _isProfileHeldBack = false;
+            Ask(new(null, OutputReason.Profile));
+        }
     }
 
     private (string? Id, string? Device) ReadProfile()
@@ -514,6 +543,7 @@ internal sealed class OutputControl : IDisposable
         while (_waiting is [var wish, ..])
         {
             _running = wish;
+            _isOvertaken = false;
             _waiting.RemoveAt(0);
             await (wish.Reason == OutputReason.Profile ? FollowProfileAsync(wish) : SwitchAsync(wish, wish.Target!));
             _running = null;
@@ -535,7 +565,7 @@ internal sealed class OutputControl : IDisposable
 
         var windows = _windows();
         var now = _devices.IsRead && windows is not null ? await Task.Run(windows.Read) : null;
-        if (_disposed)
+        if (IsProfileStopped())
         {
             return;
         }
@@ -548,6 +578,7 @@ internal sealed class OutputControl : IDisposable
             return;
         }
 
+        _isProfileLeft = false;
         var step = ProfileOutputStep.Find(Note, _profile.Device, now.Main, id => FindOutput(id) is not null);
         if (step.Target is not null)
         {
@@ -583,8 +614,7 @@ internal sealed class OutputControl : IDisposable
             return;
         }
 
-        // Before the setup is done, and while it tries devices, it has the say about where the user hears SoundNation.
-        var hearing = _settings.Current.Setup.Completed && _audio.Trial is null ? _settings.Current.Audio.Me?.DeviceId : null;
+        var hearing = IsSetupInCharge ? null : Hearing;
         var plan = before is null ? null : step?.Plan(before, hearing, _watch.AreCallsAway) ?? OutputSwitch.Plan(id, before, hearing, wish.Left, _watch.AreCallsAway);
         if (step is { IsBack: true } && plan is { ChangesMain: false, ChangesCommunications: false, ChangesHearing: false })
         {
@@ -593,9 +623,19 @@ internal sealed class OutputControl : IDisposable
             return;
         }
 
-        if (step is { IsBack: false } && !await NoteAsync(step.ToNote(plan!), id))
+        if (step is not null)
         {
-            return;
+            if (plan!.ChangesMain && _audio.IsOnlyForMe)
+            {
+                // Before Windows is asked, and on the disk: after a crash the microphone would be live again, and the user on another device.
+                _audio.EndOnlyForMeMuted();
+                await _settings.FlushAsync();
+            }
+
+            if (_disposed || (!step.IsBack && !await NoteAsync(step.ToNote(plan, before!, hearing), id, before!)) || IsProfileStopped())
+            {
+                return;
+            }
         }
 
         // Only now: it may have gone meanwhile, or become the device others hear.
@@ -615,24 +655,36 @@ internal sealed class OutputControl : IDisposable
             }
 
             var isOvertaken = false;
+            var areCallsChosen = false;
             after = await Task.Run(() =>
             {
                 // Saving can take a while, and somebody may have chosen another one in Windows since.
-                if (step is not null && windows.Read() is { } now && !OutputSwitch.IsSame(now.Main, before.Main))
+                if (step is not null && windows.Read() is { } now)
                 {
-                    isOvertaken = true;
-                    return now;
+                    isOvertaken = !OutputSwitch.IsSame(now.Main, before.Main);
+                    areCallsChosen = !OutputSwitch.IsSame(now.Communications, before.Communications);
+                    if (isOvertaken)
+                    {
+                        return now;
+                    }
                 }
 
-                windows.Change(target.Id, plan.ChangesMain, plan.ChangesCommunications);
+                windows.Change(target.Id, plan.ChangesMain, plan.ChangesCommunications && !areCallsChosen);
                 return windows.Read();
             });
             if (isOvertaken && !_disposed)
             {
                 _unseen.Remove(target.Id);
                 ForgetProfile();
-                _log("Output of a profile: left as it is, because another one was chosen meanwhile.");
+                _log(Overtaken);
                 return;
+            }
+
+            if (areCallsChosen && !_disposed)
+            {
+                // They have a device of their own now, so they do not come back either.
+                plan = plan with { ChangesCommunications = false };
+                SaveNote(Note is null ? null : Note with { Calls = false });
             }
         }
 
@@ -662,13 +714,14 @@ internal sealed class OutputControl : IDisposable
         // The same once more: others may hear it since Windows was told.
         plan = plan with { ChangesHearing = plan.ChangesHearing && FindOutput(target.Id) is not null };
         var isMicrophoneLeftOut = plan.ChangesHearing && MoveHearing(target, hearing);
-        if (step is { IsBack: true } || wish.Reason is OutputReason.Page or OutputReason.Elsewhere)
+        if (wish.Reason is OutputReason.Page or OutputReason.Elsewhere)
         {
             ForgetProfile();
         }
 
         if (step is not null)
         {
+            KeepNote(after);
             _log($"Output of a profile: {(step.IsBack ? "back to the device before it" : "switched to its device")}{(plan.IsDone(after) ? "" : ", but not all sound")}.");
         }
 
@@ -676,11 +729,31 @@ internal sealed class OutputControl : IDisposable
         Tell(wish, plan, _names.Of(target.Id, target.Name), isMicrophoneLeftOut, plan.IsDone(after), step?.IsBack == true);
     }
 
+    // Whether the switch of a profile must not go on, after something that took a while.
+    private bool IsProfileStopped()
+    {
+        if (_disposed)
+        {
+            return true;
+        }
+
+        if (_isOvertaken)
+        {
+            ForgetProfile();
+            _log(Overtaken);
+            return true;
+        }
+
+        // What is noted by now stays: it says what may have happened, and all is found again then.
+        _isProfileHeldBack = IsSetupInCharge;
+        return _isProfileHeldBack;
+    }
+
     // Saves what a switch to the device of a profile will have changed. Returns whether to go on with it.
-    private async Task<bool> NoteAsync(ProfileOutput note, string target)
+    private async Task<bool> NoteAsync(ProfileOutput note, string target, OutputDefaults now)
     {
         _newerWish = new();
-        _settings.Save(settings => settings with { Profiles = settings.Profiles with { Output = note } });
+        SaveNote(note);
 
         // Not only this save: the same note may be on its way already, or have failed.
         var saving = _settings.FlushAsync();
@@ -699,26 +772,26 @@ internal sealed class OutputControl : IDisposable
 
         _log("Output of a profile: left as it is, because the settings could not be saved.");
         _notices.Show(Texts.ProfileNotice_OutputNotSaved.With(NameOf(target)));
-        ForgetSwitch(note);
+        KeepNote(now);
         Changed?.Invoke(this, EventArgs.Empty);
         return false;
     }
 
-    // A switch that was not made. If it was from the device of another profile, that is still to be taken back.
-    private void ForgetSwitch(ProfileOutput? note)
-    {
-        if (note?.Left is null)
-        {
-            ForgetProfile();
-        }
-    }
+    // What is still away from where it was before the profiles is to be taken back later, and nothing else.
+    private void KeepNote(OutputDefaults now) => SaveNote(Note?.Keep(now, Hearing));
 
     private void ForgetProfile()
     {
         _isProfileLeft = false;
-        if (Note is not null)
+        _isProfileHeldBack = false;
+        SaveNote(null);
+    }
+
+    private void SaveNote(ProfileOutput? note)
+    {
+        if (note != Note)
         {
-            _settings.Save(settings => settings with { Profiles = settings.Profiles with { Output = null } });
+            _settings.Save(settings => settings with { Profiles = settings.Profiles with { Output = note } });
         }
     }
 
@@ -728,7 +801,7 @@ internal sealed class OutputControl : IDisposable
     private bool MoveHearing(AudioDeviceInfo target, string? from)
     {
         // The user may have chosen another one meanwhile.
-        if (_audio.Trial is not null || !OutputSwitch.IsSame(_settings.Current.Audio.Me?.DeviceId, from))
+        if (_audio.Trial is not null || !OutputSwitch.IsSame(Hearing, from))
         {
             return false;
         }
@@ -784,10 +857,10 @@ internal sealed class OutputControl : IDisposable
     {
         if (step is not null)
         {
-            // If Windows does not say what it has, it may have switched. What it did in part, or did not take back, is still to be taken back.
-            if (now is not null && !hasBegun && !step.IsBack)
+            // If Windows does not say what it has, it may have switched.
+            if (now is not null)
             {
-                ForgetSwitch(Note);
+                KeepNote(now);
             }
 
             _log($"Output of a profile: Windows did not switch {(step.IsBack ? "back" : "to its device")}.");

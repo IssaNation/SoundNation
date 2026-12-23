@@ -65,7 +65,7 @@
           <!-- As high without the buttons as with them. -->
           <Grid ColumnDefinitions="*,Auto,Auto" MinHeight="34" Margin="0,8,0,0">
             <TextBlock x:Name="ProfileName" Text="{Binding Selected.Name}" Classes="SectionTitle" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <Button x:Name="UseButton" Grid.Column="1" Margin="12,0,0,0" Content="{x:Static texts:Texts.Outputs_Use}" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}"
+            <Button x:Name="UseButton" Grid.Column="1" Margin="12,0,0,0" Content="{Binding UseText}" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}"
                     VerticalAlignment="Center" AutomationProperties.Name="{Binding UseName}" />
             <Button x:Name="MoreButton" Grid.Column="2" Classes="Subtle" Margin="4,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasProfile}" Click="OnMoreClick"
                     AutomationProperties.Name="{Binding MoreName}" ToolTip.Tip="{Binding MoreName}">
@@ -141,7 +141,7 @@
                 </StackPanel>
                 <ComboBox x:Name="PlayOnBox" ItemsSource="{Binding Devices}" SelectedItem="{Binding Device}" HorizontalAlignment="Stretch" DisplayMemberBinding="{Binding Name}"
                           TextBlock.TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Device.Name}" AutomationProperties.Name="{x:Static texts:Texts.Profiles_PlayOn}" />
-                <TextBlock x:Name="DeviceMissingText" Classes="Secondary" Text="{x:Static texts:Texts.Profiles_PlayOnMissing}" IsVisible="{Binding IsDeviceMissing}" />
+                <TextBlock x:Name="DeviceProblemText" Classes="Secondary" Text="{Binding DeviceProblem}" IsVisible="{Binding DeviceProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
             </Border>
           </StackPanel>

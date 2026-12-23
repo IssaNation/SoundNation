@@ -57,12 +57,15 @@ internal sealed partial class ProfilesPageViewModel : PageViewModel
     /// <summary>Gets a value indicating whether a profile is selected, and not "Everyday".</summary>
     public bool HasProfile => Selected is { IsEveryday: false };
 
-    /// <summary>Gets a value indicating whether the selected one can be turned on, which it is not yet.</summary>
+    /// <summary>Gets a value indicating whether the user can choose the selected one: it is not on, or only because of its game.</summary>
     [ObservableProperty]
     public partial bool CanUse { get; private set; }
 
-    /// <summary>Gets the name of the button that turns it on.</summary>
-    public string UseName => Texts.Outputs_UseNamed.With(Selected?.Name);
+    /// <summary>Gets the text on the button that chooses it.</summary>
+    public string UseText => IsOnForGame ? Texts.Profiles_KeepOn : Texts.Outputs_Use;
+
+    /// <summary>Gets the name of that button.</summary>
+    public string UseName => (IsOnForGame ? Texts.Profiles_KeepOnNamed : Texts.Outputs_UseNamed).With(Selected?.Name);
 
     /// <summary>Gets the name of the button for what else can be done with it.</summary>
     public string MoreName => Texts.Outputs_MoreFor.With(Selected?.Name);
@@ -85,9 +88,12 @@ internal sealed partial class ProfilesPageViewModel : PageViewModel
     [ObservableProperty]
     public partial DeviceChoice? Device { get; set; }
 
-    /// <summary>Gets a value indicating whether to say what it means that the device is not connected.</summary>
+    /// <summary>Gets why it does not switch to the device, or <see langword="null"/> if it does.</summary>
     [ObservableProperty]
-    public partial bool IsDeviceMissing { get; private set; }
+    public partial string? DeviceProblem { get; private set; }
+
+    // Whether the selected one is on, but not because the user chose it.
+    private bool IsOnForGame => _profiles.IsOnForGame && _profiles.Active?.Id == Selected?.Id;
 
     private ProfileSettings? Profile => _services.Settings.Current.Profiles.Find(Selected?.Id);
 
@@ -262,7 +268,7 @@ internal sealed partial class ProfilesPageViewModel : PageViewModel
     {
         _isRefreshing = true;
         var profile = Profile;
-        CanUse = _profiles.Active?.Id != profile?.Id;
+        CanUse = _profiles.Active?.Id != profile?.Id || IsOnForGame;
         var games = CreateGames(profile);
         if (!games.Select(game => (game.Key, game.Path)).SequenceEqual(Games.Select(game => (game.Key, game.Path))))
         {
@@ -279,6 +285,7 @@ internal sealed partial class ProfilesPageViewModel : PageViewModel
             ShowDevices(profile);
         }
 
+        OnPropertyChanged(nameof(UseText));
         OnPropertyChanged(nameof(UseName));
         OnPropertyChanged(nameof(MoreName));
         _isRefreshing = false;
@@ -292,12 +299,14 @@ internal sealed partial class ProfilesPageViewModel : PageViewModel
             new(null, Texts.Profiles_AsUsual, null),
             .. _services.Devices.Outputs.Select(device => new DeviceChoice(device.Id, names.Of(device.Id, device.Name), device)),
         ];
+        var isForOthers = false;
         if (profile.PlayOn is { DeviceId: { Length: > 0 } id } chosen && !choices.Exists(IsChosen))
         {
             // Connected all the same, if it has become the one that others hear.
             var name = names.Of(id, chosen.Name) ?? Texts.Device_Unknown;
             var connected = _services.Devices.Playback.FirstOrDefault(device => string.Equals(device.Id, id, StringComparison.OrdinalIgnoreCase));
             choices.Add(new(id, connected is null && _services.Devices.IsLoaded ? Texts.Device_Absent.With(name) : name, connected));
+            isForOthers = connected is not null;
         }
 
         if (!choices.SequenceEqual(Devices))
@@ -306,7 +315,7 @@ internal sealed partial class ProfilesPageViewModel : PageViewModel
         }
 
         Device = choices.Find(IsChosen) ?? choices[0];
-        IsDeviceMissing = _services.Devices.IsLoaded && Device.IsMissing;
+        DeviceProblem = isForOthers ? Texts.Profiles_PlayOnForOthers : _services.Devices.IsLoaded && Device.IsMissing ? Texts.Profiles_PlayOnMissing : null;
 
         bool IsChosen(DeviceChoice choice) => string.Equals(choice.Id, profile.PlayOn?.DeviceId, StringComparison.OrdinalIgnoreCase);
     }

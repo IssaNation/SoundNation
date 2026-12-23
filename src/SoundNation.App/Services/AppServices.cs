@@ -84,6 +84,7 @@ internal sealed class AppServices
             }
         };
         Profiles = new(settings, Audio, () => Mixer, programs, log.Write, game);
+        Profiles.Muted += (_, _) => Notices.Show(Texts.ProfileNotice_Muted);
         Poll = new(engine);
         Devices = new(catalog, settings, DeviceNames);
         Outputs = new(Devices, DeviceNames, Audio, settings, Notices, () => WindowsOutput, log.Write);

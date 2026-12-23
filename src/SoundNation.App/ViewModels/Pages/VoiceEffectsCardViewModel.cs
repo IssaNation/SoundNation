@@ -261,11 +261,16 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
     [RelayCommand]
     private async Task SaveAsync()
     {
+        // A game can begin or end while the user types, and other effects come with it.
+        var (effects, owner) = (Effects, Owner());
         if (await AskNameAsync(Texts.VoiceEffects_SaveTitle, renamed: null) is { } name)
         {
-            var preset = new VoicePresetSettings { Id = Guid.NewGuid().ToString("N"), Name = name, Effects = new VoiceEffectSettings().With(Effects) };
-            _services.Audio.ChangeVoice(voice => voice with { Presets = voice.Presets.Add(preset), Preset = preset.Id });
+            var preset = new VoicePresetSettings { Id = Guid.NewGuid().ToString("N"), Name = name, Effects = new VoiceEffectSettings().With(effects) };
+            var isStillOn = Owner() == owner;
+            _services.Audio.ChangeVoice(voice => voice with { Presets = voice.Presets.Add(preset), Preset = isStillOn ? preset.Id : voice.Preset });
         }
+
+        string? Owner() => _services.Profiles.IsOwn(ProfilePart.Voice) ? _services.Profiles.Active?.Id : null;
     }
 
     [RelayCommand]

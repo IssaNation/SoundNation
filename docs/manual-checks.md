@@ -428,6 +428,7 @@ You need two games, one of them in full screen, a browser with quiet music, and 
 | Quitting in between | Quit SoundNation while the game runs. Quit the game, and start SoundNation. | From the start the volumes are those of **Everyday**, and the sound is on the device from before. |
 | A crash | While the game runs, end SoundNation in the Task Manager. Quit the game, and start SoundNation. | The same. |
 | Hearing yourself | Hear yourself, with **You hear** on Windows' output, and start the first game. | Nothing howls, and you no longer hear yourself. |
+| Another microphone | Give a profile its own microphone. Unplug the everyday one, unmuted, and start the game. | You are muted, and a message says why. After you unmute, others hear you through the profile's microphone. |
 | The board | Give a profile its own sound board, open one in the game, and search for a sound while the game ends. | The search stays. After it the board from before is open. |
 | A protected game | Do the first check with a game that has an anti-cheat program. | The profile goes on, or it does not and nothing else happens. The game does not complain. |
 | The log | Open `app.log` after these checks. | One line for each switch, with the reason. No name of a game, a profile or a device. |
@@ -444,6 +445,7 @@ You need a game, a second program with a window, and Narrator for the last check
 | Finding the game | Start the game, go back to SoundNation with Alt+Tab and press **New profile**. | The game is at the top or close to it, with its own name and icon. SoundNation and Explorer are not in the list. The window does not freeze while it looks. |
 | A file | Press **Choose a file...** and choose the game's program. | Windows' own dialog opens in front and shows only programs. The game is then first in the list and chosen. |
 | Turning it on by hand | Press **Use now**, move sliders on the page **Mixer**, and choose **Everyday** in the list at the top. Then choose the profile again, there and at the tray icon. | The sliders jump to what they were each time, and what you hear follows. Page, mixer and tray icon show the same profile. |
+| Keeping it on | Start the game and open the page. Press **Keep on after the game**, and quit the game. | The profile stays on. |
 | Turning on a part | While music plays, turn on all four switches of the profile that is on. | Nothing that you hear changes at that moment. |
 | From the mixer | While the game has sound, click it in the channel **Game** and press **New profile for this app**. | The page opens on the new profile, which has the game's name. |
 | Another program's game | Add the game to a second profile. | The list says which profile it belongs to and that it moves. Afterwards only the second one has it. |

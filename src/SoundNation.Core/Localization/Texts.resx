@@ -3766,6 +3766,14 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Without a game</value>
     <comment>Below the name of a profile in the list, and button in a dialog that makes a profile that no game turns on.</comment>
   </data>
+  <data name="Profiles_KeepOn" xml:space="preserve">
+    <value>Keep on after the game</value>
+    <comment>Button at a profile that is on because its game is running: as if the user had chosen it.</comment>
+  </data>
+  <data name="Profiles_KeepOnNamed" xml:space="preserve">
+    <value>Keep {0} on after the game</value>
+    <comment>The button "Keep on after the game" for a screen reader. {0}: a profile's name.</comment>
+  </data>
   <data name="Profiles_OnNow" xml:space="preserve">
     <value>On now</value>
     <comment>Beside the profile that is on.</comment>
@@ -3870,6 +3878,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>It is not connected. Until it is, the profile leaves the sound where it is.</value>
     <comment>Below the list of devices.</comment>
   </data>
+  <data name="Profiles_PlayOnForOthers" xml:space="preserve">
+    <value>Others hear what plays on this device. As long as they do, the profile leaves the sound where it is.</value>
+    <comment>Below the list of devices, when a profile's device has become the one others hear.</comment>
+  </data>
   <data name="Profiles_ForApp" xml:space="preserve">
     <value>New profile for this app</value>
     <comment>Button in the card of a game on the Mixer page.</comment>
@@ -3921,6 +3933,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   <data name="Profiles_Add" xml:space="preserve">
     <value>Add</value>
     <comment>Button that confirms a dialog.</comment>
+  </data>
+  <data name="ProfileNotice_Muted" xml:space="preserve">
+    <value>You are muted. The profile uses another microphone, and nobody heard you with the one before. Unmute when you want to be heard.</value>
+    <comment>After a profile went on or off. The microphone before was not connected, or there was none.</comment>
   </data>
   <data name="ProfileNotice_Output" xml:space="preserve">
     <value>Your output is {0} now, because a profile plays there.</value>
