@@ -370,3 +370,22 @@ You need two playback devices, such as a headset and speakers. Play music in a b
 | Unplugging | Send the browser to the headset and unplug that. Open the card. Plug the headset in again. | The card shows the headset as not connected, and the music goes on elsewhere. It comes back to the headset by itself. |
 | Putting back | Send two apps to another device and close one of them. Press **...** > **Restore Windows audio...** and read the question. Open the closed app again. | The question says that one app gets its device back later. The other one moves at once. The closed app plays on its old device soon after it starts. |
 | Uninstall | With the test build of section 7, send an app to another device and uninstall the test build while the app plays. | The app plays on its old device again. |
+
+## 15. The Microphone page
+
+**Why:** the automated checks look at every number and every call, but on a fake engine. Whether others really hear nothing during **Only for me**, and whether the sliders are easy to set by ear, only people can tell.
+
+You need a microphone, headphones, a virtual cable, and a second person in a call, or a recording of the cable's other end. Do the setup first and put on the headphones.
+
+| Check | What to do | Pass |
+|---|---|---|
+| Turning on | On the page **Microphone**, turn on **Voice effects**. | The preset is **Clear voice**, and the other person hears the difference. |
+| Only for me | Say to the other person that you will be gone, and turn on **Only for me**. Speak, and change presets and sliders. | You hear each change at once. The other person hears nothing, not even a click or a word at the beginning. The top of the page says that only you hear yourself. |
+| Its end | Turn it off. Turn it on again and go to another page. Then the same with the window minimised, and closed to the tray. | Each time the other person hears you again, and you no longer hear yourself. |
+| Its end while muted | Mute yourself, turn on **Only for me**, speak, and turn it off. | The other person never hears you. |
+| Mute | Turn it on and press the hotkey for the microphone while you speak. Then the same with **Mute everything**. | Both times it ends and you are muted. |
+| A lost device | Turn it on and unplug the headphones. Plug them in again. Do the same with the microphone, and with a wireless headset that you turn off. | A message says that you are muted now. The other person hears nothing until you unmute. |
+| Switching the output | Turn it on and press the hotkey that switches the output. | The same. Nothing howls on the speakers. |
+| Noise gate | Turn on **Noise gate** and speak as you usually do, then be silent. Set the slider as its text says. | The bar moves with your voice, and it is easy to see where to put the slider. Your room is not heard between the words, and no word loses its beginning. |
+| Own preset | Change a slider, press **Undo the changes**, change it again and save it as a preset. Restart SoundNation. Rename the preset and delete it. | Everything is as you left it after the restart. After deleting, your voice sounds the same. |
+| Narrator | Go through the card with Tab, with **Gain, low cut and equalizer** open, and move each slider with the arrow keys. | Each slider is read with its name and its value with the unit, such as "The noise gate opens at, -48 dB", also after each step. |

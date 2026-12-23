@@ -124,6 +124,7 @@ internal sealed class TestApp : IDisposable
         .. Catalog.Devices.Select(device => device.Name),
         .. Settings.Current.Outputs.Order.Select(device => device.Name).OfType<string>(),
         .. Settings.Current.Devices.Values.Select(device => device.Name).OfType<string>(),
+        .. Settings.Current.Audio.Voice.Presets.Select(preset => preset.Name).OfType<string>(),
     ];
 
     public string Directory { get; }

@@ -74,6 +74,15 @@ public sealed class ControlTests
         Assert.Equal(fraction, PeakBar.FractionOf(peak), precision: 6);
 
     [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0.00001, 0)]
+    [InlineData(0.01, 0.5)]
+    [InlineData(0.1, 0.8333333333)]
+    [InlineData(1, 1)]
+    public void AMeterCanHaveAnotherScale(double peak, double fraction) =>
+        Assert.Equal(fraction, PeakBar.FractionOf(peak, minimum: -70, maximum: -10), precision: 6);
+
+    [Theory]
     [InlineData("Airhorn", "A")]
     [InlineData("  éclair", "É")]
     [InlineData("99 problems", "9")]

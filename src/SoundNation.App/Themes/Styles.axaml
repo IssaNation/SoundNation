@@ -83,6 +83,11 @@
     <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
   </Style>
 
+  <!-- Tab stops in front of a button that cannot be pressed, because the dialog takes it for the next one all the same. -->
+  <Style Selector="ui|FAContentDialog /template/ Button:disabled">
+    <Setter Property="KeyboardNavigation.IsTabStop" Value="False" />
+  </Style>
+
   <!-- The state of a switch is said with it. Its two words are both there, one of them invisible. -->
   <Style Selector="ToggleSwitch TextBlock">
     <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
