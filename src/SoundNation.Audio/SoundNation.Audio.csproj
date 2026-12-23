@@ -18,6 +18,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="VoiceInput\Effects\Model\rnnoise-little.bin" LogicalName="rnnoise-little.bin" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="SoundNation.Audio.Tests" />
     <!-- For the meters of the app tests' fake engine. -->
     <InternalsVisibleTo Include="SoundNation.App.Tests" />

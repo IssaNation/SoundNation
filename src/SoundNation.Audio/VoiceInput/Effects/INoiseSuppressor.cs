@@ -21,8 +21,8 @@ internal interface INoiseSuppressor
     void Reset();
 
     /// <summary>
-    /// Takes one frame, and gives back the one from <see cref="DelayFrames"/> calls before without its noise. The first two
-    /// frames after a reset are silent.
+    /// Takes one frame, and gives back the one from <see cref="DelayFrames"/> calls before without its noise. After a reset the
+    /// first frame is silent, and the second holds at most a faint trace of the beginning that comes with the third.
     /// </summary>
     /// <param name="input">Mono samples; 1 is full scale. Every one is a finite number.</param>
     /// <param name="output">Receives as many samples. It does not overlap the input.</param>

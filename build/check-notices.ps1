@@ -13,6 +13,9 @@ The other way round is checked too: a version in a section's title or on its "Ve
 shipped package of that section has fails the check. That catches a section that still names the old
 version of one package after an update, when another package of the section happens to have that version.
 
+The noise suppression is no package but a port of RNNoise with its weights. Its section must name the archive of
+the weights that build\convert-rnnoise-weights.ps1 reads.
+
 A package that is in no section of the table, and is not one of the build-only packages, fails the check
 too. When a package is added, add its notices and a line to the table.
 
@@ -190,6 +193,13 @@ foreach ($section in ($shipped.Keys | Sort-Object)) {
             $problems.Add("The section '$section' of THIRD-PARTY-NOTICES.txt names version $named in its title or Version line, but no shipped package of that section has it.")
         }
     }
+}
+
+$checked++
+$weights = [regex]::Match((Get-Content -LiteralPath (Join-Path $RepoRoot 'build\convert-rnnoise-weights.ps1') -Raw), "ArchiveHash = '([0-9a-f]{64})'").Groups[1].Value
+$rnnoiseHead = Get-SectionHead 'RNNoise'
+if (-not $weights -or $null -eq $rnnoiseHead -or -not $rnnoiseHead.Contains($weights)) {
+    $problems.Add("The section 'RNNoise' of THIRD-PARTY-NOTICES.txt does not name the archive that build\convert-rnnoise-weights.ps1 reads the weights from.")
 }
 
 if ($problems.Count -gt 0) {
