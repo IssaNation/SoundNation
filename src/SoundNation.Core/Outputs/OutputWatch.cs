@@ -18,6 +18,9 @@ public sealed class OutputWatch
     /// </summary>
     public bool AreCallsAway => _callsAway is not null;
 
+    /// <summary>Gets a value indicating whether the last look showed that somebody chose another device for calls.</summary>
+    public bool AreCallsChosen { get; private set; }
+
     /// <summary>
     /// Looks at a new list.
     /// </summary>
@@ -33,9 +36,10 @@ public sealed class OutputWatch
 
         // While a device goes, Windows can have none for calls for a moment. The one before that is still the user's.
         (_connected, _defaults) = (connected, defaults with { Communications = defaults.Communications ?? last.Communications });
+        AreCallsChosen = IsChoice(last.Communications, defaults.Communications);
         if (_callsAway is not null)
         {
-            if (OutputSwitch.Contains(connected, _callsAway) || IsChoice(last.Communications, defaults.Communications))
+            if (OutputSwitch.Contains(connected, _callsAway) || AreCallsChosen)
             {
                 _callsAway = null;
             }

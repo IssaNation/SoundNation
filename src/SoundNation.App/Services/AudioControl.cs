@@ -3,7 +3,6 @@ using Avalonia.Threading;
 using SoundNation.App.Diagnostics;
 using SoundNation.App.Settings;
 using SoundNation.Audio;
-using SoundNation.Core.Library;
 using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Voice;
@@ -59,8 +58,8 @@ internal sealed class AudioControl : IDisposable
     private AudioSettings _sent;
     private OnlyForMe? _onlyForMe;
 
-    // The sounds that kept the microphone silent when a profile made them silent. They go on doing so until they are over.
-    private ImmutableHashSet<SoundId> _stillSilencing = [];
+    // What kept the microphone silent when a profile made the sounds silent. It goes on doing so until it is over.
+    private ImmutableHashSet<VoiceId> _stillSilencing = [];
 
     // Set on the engine's threads when one of the two devices stops. It may run again before the UI thread looks.
     private volatile bool _hasDeviceStopped;
@@ -137,9 +136,10 @@ internal sealed class AudioControl : IDisposable
     }
 
     /// <summary>
-    /// Gets or sets the sounds that play for others and ask for a silent microphone; see <see cref="SilencedBySound"/>.
+    /// Gets or sets the voices that play for others and ask for a silent microphone; see <see cref="SilencedBySound"/>.
+    /// <see cref="VoiceId.None"/> is among them while such a sound is about to start.
     /// </summary>
-    public ImmutableHashSet<SoundId> SilencingSounds
+    public ImmutableHashSet<VoiceId> SilencingVoices
     {
         get;
         set
@@ -333,7 +333,7 @@ internal sealed class AudioControl : IDisposable
         SaveSliders();
 
         // A profile that turns the sounds down does not turn the microphone on: that waits until the sound is over.
-        _stillSilencing = AreSoundsHeard ? SilencingSounds : _stillSilencing;
+        _stillSilencing = AreSoundsHeard ? SilencingVoices : _stillSilencing;
 
         // Who was not heard, because the microphone is not connected, may not know that another one would be. The engine knows it best, but
         // during a trial it uses another one.
@@ -543,8 +543,8 @@ internal sealed class AudioControl : IDisposable
     // Known before the engine is told of the sounds, so that not a moment of the microphone is heard with them.
     private void FindSilence()
     {
-        _stillSilencing = AreSoundsHeard ? [] : _stillSilencing.Intersect(SilencingSounds);
-        SilencedBySound = !(AreSoundsHeard ? SilencingSounds : _stillSilencing).IsEmpty;
+        _stillSilencing = AreSoundsHeard ? [] : _stillSilencing.Intersect(SilencingVoices);
+        SilencedBySound = !(AreSoundsHeard ? SilencingVoices : _stillSilencing).IsEmpty;
     }
 
     private bool AreSoundsHeard => _current.SoundsMix is { Muted: false, Level: > 0, Others: > 0 };

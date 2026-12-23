@@ -2,6 +2,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using SoundNation.App.Services;
 using SoundNation.Audio;
+using SoundNation.Core.Library;
 using SoundNation.Core.Localization;
 using SoundNation.Core.Mixer;
 using SoundNation.Core.Profiles;
@@ -202,6 +203,39 @@ public sealed class ProfileControlTests
         app.Services.Playback.Press(sound);
         Assert.False(app.Engine.IsMicrophoneHeard);
         app.Services.Audio.SetLevel(EngineChannel.Sounds, 0);
+        Assert.True(app.Engine.IsMicrophoneHeard);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(PlayMode.Restart)]
+    [InlineData(PlayMode.Overlap)]
+    public async Task ASoundThatIsPlayedAgainWhereNobodyHearsItDoesNotSilenceTheMicrophoneAnyMore(PlayMode mode)
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var sound = (await app.AddSoundsAsync("Loop"))[0];
+        app.Services.Session.Library!.SetSoundPlay(sound, new() { Loop = true, MuteMicrophone = true, Mode = mode });
+        var profiles = app.Services.Profiles;
+        var id = profiles.Create("Quiet");
+        profiles.Choose(id);
+        app.Services.Audio.SetLevel(EngineChannel.Sounds, 0);
+        profiles.Choose(null);
+        app.Services.Playback.Press(sound);
+        var first = Assert.Single(app.Services.Session.Player!.GetVoices(sound));
+        profiles.Choose(id);
+        Assert.False(app.Engine.IsMicrophoneHeard);
+
+        app.Services.Playback.Press(sound);
+        if (mode == PlayMode.Overlap)
+        {
+            // The first one goes on until it is over.
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(app.Engine.IsMicrophoneHeard);
+            app.Engine.End(first.Voice);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(app.Services.Playback.IsPlaying(sound));
         Assert.True(app.Engine.IsMicrophoneHeard);
     }
 

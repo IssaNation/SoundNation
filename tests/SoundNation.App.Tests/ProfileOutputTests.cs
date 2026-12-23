@@ -635,6 +635,165 @@ public sealed class ProfileOutputTests
         Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(app));
     }
 
+    // The microphone is turned off, or an unmute from before is still on its way to the disk: that would come after the mute that is there.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnTheWayBackAllThatIsStillToBeSavedIsWaitedFor(bool isTurnedOff)
+    {
+        using var app = await StartAsync();
+        await ChooseAsync(app, "a");
+        var audio = app.Services.Audio;
+        audio.SetMuted(EngineChannel.Microphone, !isTurnedOff);
+        await app.Settings.FlushAsync();
+        var hold = app.Store.HoldSaves = new();
+        if (isTurnedOff)
+        {
+            audio.SetMicrophoneOn(false);
+        }
+        else
+        {
+            audio.SetMuted(EngineChannel.Microphone, false);
+            audio.SetOnlyForMe(true);
+            Assert.True(audio.IsOnlyForMe);
+        }
+
+        app.Services.Profiles.Choose(null);
+        await TestApp.WaitUntilAsync(() => !audio.IsOnlyForMe);
+        await Task.Delay(50);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(Headset.Id, app.WindowsOutput.Main);
+
+        var crashes = new List<AppSettings>();
+        app.Catalog.DevicesChanged += (_, _) => crashes.Add(app.Store.Stored);
+        app.Store.AfterSave = () =>
+        {
+            if (app.WindowsOutput.Main == Headphones.Id)
+            {
+                crashes.Add(app.Store.Stored);
+            }
+        };
+        Release(app, hold);
+        await SettleAsync(app);
+        await app.Settings.FlushAsync();
+        Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(app));
+        Assert.NotEmpty(crashes);
+        Assert.All(crashes, settings => Assert.True(settings.Audio.MicrophoneMix.Muted || settings.Audio.EffectiveVoiceSource == VoiceSourceChoice.None));
+    }
+
+    // The way back is no longer noted once it was begun, and the same profile goes on again.
+    [AvaloniaFact]
+    public async Task AProfileThatGoesOffAndOnWhileTheDiskIsSlowKeepsItsWayBack()
+    {
+        using var app = await StartAsync();
+        await ChooseAsync(app, "a");
+        await app.Settings.FlushAsync();
+        var hold = app.Store.HoldSaves = new();
+        app.Services.Profiles.Choose(null);
+        await Task.Delay(50);
+        Dispatcher.UIThread.RunJobs();
+        app.Services.Profiles.Choose("a");
+        var hasLostTheWay = false;
+        app.Store.AfterSave = () => hasLostTheWay |= app.WindowsOutput.Main == Headset.Id && app.Store.Stored.Profiles.Output is null;
+        Release(app, hold);
+        await SettleAsync(app);
+        await app.Settings.FlushAsync();
+        Assert.False(hasLostTheWay);
+        Assert.Equal((Headset.Id, Headset.Id, Headset.Id), State(app));
+        Assert.Equal(Noted(areCallsMoved: true, isHearingMoved: true), app.Store.Stored.Profiles.Output);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhatTheUserPutsOnTheProfilesDeviceWhileTheNoteIsSavedStaysThere(bool areCalls)
+    {
+        using var app = await StartAsync();
+        var hold = app.Store.HoldSaves = new();
+        app.Services.Profiles.Choose("a");
+        await TestApp.WaitUntilAsync(() => app.Settings.Current.Profiles.Output is not null);
+        await MoveAsync(app, Headset, areCalls);
+        Release(app, hold);
+        await SettleAsync(app);
+        Assert.Equal((Headset.Id, Headset.Id, Headset.Id), State(app));
+        Assert.Equal(Noted(areCallsMoved: !areCalls, isHearingMoved: areCalls), app.Settings.Current.Profiles.Output);
+
+        await ChooseAsync(app, null);
+        Assert.Equal((Headphones.Id, areCalls ? Headset.Id : Headphones.Id, areCalls ? Headphones.Id : Headset.Id), State(app));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhatTheUserTakesAwayFromTheProfilesDeviceIsTheirsAlsoIfTheyPutItBack(bool areCalls)
+    {
+        using var app = await StartAsync();
+        await ChooseAsync(app, "a");
+        await MoveAsync(app, Speakers, areCalls);
+        await MoveAsync(app, Headset, areCalls);
+        Assert.Equal(Noted(areCallsMoved: !areCalls, isHearingMoved: areCalls), app.Settings.Current.Profiles.Output);
+
+        await ChooseAsync(app, "b");
+        await ChooseAsync(app, null);
+        Assert.Equal((Headphones.Id, areCalls ? Headset.Id : Headphones.Id, areCalls ? Headphones.Id : Headset.Id), State(app));
+    }
+
+    // Windows switches, does not say so, and tells of the change much later.
+    [AvaloniaFact]
+    public async Task TheLateNewsOfItsOwnSwitchIsNoChoiceOfTheUser()
+    {
+        using var app = await StartAsync();
+        app.WindowsOutput.IsNewsLate = true;
+        var hold = app.WindowsOutput.Hold = new();
+        app.Services.Profiles.Choose("a");
+        await TestApp.WaitUntilAsync(() => app.WindowsOutput.Changes.Count == 1);
+        app.WindowsOutput.FailingReads = 1;
+        app.WindowsOutput.Hold = null;
+        hold.SetResult();
+        await TestApp.WaitUntilAsync(() => !app.Services.Outputs.IsSwitching);
+        Assert.Equal(Headset.Id, app.WindowsOutput.Main);
+
+        app.WindowsOutput.IsNewsLate = false;
+        app.Catalog.RaiseDevicesChanged();
+        await SettleAsync(app);
+        Assert.NotNull(app.Settings.Current.Profiles.Output);
+        await ChooseAsync(app, null);
+        Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(app));
+    }
+
+    // Nobody is muted, or the disk has it already.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheOutputGoesBackAlsoIfNothingCanBeSavedAnyMore(bool isMuted)
+    {
+        using var app = await StartAsync();
+        app.Services.Audio.SetMuted(EngineChannel.Microphone, isMuted);
+        await ChooseAsync(app, "a");
+        await app.Settings.FlushAsync();
+
+        // It takes a while until that is known.
+        var told = new List<string?>();
+        app.Services.Notices.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Notices.Text))
+            {
+                told.Add(app.Services.Notices.Text);
+            }
+        };
+        var hold = app.Store.HoldSaves = new();
+        app.Store.FailWith = new IOException("full");
+        app.Services.Profiles.Choose(null);
+        await Task.Delay(50);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(Headset.Id, app.WindowsOutput.Main);
+        Release(app, hold);
+        await SettleAsync(app);
+        Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(app));
+        Assert.Null(app.Settings.Current.Profiles.Output);
+        Assert.Equal(["Your output is Headphones again."], told);
+    }
+
     [AvaloniaFact]
     public async Task WhileAMuteCannotBeSavedTheOutputDoesNotGoBack()
     {
@@ -649,7 +808,12 @@ public sealed class ProfileOutputTests
             Texts.OnlyForMe_Ended + " Your output did not go back to Headphones after the profile, because SoundNation could not save that you are muted. You can switch it yourself.",
             app.Services.Notices.Text);
 
-        // The next change of the devices is the next chance.
+        // The next change of the devices is the next chance. It is not told again if that is none.
+        app.Services.Notices.Dismiss();
+        app.Catalog.RaiseDevicesChanged();
+        await SettleAsync(app);
+        Assert.Equal(Headset.Id, app.WindowsOutput.Main);
+        Assert.Null(app.Services.Notices.Text);
         app.Store.FailWith = null;
         app.Settings.RetrySave();
         app.Catalog.RaiseDevicesChanged();
@@ -991,6 +1155,22 @@ public sealed class ProfileOutputTests
     }
 
     private static AudioDeviceInfo Render(string name) => new($"{{0.0.0.00000000}}.{{{name}}}", name, AudioDeviceDirection.Render, 48000, 2);
+
+    // As the user does it: calls in Windows, and what they hear of SoundNation on the page Devices.
+    private static async Task MoveAsync(TestApp app, AudioDeviceInfo device, bool areCalls)
+    {
+        if (areCalls)
+        {
+            app.WindowsOutput.Change(device.Id, main: false, communications: true);
+        }
+        else
+        {
+            app.Services.Audio.SelectDevice(EndpointRole.Me, device);
+        }
+
+        await app.Services.Devices.Load();
+        Dispatcher.UIThread.RunJobs();
+    }
 
     // From the headphones to the headset.
     private static ProfileOutput Noted(bool areCallsMoved, bool isHearingMoved) => new()

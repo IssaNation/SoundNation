@@ -154,6 +154,16 @@ public sealed class ProfileOutputStepTests
         Assert.Equal(Noted("screen", ["screen"], ["screen"], ["screen"]), note.Keep(new("screen", "screen"), "screen", device => device != "headset"));
     }
 
+    [Fact]
+    public void WhatTheUserMovesAwayIsTheirs()
+    {
+        Assert.Equal(All, All.LetGo(null, "HEADSET"));
+        Assert.Equal(All, All.LetGo("Headset", "headset"));
+        Assert.Equal(NotCalls, All.LetGo("tv", "headset"));
+        Assert.Equal(Noted("headset", ["headset"], ["headset"], []), All.LetGo(null, "tv"));
+        Assert.Null(Noted("headset", [], ["headset"], []).LetGo("speakers", null));
+    }
+
     // The app finds the step, saves the note, and finds the step once more before it switches.
     [Fact]
     public void OnceTheNoteIsSavedTheSameStepIsFoundAndAllComesBackAfterIt()

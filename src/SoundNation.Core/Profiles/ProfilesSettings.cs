@@ -305,8 +305,7 @@ public sealed record ProfileOutput
             return null;
         }
 
-        var kept = this with { Main = Find(Main, now.Main, now.Console), Calls = Find(Calls, now.Communications), Hearing = Find(Hearing, hearing) };
-        return kept is { Main.IsEmpty: true, Calls.IsEmpty: true, Hearing.IsEmpty: true } ? null : kept;
+        return (this with { Main = Find(Main, now.Main, now.Console), Calls = Find(Calls, now.Communications), Hearing = Find(Hearing, hearing) }).OrNothing();
 
         bool IsGone(string device) => isConnected?.Invoke(device) == false;
 
@@ -316,6 +315,16 @@ public sealed record ProfileOutput
             return found.IsEmpty ? devices.RemoveAll(device => !IsGone(device)) : found;
         }
     }
+
+    /// <summary>
+    /// Finds what is still to be taken back after the user has moved a part of the sound away from the devices of profiles. That part is theirs
+    /// from then on, also if they put it back there.
+    /// </summary>
+    /// <param name="calls">The ID of the device for calls, if the user has chosen it, or <see langword="null"/>.</param>
+    /// <param name="hearing">The ID of the device the user hears SoundNation on, or <see langword="null"/> for none.</param>
+    /// <returns>The new note, or <see langword="null"/> if nothing is.</returns>
+    public ProfileOutput? LetGo(string? calls, string? hearing) =>
+        (this with { Calls = calls is null || Has(Calls, calls) ? Calls : [], Hearing = Has(Hearing, hearing) ? Hearing : [] }).OrNothing();
 
     /// <inheritdoc/>
     public bool Equals(ProfileOutput? other) => other is not null
@@ -330,6 +339,8 @@ public sealed record ProfileOutput
     public override int GetHashCode() => HashCode.Combine(Main.Length, Calls.Length, Hearing.Length);
 
     internal static bool Has(ImmutableArray<string> devices, string? device) => device is not null && devices.Contains(device, StringComparer.OrdinalIgnoreCase);
+
+    private ProfileOutput? OrNothing() => this is { Main.IsEmpty: true, Calls.IsEmpty: true, Hearing.IsEmpty: true } ? null : this;
 
     private static ImmutableArray<string> Clean(ImmutableArray<string> devices) =>
         devices.IsDefaultOrEmpty ? [] : [.. devices.Where(device => !string.IsNullOrWhiteSpace(device)).Distinct(StringComparer.OrdinalIgnoreCase)];

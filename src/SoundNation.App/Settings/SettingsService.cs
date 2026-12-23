@@ -88,6 +88,12 @@ internal sealed class SettingsService
     public AppSettings? OnDisk => _lastSaved ?? (LoadProblem == SettingsLoadProblem.NotOpened ? null : AtStartup);
 
     /// <summary>
+    /// Gets a value indicating whether a change is still on its way to the file. If none is, and <see cref="IsSaveFailing"/> says no, the file
+    /// holds <see cref="Current"/>.
+    /// </summary>
+    public bool IsSaving => !_lastSave.IsCompleted;
+
+    /// <summary>
     /// Gets a value indicating whether the last save failed, so that the file is older than <see cref="Current"/>.
     /// </summary>
     public bool IsSaveFailing => _isSaveFailing;

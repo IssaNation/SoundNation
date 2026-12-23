@@ -116,6 +116,13 @@ internal sealed class MicrophoneGuard
         }
     }
 
+    /// <summary>
+    /// Tells whether the microphone would be at least as silent with saved settings as it is with the present ones: muted, or turned off.
+    /// </summary>
+    /// <param name="saved">The settings on the disk.</param>
+    /// <param name="current">What the app runs with.</param>
+    public static bool IsAsSilent(AudioSettings saved, AudioSettings current) => SilenceIn(saved) >= SilenceIn(current);
+
     private static Silence SilenceIn(AudioSettings audio) =>
         audio.EffectiveVoiceSource == VoiceSourceChoice.None ? Silence.Off
         : audio is { EffectiveVoiceSource: VoiceSourceChoice.Microphone, Microphone: null } ? Silence.Off
@@ -141,7 +148,7 @@ internal sealed class MicrophoneGuard
         {
             // A save holds every change whose save failed before, but not one made since it began. While the file is
             // less silent than the user wants, a marker from quitting stays.
-            if (_settings.LastSaved is not { } saved || SilenceIn(saved.Audio) < SilenceIn(_settings.Current.Audio))
+            if (_settings.LastSaved is not { } saved || !IsAsSilent(saved.Audio, _settings.Current.Audio))
             {
                 return;
             }

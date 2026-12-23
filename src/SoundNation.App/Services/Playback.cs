@@ -341,7 +341,7 @@ internal sealed class Playback : IDisposable
 
     // Before the sound starts or goes on, so that not a moment of the microphone is heard with it. FollowVoices
     // takes it back if the sound did not start.
-    private void SilenceBefore(Sound sound) => _audio.SilencingSounds = CanSilence(sound) ? _audio.SilencingSounds.Add(sound.Id) : _audio.SilencingSounds;
+    private void SilenceBefore(Sound sound) => _audio.SilencingVoices = CanSilence(sound) ? _audio.SilencingVoices.Add(VoiceId.None) : _audio.SilencingVoices;
 
     private static bool CanSilence(Sound sound) => sound.EffectivePlay is { MuteMicrophone: true, Audience: not SoundAudience.Me };
 
@@ -349,13 +349,14 @@ internal sealed class Playback : IDisposable
     // by itself on another thread.
     private void FollowVoices()
     {
-        _audio.SilencingSounds =
+        _audio.SilencingVoices =
         [
             .. Voices()
                 .Where(voice => voice.State == VoicePlayState.Playing && voice.PlayingOn.HasFlag(AudioOutputs.Others))
-                .Select(voice => TryGetSound(voice.Tag, out var id) ? id : default)
-                .Concat(_loading.Keys.Where(key => !key.IsPreview).Select(key => key.Id))
-                .Where(id => _session.Snapshot.TryGetSound(id, out var sound) && CanSilence(sound)),
+                .Select(voice => (voice.Voice, Id: TryGetSound(voice.Tag, out var id) ? id : default))
+                .Concat(_loading.Keys.Where(key => !key.IsPreview).Select(key => (Voice: VoiceId.None, key.Id)))
+                .Where(playing => _session.Snapshot.TryGetSound(playing.Id, out var sound) && CanSilence(sound))
+                .Select(playing => playing.Voice),
         ];
         _poll.Wake();
         Changed?.Invoke(this, EventArgs.Empty);

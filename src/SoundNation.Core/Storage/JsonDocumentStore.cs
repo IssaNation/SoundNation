@@ -33,8 +33,10 @@ internal sealed class JsonDocumentStore<T> : IDisposable
     private volatile string? _unreadableCopyPath;
     private volatile bool _isReadOnly;
 
-    // Whether what was saved before is gone, and nothing has been restored since. Only under the gate.
+    // Whether what was saved before is gone, and nothing has been restored since; and when this store last wrote a file that only stands in
+    // for it, such as the defaults of a reset. A file of another time is one that somebody put there. Only under the gate.
     private bool _isLost;
+    private DateTime _standInTime;
 
     public JsonDocumentStore(string filePath, JsonTypeInfo<T> typeInfo, JsonDocumentPolicy<T> policy)
     {
@@ -115,6 +117,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         try
         {
             await SaveUnderGateAsync(document, cancellationToken).ConfigureAwait(false);
+            _isLost = false;
         }
         finally
         {
@@ -127,7 +130,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
     /// </summary>
     /// <param name="change">Returns the new document from the stored one.</param>
     /// <param name="restore">Used in place of <paramref name="change"/> if what was saved before is gone: there was no file, or it could not be
-    /// read, now or at any time since the last <paramref name="restore"/> that was saved.</param>
+    /// read, now or before, and the file has only what this store has written since.</param>
     /// <param name="cancellationToken">Cancels the change; the previous document is then kept.</param>
     public async Task<T> UpdateAsync(Func<T, T> change, Func<T, T>? restore = null, CancellationToken cancellationToken = default)
     {
@@ -201,6 +204,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         if (status == ReadStatus.Read)
         {
             _isReadOnly = _policy.ReadOnly || !CanSave(document!);
+            _isLost = _isLost && File.GetLastWriteTimeUtc(FilePath) == _standInTime;
             return new(document!, DocumentLoadOutcome.Loaded);
         }
 
@@ -325,7 +329,9 @@ internal sealed class JsonDocumentStore<T> : IDisposable
                 stream.Flush(flushToDisk: true);
             }
 
+            var writtenAt = File.GetLastWriteTimeUtc(tempPath);
             await FileRetry.RunAsync(() => PutInPlace(tempPath)).ConfigureAwait(false);
+            _standInTime = writtenAt;
         }
         finally
         {

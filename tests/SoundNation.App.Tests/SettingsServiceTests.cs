@@ -135,6 +135,30 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.True(saved is { LowImpactMode: false, CloseToTray: true });
     }
 
+    // Such as from a backup, after a start without a file or after one that was broken.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFileThatSomebodyPutsThereWhileTheAppRunsIsKept(bool wasBroken)
+    {
+        var path = _directory.Combine("settings.json");
+        if (wasBroken)
+        {
+            await File.WriteAllTextAsync(path, "broken", TestContext.Current.CancellationToken);
+        }
+
+        using var store = new JsonSettingsStore(path);
+        var settings = SettingsService.Load(store);
+        using (var other = new JsonSettingsStore(_directory.Combine("backup.json")))
+        {
+            await other.SaveAsync(new AppSettings { LowImpactMode = true }, TestContext.Current.CancellationToken);
+        }
+
+        File.Move(_directory.Combine("backup.json"), path, overwrite: true);
+        await settings.UpdateAsync(current => current with { CloseToTray = true });
+        Assert.True(await store.LoadAsync(TestContext.Current.CancellationToken) is { LowImpactMode: true, CloseToTray: true });
+    }
+
     [AvaloniaFact]
     public async Task IfTheFirstSaveAfterAResetFailsTheNextOneHasAll()
     {
