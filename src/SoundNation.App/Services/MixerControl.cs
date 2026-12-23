@@ -99,6 +99,11 @@ internal sealed class MixerControl : IMixer, IDisposable
         {
             _audio.SetMuted(EngineChannel.Microphone, true);
         }
+        else
+        {
+            // The end of it is a use of the mute too.
+            _audio.SetOnlyForMe(false);
+        }
 
         _audio.AreSoundsSilenced = isMuted;
         SetWish(_wish with { IsAllMuted = isMuted });

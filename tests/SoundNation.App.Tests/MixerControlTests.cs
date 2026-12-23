@@ -225,6 +225,28 @@ public sealed class MixerControlTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task MutingEverythingAndItsEndBothEndOnlyForMe()
+    {
+        var mixer = Start();
+        await _app.StartAsync();
+        var audio = _app.Services.Audio;
+        audio.SetOnlyForMe(true);
+        _app.Engine.WatchMicrophone();
+
+        mixer.SetAllMuted(true);
+        Assert.False(audio.IsOnlyForMe);
+        Assert.False(_app.Engine.WasMicrophoneHeard || _app.Engine.IsMicrophoneHeardByUser);
+        Assert.True(_app.Store.Stored.Audio.MicrophoneMix.Muted);
+
+        // The microphone stays as it was before.
+        audio.SetOnlyForMe(true);
+        mixer.SetAllMuted(false);
+        Assert.False(audio.IsOnlyForMe);
+        Assert.False(_app.Engine.WasMicrophoneHeard || _app.Engine.IsMicrophoneHeardByUser);
+        Assert.Null(_app.Services.Notices.Text);
+    }
+
+    [AvaloniaFact]
     public async Task SoundsThatTheUserMutedStayMutedAfterMutingEverything()
     {
         var mixer = Start();
