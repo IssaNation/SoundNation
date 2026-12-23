@@ -71,13 +71,13 @@ internal sealed class VoiceChain
     private readonly Biquad[] _tone = [.. Enumerable.Range(0, VoiceChainValues.ToneBands).Select(_ => new Biquad())];
     private readonly PeakLimiter _limiter = new(Ceiling, channels: 1);
 
-    // The levels are mean squares, and the reduction is in dB.
+    // The levels are mean squares. The excess is how many dB the voice is above the compressor's threshold, as it follows the voice.
     private double _gateLevel;
     private bool _gateIsOpen;
     private int _gateHold;
     private float _gateGain;
     private double _compressorLevel;
-    private double _reduction;
+    private double _excess;
 
     /// <param name="suppressor">What takes out noise. Only this chain uses it.</param>
     /// <param name="gateMeter">The meter for the level that the gate looks at.</param>
@@ -154,7 +154,7 @@ internal sealed class VoiceChain
         }
 
         _compressorLevel = 0;
-        _reduction = 0;
+        _excess = 0;
         _limiter.Reset();
     }
 
@@ -255,6 +255,14 @@ internal sealed class VoiceChain
 
     private void Gate(Span<float> voice, double from, double to)
     {
+        if (to > from)
+        {
+            // Turned on or up, it looks anew at whether the voice opens it. What an open gate lets through could keep it open for good.
+            from = to;
+            _gateIsOpen = false;
+            _gateHold = 0;
+        }
+
         var step = (to - from) / voice.Length;
         var highest = 0.0;
         for (var i = 0; i < voice.Length; i++)
@@ -285,25 +293,33 @@ internal sealed class VoiceChain
 
     private void Compress(Span<float> voice, float from, float to)
     {
-        var step = (to - from) / voice.Length;
+        // Straight from the old gain to the new one: the slope and the make-up gain belong together, and do not go up evenly with the amount.
+        var slope = SlopeOf(from);
+        var makeUp = MakeUpOf(from);
+        var amount = from;
+        var slopeStep = (SlopeOf(to) - slope) / voice.Length;
+        var makeUpStep = (MakeUpOf(to) - makeUp) / voice.Length;
+        var amountStep = (to - from) / voice.Length;
         for (var i = 0; i < voice.Length; i++)
         {
+            slope += slopeStep;
+            makeUp += makeUpStep;
+            amount += amountStep;
             _compressorLevel += (((double)voice[i] * voice[i]) - _compressorLevel) * _levelRate;
-            var amount = from + (step * (i + 1));
-
-            // The ratio is 1 + 3 * amount. The slope is how many dB of each one above the threshold are taken away.
-            var slope = 3 * amount / (1 + (3 * amount));
             var above = (10 * MathF.Log10((float)_compressorLevel + 1e-20f)) + 18 + (8 * amount);
-            var reduction = above <= -Knee / 2 ? 0f
-                : above >= Knee / 2 ? slope * above
-                : slope * (above + (Knee / 2)) * (above + (Knee / 2)) / (2 * Knee);
-            _reduction += (reduction - _reduction) * (reduction > _reduction ? _compressorAttack : _compressorRelease);
-
-            var makeUp = (2 * amount) + (8 * amount * slope);
-            voice[i] *= MathF.Exp((makeUp - (float)_reduction) * DecibelsToLog);
+            var excess = above <= -Knee / 2 ? 0f
+                : above >= Knee / 2 ? above
+                : (above + (Knee / 2)) * (above + (Knee / 2)) / (2 * Knee);
+            _excess += (excess - _excess) * (excess > _excess ? _compressorAttack : _compressorRelease);
+            voice[i] *= MathF.Exp((makeUp - (slope * (float)_excess)) * DecibelsToLog);
         }
 
         _compressorLevel = Biquad.Settle(_compressorLevel);
-        _reduction = Biquad.Settle(_reduction);
+        _excess = Biquad.Settle(_excess);
+
+        // The ratio is 1 + 3 * amount. The slope is how many dB of each one above the threshold are taken away.
+        static float SlopeOf(float amount) => 3 * amount / (1 + (3 * amount));
+
+        static float MakeUpOf(float amount) => (2 * amount) + (8 * amount * SlopeOf(amount));
     }
 }

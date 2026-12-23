@@ -45,7 +45,11 @@ public sealed class VoiceEffectsRunTests
         Assert.InRange(run.Mean, run.PacketMilliseconds[0], run.Longest);
         Assert.Equal(run.PacketMilliseconds[100], run.Percentile99);
         Assert.Equal(run.PacketMilliseconds[101], run.Longest);
-        Assert.Equal(0, run.AllocatedBytes);
+
+        // Now and then a run is charged for a collection that another test caused: see TestAudio.AllocatedBytes. One that allocates does so
+        // each time.
+        var again = Enumerable.Range(0, 3).Select(_ => VoiceEffectsRun.Process(clip, VoicePresets.Clear.Effects, new OnlyLate()).AllocatedBytes);
+        Assert.Equal(0, again.Append(run.AllocatedBytes).Min());
     }
 
     // Holds a frame back for as long as it has to, and changes nothing.

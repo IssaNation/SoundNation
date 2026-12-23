@@ -8,6 +8,12 @@ internal readonly record struct BiquadCoefficients(double B0, double B1, double 
     /// <summary>Gets the filter that gives back what it gets.</summary>
     public static BiquadCoefficients Identity { get; } = new(1, 0, 0, 0, 0);
 
+    /// <summary>Compares each number. What the compiler would make of it allocates at its first use, which is on the capture thread.</summary>
+    public bool Equals(BiquadCoefficients other) => B0 == other.B0 && B1 == other.B1 && B2 == other.B2 && A1 == other.A1 && A2 == other.A2;
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(B0, B1, B2, A1, A2);
+
     /// <summary>Takes out what is below a frequency, by 12 dB per octave (Butterworth).</summary>
     public static BiquadCoefficients LowCut(double frequency)
     {

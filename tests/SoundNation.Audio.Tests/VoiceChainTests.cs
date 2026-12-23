@@ -122,6 +122,31 @@ public sealed class VoiceChainTests
         Assert.Equal(isOpen ? Math.Pow(10, then / 20) : 0, output[^1], 0.00001);
     }
 
+    // A noise between the two levels would otherwise never close a gate that was off or lower before, whatever the user sets.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AGateThatIsTurnedOnOrUpClosesForWhatDoesNotOpenIt(bool wasOn, bool suppressed)
+    {
+        var before = new VoiceEffects { Gate = wasOn, GateThreshold = -50, NoiseSuppression = suppressed, Gain = 0.1 };
+        var after = new VoiceChainValues(before with { Gate = true, GateThreshold = -40 });
+
+        Assert.All(HeardAfter(-43)[^48000..], sample => Assert.Equal(0f, sample));
+
+        // The voice goes on as if nothing had happened.
+        var voice = HeardAfter(-30);
+        Assert.All(voice, sample => Assert.Equal(voice[0], sample));
+
+        float[] HeardAfter(double level)
+        {
+            var chain = Start(before, new());
+            Run(chain, Constant(level, 48000));
+            return Run(chain, Constant(level, 2 * 48000), before: _ => chain.Use(after));
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -136,6 +161,27 @@ public sealed class VoiceChainTests
         Assert.Equal(-24, Decibels(meter.Peak), 0.2);
         chain.Begin(new VoiceChainValues(default));
         Assert.Equal(0f, meter.Peak);
+    }
+
+    [Theory]
+    [InlineData(0.35, 0)]
+    [InlineData(1, 0)]
+    [InlineData(1, 0.2)]
+    [InlineData(0, 1)]
+    public void AnotherAmountOfCompressionNeitherDipsNorJumps(double before, double after)
+    {
+        var chain = Start(Compressed(before), new());
+        var input = Constant(-8, 48000);
+        var from = Run(chain, input)[^1];
+
+        var output = Run(chain, input, before: _ => chain.Use(new VoiceChainValues(Compressed(after))));
+
+        // Between the two levels all the way, but for half a decibel.
+        Assert.True(Math.Abs(Decibels(output[^1] / from)) > 1);
+        Assert.All(output, sample => Assert.InRange(sample, Math.Min(from, output[^1]) * 0.944f, Math.Max(from, output[^1]) * 1.06f));
+
+        // The other effect keeps the voice on the same way when there is no compression.
+        static VoiceEffects Compressed(double amount) => new() { Gain = 0.1, Compressor = true, CompressorAmount = amount };
     }
 
     [Fact]
