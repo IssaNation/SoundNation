@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless.XUnit" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 
   <!-- The updater without a network and an installer, as the tests of the updater itself use it. -->
@@ -26,6 +27,8 @@
   <ItemGroup>
     <Compile Include="..\SoundNation.Audio.Tests\Fakes\FakeVoiceHelper.cs" Link="VoiceChanging\FakeVoiceHelper.cs" />
     <Compile Include="..\SoundNation.Audio.Tests\Import\Workers\FakeWorkerProcess.cs" Link="VoiceChanging\FakeWorkerProcess.cs" />
+    <Compile Include="..\SoundNation.Core.Tests\VoiceChanging\Fetching\FakeEngine.cs" Link="VoiceChanging\FakeEngine.cs" />
+    <Compile Include="..\SoundNation.Core.Tests\VoiceChanging\Fetching\FakeServer.cs" Link="VoiceChanging\FakeServer.cs" />
   </ItemGroup>
 
   <!-- Test sounds for the process that decodes. -->

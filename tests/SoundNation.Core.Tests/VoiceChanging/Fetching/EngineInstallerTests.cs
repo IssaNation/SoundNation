@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using SoundNation.Core.VoiceChanging;
 using SoundNation.Core.VoiceChanging.Fetching;
 
@@ -22,15 +21,7 @@ public sealed class EngineInstallerTests : IDisposable
     {
         _client = new(_server);
         _home = _directory.Combine("VoiceEngine");
-        _list = new(
-            "engine-1",
-            ["/tests/", ".lib"],
-            100,
-            [
-                AddArchive("library.whl", Site, 300_003, ("library/library.dll", _library), ("library/tests/test.py", [1]), ("library/more/a.lib", [1]), ("library.libs/b.dll", [1, 2, 3])),
-                AddArchive("python.zip", "runtime", 4, ("python.exe", [1, 2, 3, 4])),
-                .. EngineFolder.RequiredFiles.Where(file => file != @"runtime\python.exe").Append(@"assets\hubert_base\pytorch_model.bin").Select(file => AddFile(file.Replace('\\', '/'))),
-            ]);
+        _list = FakeEngine.CreateList(_server, _library);
     }
 
     private string Engine => Path.Combine(_home, "engine");
@@ -155,7 +146,7 @@ public sealed class EngineInstallerTests : IDisposable
     [InlineData("a.txt:hidden")]
     public async Task NothingIsUnpackedAnywhereElse(string name)
     {
-        var list = _list with { Parts = [AddArchive("bad.whl", Site, 1, (name, [1])), .. _list.Parts] };
+        var list = _list with { Parts = [FakeEngine.AddArchive(_server, "bad.whl", Site, 1, (name, [1])), .. _list.Parts] };
 
         var exception = await Assert.ThrowsAsync<FetchException>(() => Create(list).InstallAsync(null, _cancellationToken));
 
@@ -169,7 +160,7 @@ public sealed class EngineInstallerTests : IDisposable
     [InlineData(300_001)]
     public async Task AnArchiveOfAnotherSizeIsRefused(int size)
     {
-        var list = _list with { Parts = [AddArchive("bad.whl", Site, size, ("a.dll", _library))] };
+        var list = _list with { Parts = [FakeEngine.AddArchive(_server, "bad.whl", Site, size, ("a.dll", _library))] };
 
         var exception = await Assert.ThrowsAsync<FetchException>(() => Create(list).InstallAsync(null, _cancellationToken));
 
@@ -350,26 +341,4 @@ public sealed class EngineInstallerTests : IDisposable
     {
         FindFreeSpace = _ => long.MaxValue,
     };
-
-    private EnginePart AddFile(string name)
-    {
-        var file = _server.Add(name, [.. name.Select(character => (byte)character)]);
-        return new(name, "1", "MIT", file.Url, file.Size, file.Sha256, null, 0, name);
-    }
-
-    private EnginePart AddArchive(string name, string folder, long unpacked, params ReadOnlySpan<(string Name, byte[] Content)> files)
-    {
-        using var stream = new MemoryStream();
-        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
-        {
-            foreach (var (path, content) in files)
-            {
-                using var entry = archive.CreateEntry(path).Open();
-                entry.Write(content);
-            }
-        }
-
-        var file = _server.Add(name, stream.ToArray());
-        return new(name, "1", "MIT", file.Url, file.Size, file.Sha256, folder, unpacked, null);
-    }
 }

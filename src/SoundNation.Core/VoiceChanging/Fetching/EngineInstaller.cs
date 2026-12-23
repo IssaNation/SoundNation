@@ -173,8 +173,8 @@ public sealed class EngineInstaller
     /// Deletes the engine and what was downloaded for it. Only what this class makes is deleted, and only from a folder that it has made.
     /// </summary>
     /// <param name="home">The full path of the engine's home.</param>
-    /// <exception cref="FetchException">Something could not be deleted, for example because it is in use. There is no engine any more all the
-    /// same, and this can be tried again.</exception>
+    /// <exception cref="FetchException">Something could not be deleted, for example because it is in use. The engine is still complete then,
+    /// or there is none any more; this can be tried again.</exception>
     public static void Delete(string home)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(home);
