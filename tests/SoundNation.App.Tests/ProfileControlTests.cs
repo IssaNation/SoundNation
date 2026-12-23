@@ -19,7 +19,7 @@ public sealed class ProfileControlTests
     {
         using var app = new TestApp();
         await app.StartAsync();
-        using var mixer = new MixerControl(app.Settings, app.Services.Audio, new FakeScreen(), app.Services.Paths, new FakeWindows(TimeProvider.System).Connect, app.Services.Log.Write);
+        using var mixer = new MixerControl(app.Settings, app.Services.Audio, app.Programs, app.Services.Paths, new FakeWindows(TimeProvider.System).Connect, app.Services.Log.Write);
         app.Services.Mixer = mixer;
         var profiles = app.Services.Profiles;
         var id = profiles.Create("Game", "game.exe");

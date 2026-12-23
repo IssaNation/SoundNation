@@ -1,35 +1,73 @@
 using System.Collections.Immutable;
+using Avalonia.Threading;
 using SoundNation.App.Settings;
 using SoundNation.Core.Mixer;
 using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
+using SoundNation.Platform.Windows.Input;
 
 namespace SoundNation.App.Services;
 
 /// <summary>
-/// The user's profiles: turns them on and off and changes them. What they are is in <see cref="ProfilesSettings"/>.
+/// The user's profiles: turns them on and off, by hand and with their games, and changes them. What they are is in <see cref="ProfilesSettings"/>.
 /// </summary>
-/// <remarks>On the UI thread only. Everything that shows or uses a volume, an effect or a board follows the settings, so it follows a profile too.</remarks>
-internal sealed class ProfileControl
+/// <remarks>
+/// <para>On the UI thread only. Everything that shows or uses a volume, an effect or a board follows the settings, so it follows a profile too.
+/// So does the output; see <see cref="OutputControl"/>.</para>
+/// <para><b>Games.</b> A process of a program with a profile becomes <i>the game</i> once its window has been in front for
+/// <see cref="SettleTime"/>, and its profile goes on. It stays the game until it has ended, or until another one takes its place; Windows is
+/// asked every <see cref="CheckTime"/>. After it comes what the user chose last. A choice by hand while there is a game counts more than that
+/// process for as long as it runs: it is remembered, and does not become the game again.</para>
+/// <para>Nothing of this is stored but which profile is on. While the setup tries devices, none goes on or off by itself, and the window in
+/// front is only looked at while there is a profile with a program.</para>
+/// </remarks>
+internal sealed class ProfileControl : IDisposable
 {
     private readonly SettingsService _settings;
     private readonly AudioControl _audio;
     private readonly Func<IMixer> _mixer;
+    private readonly IProgramWatcher _programs;
+    private readonly Action<string> _log;
+    private readonly DispatcherTimer _settle = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _check = new() { Interval = TimeSpan.FromSeconds(5) };
+
+    // Those that the user turned the profile of off by hand, with that profile's ID.
+    private readonly List<(ProgramProcess Process, string Profile)> _overruled = [];
     private ProfilesSettings _shown;
+
+    // The game, and what will be it if it stays in front.
+    private ProgramProcess? _game;
+    private ProgramProcess? _next;
+
+    // Why a profile goes on or off now, for the log.
+    private string _reason = "";
+    private bool _isStarted;
+    private bool _isListening;
+    private bool _isDisposed;
 
     /// <param name="settings">The settings, with the profiles.</param>
     /// <param name="audio">Saves its sliders before a switch, and mutes the microphone where a switch ends "Only for me".</param>
     /// <param name="mixer">Gets the mixer, which saves its sliders too.</param>
-    public ProfileControl(SettingsService settings, AudioControl audio, Func<IMixer> mixer)
+    /// <param name="programs">Finds the games.</param>
+    /// <param name="log">Records an event. It never gets the name of a profile or a program.</param>
+    /// <param name="game">The game that <see cref="ApplyAtStart"/> found.</param>
+    public ProfileControl(SettingsService settings, AudioControl audio, Func<IMixer> mixer, IProgramWatcher programs, Action<string> log, ProgramProcess? game)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(audio);
         ArgumentNullException.ThrowIfNull(mixer);
+        ArgumentNullException.ThrowIfNull(programs);
+        ArgumentNullException.ThrowIfNull(log);
 
         _settings = settings;
         _audio = audio;
         _mixer = mixer;
-        _shown = settings.Current.Profiles;
+        _programs = programs;
+        _log = log;
+        _game = game;
+        _shown = Visible;
+        _settle.Tick += (_, _) => Settle();
+        _check.Tick += (_, _) => Check();
         settings.Changed += OnSettingsChanged;
     }
 
@@ -44,6 +82,85 @@ internal sealed class ProfileControl
     /// <summary>Gets the profile that is on, or <see langword="null"/> while it is "Everyday".</summary>
     public ProfileSettings? Active => _settings.Current.Profiles.Find(_settings.Current.Profiles.Active);
 
+    /// <summary>Gets or sets how long a window has to be in front until the profile of its program goes on.</summary>
+    internal TimeSpan SettleTime
+    {
+        get => _settle.Interval;
+        set => _settle.Interval = value;
+    }
+
+    /// <summary>Gets or sets the time between two looks whether a game still runs.</summary>
+    internal TimeSpan CheckTime
+    {
+        get => _check.Interval;
+        set => _check.Interval = value;
+    }
+
+    /// <summary>Gets a value indicating whether a game is in front whose profile goes on soon.</summary>
+    internal bool IsSettling => _settle.IsEnabled;
+
+    /// <summary>Gets a value indicating whether it is looked at whether a game still runs.</summary>
+    internal bool IsChecking => _check.IsEnabled;
+
+    // What the output has to take back is of no interest to those who show profiles.
+    private ProfilesSettings Visible => _settings.Current.Profiles with { Output = null };
+
+    // While the setup tries devices, it has the say.
+    private bool IsHeldBack => _audio.Trial is not null || !_settings.Current.Setup.Completed;
+
+    private bool IsToListen => _isStarted && !_isDisposed && _settings.Current.Setup.Completed && All.Any(profile => !profile.Programs.IsEmpty);
+
+    /// <summary>
+    /// Goes back to the profile the user chose if the last run ended while the one of a game was on, and the game does not run any more. Call
+    /// it once, before anything uses the settings.
+    /// </summary>
+    /// <param name="settings">The settings.</param>
+    /// <param name="programs">Finds the game. It is only asked if the profile of one is on.</param>
+    /// <param name="log">Records an event.</param>
+    /// <returns>The game, if it runs.</returns>
+    public static ProgramProcess? ApplyAtStart(SettingsService settings, IProgramWatcher programs, Action<string> log)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(programs);
+        ArgumentNullException.ThrowIfNull(log);
+
+        var profiles = settings.Current.Profiles;
+        if (profiles.Active == profiles.Find(profiles.Chosen)?.Id)
+        {
+            return null;
+        }
+
+        if (profiles.Find(profiles.Active) is { Programs: { IsEmpty: false } names } && programs.FindRunning(names) is { } game)
+        {
+            return game;
+        }
+
+        settings.Save(settings => ProfileSwitch.To(settings, settings.Profiles.Chosen));
+        log(Describe(settings.Current.Profiles, "at the start, because the game does not run any more"));
+        return null;
+    }
+
+    /// <summary>
+    /// Begins to follow the games.
+    /// </summary>
+    public void Start()
+    {
+        _isStarted = true;
+        Follow();
+    }
+
+    /// <summary>
+    /// Ends it. What is on stays on: the next start looks whether the game still runs.
+    /// </summary>
+    public void Dispose()
+    {
+        _isDisposed = true;
+        _settings.Changed -= OnSettingsChanged;
+        _settle.Stop();
+        _check.Stop();
+        Listen();
+    }
+
     /// <summary>
     /// Tells whether what the user changes in a part now belongs to the active profile and not to "Everyday".
     /// </summary>
@@ -54,7 +171,29 @@ internal sealed class ProfileControl
     /// Turns a profile on because the user wants it. It stays until they choose another one; a game with a profile only interrupts it.
     /// </summary>
     /// <param name="id">The profile's ID, or <see langword="null"/> for "Everyday".</param>
-    public void Choose(string? id) => Change(settings => ProfileSwitch.Choose(settings, id));
+    public void Choose(string? id)
+    {
+        id = _settings.Current.Profiles.Find(id)?.Id;
+        foreach (var process in new[] { _game, _next })
+        {
+            if (process is not null && FindProfile(process) is { } own && own != id)
+            {
+                _overruled.Add((process, own));
+            }
+        }
+
+        if (_game is not null && IsOverruled(_game))
+        {
+            _game = null;
+        }
+
+        // It may be the game again, without coming to the front.
+        _game ??= _overruled.Find(other => other.Profile == id).Process;
+        _overruled.RemoveAll(other => other.Profile == id);
+        _next = null;
+        Change(settings => ProfileSwitch.Choose(settings, id), "by hand");
+        Follow();
+    }
 
     /// <summary>
     /// Makes a profile that keeps the volumes for itself. It does not go on yet.
@@ -100,21 +239,186 @@ internal sealed class ProfileControl
     /// <summary>
     /// Deletes a profile. If it is on, the one the user chose last goes on.
     /// </summary>
-    public void Delete(string id) => Change(settings => ProfileSwitch.Remove(settings, id));
+    public void Delete(string id) => Change(settings => ProfileSwitch.Remove(settings, id), "because the profile before was deleted");
+
+    /// <summary>
+    /// Turns the profile on of the program that has been in front for long enough.
+    /// </summary>
+    internal void Settle()
+    {
+        _settle.Stop();
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        if (_next is null || _programs.FindInFront()?.Process != _next)
+        {
+            Look();
+        }
+        else if (IsHeldBack)
+        {
+            _settle.Start();
+        }
+        else
+        {
+            BeginGame(_next);
+        }
+    }
+
+    /// <summary>
+    /// Looks whether the games still run, and turns the profile off of one that has ended.
+    /// </summary>
+    internal void Check()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _overruled.RemoveAll(other => !_programs.IsRunning(other.Process));
+        if (_game is not null && !IsHeldBack && !_programs.IsRunning(_game))
+        {
+            EndGame("because the game has ended");
+        }
+
+        Follow();
+    }
+
+    private static string Describe(ProfilesSettings profiles, string reason) => profiles.Find(profiles.Active) is { } profile
+        ? $"Profile {profiles.Items.IndexOf(profile) + 1} of {profiles.Items.Length} is on now, {reason}."
+        : $"Everyday is on now, {reason}.";
+
+    // By what its program is called, as the mixer knows it too.
+    private string? FindProfile(ProgramProcess process) => _settings.Current.Profiles.FindByProgram(AppSorting.Identify(process.Path, _ => false).Key)?.Id;
+
+    private bool IsOverruled(ProgramProcess process) => _overruled.Exists(other => other.Process == process);
+
+    // Brings everything in line with the settings: the user may have changed or deleted the profile of a game.
+    private void Follow()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        Listen();
+        _overruled.RemoveAll(other => FindProfile(other.Process) != other.Profile);
+        if (_game is not null && !IsHeldBack)
+        {
+            if (FindProfile(_game) is { } id)
+            {
+                TurnOn(id, "because the game belongs to it now");
+            }
+            else
+            {
+                EndGame("because the game has no profile any more");
+            }
+        }
+
+        Look();
+        _check.IsEnabled = _isStarted && (_game is not null || _overruled.Count > 0);
+    }
+
+    private void Listen()
+    {
+        if (IsToListen == _isListening)
+        {
+            return;
+        }
+
+        _isListening = !_isListening;
+        if (_isListening)
+        {
+            _programs.ForegroundChanged += OnForegroundChanged;
+        }
+        else
+        {
+            _programs.ForegroundChanged -= OnForegroundChanged;
+        }
+    }
+
+    private void OnForegroundChanged(object? sender, EventArgs e) => Look();
+
+    // Looks who is in front, and gives them the time to stay there.
+    private void Look()
+    {
+        var next = FindNext();
+        if (next == _next && _settle.IsEnabled == (next is not null))
+        {
+            // Another window of the same program. Its time goes on.
+            return;
+        }
+
+        _next = next;
+        _settle.Stop();
+        if (next is not null)
+        {
+            _settle.Start();
+        }
+    }
+
+    private ProgramProcess? FindNext() =>
+        _isListening && _programs.FindInFront()?.Process is { } front && front != _game && !IsOverruled(front) && FindProfile(front) is not null ? front : null;
+
+    private void BeginGame(ProgramProcess game)
+    {
+        _game = game;
+        _next = null;
+        TurnOn(FindProfile(game), "because a game came to the front");
+        Follow();
+    }
+
+    private void EndGame(string reason)
+    {
+        _game = null;
+        if (FindNext() is { } next)
+        {
+            // At once, so that nothing is switched there and back.
+            BeginGame(next);
+        }
+        else
+        {
+            TurnOn(_settings.Current.Profiles.Chosen, reason);
+        }
+    }
+
+    // A slider that still moves is only saved if there is something to do.
+    private void TurnOn(string? id, string reason)
+    {
+        if (_settings.Current.Profiles.Find(id)?.Id != _settings.Current.Profiles.Active)
+        {
+            Change(settings => ProfileSwitch.To(settings, id), reason);
+        }
+    }
 
     // A slider that was moved a moment ago counts for the profile that was on then.
-    private void Change(Func<AppSettings, AppSettings> change)
+    private void Change(Func<AppSettings, AppSettings> change, string reason = "")
     {
+        var before = _reason;
+        _reason = reason;
         _mixer().SaveSliders();
         _audio.ChangeTogether(change);
+        _reason = before;
     }
 
     private void OnSettingsChanged(object? sender, EventArgs e)
     {
-        if (_settings.Current.Profiles is var profiles && profiles != _shown)
+        if (Visible is var profiles && profiles != _shown)
         {
+            var before = _shown;
             _shown = profiles;
+            if (profiles.Active != before.Active)
+            {
+                _log(Describe(profiles, _reason));
+            }
+
             Changed?.Invoke(this, EventArgs.Empty);
+            Follow();
+        }
+        else if (IsToListen != _isListening)
+        {
+            Follow();
         }
     }
 }

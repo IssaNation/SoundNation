@@ -67,6 +67,26 @@ public static unsafe class ForegroundProcess
         return process.IsInvalid ? null : ReadPath(process);
     }
 
+    /// <summary>
+    /// Tells whether a process still runs a program.
+    /// </summary>
+    /// <param name="processId">The process ID.</param>
+    /// <param name="path">The path that <see cref="FindPath"/> gave for it.</param>
+    internal static bool IsRunning(uint processId, string path)
+    {
+        using var process = InputNativeMethods.OpenProcess(InputNativeMethods.ProcessQueryLimitedInformation, inheritHandle: false, processId);
+        if (process.IsInvalid)
+        {
+            // A game may begin to protect itself after its start. It is there all the same.
+            return Marshal.GetLastPInvokeError() == InputNativeMethods.ErrorAccessDenied;
+        }
+
+        // A process that has ended can still be opened while somebody else keeps a handle.
+        return InputNativeMethods.GetExitCodeProcess(process, out var exitCode)
+            && exitCode == InputNativeMethods.StillActive
+            && string.Equals(ReadPath(process), path, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string? ReadName(SafeProcessHandle process) => Path.GetFileName(ReadPath(process));
 
     private static string? ReadPath(SafeProcessHandle process)

@@ -50,6 +50,7 @@ internal sealed class TestApp : IDisposable
     /// <param name="programFolder">Where the installed program is.</param>
     /// <param name="backupReport">What became of a backup that this start was to restore.</param>
     /// <param name="decoders">What reads files; this process unless given, which is much faster.</param>
+    /// <param name="programs">The programs that run already.</param>
     public TestApp(
         AppSettings? settings = null,
         InMemorySettingsStore? store = null,
@@ -59,7 +60,8 @@ internal sealed class TestApp : IDisposable
         bool isElevated = false,
         string programFolder = @"C:\Programs\SoundNation\current",
         BackupStartReport? backupReport = null,
-        MediaDecoders? decoders = null)
+        MediaDecoders? decoders = null,
+        FakePrograms? programs = null)
     {
         Store = store ?? new(settings ?? SetUp);
         Directory = directory ?? _directory.Path;
@@ -73,9 +75,10 @@ internal sealed class TestApp : IDisposable
         }
 
         Current = this;
+        Programs = programs ?? new();
         WindowsOutput = new(Catalog);
         _log = new(paths.LogsDirectory, TimeProvider.System);
-        Services = new(TestViewModels.Info, paths, Settings, Engine, Catalog, Dialogs, Hotkeys, decoders ?? MediaDecoders.InThisProcess(), _log)
+        Services = new(TestViewModels.Info, paths, Settings, Engine, Catalog, Dialogs, Hotkeys, decoders ?? MediaDecoders.InThisProcess(), Programs, _log)
         {
             Updates = Updates,
             StartWithWindows = WindowsStartup.Create(TestViewModels.Info, AppLayout.Installed, programFolder, Registry),
@@ -136,6 +139,9 @@ internal sealed class TestApp : IDisposable
     public FakeAudioEngine Engine { get; } = new();
 
     public FakeAudioDeviceCatalog Catalog { get; } = new(Headphones, Cable, Microphone);
+
+    /// <summary>Gets the programs that run.</summary>
+    public FakePrograms Programs { get; }
 
     /// <summary>Gets what Windows plays to.</summary>
     public FakeWindowsOutput WindowsOutput { get; }
