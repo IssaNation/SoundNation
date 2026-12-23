@@ -83,9 +83,11 @@ public sealed class SettingsServiceTests : IDisposable
 
     // By a change of the app's own, or by the updater, which finds it on its own thread before the next change.
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AfterAResetDuringTheRunTheFileHasAllAgainThatTheAppRunsWith(bool isFoundByTheUpdater)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AfterAResetDuringTheRunTheFileHasAllAgainThatTheAppRunsWith(bool isFoundByTheUpdater, bool isDeleted)
     {
         var path = _directory.Combine("settings.json");
         using var store = new JsonSettingsStore(path);
@@ -98,14 +100,23 @@ public sealed class SettingsServiceTests : IDisposable
             },
             TestContext.Current.CancellationToken);
         var settings = SettingsService.Load(store);
-        await File.WriteAllTextAsync(path, "broken", TestContext.Current.CancellationToken);
+        if (isDeleted)
+        {
+            File.Delete(path);
+        }
+        else
+        {
+            await File.WriteAllTextAsync(path, "broken", TestContext.Current.CancellationToken);
+        }
+
         if (isFoundByTheUpdater)
         {
             await store.UpdateAsync(stored => stored with { Updates = stored.Updates with { LastCheckUtc = DateTimeOffset.UnixEpoch } }, TestContext.Current.CancellationToken);
         }
 
-        // Each of them means nothing without the one before, or without the profile.
-        settings.Save(current => ProfileSwitch.Choose(current, "game"));
+        // Each of them means nothing without the one before, or without the profile. So the first save has all of it at once.
+        await settings.UpdateAsync(current => ProfileSwitch.Choose(current, "game"));
+        Assert.Equal("game", (await store.LoadAsync(TestContext.Current.CancellationToken)).Profiles.Active);
         settings.Save(current => current with { Mixer = current.Mixer.With(MixerChannel.Chat, new(10, IsMuted: false)) });
         settings.Save(current => ProfileSwitch.Choose(current, null));
         await settings.FlushAsync();
@@ -122,6 +133,24 @@ public sealed class SettingsServiceTests : IDisposable
         await settings.UpdateAsync(current => current with { CloseToTray = true });
         saved = await store.LoadAsync(TestContext.Current.CancellationToken);
         Assert.True(saved is { LowImpactMode: false, CloseToTray: true });
+    }
+
+    [AvaloniaFact]
+    public async Task IfTheFirstSaveAfterAResetFailsTheNextOneHasAll()
+    {
+        var path = _directory.Combine("settings.json");
+        using var store = new JsonSettingsStore(path);
+        await store.SaveAsync(new AppSettings { LowImpactMode = true }, TestContext.Current.CancellationToken);
+        var settings = SettingsService.Load(store);
+        await File.WriteAllTextAsync(path, "broken", TestContext.Current.CancellationToken);
+        await store.LoadAsync(TestContext.Current.CancellationToken);
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => settings.UpdateAsync(current => current with { CloseToTray = true }));
+        }
+
+        await settings.UpdateAsync(current => current with { StartHidden = true });
+        Assert.True(await store.LoadAsync(TestContext.Current.CancellationToken) is { LowImpactMode: true, CloseToTray: true });
     }
 
     [AvaloniaFact]

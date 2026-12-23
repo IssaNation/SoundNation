@@ -8,6 +8,7 @@ using SoundNation.App.ViewModels;
 using SoundNation.App.ViewModels.Pages;
 using SoundNation.Audio;
 using SoundNation.Core.Hotkeys;
+using SoundNation.Core.Library;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Tests;
@@ -199,12 +200,12 @@ public sealed class SetupRelatedPageTests
         await bench.ShowAsync(AppPage.Microphone);
         var page = (MicrophonePageViewModel)bench.Page;
 
-        bench.App.Services.Audio.IsMutingSoundPlaying = true;
+        bench.App.Services.Audio.SilencingSounds = [SoundId.New()];
         Assert.Equal("Others do not hear you while a sound plays that mutes your microphone.", page.OthersHear);
         Assert.False(page.IsHeard);
         Assert.False(page.IsMuted);
 
-        bench.App.Services.Audio.IsMutingSoundPlaying = false;
+        bench.App.Services.Audio.SilencingSounds = [];
         Assert.True(page.IsHeard);
     }
 

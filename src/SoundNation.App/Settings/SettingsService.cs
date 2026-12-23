@@ -12,8 +12,9 @@ namespace SoundNation.App.Settings;
 /// <para>Changes are made on the UI thread. Saving happens in the background.</para>
 /// <para>The store is the one <c>Program</c> creates for the settings file, shared with the updater.
 /// Each change is applied to the stored document under the store's lock
-/// (<see cref="ISettingsStore.UpdateAsync"/>) rather than overwriting it with <see cref="Current"/>,
-/// so a value the updater saved in between, such as the time of its last check, is kept.</para>
+/// (<see cref="ISettingsStore"/>) rather than overwriting it with <see cref="Current"/>,
+/// so a value the updater saved in between, such as the time of its last check, is kept. Only if the file is gone or could not be
+/// read, all of <see cref="Current"/> is written, with what the updater has saved since.</para>
 /// </remarks>
 internal sealed class SettingsService
 {
@@ -24,9 +25,6 @@ internal sealed class SettingsService
     private volatile AppSettings _current;
     private volatile AppSettings? _lastSaved;
     private volatile bool _isSaveFailing;
-
-    // Whether the file was reset since the last save that worked. It has only what was changed since then.
-    private volatile bool _isReset;
     private Task _lastSave = Task.CompletedTask;
 
     // Changes whose save failed. The next save applies them again, so the file catches up with what
@@ -44,7 +42,10 @@ internal sealed class SettingsService
         _current = loaded;
         if (store is JsonSettingsStore file)
         {
-            file.SettingsReset += (_, _) => OnReset();
+            // The settings file turned out to be unreadable while the app runs. The app goes on with the settings it has, except for the
+            // permission to use the network: the file may have held a newer no, so the user is asked again. Raised on the thread that read
+            // the file, before anything else can act on the old answer.
+            file.SettingsReset += (_, _) => SetUpdateMode(static _ => null);
         }
     }
 
@@ -80,6 +81,11 @@ internal sealed class SettingsService
     /// <see cref="Current"/>, while more saves wait. It can be read on any thread.
     /// </summary>
     public AppSettings? LastSaved => _lastSaved;
+
+    /// <summary>
+    /// Gets what the file holds as far as this app knows, or <see langword="null"/> while it could not be opened. It can be read on any thread.
+    /// </summary>
+    public AppSettings? OnDisk => _lastSaved ?? (LoadProblem == SettingsLoadProblem.NotOpened ? null : AtStartup);
 
     /// <summary>
     /// Gets a value indicating whether the last save failed, so that the file is older than <see cref="Current"/>.
@@ -162,16 +168,6 @@ internal sealed class SettingsService
     /// </summary>
     public Task FlushAsync() => Task.WhenAny(_lastSave);
 
-    // The settings file turned out to be unreadable while the app runs. The app goes on with the
-    // settings it has, except for the permission to use the network: the file may have held a newer
-    // no, so the user is asked again. Called on the thread that read the file, before anything else
-    // can act on the old answer. The next save writes everything again.
-    private void OnReset()
-    {
-        _isReset = true;
-        SetUpdateMode(static _ => null);
-    }
-
     private void SetUpdateMode(Func<UpdateMode?, UpdateMode?> change)
     {
         lock (_gate)
@@ -198,15 +194,9 @@ internal sealed class SettingsService
         var changes = unsaved is null ? change : stored => change(unsaved(stored));
         try
         {
-            var saved = await _store.UpdateAsync(changes).ConfigureAwait(false);
-            if (_isReset)
-            {
-                // This save found the file unreadable, or something else did before it. A change means little without what it was made for: a
-                // profile that goes off would find none, and leave its volumes. The updater's part is not known here.
-                saved = await _store.UpdateAsync(stored => state with { Updates = stored.Updates }).ConfigureAwait(false);
-                _isReset = false;
-            }
-
+            // A change means little without what it was made for: a profile that goes off would find none, and leave its volumes. So all is
+            // written if the file has lost it. Only the updater knows more than this state.
+            var saved = await _store.UpdateAsync(changes, stored => state with { Updates = changes(stored).Updates }).ConfigureAwait(false);
             _lastSaved = saved;
             _unsaved = null;
             _isSaveFailing = false;

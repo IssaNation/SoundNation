@@ -229,6 +229,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   <data name="Start_MicrophoneSilent" xml:space="preserve">
     <value>SoundNation could not save your last change to the microphone, so the microphone starts silent.</value>
   </data>
+  <data name="Start_AnotherMicrophone" xml:space="preserve">
+    <value>A profile has ended since SoundNation ran last. Your microphone is another one now, so it starts muted.</value>
+    <comment>A profile: settings for a game that go on with it.</comment>
+  </data>
 
   <!-- The menu of the icon in the notification area. -->
   <data name="Tray_Hotkeys" xml:space="preserve">
@@ -3948,6 +3952,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   </data>
   <data name="ProfileNotice_OutputNotSaved" xml:space="preserve">
     <value>Your output did not switch to {0} for the profile, because SoundNation could not save which one it was before.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="ProfileNotice_OutputNotBack" xml:space="preserve">
+    <value>Your output did not go back to {0} after the profile, because SoundNation could not save that you are muted. You can switch it yourself.</value>
     <comment>{0}: a device's name.</comment>
   </data>
 </root>

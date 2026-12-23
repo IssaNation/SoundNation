@@ -1,4 +1,4 @@
-using System.Diagnostics.CodeAnalysis;
+using System.Collections.Immutable;
 using SoundNation.Core.Outputs;
 using SoundNation.Core.Profiles;
 
@@ -6,98 +6,92 @@ namespace SoundNation.Core.Tests.Profiles;
 
 public sealed class ProfileOutputStepTests
 {
-    private static readonly ProfileOutput Note = new() { Before = "speakers", To = "headset", Calls = false, Hearing = true };
+    // A profile has taken all from the speakers to the headset, or only the main output and what the user hears of SoundNation.
+    private static readonly ProfileOutput All = Noted("headset", ["headset"], ["headset"], ["headset"]);
+    private static readonly ProfileOutput NotCalls = Noted("headset", ["headset"], [], ["headset"]);
 
     [Fact]
-    public void AProfileSwitchesToItsDeviceAndNotesTheOneBefore()
+    public void AProfileTakesAlongWhatIsTogetherAndNotesIt()
     {
-        var step = Find(null, "headset", "speakers");
-        Assert.Equal(("headset", "speakers", false), (step.Target, step.Before, step.IsBack));
-        Assert.True(step is { MayMoveCalls: true, MayMoveHearing: true });
+        AssertIs(Find(null, "headset", "speakers", "speakers", "speakers"), new("headset", true, true, true), All);
+        AssertIs(Find(null, "headset", "speakers", "tv", "speakers"), new("headset", true, false, true), NotCalls);
+        AssertIs(Find(null, "headset", "speakers", "speakers", null), new("headset", true, true, false), Noted("headset", ["headset"], ["headset"], []));
+        AssertIs(Find(null, "headset", "speakers", "headset", "headset"), new("headset", true, false, false), Noted("headset", ["headset"], [], []));
+        AssertIs(Find(null, "headset", null, null, null), new("headset", true, true, false), Noted("headset", ["headset"], ["headset"], []) with { Before = null });
     }
 
     [Fact]
-    public void NothingIsNotedForADeviceThatWasInUseAnyway()
-    {
-        var step = Find(null, "headset", "HEADSET");
-        Assert.True(step is { Target: null, KeepsNote: false });
-    }
+    public void NothingIsNotedForADeviceThatWasInUseAnyway() => AssertIsNothing(Find(null, "headset", "HEADSET", "speakers", "speakers"));
 
     [Fact]
-    public void AfterTheProfileTheDeviceBeforeComesBackWithWhatWentAlong()
+    public void AfterTheProfileWhatWentAlongComesBack()
     {
-        var step = Find(Note, null, "Headset");
-        Assert.Equal(("speakers", true), (step.Target, step.IsBack));
-        Assert.True(step is { MayMoveCalls: false, MayMoveHearing: true, KeepsNote: false });
+        AssertIs(Find(All, null, "Headset", "headset", "HEADSET"), new("speakers", true, true, true), All, isBack: true);
+        AssertIs(Find(NotCalls, null, "headset", "tv", "headset"), new("speakers", true, false, true), NotCalls, isBack: true);
+
+        // The user has put calls there themselves.
+        AssertIs(Find(NotCalls, null, "headset", "headset", "headset"), new("speakers", true, false, true), NotCalls, isBack: true);
+
+        // Or away from there.
+        AssertIs(Find(All, null, "headset", "tv", "screen"), new("speakers", true, false, false), Noted("headset", ["headset"], [], []), isBack: true);
     }
 
     [Fact]
     public void TheNextProfileKeepsTheFirstDeviceInMindAndLeavesWhatDidNotGoAlong()
     {
-        var step = Find(Note, "screen", "headset");
-        Assert.Equal(("screen", "speakers", false), (step.Target, step.Before, step.IsBack));
-        Assert.True(step is { MayMoveCalls: false, MayMoveHearing: true });
+        AssertIs(Find(NotCalls, "screen", "headset", "headset", "headset"), new("screen", true, false, true), Noted("screen", ["headset", "screen"], [], ["headset", "screen"]));
+
+        // The first device again.
+        AssertIs(Find(All, "speakers", "headset", "headset", "headset"), new("speakers", true, true, true), All, isBack: true);
     }
 
     [Fact]
-    public void TheSameDeviceForTheNextProfileKeepsTheNote() => Assert.True(Find(Note, "headset", "headset") is { Target: null, KeepsNote: true });
+    public void TheSameDeviceForTheNextProfileKeepsTheNote() => AssertIs(Find(All, "headset", "headset", "headset", "headset"), null, All);
 
     [Theory]
     [InlineData("screen")]
     [InlineData(null)]
-    public void WhatTheUserChoseMeanwhileStays(string? current) => Assert.True(Find(Note, null, current) is { Target: null, KeepsNote: false });
+    public void WhatTheUserChoseMeanwhileStays(string? current) => AssertIsNothing(Find(All, null, current, "headset", "headset"));
 
     [Fact]
-    public void ADeviceTheUserChoseMeanwhileIsTheOneToComeBackTo() => Assert.Equal(("headset", "screen"), (Find(Note, "headset", "screen").Target, Find(Note, "headset", "screen").Before));
+    public void ADeviceTheUserChoseMeanwhileIsTheOneToComeBackTo() =>
+        AssertIs(Find(All, "tv", "screen", "screen", "headset"), new("tv", true, true, false), Noted("tv", ["tv"], ["tv"], []) with { Before = "screen" });
 
     [Fact]
     public void ADeviceThatIsNotConnectedIsLeftAlone()
     {
-        Assert.True(Find(null, "gone", "speakers") is { Target: null, KeepsNote: false });
-        Assert.True(Find(Note with { Before = "gone" }, null, "headset") is { Target: null, KeepsNote: false });
+        AssertIsNothing(Find(null, "gone", "speakers", "speakers", "speakers"));
+        AssertIsNothing(Find(All with { Before = "gone" }, null, "headset", "headset", "headset"));
 
         // The profile before had one, and this one has none that can be used.
-        Assert.True(Find(Note, "gone", "headset") is { Target: "speakers", IsBack: true });
+        AssertIs(Find(All, "gone", "headset", "headset", "headset"), new("speakers", true, true, true), All, isBack: true);
     }
 
     [Fact]
     public void AfterARefusalBetweenTwoProfilesTheFirstDeviceIsStillTheOneToComeBackTo()
     {
-        var note = GetNote(Note, "screen", new("headset", "speakers"), "headset");
-        AssertIs(note, "speakers", "screen", ["headset"], calls: false, hearing: true);
-
-        // Windows stayed.
-        AssertIs(note.Keep(new("headset", "speakers"), "headset"), "speakers", "headset", [], calls: false, hearing: true);
-        var back = Find(note, null, "headset");
-        Assert.True(back is { Target: "speakers", IsBack: true });
-        Assert.Equal(new("speakers", ChangesMain: true, ChangesCommunications: false, ChangesHearing: true), back.Plan(new("headset", "speakers"), "headset", areCallsAway: false));
-        Assert.Equal("speakers", Find(note, "screen", "headset").Before);
+        var note = Find(All, "screen", "headset", "headset", "headset").Note!;
+        AssertIs(Find(note, null, "headset", "headset", "headset"), new("speakers", true, true, true), All with { To = "screen" }, isBack: true);
+        Assert.Equal("speakers", Find(note, "screen", "headset", "headset", "headset").Note?.Before);
     }
 
     [Fact]
     public void WhatACrashLeftBehindComesBackAlsoIfWindowsIsBackAlready()
     {
-        var note = Note with { Calls = true };
-        var step = Find(note, null, "speakers");
-        Assert.True(step is { Target: "speakers", IsBack: true });
-        Assert.Equal(new("speakers", ChangesMain: false, ChangesCommunications: true, ChangesHearing: true), step.Plan(new("speakers", "headset"), "headset", areCallsAway: false));
-        Assert.Equal(new("speakers", ChangesMain: true, ChangesCommunications: false, ChangesHearing: false), step.Plan(new("speakers", "speakers") { Console = "headset" }, "speakers", areCallsAway: false));
+        var note = All with { Main = [] };
+        AssertIs(Find(All, null, "speakers", "headset", "headset"), new("speakers", false, true, true), note, isBack: true);
+        AssertIs(
+            ProfileOutputStep.Find(All, null, new("speakers", "speakers") { Console = "headset" }, "speakers", areCallsAway: false, CanUse),
+            new("speakers", true, false, false),
+            Noted("headset", ["headset"], [], []),
+            isBack: true);
 
         // Only from a device of a profile, and only what went along.
-        Assert.Equal(new("speakers", ChangesMain: false, ChangesCommunications: false, ChangesHearing: false), step.Plan(new("speakers", "screen"), "screen", areCallsAway: false));
-        Assert.False(Find(Note, null, "speakers").Plan(new("speakers", "headset"), null, areCallsAway: false).ChangesCommunications);
-        Assert.False(step.Plan(new("speakers", "headset"), null, areCallsAway: true).ChangesCommunications);
-    }
+        AssertIsNothing(Find(All, null, "speakers", "screen", "screen"));
+        AssertIsNothing(Find(NotCalls, null, "speakers", "headset", null));
 
-    [Fact]
-    public void OnceAllIsOnTheNextDeviceTheOneBeforeBelongsToTheUserAgain()
-    {
-        var note = GetNote(Note with { Calls = true }, "screen", new("headset", "headset"), "headset");
-        AssertIs(note, "speakers", "screen", ["headset"], calls: true, hearing: true);
-        note = note.Keep(new("screen", "screen"), "screen");
-        AssertIs(note, "speakers", "screen", [], calls: true, hearing: true);
-        Assert.True(Find(note, null, "headset") is { Target: null, KeepsNote: false });
-        Assert.True(Find(note, null, "screen") is { Target: "speakers", IsBack: true });
+        // Windows only has them there until their own device is back.
+        AssertIsNothing(ProfileOutputStep.Find(All, null, new("speakers", "headset"), null, areCallsAway: true, CanUse));
     }
 
     [Theory]
@@ -107,70 +101,122 @@ public sealed class ProfileOutputStepTests
     public void WhatASwitchLeftBehindGoesAlongWithTheNextOneAndComesBack(string calls, string hearing)
     {
         // From the headset to the screen, but not all of it.
-        OutputDefaults now = new("screen", calls);
-        var note = GetNote(Note with { Calls = true }, "screen", new("headset", "headset"), "headset").Keep(now, hearing);
-        AssertIs(note, "speakers", "screen", ["headset"], calls: true, hearing: true);
+        var note = Find(All, "screen", "headset", "headset", "headset").Note!;
+        AssertIs(
+            Find(note, "tv", "screen", calls, hearing),
+            new("tv", true, true, true),
+            Noted("tv", ["screen", "tv"], [calls, "tv"], [hearing, "tv"]));
+        AssertIs(Find(note, null, "screen", calls, hearing), new("speakers", true, true, true), Noted("screen", ["screen"], [calls], [hearing]), isBack: true);
 
-        Assert.Equal(new("tv", ChangesMain: true, ChangesCommunications: true, ChangesHearing: true), Find(note, "tv", "screen").Plan(now, hearing, areCallsAway: false));
-        note = GetNote(note, "tv", now, hearing);
-        AssertIs(note, "speakers", "tv", ["headset", "screen"], calls: true, hearing: true);
-
-        // Again not all.
-        now = new("tv", calls);
-        note = note.Keep(now, "tv");
-        AssertIs(note, "speakers", "tv", [calls], calls: true, hearing: true);
-        Assert.Equal(new("speakers", ChangesMain: true, ChangesCommunications: true, ChangesHearing: true), Find(note, null, "tv").Plan(now, "tv", areCallsAway: false));
+        // Another profile with the same device brings together what belongs together.
+        AssertIs(
+            Find(note, "screen", "screen", calls, hearing),
+            new("screen", false, calls != "screen", hearing != "screen"),
+            Noted("screen", ["screen"], calls == "screen" ? ["screen"] : ["headset", "screen"], hearing == "screen" ? ["screen"] : ["headset", "screen"]));
     }
 
     [Fact]
     public void WhatDidNotComeBackIsStillToBeTakenBackAlsoAfterTheNextProfile()
     {
-        OutputDefaults now = new("speakers", "headset");
-        var note = (Note with { Calls = true }).Keep(now, "speakers");
-        AssertIs(note, "speakers", "headset", [], calls: true, hearing: true);
-        Assert.Equal(new("speakers", ChangesMain: false, ChangesCommunications: true, ChangesHearing: false), Find(note, null, "speakers").Plan(now, "speakers", areCallsAway: false));
+        var note = All.Keep(new("speakers", "headset"), "speakers")!;
+        Assert.Equal(Noted("headset", [], ["headset"], []), note);
+        AssertIs(Find(note, null, "speakers", "headset", "speakers"), new("speakers", false, true, false), note, isBack: true);
 
         // Also if the next profile wants the device that the sound is back on.
-        Assert.True(Find(note, "speakers", "speakers") is { Target: "speakers", IsBack: true });
-
-        var step = Find(note, "screen", "speakers");
-        Assert.Equal(new("screen", ChangesMain: true, ChangesCommunications: true, ChangesHearing: true), step.Plan(now, "speakers", areCallsAway: false));
-        AssertIs(GetNote(note, "screen", now, "speakers"), "speakers", "screen", ["headset"], calls: true, hearing: true);
+        AssertIs(Find(note, "speakers", "speakers", "headset", "speakers"), new("speakers", false, true, false), note, isBack: true);
+        AssertIs(Find(note, "screen", "speakers", "headset", "speakers"), new("screen", true, true, true), Noted("screen", ["screen"], ["headset", "screen"], ["screen"]));
 
         // Or if it wants the one where the calls are still.
-        AssertIs(GetNote(note, "headset", now, "speakers"), "speakers", "headset", [], calls: true, hearing: true);
+        AssertIs(Find(note, "headset", "speakers", "headset", "speakers"), new("headset", true, false, true), All);
     }
 
     [Fact]
-    public void NothingIsKeptOnceAllIsWhereItWasOrWhereTheUserPutIt()
+    public void OnceAPartIsSeenElsewhereTheDevicesItIsNotOnBelongToTheUserAgain()
     {
-        var note = Note with { Calls = true, Left = ["screen"] };
+        var note = Find(All, "screen", "headset", "headset", "headset").Note!;
+        Assert.Equal(Noted("screen", ["screen"], ["screen"], ["headset"]), note.Keep(new("screen", "screen"), "headset"));
+        Assert.Equal(Noted("screen", ["screen"], [], ["screen"]), note.Keep(new("screen", "tv"), "screen"));
+        Assert.Equal(Noted("screen", ["headset"], [], []), note.Keep(new("speakers", "speakers") { Console = "headset" }, null));
+
+        // All is where it was, or the user has chosen another output.
         Assert.Null(note.Keep(new("speakers", "speakers"), "speakers"));
-        Assert.Null(note.Keep(new("tv", "speakers"), null));
-
-        // The user has calls on that device themselves.
-        Assert.Null(Note.Keep(new("speakers", "headset"), "speakers"));
-        Assert.NotNull(note.Keep(new("speakers", "speakers") { Console = "headset" }, "speakers"));
+        Assert.Null(note.Keep(new("tv", "headset"), "headset"));
     }
 
     [Fact]
-    public void WithoutATargetThereIsNothingToPlan() =>
-        Assert.Throws<InvalidOperationException>(() => Find(null, null, "speakers").Plan(new("speakers", "speakers"), null, areCallsAway: false));
-
-    private static ProfileOutputStep Find(ProfileOutput? note, string? wanted, string? current) =>
-        ProfileOutputStep.Find(note, wanted, current, id => id is "speakers" or "headset" or "screen" or "tv");
-
-    // What is saved before a switch.
-    private static ProfileOutput GetNote(ProfileOutput? note, string wanted, OutputDefaults now, string? hearing)
+    public void WhileADeviceOfAProfileIsGoneWhatWindowsHasMovedAwayMayComeBackToIt()
     {
-        var step = Find(note, wanted, now.Main);
-        return step.ToNote(step.Plan(now, hearing, areCallsAway: false), now, hearing);
+        Assert.Equal(All, All.Keep(new("tv", "tv"), "headset", device => device != "headset"));
+        Assert.Null(All.Keep(new("tv", "tv"), "headset", _ => true));
+
+        // But not to one that it had left before.
+        var note = Find(All, "screen", "headset", "headset", "headset").Note!;
+        Assert.Equal(Noted("screen", ["screen"], ["screen"], ["screen"]), note.Keep(new("screen", "screen"), "screen", device => device != "headset"));
     }
 
-    private static void AssertIs([NotNull] ProfileOutput? note, string before, string to, string[] left, bool calls, bool hearing)
+    // The app finds the step, saves the note, and finds the step once more before it switches.
+    [Fact]
+    public void OnceTheNoteIsSavedTheSameStepIsFoundAndAllComesBackAfterIt()
     {
-        Assert.NotNull(note);
-        Assert.Equal((before, to, calls, hearing), (note.Before, note.To, note.Calls == true, note.Hearing == true));
-        Assert.Equal(left, note.Left);
+        ImmutableArray<string>[] lists = [[], ["headset"], ["screen"], ["headset", "screen"]];
+        string?[] devices = ["speakers", "headset", "screen", "tv", null];
+        var count = 0;
+        foreach (var (main, calls, hearing) in from main in devices from calls in devices from hearing in devices select (main, calls, hearing))
+        {
+            foreach (var note in from mains in lists from callses in lists from hearings in lists select Noted("screen", mains, callses, hearings))
+            {
+                foreach (var wanted in new[] { null, "speakers", "headset", "screen", "gone" })
+                {
+                    var step = Find(note, wanted, main, calls, hearing);
+                    Assert.Equal(step, Find(step.Note, wanted, main, calls, hearing));
+                    if (step.Switch is not { } plan)
+                    {
+                        continue;
+                    }
+
+                    count++;
+                    var (newMain, newCalls, newHearing) = (plan.ChangesMain ? plan.Target : main, plan.ChangesCommunications ? plan.Target : calls, plan.ChangesHearing ? plan.Target : hearing);
+                    var after = step.Note?.Keep(new(newMain, newCalls), newHearing);
+                    if (step.IsBack)
+                    {
+                        Assert.Null(after);
+                        continue;
+                    }
+
+                    // The way back moves what belongs to a profile, and nothing else.
+                    Assert.NotNull(after);
+                    var back = Find(after, null, newMain, newCalls, newHearing);
+                    var before = main is not null && note.Keep(new(main, calls), hearing) is not null && note.Main.Contains(main) ? "speakers" : main;
+                    if (before is null)
+                    {
+                        Assert.Null(back.Switch);
+                        continue;
+                    }
+
+                    Assert.Equal((true, before), (back.IsBack, back.Switch?.Target));
+                    Assert.Equal(plan.ChangesCommunications || (!after.Calls.IsEmpty && newCalls != before), back.Switch!.ChangesCommunications);
+                    Assert.Equal(plan.ChangesHearing || (!after.Hearing.IsEmpty && newHearing != before), back.Switch.ChangesHearing);
+                }
+            }
+        }
+
+        Assert.True(count > 1000, $"{count}");
     }
+
+    private static bool CanUse(string device) => device is "speakers" or "headset" or "screen" or "tv";
+
+    private static ProfileOutput Noted(string to, ImmutableArray<string> main, ImmutableArray<string> calls, ImmutableArray<string> hearing) =>
+        new() { Before = "speakers", To = to, Main = main, Calls = calls, Hearing = hearing };
+
+    private static ProfileOutputStep Find(ProfileOutput? note, string? wanted, string? main, string? calls, string? hearing) =>
+        ProfileOutputStep.Find(note, wanted, new(main, calls), hearing, areCallsAway: false, CanUse);
+
+    private static void AssertIs(ProfileOutputStep step, OutputSwitch? plan, ProfileOutput? note, bool isBack = false)
+    {
+        Assert.Equal(plan, step.Switch);
+        Assert.Equal(note, step.Note);
+        Assert.Equal(isBack, step.IsBack);
+    }
+
+    private static void AssertIsNothing(ProfileOutputStep step) => AssertIs(step, null, null);
 }

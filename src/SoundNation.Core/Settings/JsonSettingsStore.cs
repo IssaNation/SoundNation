@@ -70,7 +70,11 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
     /// <remarks>The load, the change and the save happen under one lock, so no other load or save
     /// through this store can come in between.</remarks>
     public Task<AppSettings> UpdateAsync(Func<AppSettings, AppSettings> change, CancellationToken cancellationToken = default) =>
-        _store.UpdateAsync(change, cancellationToken);
+        _store.UpdateAsync(change, cancellationToken: cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<AppSettings> UpdateAsync(Func<AppSettings, AppSettings> change, Func<AppSettings, AppSettings> restore, CancellationToken cancellationToken = default) =>
+        _store.UpdateAsync(change, restore, cancellationToken);
 
     /// <inheritdoc/>
     public void Dispose() => _store.Dispose();

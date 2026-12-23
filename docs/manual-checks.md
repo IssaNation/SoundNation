@@ -429,6 +429,7 @@ You need two games, one of them in full screen, a browser with quiet music, and 
 | A crash | While the game runs, end SoundNation in the Task Manager. Quit the game, and start SoundNation. | The same. |
 | Hearing yourself | Hear yourself, with **You hear** on Windows' output, and start the first game. | Nothing howls, and you no longer hear yourself. |
 | Another microphone | Give a profile its own microphone. Unplug the everyday one, unmuted, and start the game. | You are muted, and a message says why. After you unmute, others hear you through the profile's microphone. |
+| Another microphone at the start | Unmute, quit SoundNation while the game runs, quit the game, and start SoundNation. | You are muted, and the line at the top of the window says why. |
 | The board | Give a profile its own sound board, open one in the game, and search for a sound while the game ends. | The search stays. After it the board from before is open. |
 | A protected game | Do the first check with a game that has an anti-cheat program. | The profile goes on, or it does not and nothing else happens. The game does not complain. |
 | The log | Open `app.log` after these checks. | One line for each switch, with the reason. No name of a game, a profile or a device. |

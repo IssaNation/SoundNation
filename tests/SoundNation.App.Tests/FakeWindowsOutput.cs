@@ -36,11 +36,15 @@ internal sealed class FakeWindowsOutput(FakeAudioDeviceCatalog catalog) : IWindo
     /// <summary>Gets or sets what a look waits for.</summary>
     public TaskCompletionSource? HoldRead { get; set; }
 
+    /// <summary>Gets or sets what completes when a look begins.</summary>
+    public TaskCompletionSource? Reading { get; set; }
+
     /// <summary>Gets or sets what Windows has instead after a change, for one that it did in part.</summary>
     public Func<OutputDefaults, OutputDefaults>? AfterChange { get; set; }
 
     public OutputDefaults? Read()
     {
+        Reading?.TrySetResult();
         HoldRead?.Task.Wait(TimeSpan.FromSeconds(20));
         if (FailingReads > 0)
         {

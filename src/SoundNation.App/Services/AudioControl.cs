@@ -1,7 +1,10 @@
+using System.Collections.Immutable;
 using Avalonia.Threading;
 using SoundNation.App.Diagnostics;
 using SoundNation.App.Settings;
 using SoundNation.Audio;
+using SoundNation.Core.Library;
+using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Voice;
 
@@ -56,8 +59,8 @@ internal sealed class AudioControl : IDisposable
     private AudioSettings _sent;
     private OnlyForMe? _onlyForMe;
 
-    // Whether a profile made the sounds silent while one of them kept the microphone silent.
-    private bool _isSilenceKept;
+    // The sounds that kept the microphone silent when a profile made them silent. They go on doing so until they are over.
+    private ImmutableHashSet<SoundId> _stillSilencing = [];
 
     // Set on the engine's threads when one of the two devices stops. It may run again before the UI thread looks.
     private volatile bool _hasDeviceStopped;
@@ -134,20 +137,20 @@ internal sealed class AudioControl : IDisposable
     }
 
     /// <summary>
-    /// Gets or sets a value indicating whether a sound plays for others that asks for a silent microphone; see <see cref="SilencedBySound"/>.
+    /// Gets or sets the sounds that play for others and ask for a silent microphone; see <see cref="SilencedBySound"/>.
     /// </summary>
-    public bool IsMutingSoundPlaying
+    public ImmutableHashSet<SoundId> SilencingSounds
     {
         get;
         set
         {
-            if (field != value)
+            if (!field.SetEquals(value))
             {
                 field = value;
                 Apply();
             }
         }
-    }
+    } = [];
 
     /// <summary>
     /// Gets a value indicating whether a sound that is playing keeps the microphone silent, which it does while others hear the sounds.
@@ -330,15 +333,14 @@ internal sealed class AudioControl : IDisposable
         SaveSliders();
 
         // A profile that turns the sounds down does not turn the microphone on: that waits until the sound is over.
-        _isSilenceKept = SilencedBySound;
+        _stillSilencing = AreSoundsHeard ? SilencingSounds : _stillSilencing;
 
-        // Who was not heard, because the microphone is not connected, may not know that another one would be. The engine knows it best.
-        var isUnheard = _started
-            && IsMicrophoneOn
-            && _engine.GetEndpointStatus(EndpointRole.Microphone) is not { State: EndpointState.Running or EndpointState.Opening, Problem: EndpointProblem.None };
-        Save(settings => change(settings) is var changed && isUnheard && changed.Audio.Microphone is { } next && next.DeviceId != settings.Audio.Microphone?.DeviceId
-            ? changed with { Audio = With(changed.Audio, EngineChannel.Microphone, microphone => microphone with { Muted = true }) }
-            : changed);
+        // Who was not heard, because the microphone is not connected, may not know that another one would be. The engine knows it best, but
+        // during a trial it uses another one.
+        var isHeard = Trial is null
+            && _engine.GetEndpointStatus(EndpointRole.Microphone) is { State: EndpointState.Running or EndpointState.Opening, Problem: EndpointProblem.None } status
+            && string.Equals(status.DeviceId, _settings.Current.Audio.Microphone?.DeviceId, StringComparison.OrdinalIgnoreCase);
+        Save(settings => isHeard ? change(settings) : ProfileSwitch.MuteIfAnother(settings, change(settings)));
         FindSilence();
     }
 
@@ -541,10 +543,11 @@ internal sealed class AudioControl : IDisposable
     // Known before the engine is told of the sounds, so that not a moment of the microphone is heard with them.
     private void FindSilence()
     {
-        var areHeard = _current.SoundsMix is { Muted: false, Level: > 0, Others: > 0 };
-        _isSilenceKept &= IsMutingSoundPlaying && !areHeard;
-        SilencedBySound = IsMutingSoundPlaying && (areHeard || _isSilenceKept);
+        _stillSilencing = AreSoundsHeard ? [] : _stillSilencing.Intersect(SilencingSounds);
+        SilencedBySound = !(AreSoundsHeard ? SilencingSounds : _stillSilencing).IsEmpty;
     }
+
+    private bool AreSoundsHeard => _current.SoundsMix is { Muted: false, Level: > 0, Others: > 0 };
 
     // Whether what the user tries is still what they began to try. The statuses come later than the settings.
     private bool IsStillOnlyForMe(OnlyForMe tried) => CanBeOnlyForMe && !_hasDeviceStopped && tried.IsStillChosen(_settings.Current.Audio);

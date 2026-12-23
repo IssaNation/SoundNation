@@ -33,6 +33,9 @@ internal sealed class JsonDocumentStore<T> : IDisposable
     private volatile string? _unreadableCopyPath;
     private volatile bool _isReadOnly;
 
+    // Whether what was saved before is gone, and nothing has been restored since. Only under the gate.
+    private bool _isLost;
+
     public JsonDocumentStore(string filePath, JsonTypeInfo<T> typeInfo, JsonDocumentPolicy<T> policy)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -122,7 +125,11 @@ internal sealed class JsonDocumentStore<T> : IDisposable
     /// <summary>
     /// Loads the document, applies the change and saves the result under one lock.
     /// </summary>
-    public async Task<T> UpdateAsync(Func<T, T> change, CancellationToken cancellationToken = default)
+    /// <param name="change">Returns the new document from the stored one.</param>
+    /// <param name="restore">Used in place of <paramref name="change"/> if what was saved before is gone: there was no file, or it could not be
+    /// read, now or at any time since the last <paramref name="restore"/> that was saved.</param>
+    /// <param name="cancellationToken">Cancels the change; the previous document is then kept.</param>
+    public async Task<T> UpdateAsync(Func<T, T> change, Func<T, T>? restore = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(change);
 
@@ -132,8 +139,10 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         {
             var load = await LoadUnderGateAsync(cancellationToken).ConfigureAwait(false);
             keptAs = load.KeptAs;
-            var updated = change(load.Document);
+            var isRestoring = _isLost && restore is not null;
+            var updated = isRestoring ? restore!(load.Document) : change(load.Document);
             await SaveUnderGateAsync(updated, cancellationToken).ConfigureAwait(false);
+            _isLost &= !isRestoring;
             return updated;
         }
         finally
@@ -213,6 +222,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         {
             // The defaults, unless this store reset an unreadable document and could not save the
             // reset: the reset document then stays in use for the rest of the run.
+            _isLost = true;
             return new(_unreadableCopyPath is null ? _policy.CreateDefault() : _policy.CreateReset(), DocumentLoadOutcome.NothingSaved);
         }
 
@@ -229,6 +239,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
 
         var recovered = previous ?? _policy.CreateReset();
         var outcome = previous is null ? DocumentLoadOutcome.Reset : DocumentLoadOutcome.RecoveredFromPreviousCopy;
+        _isLost |= previous is null;
         return new(recovered, outcome, keptAs, NeedsSave: !_isReadOnly && !await TryWriteBackAsync(recovered).ConfigureAwait(false));
     }
 

@@ -3,7 +3,7 @@ using SoundNation.Core.Settings;
 namespace SoundNation.Core.Tests.Updates;
 
 /// <summary>
-/// A settings store in memory. It uses the interface's default <see cref="ISettingsStore.UpdateAsync"/>.
+/// A settings store in memory. It uses the interface's default for changes.
 /// </summary>
 internal sealed class InMemorySettingsStore : ISettingsStore
 {

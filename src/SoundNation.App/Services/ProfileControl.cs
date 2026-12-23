@@ -124,13 +124,13 @@ internal sealed class ProfileControl : IDisposable
 
     /// <summary>
     /// Goes back to the profile the user chose if the last run ended while the one of a game was on, and the game does not run any more. Call
-    /// it once, before anything uses the settings.
+    /// it once, before anything uses the settings. Another microphone is muted then: nobody knows whether the user was heard with the one before.
     /// </summary>
     /// <param name="settings">The settings.</param>
     /// <param name="programs">Finds the game. It is only asked if the profile of one is on.</param>
     /// <param name="log">Records an event.</param>
-    /// <returns>The game, if it runs.</returns>
-    public static ProgramProcess? ApplyAtStart(SettingsService settings, IProgramWatcher programs, Action<string> log)
+    /// <returns>The game, if it runs, and whether the microphone was live before and is muted now.</returns>
+    public static (ProgramProcess? Game, bool IsMuted) ApplyAtStart(SettingsService settings, IProgramWatcher programs, Action<string> log)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(programs);
@@ -139,17 +139,18 @@ internal sealed class ProfileControl : IDisposable
         var profiles = settings.Current.Profiles;
         if (profiles.Active == profiles.Find(profiles.Chosen)?.Id)
         {
-            return null;
+            return default;
         }
 
         if (profiles.Find(profiles.Active) is { Programs: { IsEmpty: false } names } && programs.FindRunning(names) is { } game)
         {
-            return game;
+            return (game, false);
         }
 
-        settings.Save(settings => ProfileSwitch.To(settings, settings.Profiles.Chosen));
+        var before = settings.Current.Audio;
+        settings.Save(settings => ProfileSwitch.MuteIfAnother(settings, ProfileSwitch.To(settings, settings.Profiles.Chosen)));
         log(Describe(settings.Current.Profiles, "at the start, because the game does not run any more"));
-        return null;
+        return (null, !before.MicrophoneMix.Muted && settings.Current.Audio.MicrophoneMix.Muted);
     }
 
     /// <summary>

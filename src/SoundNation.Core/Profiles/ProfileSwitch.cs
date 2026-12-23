@@ -11,7 +11,8 @@ namespace SoundNation.Core.Profiles;
 /// <para>They depend on nothing but the settings, because they are applied to those in memory and to those in the file.</para>
 /// <para><b>A profile changes how loud something is, never who hears it.</b> None of these methods touches the microphone's level and sends, whether
 /// it is on, the device others hear, or whether others hear the sounds. The microphone's mute they can only set: when somebody had no
-/// microphone and gets one, since they were silent and may not know that they would be heard.</para>
+/// microphone and gets one, since they were silent and may not know that they would be heard. For one that did not work, see
+/// <see cref="MuteIfAnother"/>.</para>
 /// </remarks>
 public static class ProfileSwitch
 {
@@ -142,6 +143,23 @@ public static class ProfileSwitch
             : Set(settings);
 
         AppSettings Set(AppSettings before) => Change(before, id, profile => profile.With(part, isOwn));
+    }
+
+    /// <summary>
+    /// Mutes the microphone if a switch brings another one. Call it when nobody knows that the user was heard with the one before.
+    /// </summary>
+    /// <param name="before">The settings before the switch.</param>
+    /// <param name="after">The settings after it.</param>
+    /// <returns>The new settings.</returns>
+    public static AppSettings MuteIfAnother(AppSettings before, AppSettings after)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+
+        var (audio, channels) = (after.Audio, after.Audio.Channels);
+        return audio.EffectiveVoiceSource == VoiceSourceChoice.None || audio.Microphone is not { } microphone || microphone.DeviceId == before.Audio.Microphone?.DeviceId
+            ? after
+            : after with { Audio = audio with { Channels = channels with { Microphone = channels.Microphone with { Muted = true } } } };
     }
 
     // Gives "Everyday" back all that the active profile took the place of. That is what Usual says, whatever the profile says by now.

@@ -242,57 +242,95 @@ public sealed record ProfileVolumes
 }
 
 /// <summary>
-/// A switch of the output that a profile made. It is saved before Windows is asked, so it says what may have happened.
+/// What profiles have switched of the output, to take it back. It is saved before Windows is asked, so it says what may have happened.
 /// </summary>
+/// <remarks>
+/// For each part of the sound it has the devices where that part may be because of a profile. There are more than one only until it is known
+/// how a switch ended. On any other device, the user has put it there.
+/// </remarks>
 public sealed record ProfileOutput
 {
     /// <summary>Gets the ID of the device Windows played to before.</summary>
     public string? Before { get; init; }
 
-    /// <summary>Gets the ID of the device the profile switched to. Once Windows plays to another one, there is nothing to take back.</summary>
+    /// <summary>Gets the ID of the device of the profile that switched last.</summary>
     public string? To { get; init; }
 
-    /// <summary>
-    /// Gets the IDs of the devices of earlier switches on which a part of the sound still was when this one began. After a crash or a refusal
-    /// it may still be there. Once it is known that nothing is, they are gone from here: from then on, the user may choose one of them.
-    /// </summary>
+    /// <summary>Gets the IDs of the devices where Windows' main output may be because of a profile.</summary>
     [JsonConverter(typeof(LenientListConverter<string>))]
-    public ImmutableArray<string> Left
+    public ImmutableArray<string> Main
     {
         get;
-        init => field = value.IsDefaultOrEmpty ? [] : [.. value.Where(device => !string.IsNullOrWhiteSpace(device))];
+        init => field = Clean(value);
     } = [];
 
-    /// <summary>Gets whether calls went with it. If not, they were on a device of their own and stay there.</summary>
-    public bool? Calls { get; init; }
+    /// <summary>Gets the IDs of the devices where calls may be because of a profile.</summary>
+    [JsonConverter(typeof(LenientListConverter<string>))]
+    public ImmutableArray<string> Calls
+    {
+        get;
+        init => field = Clean(value);
+    } = [];
 
-    /// <summary>Gets whether what the user hears of SoundNation went with it.</summary>
-    public bool? Hearing { get; init; }
+    /// <summary>Gets the IDs of the devices where the user may hear SoundNation because of a profile.</summary>
+    [JsonConverter(typeof(LenientListConverter<string>))]
+    public ImmutableArray<string> Hearing
+    {
+        get;
+        init => field = Clean(value);
+    } = [];
 
     /// <summary>Gets the keys this build does not know, kept so that saving does not delete them.</summary>
     [JsonExtensionData]
     [JsonInclude]
     public IDictionary<string, JsonElement>? UnknownKeys { get; internal set; }
 
-    /// <summary>Gets all devices on which a part of the sound may be because of a profile.</summary>
-    internal IEnumerable<string> Devices => To is null ? Left : Left.Append(To);
-
     /// <summary>
     /// Finds what is still to be taken back, once it is known where the sound is.
     /// </summary>
     /// <param name="now">What Windows plays to now.</param>
     /// <param name="hearing">The ID of the device the user hears SoundNation on, or <see langword="null"/> for none.</param>
+    /// <param name="isConnected">
+    /// Tells whether a device is connected, for a look while the profile stays on: sound that is on none of its devices while one is gone may
+    /// come back to that. Without it, sound that is elsewhere is where the user wants it.
+    /// </param>
     /// <returns>The new note, or <see langword="null"/> if nothing is.</returns>
-    public ProfileOutput? Keep(OutputDefaults now, string? hearing)
+    public ProfileOutput? Keep(OutputDefaults now, string? hearing, Func<string, bool>? isConnected = null)
     {
         ArgumentNullException.ThrowIfNull(now);
 
-        var used = Devices.Where(IsUsed).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        return used.Count == 0 ? null : this with { To = used[^1], Left = [.. used.SkipLast(1)] };
+        if (!Has(Main, now.Main) && !(now.Main is not null && OutputSwitch.IsSame(now.Main, Before)) && !Main.Any(IsGone))
+        {
+            // The user has chosen another output, and what else a profile did counts no more.
+            return null;
+        }
 
-        bool IsUsed(string device) => OutputSwitch.IsSame(device, now.Main)
-            || OutputSwitch.IsSame(device, now.Console)
-            || (Calls == true && OutputSwitch.IsSame(device, now.Communications))
-            || (Hearing == true && OutputSwitch.IsSame(device, hearing));
+        var kept = this with { Main = Find(Main, now.Main, now.Console), Calls = Find(Calls, now.Communications), Hearing = Find(Hearing, hearing) };
+        return kept is { Main.IsEmpty: true, Calls.IsEmpty: true, Hearing.IsEmpty: true } ? null : kept;
+
+        bool IsGone(string device) => isConnected?.Invoke(device) == false;
+
+        ImmutableArray<string> Find(ImmutableArray<string> devices, params string?[] used)
+        {
+            var found = devices.RemoveAll(device => !used.Contains(device, StringComparer.OrdinalIgnoreCase));
+            return found.IsEmpty ? devices.RemoveAll(device => !IsGone(device)) : found;
+        }
     }
+
+    /// <inheritdoc/>
+    public bool Equals(ProfileOutput? other) => other is not null
+        && OutputSwitch.IsSame(Before, other.Before)
+        && OutputSwitch.IsSame(To, other.To)
+        && Main.SequenceEqual(other.Main, StringComparer.OrdinalIgnoreCase)
+        && Calls.SequenceEqual(other.Calls, StringComparer.OrdinalIgnoreCase)
+        && Hearing.SequenceEqual(other.Hearing, StringComparer.OrdinalIgnoreCase)
+        && Equals(UnknownKeys, other.UnknownKeys);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Main.Length, Calls.Length, Hearing.Length);
+
+    internal static bool Has(ImmutableArray<string> devices, string? device) => device is not null && devices.Contains(device, StringComparer.OrdinalIgnoreCase);
+
+    private static ImmutableArray<string> Clean(ImmutableArray<string> devices) =>
+        devices.IsDefaultOrEmpty ? [] : [.. devices.Where(device => !string.IsNullOrWhiteSpace(device)).Distinct(StringComparer.OrdinalIgnoreCase)];
 }

@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using SoundNation.App.ViewModels;
 using SoundNation.App.ViewModels.Pages;
 using SoundNation.Audio;
+using SoundNation.Core.Library;
 
 namespace SoundNation.App.Tests;
 
@@ -106,7 +107,7 @@ public sealed class SetupScreenshotTests
             page.IsMuted = state == "microphone-muted";
             page.HearsSelf = state == "microphone";
             page.IsOn = state != "microphone-off";
-            bench.App.Services.Audio.IsMutingSoundPlaying = state == "microphone-silenced";
+            bench.App.Services.Audio.SilencingSounds = state == "microphone-silenced" ? [SoundId.New()] : [];
         }
     }
 

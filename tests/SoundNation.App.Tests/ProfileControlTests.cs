@@ -110,6 +110,59 @@ public sealed class ProfileControlTests
         Assert.False(app.Services.Audio.Microphone.Muted);
     }
 
+    // During a trial the engine runs another microphone, so it does not know whether the user was heard before.
+    [AvaloniaFact]
+    public async Task AnotherMicrophoneIsMutedIfItComesWhileTheSetupTriesDevices()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var profiles = app.Services.Profiles;
+        var id = profiles.Create("Game");
+        profiles.SetOwn(id, ProfilePart.Microphone, isOwn: true);
+        profiles.Choose(id);
+        app.Engine.Problems[EndpointRole.Microphone] = EndpointProblem.NotPresent;
+        app.Services.Audio.SelectDevice(EndpointRole.Microphone, new("{other}", "Other", AudioDeviceDirection.Capture, 48000, 1));
+        app.Engine.Problems.Clear();
+        app.Services.Audio.Trial = TestApp.SetUp.Audio;
+        Assert.Equal(EndpointState.Running, app.Engine.GetEndpointStatus(EndpointRole.Microphone).State);
+
+        // In the menu of the tray.
+        profiles.Choose(null);
+        app.Services.Audio.Trial = null;
+        Assert.False(app.Engine.IsMicrophoneHeard);
+        Assert.True(app.Services.Audio.Microphone.Muted);
+    }
+
+    // The game ends while the app does not run, and nobody knows whether the user was heard with its microphone.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnotherMicrophoneIsMutedAtTheNextStart(bool isAnother)
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var profiles = app.Services.Profiles;
+        profiles.SetOwn(profiles.Create("Game", "game.exe"), ProfilePart.Microphone, isOwn: true);
+        app.Programs.Show(app.Programs.Run(@"C:\game.exe", 1));
+        profiles.Settle();
+        Assert.NotNull(profiles.Active);
+        if (isAnother)
+        {
+            app.Services.Audio.SelectDevice(EndpointRole.Microphone, new("{other}", "Other", AudioDeviceDirection.Capture, 48000, 1));
+        }
+
+        await app.Settings.FlushAsync();
+        app.Quit();
+
+        using var next = new TestApp(app.Store.Stored);
+        next.Engine.WatchMicrophone();
+        await next.StartAsync();
+        Assert.Null(next.Services.Profiles.Active);
+        Assert.Equal(TestApp.SetUp.Audio.Microphone?.DeviceId, next.Settings.Current.Audio.Microphone?.DeviceId);
+        Assert.Equal((isAnother, !isAnother), (next.Services.Audio.Microphone.Muted, next.Engine.WasMicrophoneHeard));
+        Assert.Equal(isAnother ? Texts.Start_AnotherMicrophone : null, next.Services.StartNote);
+    }
+
     // A sound that asks for a silent microphone, such as music for a pause, is not heard by others in the profile.
     [AvaloniaFact]
     public async Task ASoundThatSilencesTheMicrophoneDoesSoThroughAllProfiles()
@@ -149,6 +202,35 @@ public sealed class ProfileControlTests
         app.Services.Playback.Press(sound);
         Assert.False(app.Engine.IsMicrophoneHeard);
         app.Services.Audio.SetLevel(EngineChannel.Sounds, 0);
+        Assert.True(app.Engine.IsMicrophoneHeard);
+    }
+
+    [AvaloniaFact]
+    public async Task ASoundThatBeginsWhereNobodyHearsItDoesNotTakeOverTheSilenceOfAnotherOne()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var sounds = await app.AddSoundsAsync("First", "Second");
+        foreach (var sound in sounds)
+        {
+            app.Services.Session.Library!.SetSoundPlay(sound, new() { Loop = true, MuteMicrophone = true });
+        }
+
+        var profiles = app.Services.Profiles;
+        var id = profiles.Create("Quiet");
+        profiles.Choose(id);
+        app.Services.Audio.SetLevel(EngineChannel.Sounds, 0);
+        profiles.Choose(null);
+        app.Services.Playback.Press(sounds[0]);
+        profiles.Choose(id);
+        app.Services.Playback.Press(sounds[1]);
+        Assert.False(app.Engine.IsMicrophoneHeard);
+
+        // Also through one more profile.
+        profiles.SetOwn(id, ProfilePart.Board, isOwn: true);
+        app.Services.Playback.Stop(sounds[0]);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(app.Services.Playback.IsPlaying(sounds[1]));
         Assert.True(app.Engine.IsMicrophoneHeard);
     }
 

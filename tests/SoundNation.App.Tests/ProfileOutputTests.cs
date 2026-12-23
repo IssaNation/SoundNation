@@ -3,6 +3,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using SoundNation.App.Services;
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
+using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
 using SoundNation.Platform.Windows.Input;
 
@@ -44,7 +46,7 @@ public sealed class ProfileOutputTests
         await ChooseAsync(app, "a");
         Assert.Equal((Headset.Id, areCallsTogether ? Headset.Id : Speakers.Id, isHearingTogether ? Headset.Id : Speakers.Id), State(app));
         Assert.Equal("Your output is Headset now, because a profile plays there.", app.Services.Notices.Text);
-        Assert.Equal(new() { Before = Headphones.Id, To = Headset.Id, Calls = areCallsTogether, Hearing = isHearingTogether }, app.Settings.Current.Profiles.Output);
+        Assert.Equal(Noted(areCallsTogether, isHearingTogether), app.Settings.Current.Profiles.Output);
 
         await ChooseAsync(app, "b");
         Assert.Equal((Monitor.Id, areCallsTogether ? Monitor.Id : Speakers.Id, isHearingTogether ? Monitor.Id : Speakers.Id), State(app));
@@ -313,7 +315,7 @@ public sealed class ProfileOutputTests
         app.WindowsOutput.AfterChange = null;
         app.WindowsOutput.Communications = Headset.Id;
         Assert.Equal((Headphones.Id, Headset.Id, Headphones.Id), State(app));
-        Assert.Equal(new() { Before = Headphones.Id, To = Headset.Id, Calls = true, Hearing = true }, app.Settings.Current.Profiles.Output);
+        Assert.Equal(Noted(areCallsMoved: true, isHearingMoved: false) with { Main = [] }, app.Settings.Current.Profiles.Output);
 
         if (next is null)
         {
@@ -357,6 +359,26 @@ public sealed class ProfileOutputTests
         await TestApp.WaitUntilAsync(() => app.WindowsOutput.Main == Headphones.Id);
         await SettleAsync(app);
         Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(app));
+    }
+
+    [AvaloniaFact]
+    public async Task WhatWasLeftDoesNotTakeThePlaceOfALaterChoice()
+    {
+        using var app = await StartAsync();
+        app.WindowsOutput.IsSilent = true;
+        await ChooseAsync(app, "a");
+        Assert.Empty(app.WindowsOutput.Changes);
+
+        app.WindowsOutput.IsSilent = false;
+        var hold = app.WindowsOutput.Hold = new();
+        app.Services.Outputs.SwitchTo(Speakers.Id, OutputReason.Page);
+        await TestApp.WaitUntilAsync(() => app.WindowsOutput.Changes.Count == 1);
+        await app.Services.Devices.Load();
+        app.WindowsOutput.Hold = null;
+        hold.SetResult();
+        await SettleAsync(app);
+        Assert.Equal((Speakers.Id, Speakers.Id, Speakers.Id), State(app));
+        Assert.Null(app.Settings.Current.Profiles.Output);
     }
 
     [AvaloniaFact]
@@ -451,7 +473,7 @@ public sealed class ProfileOutputTests
         Release(app, hold);
         await SettleAsync(app);
         Assert.Equal((Headset.Id, Speakers.Id, Headset.Id), State(app));
-        Assert.Equal(new() { Before = Headphones.Id, To = Headset.Id, Calls = false, Hearing = true }, app.Settings.Current.Profiles.Output);
+        Assert.Equal(Noted(areCallsMoved: false, isHearingMoved: true), app.Settings.Current.Profiles.Output);
 
         await ChooseAsync(app, null);
         Assert.Equal((Headphones.Id, Speakers.Id, Headphones.Id), State(app));
@@ -579,6 +601,242 @@ public sealed class ProfileOutputTests
         Assert.True(wasMuted);
         Assert.False(app.Services.Audio.IsOnlyForMe);
         Assert.Equal(isBack ? Headphones.Id : Headset.Id, app.WindowsOutput.Main);
+    }
+
+    // Also if it is another microphone that ended it, in the switch of the profile itself.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnTheWayBackAMuteThatIsNotSavedYetIsWaitedFor(bool hasOtherMicrophone)
+    {
+        using var app = await StartAsync();
+        app.Services.Profiles.SetOwn("a", ProfilePart.Microphone, hasOtherMicrophone);
+        await ChooseAsync(app, "a");
+        if (hasOtherMicrophone)
+        {
+            app.Services.Audio.SelectDevice(EndpointRole.Microphone, new("{other}", "Other", AudioDeviceDirection.Capture, 48000, 1));
+        }
+
+        await app.Settings.FlushAsync();
+        app.Services.Audio.SetOnlyForMe(true);
+        Assert.True(app.Services.Audio.IsOnlyForMe);
+        var hold = app.Store.HoldSaves = new();
+        app.Services.Profiles.Choose(null);
+        await TestApp.WaitUntilAsync(() => !app.Services.Audio.IsOnlyForMe);
+        await Task.Delay(50);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Single(app.WindowsOutput.Changes);
+
+        bool? wasMuted = null;
+        app.Catalog.DevicesChanged += (_, _) => wasMuted ??= app.Store.Stored.Audio.MicrophoneMix.Muted;
+        Release(app, hold);
+        await SettleAsync(app);
+        Assert.True(wasMuted);
+        Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(app));
+    }
+
+    [AvaloniaFact]
+    public async Task WhileAMuteCannotBeSavedTheOutputDoesNotGoBack()
+    {
+        using var app = await StartAsync();
+        await ChooseAsync(app, "a");
+        app.Services.Audio.SetOnlyForMe(true);
+        app.Store.FailWith = new IOException("full");
+        await ChooseAsync(app, null);
+        Assert.Equal((Headset.Id, Headset.Id, Headset.Id), State(app));
+        Assert.True(app.Services.Audio.Microphone.Muted);
+        Assert.Equal(
+            Texts.OnlyForMe_Ended + " Your output did not go back to Headphones after the profile, because SoundNation could not save that you are muted. You can switch it yourself.",
+            app.Services.Notices.Text);
+
+        // The next change of the devices is the next chance.
+        app.Store.FailWith = null;
+        app.Settings.RetrySave();
+        app.Catalog.RaiseDevicesChanged();
+        await TestApp.WaitUntilAsync(() => app.WindowsOutput.Main == Headphones.Id);
+        await SettleAsync(app);
+        Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(app));
+        Assert.Null(app.Settings.Current.Profiles.Output);
+    }
+
+    [AvaloniaFact]
+    public async Task OnlyForMeThatBeginsWhileTheNoteIsSavedEndsMutedOnTheDiskToo()
+    {
+        using var app = await StartAsync();
+        var hold = app.Store.HoldSaves = new();
+        app.Services.Profiles.Choose("a");
+        await TestApp.WaitUntilAsync(() => app.Settings.Current.Profiles.Output is not null);
+        app.Services.Audio.SetOnlyForMe(true);
+        Assert.True(app.Services.Audio.IsOnlyForMe);
+
+        bool? wasMuted = null;
+        app.Catalog.DevicesChanged += (_, _) => wasMuted ??= app.Store.Stored.Audio.MicrophoneMix.Muted;
+        Release(app, hold);
+        await SettleAsync(app);
+        Assert.True(wasMuted);
+        Assert.False(app.Services.Audio.IsOnlyForMe);
+        Assert.Equal(Headset.Id, app.WindowsOutput.Main);
+    }
+
+    [AvaloniaFact]
+    public async Task AProfileThatGoesOffWhileTheMuteIsSavedSwitchesNothing()
+    {
+        using var app = await StartAsync();
+        app.Services.Audio.SetOnlyForMe(true);
+        var hold = app.Store.HoldSaves = new();
+        app.Services.Profiles.Choose("a");
+        await TestApp.WaitUntilAsync(() => !app.Services.Audio.IsOnlyForMe);
+        app.Services.Profiles.Choose(null);
+        Release(app, hold);
+        await SettleAsync(app);
+        Assert.Empty(app.WindowsOutput.Changes);
+        Assert.Null(app.Settings.Current.Profiles.Output);
+    }
+
+    // The last look is on its way, and nothing is saved any more.
+    [AvaloniaTheory]
+    [InlineData("setup")]
+    [InlineData("others")]
+    [InlineData("silence")]
+    [InlineData("mute")]
+    public async Task WhatChangesDuringTheLastLookStillCounts(string what)
+    {
+        using var app = await StartAsync();
+        var hold = app.Store.HoldSaves = new();
+        app.Services.Profiles.Choose("a");
+        await TestApp.WaitUntilAsync(() => app.Settings.Current.Profiles.Output is not null);
+        var reading = app.WindowsOutput.Reading = new();
+        var resume = app.WindowsOutput.HoldRead = new();
+        Release(app, hold);
+        await TestApp.WaitUntilAsync(() => reading.Task.IsCompleted);
+        bool? wasMuted = null;
+        switch (what)
+        {
+            case "setup":
+                app.Services.Audio.Trial = app.Settings.Current.Audio;
+                break;
+            case "others":
+                app.Services.Audio.SelectDevice(EndpointRole.Others, Headset);
+                break;
+            case "silence":
+                app.WindowsOutput.FailingReads = 1;
+                break;
+            default:
+                app.Services.Audio.SetMuted(EngineChannel.Microphone, true);
+                app.Catalog.DevicesChanged += (_, _) => wasMuted ??= app.Store.Stored.Audio.MicrophoneMix.Muted;
+                break;
+        }
+
+        app.WindowsOutput.HoldRead = null;
+        resume.SetResult();
+        await TestApp.WaitUntilAsync(() => !app.Services.Outputs.IsSwitching);
+        Assert.Equal(what == "mute" ? Headset.Id : Headphones.Id, app.WindowsOutput.Main);
+        Assert.Equal(what == "mute" ? true : null, wasMuted);
+
+        // Each has another end.
+        app.Services.Audio.Trial = null;
+        await SettleAsync(app);
+        Assert.Equal(what == "others" ? Headphones.Id : Headset.Id, app.WindowsOutput.Main);
+        Assert.Equal(what == "others", app.Settings.Current.Profiles.Output is null);
+    }
+
+    [AvaloniaFact]
+    public async Task AChoiceInWindowsCountsAlsoBeforeTheNewsOfItComes()
+    {
+        using var app = await StartAsync();
+        var reading = app.WindowsOutput.Reading = new();
+        var resume = app.WindowsOutput.HoldRead = new();
+        app.Services.Profiles.Choose("a");
+        await TestApp.WaitUntilAsync(() => reading.Task.IsCompleted);
+        app.Catalog.Devices = [.. app.Catalog.Devices.Select(device => device with { IsDefault = device.Id == Speakers.Id })];
+        app.WindowsOutput.HoldRead = null;
+        resume.SetResult();
+        await SettleAsync(app);
+        Assert.Empty(app.WindowsOutput.Changes);
+        Assert.Null(app.Settings.Current.Profiles.Output);
+    }
+
+    [AvaloniaFact]
+    public async Task ADeviceThatGoesBeforeTheNewsOfItComesDoesNotStopTheProfile()
+    {
+        using var app = await StartAsync();
+        var reading = app.WindowsOutput.Reading = new();
+        var resume = app.WindowsOutput.HoldRead = new();
+        app.Services.Profiles.Choose("a");
+        await TestApp.WaitUntilAsync(() => reading.Task.IsCompleted);
+        app.Catalog.Devices = WithCalls(Speakers with { IsDefault = true }, TestApp.Cable, Headset, Monitor, TestApp.Microphone);
+        app.WindowsOutput.HoldRead = null;
+        resume.SetResult();
+        await SettleAsync(app);
+        Assert.Equal(Headset.Id, app.WindowsOutput.Main);
+        Assert.Equal(Speakers.Id, app.Settings.Current.Profiles.Output?.Before);
+    }
+
+    // The app ends after the switch, before it has noted that all of it is done.
+    [AvaloniaFact]
+    public async Task ADeviceThatProfilesHaveLeftIsTheUsersAgainAlsoAfterACrash()
+    {
+        using var app = await StartAsync();
+        await ChooseAsync(app, "a");
+        await ChooseAsync(app, "b");
+        await app.Settings.FlushAsync();
+        var crashed = app.Store.Saved.Last(saved => saved.Audio.Me?.DeviceId == Monitor.Id && saved.Profiles.Output?.Calls.Contains(Headset.Id) == true);
+
+        using var next = await StartAsync(settings: crashed, devices: app.Catalog.Devices);
+        await SettleAsync(next);
+        Assert.Equal([Monitor.Id], next.Settings.Current.Profiles.Output?.Calls);
+        next.WindowsOutput.Change(Headset.Id, main: false, communications: true);
+        await SettleAsync(next);
+        await ChooseAsync(next, null);
+        Assert.Equal((Headphones.Id, Headset.Id, Headphones.Id), State(next));
+    }
+
+    // The app ends after Windows has switched, and what the user hears of SoundNation is on the device before.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhatACrashLeftBehindIsTheProfilesAndWhatTheUserPutsBesideItIsTheirs(bool isBroughtTogether)
+    {
+        using var app = await StartAsync();
+        await ChooseAsync(app, "a");
+        await ChooseAsync(app, "b");
+        await app.Settings.FlushAsync();
+        var crashed = app.Store.Saved.Last(saved => saved.Profiles.Output?.To == Monitor.Id && saved.Audio.Me?.DeviceId == Headset.Id);
+
+        using var next = await StartAsync(settings: crashed, devices: app.Catalog.Devices);
+        await SettleAsync(next);
+        Assert.Equal((Monitor.Id, Monitor.Id, Headset.Id), State(next));
+        if (isBroughtTogether)
+        {
+            // By another profile with the same device.
+            next.Services.Profiles.SetPlayOn("none", TestApp.Choose(Monitor));
+            await ChooseAsync(next, "none");
+            Assert.Equal((Monitor.Id, Monitor.Id, Monitor.Id), State(next));
+        }
+        else
+        {
+            next.WindowsOutput.Change(Headset.Id, main: false, communications: true);
+            await SettleAsync(next);
+        }
+
+        await ChooseAsync(next, null);
+        Assert.Equal((Headphones.Id, isBroughtTogether ? Headphones.Id : Headset.Id, Headphones.Id), State(next));
+        Assert.Null(next.Settings.Current.Profiles.Output);
+    }
+
+    [AvaloniaFact]
+    public async Task AStartWithoutTheDeviceOfTheProfileForgetsNothing()
+    {
+        using var app = await StartAsync();
+        await ChooseAsync(app, "a");
+        await app.Settings.FlushAsync();
+        app.Quit();
+
+        using var next = await StartAsync(settings: app.Store.Stored, devices: WithCalls(Headphones with { IsDefault = false }, Speakers with { IsDefault = true }, TestApp.Cable, TestApp.Microphone));
+        await SettleAsync(next);
+        await ChangeDevicesAsync(next, Headphones with { IsDefault = false }, Speakers, TestApp.Cable, Headset with { IsDefault = true }, TestApp.Microphone);
+        await ChooseAsync(next, null);
+        Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(next));
     }
 
     [AvaloniaFact]
@@ -733,6 +991,16 @@ public sealed class ProfileOutputTests
     }
 
     private static AudioDeviceInfo Render(string name) => new($"{{0.0.0.00000000}}.{{{name}}}", name, AudioDeviceDirection.Render, 48000, 2);
+
+    // From the headphones to the headset.
+    private static ProfileOutput Noted(bool areCallsMoved, bool isHearingMoved) => new()
+    {
+        Before = Headphones.Id,
+        To = Headset.Id,
+        Main = [Headset.Id],
+        Calls = areCallsMoved ? [Headset.Id] : [],
+        Hearing = isHearingMoved ? [Headset.Id] : [],
+    };
 
     // What Windows plays to, also for calls, and what the user hears SoundNation on.
     private static (string? Main, string? Calls, string? Me) State(TestApp app) =>

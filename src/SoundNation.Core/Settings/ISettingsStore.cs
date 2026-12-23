@@ -40,4 +40,15 @@ public interface ISettingsStore
         await SaveAsync(updated, cancellationToken).ConfigureAwait(false);
         return updated;
     }
+
+    /// <summary>
+    /// Does the same for a caller that knows all settings: if what was saved before is gone, because the document was deleted or could not be
+    /// read, one change on top of the defaults would mean little. This default knows of no such case.
+    /// </summary>
+    /// <param name="change">As for the other method.</param>
+    /// <param name="restore">Used in its place then. Returns all settings with the change, given the defaults and what was saved on top of them since.</param>
+    /// <param name="cancellationToken">As for the other method.</param>
+    /// <returns>The settings as saved.</returns>
+    Task<AppSettings> UpdateAsync(Func<AppSettings, AppSettings> change, Func<AppSettings, AppSettings> restore, CancellationToken cancellationToken = default) =>
+        UpdateAsync(change, cancellationToken);
 }
