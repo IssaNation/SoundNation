@@ -86,7 +86,7 @@ internal sealed class AppServices
         Profiles = new(settings, Audio, () => Mixer, programs, log.Write, game);
         Poll = new(engine);
         Devices = new(catalog, settings, DeviceNames);
-        Outputs = new(Devices, DeviceNames, Audio, settings, Notices, () => WindowsOutput);
+        Outputs = new(Devices, DeviceNames, Audio, settings, Notices, () => WindowsOutput, log.Write);
         PictureMaker = new(decoders.DrawPicture);
         Session = new(paths.LibraryDirectory, engine, settings, decoders.DecodeSound, PictureMaker, log.Write);
         SessionLog = new(log, engine, Session, TimeProvider.System);
