@@ -15,6 +15,7 @@ namespace SoundNation.Core.Storage;
 /// <para>With <see cref="JsonDocumentPolicy{T}.KeepPreviousCopy"/>, a save is two renames: the file to
 /// <c>.bak</c>, then the new file into its place. A crash between them leaves only <c>.bak</c>, which
 /// the next load uses.</para>
+/// <para>A disk can hang, so nothing of this is done on the thread of the caller, which may be that of the window.</para>
 /// </remarks>
 internal sealed class JsonDocumentStore<T> : IDisposable
     where T : class
@@ -78,7 +79,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
     public async Task<DocumentLoad<T>> LoadAsync(CancellationToken cancellationToken = default)
     {
         string? keptAs = null;
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
         {
             var load = await LoadUnderGateAsync(cancellationToken).ConfigureAwait(false);
@@ -98,7 +99,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
     /// <returns>Whether the copy is readable or absent, and the document if there is one.</returns>
     public async Task<(bool IsReadableOrAbsent, T? Document)> ReadPreviousCopyAsync(CancellationToken cancellationToken = default)
     {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
         {
             var (status, document, _) = await ReadAsync(_previousCopyPath, cancellationToken).ConfigureAwait(false);
@@ -114,7 +115,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
     {
         ArgumentNullException.ThrowIfNull(document);
 
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
         {
             await SaveUnderGateAsync(document, cancellationToken).ConfigureAwait(false);
@@ -138,7 +139,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         ArgumentNullException.ThrowIfNull(change);
 
         string? keptAs = null;
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
         {
             var load = await LoadUnderGateAsync(cancellationToken).ConfigureAwait(false);

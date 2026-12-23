@@ -234,7 +234,8 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
             return (Texts.Microphone_HeardSilenced, false, false);
         }
 
-        return ((changer.IsOn ? Texts.Microphone_HeardChanged : Texts.Microphone_Heard).With(others.DeviceName), true, false);
+        var text = !changer.IsOn ? Texts.Microphone_Heard : changer.HasGaps ? Texts.Microphone_HeardGaps : Texts.Microphone_HeardChanged;
+        return (text.With(others.DeviceName), true, false);
     }
 
     [RelayCommand]

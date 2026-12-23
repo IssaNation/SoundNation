@@ -262,7 +262,9 @@ internal sealed class AppServices
             var tone = cue switch
             {
                 VoiceCue.Changed => MuteTone.Changed,
-                VoiceCue.Real => MuteTone.Real,
+
+                // Muted, for example because a profile has taken the changed voice away, nobody hears the real one either.
+                VoiceCue.Real when !Audio.Microphone.Muted => MuteTone.Real,
                 _ => MuteTone.Muted,
             };
             tone.Play(Engine);

@@ -51,7 +51,7 @@ internal static class DiagnosticsReport
 
         var (changer, delay) = (services.VoiceChanging, statistics.VoiceBus.LatencyMilliseconds);
         text.AppendLine().AppendLine("Voice changer");
-        text.AppendLine(Invariant, $"{changer.State}, problem: {changer.Problem}, on: {YesNo(changer.IsOn)}, delay: {(double.IsFinite(delay) ? string.Create(Invariant, $"{delay:0} ms") : "unknown")}");
+        text.AppendLine(Invariant, $"{changer.State}, problem: {changer.Problem}, on: {YesNo(changer.IsOn)}, gaps: {YesNo(changer.HasGaps)}, delay: {(double.IsFinite(delay) ? string.Create(Invariant, $"{delay:0} ms") : "unknown")}");
         text.AppendLine(Invariant, $"Engine chosen: {YesNo(changer.EngineFolder is not null)}, voice chosen: {YesNo(changer.Voice is not null)}, voices: {changer.Voices.Length}, shorter delay: {YesNo(changer.HasShortDelay)}, kept ready: {YesNo(changer.KeepsReady)}");
 
         text.AppendLine().AppendLine("Library");

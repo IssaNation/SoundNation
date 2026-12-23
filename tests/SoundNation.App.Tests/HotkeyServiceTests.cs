@@ -110,6 +110,7 @@ public sealed class HotkeyServiceTests
     {
         using var app = new TestApp();
         await app.StartAsync();
+        app.Services.Audio.SetMuted(EngineChannel.Microphone, false);
         foreach (var cue in Enum.GetValues<VoiceCue>())
         {
             app.Changer.Raise(cue);
@@ -126,15 +127,18 @@ public sealed class HotkeyServiceTests
         });
 
         // The tone for a microphone that is muted says it: nobody hears them.
-        app.Services.Audio.SetMuted(EngineChannel.Microphone, false);
         Set(app, HotkeyAction.MuteMicrophone, "F6");
         Press(app, "F6");
         Assert.Same(tones[2], tones[3]);
 
+        // So it is when the changed voice goes while the microphone is muted, which is what a profile does that goes by itself.
+        app.Changer.Raise(VoiceCue.Real);
+        Assert.Same(tones[2], tones[4]);
+
         app.Settings.Save(settings => settings with { Hotkeys = settings.Hotkeys with { MuteTones = false } });
         app.Services.Notices.Dismiss();
         app.Changer.Raise(VoiceCue.Lost);
-        Assert.Equal(4, tones.Count);
+        Assert.Equal(5, tones.Count);
         Assert.Equal(Texts.VoiceNotice_Lost, app.Services.Notices.Text);
     }
 

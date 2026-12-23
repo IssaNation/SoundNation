@@ -30,6 +30,9 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
 
     private static readonly TimeSpan RestartTime = TimeSpan.FromMinutes(10);
 
+    // Between two gaps the user should not read that all is well.
+    private static readonly TimeSpan GapTime = TimeSpan.FromSeconds(10);
+
     private readonly IAudioEngine _engine;
     private readonly SettingsService _settings;
     private readonly AudioControl _audio;
@@ -40,6 +43,7 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
     private readonly UiRefresh _statusRefresh;
     private readonly DispatcherTimer _coolDown = new() { Interval = TimeSpan.FromMinutes(10) };
     private readonly DispatcherTimer _saveTimer = new() { Interval = AudioControl.SaveDelay };
+    private readonly DispatcherTimer _gapTimer = new() { Interval = GapTime };
     private readonly Queue<long> _restarts = [];
 
     // The engine that runs, or did until it failed.
@@ -48,12 +52,20 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
     // Ends of engines that are not over yet.
     private Task _ending = Task.CompletedTask;
 
+    // What is done with folders of engines and is not over yet, and the one that is opened and not in the settings yet.
+    private Task _caging = Task.CompletedTask;
+    private string? _opening;
+
     // What a slider was moved to and is not saved yet.
     private (string Voice, VoiceTuning Tuning)? _moved;
 
-    // What the user was told last about who is heard.
-    private VoiceCue _lastCue;
+    // What the user was told last about who is heard. None while nobody is heard any more and that was not told: the voice is on its way.
+    private VoiceCue? _lastCue;
     private View _shown;
+
+    // The changed voice came too late just now. The first is set on any thread.
+    private volatile bool _hasStalled;
+    private bool _hasGaps;
     private bool _isStarted;
     private bool _areVoicesLoaded;
     private bool _isPreparing;
@@ -94,13 +106,11 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
         _lastCue = IsOn ? VoiceCue.Lost : VoiceCue.Real;
         _shown = Look();
         _statusRefresh = new(OnStatusChanged);
-        _coolDown.Tick += (_, _) =>
-        {
-            _coolDown.Stop();
-            End();
-        };
+        _coolDown.Tick += (_, _) => EndCoolDown();
         _saveTimer.Tick += (_, _) => SaveSlider();
+        _gapTimer.Tick += (_, _) => EndGaps();
         settings.Changed += OnSettingsChanged;
+        engine.EventRaised += OnEngineEvent;
     }
 
     public event EventHandler? Changed;
@@ -110,6 +120,8 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
     public VoiceChangingState State => Look().State;
 
     public VoiceChangingProblem Problem => Look().Problem;
+
+    public bool HasGaps => Look().HasGaps;
 
     public bool IsOn => Wanted.IsOn;
 
@@ -177,6 +189,7 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
         }
 
         _isPreparing = true;
+        _opening = folder;
         Tell();
         var before = EngineFolder;
         try
@@ -187,12 +200,12 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
         catch (EngineException exception)
         {
             _log($"The voice changer's engine was not taken. {exception.Message}");
-            _isPreparing = false;
+            (_isPreparing, _opening) = (false, null);
             Tell();
             return false;
         }
 
-        _isPreparing = false;
+        (_isPreparing, _opening) = (false, null);
         if (_isDisposed)
         {
             return false;
@@ -237,6 +250,12 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
         if (Voice is not { } voice)
         {
             return;
+        }
+
+        if (_moved is { } moved && moved.Voice != voice.Id)
+        {
+            // A profile has brought another voice since.
+            SaveSlider();
         }
 
         _moved = (voice.Id, tuning.Clamp());
@@ -301,7 +320,7 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
     {
         SaveSlider();
         _audio.ChangeChanger(
-            changer => (changer.Voice == id ? changer with { Voice = null, On = false } : changer) with { Tunings = changer.Tunings.Remove(id) },
+            changer => changer.Voice == id ? changer with { Voice = null, On = false } : changer,
             mutesRealVoice: true);
         Voices = Voices.RemoveAll(voice => voice.Id == id);
         if (_running?.Voice == id)
@@ -321,6 +340,11 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
         {
             _log($"A voice could not be deleted: {AppLog.Describe(exception)}.");
             isGone = false;
+        }
+
+        if (isGone)
+        {
+            _audio.ChangeChanger(changer => changer with { Tunings = changer.Tunings.Remove(id) });
         }
 
         await LoadVoicesAsync();
@@ -353,16 +377,24 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
         SaveSlider();
         _isDisposed = true;
         _settings.Changed -= OnSettingsChanged;
+        _engine.EventRaised -= OnEngineEvent;
         _statusRefresh.Dispose();
         _coolDown.Stop();
         _saveTimer.Stop();
+        _gapTimer.Stop();
         End();
+        if (_opening is { } folder && !string.Equals(folder, EngineFolder, StringComparison.OrdinalIgnoreCase))
+        {
+            // Nobody would remember that it is open.
+            _ = CloseAsync(folder, deletes: false);
+        }
     }
 
     /// <summary>
-    /// Waits until the engine that <see cref="Dispose"/> let go of has ended. Not for the UI thread to wait for: it needs nothing of it.
+    /// Waits until the engine that <see cref="Dispose"/> let go of has ended, and until no folder is half opened or closed. Nothing of that
+    /// needs the UI thread, so that may be blocked meanwhile.
     /// </summary>
-    public Task StopAsync() => _ending;
+    public Task StopAsync() => Task.WhenAll(_ending, _caging);
 
     private static bool CanStartAgain(VoiceChangerProblem problem) =>
         problem is VoiceChangerProblem.Engine or VoiceChangerProblem.NoAnswer or VoiceChangerProblem.Memory or VoiceChangerProblem.GraphicsCard;
@@ -379,8 +411,45 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
 
     private void OnSettingsChanged(object? sender, EventArgs e) => Follow();
 
+    // On a thread of the audio engine.
+    private void OnEngineEvent(object? sender, EngineEvent e)
+    {
+        if (e.Kind is EngineEventKind.VoiceBusStalled or EngineEventKind.VoiceBusNotResponding)
+        {
+            _hasStalled = true;
+            _statusRefresh.Request();
+        }
+    }
+
+    /// <summary>Ends an engine that was not needed for a while. For the timer, and for tests.</summary>
+    internal void EndCoolDown()
+    {
+        _coolDown.Stop();
+        End();
+    }
+
+    /// <summary>Forgets that parts of the voice were missing, unless they still are. For the timer, and for tests.</summary>
+    internal void EndGaps()
+    {
+        if (_engine.GetStatistics().VoiceBus.State != VoiceBusState.ExternalStalled)
+        {
+            _gapTimer.Stop();
+            _hasGaps = false;
+            Tell();
+        }
+    }
+
     private void OnStatusChanged()
     {
+        if (_hasStalled)
+        {
+            // While it loads, nothing can come from it.
+            _hasStalled = false;
+            _hasGaps = State == VoiceChangingState.Ready;
+            _gapTimer.Stop();
+            _gapTimer.IsEnabled = _hasGaps;
+        }
+
         if (_running is { } running && running.Changer.Status is { State: VoiceChangerState.Failed } status && running.WasReady && CanStartAgain(status.Problem))
         {
             // The user is silent and may not look at the window, so they are told before it is tried again.
@@ -518,27 +587,36 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
         _ending = Task.WhenAll(_ending, Task.Run(running.Changer.Dispose));
     }
 
-    private async Task CloseAsync(string folder, bool deletes)
-    {
-        await _ending;
-        try
+    // After the process that uses it has ended.
+    private Task CloseAsync(string folder, bool deletes) => RunCageAsync(
+        cage =>
         {
-            await RunCageAsync(cage =>
+            try
             {
                 cage.Close(folder);
                 if (deletes)
                 {
                     cage.Delete();
                 }
-            });
-        }
-        catch (EngineException exception)
-        {
-            _log($"The voice changer's engine was not cleared away. {exception.Message}");
-        }
-    }
+            }
+            catch (EngineException exception)
+            {
+                _log($"The voice changer's engine was not cleared away. {exception.Message}");
+            }
+        },
+        Task.WhenAll(_ending, _caging));
 
-    private Task RunCageAsync(Action<IEngineCage> action) => Task.Run(() => action(_cage));
+    private Task RunCageAsync(Action<IEngineCage> action, Task? after = null)
+    {
+        // Without a step on the UI thread: quitting blocks that, and waits for this.
+        var task = Task.Run(async () =>
+        {
+            await (after ?? Task.CompletedTask).ConfigureAwait(false);
+            action(_cage);
+        });
+        _caging = Task.WhenAll(_caging, Task.WhenAny(task));
+        return task;
+    }
 
     private async Task LoadVoicesAsync()
     {
@@ -573,7 +651,7 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
     private View Look()
     {
         var (state, problem) = LookAtState();
-        return new(state, problem, Wanted, Voices, Tuning, _audio.IsMicrophoneOn);
+        return new(state, problem, _hasGaps && state == VoiceChangingState.Ready, Wanted, Voices, Tuning, _audio.IsMicrophoneOn);
     }
 
     private (VoiceChangingState State, VoiceChangingProblem Problem) LookAtState()
@@ -632,6 +710,11 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
         {
             _running!.WasReady = true;
         }
+        else
+        {
+            _hasGaps = false;
+            _gapTimer.Stop();
+        }
 
         VoiceCue? cue = !_audio.IsMicrophoneOn ? null
             : !IsOn ? VoiceCue.Real
@@ -639,7 +722,7 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
             : view.State == VoiceChangingState.Failed ? VoiceCue.Lost
             : null;
         var isNews = cue is not null && cue != _lastCue;
-        _lastCue = cue ?? _lastCue;
+        _lastCue = cue ?? (_lastCue == VoiceCue.Real && IsOn && _audio.IsMicrophoneOn ? null : _lastCue);
         if (view != _shown)
         {
             _shown = view;
@@ -656,6 +739,7 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
     private readonly record struct View(
         VoiceChangingState State,
         VoiceChangingProblem Problem,
+        bool HasGaps,
         VoiceChangerSettings Settings,
         ImmutableArray<StoredVoice> Voices,
         VoiceTuning Tuning,

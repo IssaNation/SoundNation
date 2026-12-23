@@ -196,8 +196,17 @@ public sealed class VoiceChangerCardTests
         Assert.Equal((Texts.VoiceChanger_Ready, false), (status.Text, page.Find<FAProgressRing>("BusyRing").IsEffectivelyVisible));
         Assert.StartsWith("Others hear your changed voice now", page.ViewModel.OthersHear, StringComparison.Ordinal);
 
+        app.Changer.Lose(true);
+        Assert.Equal(Texts.VoiceChanger_Gaps, page.ViewModel.Changer.Status);
+        Assert.StartsWith("Others hear your changed voice with gaps", page.ViewModel.OthersHear, StringComparison.Ordinal);
+        app.Changer.SetShortDelay(true);
+        Assert.Contains(Texts.VoiceChanger_ShortDelay, page.ViewModel.Changer.Status, StringComparison.Ordinal);
+        Assert.Contains(Texts.VoiceChanger_More, page.ViewModel.Changer.Status, StringComparison.Ordinal);
+        app.Changer.Lose(false);
+        Assert.Equal(Texts.VoiceChanger_Ready, page.ViewModel.Changer.Status);
+
         page.Switch("ChangerSwitch");
-        Assert.Equal(["On", "Off"], app.Changer.Calls);
+        Assert.Equal(["On", "Short", "Off"], app.Changer.Calls);
         Assert.False(status.IsEffectivelyVisible);
         Assert.StartsWith("Others hear you now", page.ViewModel.OthersHear, StringComparison.Ordinal);
     }

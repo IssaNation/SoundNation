@@ -25,6 +25,12 @@ internal interface IVoiceChanging
     /// <summary>Gets why it does not work.</summary>
     VoiceChangingProblem Problem { get; }
 
+    /// <summary>
+    /// Gets a value indicating whether parts of the voice were missing just now although it is <see cref="VoiceChangingState.Ready"/>: the
+    /// graphics card has too much to do.
+    /// </summary>
+    bool HasGaps { get; }
+
     /// <summary>Gets a value indicating whether others get the changed voice, or nothing, instead of the real one.</summary>
     bool IsOn { get; }
 

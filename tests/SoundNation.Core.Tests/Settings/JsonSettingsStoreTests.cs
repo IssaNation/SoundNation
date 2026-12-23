@@ -13,6 +13,33 @@ public sealed class JsonSettingsStoreTests : IDisposable
 
     public void Dispose() => _directory.Dispose();
 
+    // The window's thread must not wait for a disk: the microphone is silenced after it has asked for a save.
+    [Fact]
+    public async Task NothingIsDoneOnTheThreadThatAsks()
+    {
+        var threads = new List<int>();
+        using var store = new JsonDocumentStore<AppSettings>(_directory.Combine("settings.json"), SettingsJsonContext.Default.AppSettings, new()
+        {
+            CreateDefault = () =>
+            {
+                threads.Add(Environment.CurrentManagedThreadId);
+                return new();
+            },
+            CreateReset = () => new(),
+            Upgrade = read => read ?? new(),
+        });
+        var asked = new TaskCompletionSource<Task>();
+        var thread = new Thread(() => asked.SetResult(Task.WhenAll(
+            store.LoadAsync(_cancellationToken),
+            store.UpdateAsync(settings => settings with { LowImpactMode = true }, cancellationToken: _cancellationToken))));
+        thread.Start();
+        await await asked.Task;
+        thread.Join();
+
+        Assert.Equal(2, threads.Count);
+        Assert.DoesNotContain(thread.ManagedThreadId, threads);
+    }
+
     // Such as a virus scanner, which takes the file as soon as the store has closed it and lets go before the save.
     [Fact]
     public async Task AFileThatIsLockedRightAfterItWasReadIsStillKnown()

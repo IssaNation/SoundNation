@@ -1994,6 +1994,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Others hear your changed voice now, through {0}.</value>
     <comment>{0}: a device's name.</comment>
   </data>
+  <data name="Microphone_HeardGaps" xml:space="preserve">
+    <value>Others hear your changed voice with gaps, through {0}: the graphics card has too much to do.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
   <data name="Microphone_HeardChangerLoading" xml:space="preserve">
     <value>Others do not hear you yet: the voice changer is loading.</value>
   </data>
@@ -4014,6 +4018,13 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   </data>
   <data name="VoiceChanger_Ready" xml:space="preserve">
     <value>Ready. You speak with the changed voice.</value>
+  </data>
+  <data name="VoiceChanger_Gaps" xml:space="preserve">
+    <value>Parts of your voice are missing: the graphics card has too much to do. Lower the graphics settings of your game.</value>
+  </data>
+  <data name="VoiceChanger_GapsShortDelay" xml:space="preserve">
+    <value>Parts of your voice are missing: the graphics card has too much to do. Turn off "Shorter delay" under "More settings", or lower the graphics settings of your game.</value>
+    <comment>The names of a switch (VoiceChanger_ShortDelay) and of the part it is in (VoiceChanger_More).</comment>
   </data>
   <data name="VoiceChanger_MicrophoneOff" xml:space="preserve">
     <value>Your microphone is off. The voice changer works only while it is on.</value>

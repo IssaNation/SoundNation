@@ -78,6 +78,19 @@ public sealed class VoiceChangerControlTests
         Assert.False(bench.Changer.IsCoolingDown);
         Assert.Single(bench.Cage.Helpers);
         Assert.Equal([VoiceCue.Changed, VoiceCue.Real, VoiceCue.Changed], bench.Cues);
+
+        // After ten minutes.
+        bench.Changer.SetOn(false);
+        bench.Changer.EndCoolDown();
+        Assert.False(bench.Changer.IsLoaded);
+        await TestApp.WaitUntilAsync(() => bench.Cage.Helpers[0].Process.IsDisposed);
+        Assert.Equal(VoiceChangingState.Off, bench.Changer.State);
+        Assert.True(bench.App.Engine.IsMicrophoneHeard);
+
+        bench.Changer.SetOn(true);
+        Assert.False(bench.App.Engine.IsMicrophoneHeard);
+        await bench.WaitForAsync(VoiceChangingState.Ready);
+        Assert.Equal(2, bench.Cage.Helpers.Length);
     }
 
     [AvaloniaTheory]
@@ -312,6 +325,25 @@ public sealed class VoiceChangerControlTests
     }
 
     [AvaloniaFact]
+    public async Task AVoiceThatCannotBeDeletedKeepsHowItIsUsed()
+    {
+        using var bench = await StartAsync();
+        var voice = bench.Changer.Voice!;
+        bench.Changer.Tune(bench.Changer.Tuning with { Pitch = 7 });
+        await using (new FileStream(voice.Model, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.False(await bench.Changer.RemoveAsync(voice.Id));
+        }
+
+        Assert.Contains(bench.Changer.Voices, other => other.Id == voice.Id);
+        bench.Changer.Choose(voice.Id);
+        Assert.Equal(7, bench.Changer.Tuning.Pitch);
+
+        Assert.True(await bench.Changer.RemoveAsync(voice.Id));
+        Assert.Empty(bench.App.Settings.Current.Audio.Changer.Tunings);
+    }
+
+    [AvaloniaFact]
     public async Task RemovingAnotherVoiceChangesNothing()
     {
         using var bench = await StartAsync(isOn: true);
@@ -348,6 +380,79 @@ public sealed class VoiceChangerControlTests
         Assert.Equal(7, bench.App.Settings.Current.Audio.Changer.Tunings[first.Id].Pitch);
         await bench.WaitForAsync(VoiceChangingState.Ready);
         Assert.Equal([VoiceCue.Changed], bench.Cues);
+    }
+
+    // A profile brings another voice at any moment.
+    [AvaloniaFact]
+    public async Task ASliderThatWasMovedCountsForTheVoiceOfThatMoment()
+    {
+        using var bench = await StartAsync();
+        var (first, second) = (bench.Changer.Voices[0], bench.Changer.Voices[1]);
+        bench.Changer.Tune(bench.Changer.Tuning with { Pitch = 7 });
+        bench.App.Settings.Save(settings => settings with { Audio = settings.Audio with { Changer = settings.Audio.Changer with { Voice = second.Id } } });
+        bench.Changer.Tune(bench.Changer.Tuning with { Pitch = -7 });
+
+        bench.App.Quit();
+
+        var tunings = bench.App.Store.Stored.Audio.Changer.Tunings;
+        Assert.Equal((7, -7), (tunings[first.Id].Pitch, tunings[second.Id].Pitch));
+    }
+
+    // The bus of the audio engine notices it, also while the engine of the voice changer means to be ready.
+    [AvaloniaFact]
+    public async Task ThatPartsOfTheVoiceAreMissingIsToldForAWhile()
+    {
+        var helper = new FakeVoiceHelper();
+        helper.MayLoad.Reset();
+        using var bench = await StartAsync(isOn: true, cage: new() { Helper = () => helper });
+        await bench.WaitForAsync(VoiceChangingState.Loading);
+
+        // Nothing can come yet.
+        bench.App.Engine.Raise(EngineEventKind.VoiceBusNotResponding);
+        Dispatcher.UIThread.RunJobs();
+        helper.MayLoad.Set();
+        await bench.WaitForAsync(VoiceChangingState.Ready);
+        Assert.False(bench.Changer.HasGaps);
+
+        var changes = 0;
+        bench.Changer.Changed += (_, _) => changes++;
+        await Task.Run(() => bench.App.Engine.Raise(EngineEventKind.VoiceBusStalled));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((true, 1), (bench.Changer.HasGaps, changes));
+        Assert.Equal(VoiceChangingState.Ready, bench.Changer.State);
+
+        bench.App.Engine.VoiceBusState = VoiceBusState.ExternalStalled;
+        bench.Changer.EndGaps();
+        Assert.True(bench.Changer.HasGaps);
+        bench.App.Engine.VoiceBusState = VoiceBusState.ExternalRunning;
+        bench.Changer.EndGaps();
+        Assert.Equal((false, 2), (bench.Changer.HasGaps, changes));
+
+        bench.App.Engine.Raise(EngineEventKind.VoiceBusStalled);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(bench.Changer.HasGaps);
+        bench.Changer.SetOn(false);
+        Assert.False(bench.Changer.HasGaps);
+        bench.Changer.SetOn(true);
+        Assert.False(bench.Changer.HasGaps);
+        Assert.Equal([VoiceCue.Changed, VoiceCue.Real, VoiceCue.Changed], bench.Cues);
+    }
+
+    // They pressed the hotkey twice in a game, and nobody heard them in between.
+    [AvaloniaFact]
+    public async Task WhoTurnsItOffBeforeItWasReadyHearsThatTheRealVoiceIsBack()
+    {
+        var helper = new FakeVoiceHelper();
+        helper.MayLoad.Reset();
+        using var bench = await StartAsync(cage: new() { Helper = () => helper });
+
+        bench.Changer.SetOn(true);
+        await bench.WaitForAsync(VoiceChangingState.Loading);
+        Assert.Empty(bench.Cues);
+        bench.Changer.SetOn(false);
+
+        Assert.Equal([VoiceCue.Real], bench.Cues);
+        helper.MayLoad.Set();
     }
 
     [AvaloniaFact]
@@ -412,6 +517,38 @@ public sealed class VoiceChangerControlTests
         Assert.True(bench.Cage.Helpers[0].Process.IsDisposed);
         Assert.Equal(-5, bench.App.Store.Stored.Audio.Changer.Tunings.Single().Value.Pitch);
         Assert.False(bench.App.Engine.WasMicrophoneHeard);
+    }
+
+    // The window's thread is blocked while the app quits, and the folder would stay open to the engine for ever.
+    [AvaloniaFact]
+    public async Task QuittingWaitsUntilTheFolderOfARemovedEngineIsClosed()
+    {
+        using var bench = await StartAsync(isOn: true);
+        await bench.WaitForAsync(VoiceChangingState.Ready);
+        bench.Cage.MayClose.Reset();
+        var removing = bench.Changer.RemoveEngineAsync();
+        Assert.False(removing.IsCompleted);
+        _ = Task.Delay(50, TestContext.Current.CancellationToken).ContinueWith(_ => bench.Cage.MayClose.Set(), TaskScheduler.Default);
+
+        bench.App.Quit();
+
+        Assert.Equal([$"start {Engine}", $"close {Engine}", "delete"], bench.Cage.Calls);
+        await removing;
+    }
+
+    [AvaloniaFact]
+    public async Task AFolderThatWasOpenedForNothingIsClosedWhenTheAppQuits()
+    {
+        using var bench = await StartAsync();
+        bench.Cage.MayOpen.Reset();
+        var opening = bench.Changer.UseEngineAsync(OtherEngine);
+        _ = Task.Delay(50, TestContext.Current.CancellationToken).ContinueWith(_ => bench.Cage.MayOpen.Set(), TaskScheduler.Default);
+
+        bench.App.Quit();
+
+        Assert.Equal([$"open {OtherEngine}", $"close {OtherEngine}"], bench.Cage.Calls);
+        Assert.False(await opening);
+        Assert.Equal(Engine, bench.App.Store.Stored.Audio.Changer.Engine);
     }
 
     // With two voices, of which the first is chosen.

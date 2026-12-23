@@ -28,6 +28,8 @@ internal sealed class FakeVoiceChanging : IVoiceChanging
 
     public VoiceChangingProblem Problem { get; private set; }
 
+    public bool HasGaps { get; private set; }
+
     public bool IsOn { get; private set; }
 
     public bool CanBeOn => EngineFolder is not null && Voice is not null;
@@ -77,6 +79,13 @@ internal sealed class FakeVoiceChanging : IVoiceChanging
         }
 
         IsOn = isOn ?? state is VoiceChangingState.Starting or VoiceChangingState.Loading or VoiceChangingState.Ready or VoiceChangingState.Failed;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Loses parts of the voice, or does not any more.</summary>
+    public void Lose(bool hasGaps)
+    {
+        HasGaps = hasGaps;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

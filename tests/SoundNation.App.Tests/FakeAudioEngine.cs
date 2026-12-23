@@ -307,7 +307,13 @@ internal sealed class FakeAudioEngine : IAudioEngine
         VoiceEffects = effects;
     }
 
-    public AudioEngineStatistics GetStatistics() => new() { IsRunning = IsRunning };
+    public AudioEngineStatistics GetStatistics() => new() { IsRunning = IsRunning, VoiceBus = new() { State = VoiceBusState } };
+
+    /// <summary>Gets or sets what the voice does, for the statistics.</summary>
+    public VoiceBusState VoiceBusState { get; set; }
+
+    /// <summary>Tells what has happened, as the engine does from a thread of its own.</summary>
+    public void Raise(EngineEventKind kind) => EventRaised?.Invoke(this, new(kind));
 
     public void ResetMinMaxStatistics()
     {

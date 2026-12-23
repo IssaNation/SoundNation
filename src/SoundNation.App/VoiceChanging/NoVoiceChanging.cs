@@ -24,6 +24,8 @@ internal sealed class NoVoiceChanging : IVoiceChanging
 
     public VoiceChangingProblem Problem => VoiceChangingProblem.None;
 
+    public bool HasGaps => false;
+
     public bool IsOn => false;
 
     public bool CanBeOn => false;

@@ -251,6 +251,28 @@ public sealed class MicrophoneRuleTests
         Assert.True(next.Store.Stored.Audio.MicrophoneMix.Muted);
     }
 
+    // With the voice changer on, what others hear is not silence, but it is not the real voice.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AVoiceChangerThatCouldNotBeSavedDoesNotBringTheRealVoiceAtTheNextStart(bool wasSaved)
+    {
+        var store = new InMemorySettingsStore(TestApp.SetUp);
+        using var app = new TestApp(store: store);
+        app.Services.Audio.Start();
+        store.FailWith = wasSaved ? null : new IOException("The disk is full.");
+        app.Services.Audio.ChangeChanger(changer => changer with { On = true });
+        store.FailWith = new IOException("The disk is full.");
+        app.Settings.Save(settings => settings with { CloseToTray = !settings.CloseToTray });
+        app.Quit();
+
+        using var next = new TestApp(store: new(store.Stored), directory: app.Directory);
+        next.Services.Audio.Start();
+
+        Assert.False(next.Engine.WasMicrophoneHeard);
+        Assert.Equal((wasSaved, !wasSaved), (next.Services.StartNote is null, next.Settings.Current.Audio.MicrophoneMix.Muted));
+    }
+
     [AvaloniaFact]
     public void WhenNothingAtAllCanBeWrittenTheUserIsNotPromisedSilence()
     {

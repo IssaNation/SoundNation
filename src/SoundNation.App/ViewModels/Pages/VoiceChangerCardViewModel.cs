@@ -509,6 +509,7 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
             VoiceChangingState.Starting => Texts.VoiceChanger_Starting,
             VoiceChangingState.Loading => Texts.VoiceChanger_Loading,
             VoiceChangingState.Off when IsOn => Texts.VoiceChanger_Loading,
+            VoiceChangingState.Ready when Changer.HasGaps => Changer.HasShortDelay ? Texts.VoiceChanger_GapsShortDelay : Texts.VoiceChanger_Gaps,
             VoiceChangingState.Ready => Texts.VoiceChanger_Ready,
             VoiceChangingState.Failed => Changer.Problem switch
             {

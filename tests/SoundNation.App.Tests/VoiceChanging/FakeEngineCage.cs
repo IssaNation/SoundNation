@@ -25,6 +25,9 @@ internal sealed class FakeEngineCage : IEngineCage
     /// <summary>Gets what holds up the opening of a folder.</summary>
     public ManualResetEventSlim MayOpen { get; } = new(true);
 
+    /// <summary>Gets what holds up the closing of a folder.</summary>
+    public ManualResetEventSlim MayClose { get; } = new(true);
+
     /// <summary>Gets what was asked, in order.</summary>
     public string[] Calls
     {
@@ -60,7 +63,11 @@ internal sealed class FakeEngineCage : IEngineCage
         Note($"open {engine}");
     }
 
-    public void Close(string engine) => Note($"close {engine}");
+    public void Close(string engine)
+    {
+        MayClose.Wait();
+        Note($"close {engine}");
+    }
 
     public void Delete() => Note("delete");
 
