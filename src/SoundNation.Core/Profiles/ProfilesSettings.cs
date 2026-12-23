@@ -41,6 +41,13 @@ public sealed record ProfilesSettings
         init => field = value.IsDefaultOrEmpty ? [] : [.. value.Where(profile => !string.IsNullOrWhiteSpace(profile?.Id)).DistinctBy(profile => profile.Id)];
     } = [];
 
+    /// <summary>Gets how to show the programs of the profiles while they do not run, by their keys. One can be missing.</summary>
+    public ImmutableDictionary<string, ProfileProgram> Programs
+    {
+        get;
+        init => field = value ?? ImmutableDictionary<string, ProfileProgram>.Empty;
+    } = ImmutableDictionary<string, ProfileProgram>.Empty;
+
     /// <summary>Gets the keys this build does not know, kept so that saving does not delete them.</summary>
     [JsonExtensionData]
     [JsonInclude]
@@ -137,6 +144,23 @@ public sealed record ProfileSettings
         ProfilePart.Board => this with { OwnBoard = isOwn },
         _ => this,
     };
+}
+
+/// <summary>
+/// How to show a program.
+/// </summary>
+public sealed record ProfileProgram
+{
+    /// <summary>Gets its name for the user.</summary>
+    public string? Name { get; init; }
+
+    /// <summary>Gets where it was when the user chose it, for its icon.</summary>
+    public string? Path { get; init; }
+
+    /// <summary>Gets the keys this build does not know, kept so that saving does not delete them.</summary>
+    [JsonExtensionData]
+    [JsonInclude]
+    public IDictionary<string, JsonElement>? UnknownKeys { get; internal set; }
 }
 
 /// <summary>A part of the settings that a profile can keep for itself.</summary>

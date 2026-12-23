@@ -99,9 +99,26 @@ public static class ProfileSwitch
     public static AppSettings SetPrograms(AppSettings settings, string id, ImmutableArray<string> programs)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return settings.Profiles.Find(id) is null
+        return settings.Profiles.Find(id) is { } profile
+            ? With(settings, WithoutPrograms(settings.Profiles.Items, programs, except: id).Replace(profile, profile with { Programs = KeysOf(programs) }))
+            : settings;
+    }
+
+    /// <summary>
+    /// Notes how to show a program that a profile has. It is forgotten when no profile has it any more.
+    /// </summary>
+    /// <param name="settings">The settings.</param>
+    /// <param name="program">The program.</param>
+    /// <returns>The new settings, or the same ones if no profile has it.</returns>
+    public static AppSettings Describe(AppSettings settings, RunningProgram program)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(program);
+
+        var key = program.Key.ToLowerInvariant();
+        return settings.Profiles.FindByProgram(key) is null
             ? settings
-            : Change(With(settings, WithoutPrograms(settings.Profiles.Items, programs)), id, profile => profile with { Programs = KeysOf(programs) });
+            : settings with { Profiles = settings.Profiles with { Programs = settings.Profiles.Programs.SetItem(key, new() { Name = program.Name, Path = program.Path }) } };
     }
 
     /// <summary>
@@ -198,13 +215,17 @@ public static class ProfileSwitch
         return settings with { Profiles = settings.Profiles with { Active = id, Usual = usual } };
     }
 
-    private static AppSettings With(AppSettings settings, ImmutableArray<ProfileSettings> items) => settings with { Profiles = settings.Profiles with { Items = items } };
+    private static AppSettings With(AppSettings settings, ImmutableArray<ProfileSettings> items)
+    {
+        var profiles = settings.Profiles with { Items = items };
+        return settings with { Profiles = profiles with { Programs = profiles.Programs.RemoveRange(profiles.Programs.Keys.Where(key => profiles.FindByProgram(key) is null)) } };
+    }
 
     private static ImmutableArray<string> KeysOf(ImmutableArray<string> programs) => [.. programs.Select(program => program.ToLowerInvariant()).Distinct()];
 
-    private static ImmutableArray<ProfileSettings> WithoutPrograms(ImmutableArray<ProfileSettings> items, ImmutableArray<string> programs)
+    private static ImmutableArray<ProfileSettings> WithoutPrograms(ImmutableArray<ProfileSettings> items, ImmutableArray<string> programs, string? except = null)
     {
-        return [.. items.Select(item => item.Programs.Any(IsTaken) ? item with { Programs = item.Programs.RemoveAll(IsTaken) } : item)];
+        return [.. items.Select(item => item.Id != except && item.Programs.Any(IsTaken) ? item with { Programs = item.Programs.RemoveAll(IsTaken) } : item)];
 
         bool IsTaken(string program) => programs.Contains(program, StringComparer.OrdinalIgnoreCase);
     }

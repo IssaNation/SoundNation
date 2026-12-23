@@ -62,6 +62,25 @@ public sealed class ProfilesPageTests
     }
 
     [AvaloniaFact]
+    public async Task AGameKeepsItsNameWhileItDoesNotRun()
+    {
+        using var app = await StartAsync();
+        app.Services.Profiles.Create("Ring", Ring);
+        var id = app.Services.Profiles.All[0].Id;
+        app.Services.Profiles.AddProgram(id, Notes);
+
+        // As after the next start: nothing is known but the settings.
+        var page = new ProfilesPageViewModel(app.Services);
+        page.OnNavigatedTo();
+        page.Selected = page.Rows[1];
+        Assert.Equal([(Ring.Name, Ring.Path), (Notes.Name, Notes.Path)], page.Games.Select(game => (game.Name, game.Path)));
+
+        page.RemoveGame(page.Games[0]);
+        Assert.Equal([Notes.Name], page.Games.Select(game => game.Name));
+        page.OnNavigatedFrom();
+    }
+
+    [AvaloniaFact]
     public async Task AProfileWithoutAGameNeedsANameOfItsOwn()
     {
         using var app = await StartAsync();
@@ -336,7 +355,7 @@ public sealed class ProfilesPageTests
         Assert.Null(profiles.Chosen);
         app.Services.NavigateTo(AppPage.Profiles);
         SoundboardDriver.Settle();
-        Assert.Equal("Game is on because its game is running. When the game ends, Everyday is on again. If you choose another one now, the game does not change it back.", Page(driver.Window).Reason);
+        Assert.Equal("Game is on because its game is running. When the game ends, Everyday is on again. You can still choose another one now.", Page(driver.Window).Reason);
         Assert.Equal("Game", Page(driver.Window).Selected!.Name);
 
         app.Services.NavigateTo(AppPage.Mixer);

@@ -2,6 +2,7 @@ using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SoundNation.App.Services;
 using SoundNation.Core.Localization;
+using SoundNation.Core.Profiles;
 
 namespace SoundNation.App.Profiles;
 
@@ -43,6 +44,11 @@ internal sealed partial class ProgramRow : ObservableObject
     /// <summary>Gets its icon, or <see langword="null"/> while there is none.</summary>
     [ObservableProperty]
     public partial Bitmap? Icon { get; private set; }
+
+    /// <summary>
+    /// Gets it as a profile takes it.
+    /// </summary>
+    public RunningProgram ToProgram() => new(Key, Name, Path, IsLikelyGame: true);
 
     /// <inheritdoc/>
     public override string ToString() => Name;

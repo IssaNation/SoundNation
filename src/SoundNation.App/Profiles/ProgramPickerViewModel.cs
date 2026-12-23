@@ -123,7 +123,7 @@ internal sealed partial class ProgramPickerViewModel : ViewModelBase
 
     private bool IsOwn(string key) => FindOwner(key) is { } owner && owner.Id == _profile;
 
-    private ProgramRow CreateRow(string key, string name, string path) => new(key, name, path, _icons)
+    private ProgramRow CreateRow(string key, string name, string? path) => new(key, name, path, _icons)
     {
         Note = FindOwner(key) is { } owner ? Texts.Profiles_MovesFrom.With(ProfileTexts.NameOf(owner)) : null,
     };

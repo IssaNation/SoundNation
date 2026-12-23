@@ -152,8 +152,25 @@ public sealed class ProfileSwitchTests
         Assert.Same(settings, ProfileSwitch.SetPrograms(settings, "nobody", ["game.exe"]));
     }
 
+    [Fact]
+    public void HowToShowAProgramIsKnownAsLongAsAProfileHasIt()
+    {
+        var program = new RunningProgram("Game.exe", "The Game", "C:\\Games\\Game.exe", IsLikelyGame: true);
+        Assert.Empty(ProfileSwitch.Describe(new(), program).Profiles.Programs);
+
+        var settings = ProfileSwitch.Describe(ProfileSwitch.Add(new(), new() { Id = "a", Programs = ["game.exe"] }), program);
+        settings = ProfileSwitch.Add(settings, new() { Id = "b", Programs = ["game.exe"] });
+        settings = JsonSerializer.Deserialize(JsonSerializer.Serialize(settings, SettingsJsonContext.Default.AppSettings), SettingsJsonContext.Default.AppSettings)!;
+        Assert.Equal(("The Game", program.Path), (settings.Profiles.Programs["game.exe"].Name, settings.Profiles.Programs["game.exe"].Path));
+
+        Assert.Empty(ProfileSwitch.Remove(settings, "b").Profiles.Programs);
+        Assert.Empty(ProfileSwitch.SetPrograms(settings, "b", []).Profiles.Programs);
+    }
+
     [Theory]
     [InlineData("""{ "profiles": null }""")]
+    [InlineData("""{ "profiles": { "programs": null, "items": [ { "id": "a", "programs": [ "x.exe" ] } ] } }""")]
+    [InlineData("""{ "profiles": { "programs": { "x.exe": null }, "items": [ { "id": "a", "programs": [ "x.exe" ] } ] } }""")]
     [InlineData("""{ "profiles": { "items": null, "usual": null, "active": "gone", "chosen": "gone" } }""")]
     [InlineData("""{ "profiles": { "items": [ null, {}, { "id": "a", "programs": null, "parts": null }, { "id": "a", "programs": [ null, " ", "x.exe" ] } ] } }""")]
     [InlineData("""{ "profiles": { "items": [ { "id": "a", "ownVolumes": true, "parts": { "volumes": { "mixer": { "apps": { "x.exe": null } } } } } ] } }""")]

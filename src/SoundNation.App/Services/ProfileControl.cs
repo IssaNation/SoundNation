@@ -69,14 +69,7 @@ internal sealed class ProfileControl
     /// <param name="name">Its name.</param>
     /// <param name="programs">The programs that turn it on; see <see cref="ProfileSettings.Programs"/>. Another profile that has one loses it.</param>
     /// <returns>Its ID.</returns>
-    public string Create(string name, params ImmutableArray<string> programs)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-
-        var profile = new ProfileSettings { Id = Guid.NewGuid().ToString("N"), Name = name.Trim(), Programs = programs, OwnVolumes = true };
-        Change(settings => ProfileSwitch.Add(settings, profile));
-        return profile.Id;
-    }
+    public string Create(string name, params ImmutableArray<string> programs) => Create(name, programs, settings => settings);
 
     /// <summary>
     /// Tells whether a profile has a name already, or "Everyday" does.
@@ -104,6 +97,26 @@ internal sealed class ProfileControl
         return free;
 
         string Cut(string end) => name.Length + end.Length > NameDialog.MaxLength ? name[..(NameDialog.MaxLength - end.Length)].TrimEnd() + end : name + end;
+    }
+
+    /// <summary>
+    /// Makes a profile for a program, as the other method does, and notes how to show it.
+    /// </summary>
+    public void Create(string name, RunningProgram program)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        Create(name, [program.Key], settings => ProfileSwitch.Describe(settings, program));
+    }
+
+    /// <summary>
+    /// Gives a profile one more program. Another profile that has it loses it.
+    /// </summary>
+    public void AddProgram(string id, RunningProgram program)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        Change(settings => settings.Profiles.Find(id) is { } profile
+            ? ProfileSwitch.Describe(ProfileSwitch.SetPrograms(settings, id, profile.Programs.Add(program.Key)), program)
+            : settings);
     }
 
     /// <summary>
@@ -136,6 +149,15 @@ internal sealed class ProfileControl
     /// Deletes a profile. If it is on, the one the user chose last goes on.
     /// </summary>
     public void Delete(string id) => Change(settings => ProfileSwitch.Remove(settings, id));
+
+    private string Create(string name, ImmutableArray<string> programs, Func<AppSettings, AppSettings> describe)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var profile = new ProfileSettings { Id = Guid.NewGuid().ToString("N"), Name = name.Trim(), Programs = programs, OwnVolumes = true };
+        Change(settings => describe(ProfileSwitch.Add(settings, profile)));
+        return profile.Id;
+    }
 
     // A slider that was moved a moment ago counts for the profile that was on then.
     private void Change(Func<AppSettings, AppSettings> change)

@@ -5,6 +5,7 @@ using SoundNation.App.Profiles;
 using SoundNation.App.Services;
 using SoundNation.Core.Localization;
 using SoundNation.Core.Mixer;
+using SoundNation.Core.Profiles;
 
 namespace SoundNation.App.ViewModels.Pages;
 
@@ -176,7 +177,7 @@ internal sealed partial class MixerAppViewModel : ViewModelBase
     /// </summary>
     public void MakeProfile()
     {
-        _services.Profiles.Create(_services.Profiles.FindFreeName(Name), App.Key);
+        _services.Profiles.Create(_services.Profiles.FindFreeName(Name), new RunningProgram(App.Key, Name, App.ExecutablePath, IsLikelyGame: true));
         _services.NavigateTo(AppPage.Profiles);
     }
 

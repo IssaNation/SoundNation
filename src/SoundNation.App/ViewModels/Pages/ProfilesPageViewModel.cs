@@ -18,9 +18,6 @@ internal sealed partial class ProfilesPageViewModel : PageViewModel
     private readonly ProfileControl _profiles;
     private readonly ProgramIcons _icons = new();
 
-    // The settings know only the file of a program. Its name and place are known once the user has chosen it here, or while the mixer has it.
-    private readonly Dictionary<string, (string Name, string? Path)> _programs = [];
-
     // A profile that is not among them has just been made, here or on the Mixer page.
     private HashSet<string> _known;
     private bool _isRefreshing;
@@ -120,8 +117,7 @@ internal sealed partial class ProfilesPageViewModel : PageViewModel
         switch (await _services.Dialogs.ShowAsync(ProgramPicker.CreateDialog(picker)))
         {
             case FAContentDialogResult.Primary when picker.Chosen is { } program:
-                _programs[program.Key] = (program.Name, program.Path);
-                _profiles.Create(_profiles.FindFreeName(program.Name), program.Key);
+                _profiles.Create(_profiles.FindFreeName(program.Name), program.ToProgram());
                 return true;
             case FAContentDialogResult.Secondary when await AskNameAsync(null) is { } name:
                 _profiles.Create(name);
@@ -190,11 +186,9 @@ internal sealed partial class ProfilesPageViewModel : PageViewModel
 
         var picker = new ProgramPickerViewModel(_services, _icons, id);
         if (await _services.Dialogs.ShowAsync(ProgramPicker.CreateDialog(picker)) == FAContentDialogResult.Primary
-            && picker.Chosen is { } program
-            && _services.Settings.Current.Profiles.Find(id) is { } profile)
+            && picker.Chosen is { } program)
         {
-            _programs[program.Key] = (program.Name, program.Path);
-            _profiles.SetPrograms(id, profile.Programs.Add(program.Key));
+            _profiles.AddProgram(id, program.ToProgram());
         }
     }
 
@@ -322,13 +316,9 @@ internal sealed partial class ProfilesPageViewModel : PageViewModel
         List<ProgramRow> games = [];
         foreach (var key in profile?.Programs ?? [])
         {
-            if (_services.Mixer.State.Apps.FirstOrDefault(app => app.Key == key) is { } app)
-            {
-                _programs[key] = (app.Name, app.ExecutablePath);
-            }
-
-            var (name, path) = _programs.GetValueOrDefault(key);
-            games.Add(new(key, name, path, _icons));
+            // The mixer knows where it is now. What the user chose can be from before an update.
+            var (known, app) = (_services.Settings.Current.Profiles.Programs.GetValueOrDefault(key), _services.Mixer.State.Apps.FirstOrDefault(app => app.Key == key));
+            games.Add(new(key, app?.Name ?? known?.Name, app?.ExecutablePath ?? known?.Path, _icons));
         }
 
         return games;

@@ -3771,11 +3771,11 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <comment>Beside the profile that is on.</comment>
   </data>
   <data name="Profiles_ForGame" xml:space="preserve">
-    <value>On because its game is running. If you choose another one, the game does not change it back.</value>
+    <value>On because its game is running. You can still choose another one.</value>
     <comment>Below the list of profiles on the Mixer page and in the small mixer.</comment>
   </data>
   <data name="Profiles_ForGameLong" xml:space="preserve">
-    <value>{0} is on because its game is running. When the game ends, {1} is on again. If you choose another one now, the game does not change it back.</value>
+    <value>{0} is on because its game is running. When the game ends, {1} is on again. You can still choose another one now.</value>
     <comment>{0}: a profile's name. {1}: the name of the profile the user chose before.</comment>
   </data>
   <data name="Profiles_OnlyFor" xml:space="preserve">
