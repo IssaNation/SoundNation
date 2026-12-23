@@ -30,11 +30,13 @@ public sealed class VoiceChangerFetchTests
     private const long Gigabyte = 1L << 30;
 
     private static readonly InstallProgress Some = new(InstallStep.Downloading, 1288490189, EngineList.Current.DownloadBytes);
-    private static readonly string AllBytes = FileSize.Describe(EngineList.Current.DownloadBytes);
 
     public static TheoryData<string> Problems => [.. Enum.GetNames<FetchProblem>()];
 
     public static TheoryData<string> PlaceProblems => [.. Enum.GetNames<PlaceProblem>()];
+
+    // Each time anew: some of these tests run in another language.
+    private static string AllBytes => FileSize.Describe(EngineList.Current.DownloadBytes);
 
     [AvaloniaFact]
     public async Task ItSaysHowMuchItWouldDownloadAndStartsAfterTheWindow()
