@@ -16,13 +16,15 @@ internal sealed class ExternalVoiceLink : IExternalVoiceLink
     private const int CapacityBlocks = 200;
 
     private readonly VoiceSession _session;
+    private readonly TimeProvider _time;
     private readonly AutoResetEvent _inputAvailable = new(false);
     private bool _closed;
     private HealthReport _health = new(ExternalSourceHealth.Starting, null);
 
-    public ExternalVoiceLink(VoiceSession session, int epoch, TimeSpan delay)
+    public ExternalVoiceLink(VoiceSession session, int epoch, TimeSpan delay, TimeProvider time)
     {
         _session = session;
+        _time = time;
         Epoch = epoch;
         Delay = delay;
     }
@@ -93,6 +95,15 @@ internal sealed class ExternalVoiceLink : IExternalVoiceLink
         }
 
         return !Volatile.Read(ref _closed) && Output.TryWrite(header, samples);
+    }
+
+    /// <inheritdoc/>
+    public void BeginSession()
+    {
+        if (!Volatile.Read(ref _closed))
+        {
+            _session.Begin(AudioClock.Now(_time));
+        }
     }
 
     /// <inheritdoc/>

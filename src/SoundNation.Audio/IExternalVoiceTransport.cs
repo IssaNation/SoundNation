@@ -12,7 +12,8 @@ namespace SoundNation.Audio;
 public interface IExternalVoiceTransport
 {
     /// <summary>
-    /// Gets how long after an input block its output block is played, up to one second. All of a session is played
+    /// Gets how long after an input block its output block is played, up to one second, in steps of 10 ms: anything in between is
+    /// rounded up. All of a session is played
     /// with this delay, so it has to be enough for the longest that an answer takes in normal running, with the wait
     /// for the rest of the piece that the voice changer works on.
     /// </summary>

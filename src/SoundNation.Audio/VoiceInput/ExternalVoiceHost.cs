@@ -123,7 +123,7 @@ internal sealed class ExternalVoiceHost
             _delay = delay;
         }
 
-        var link = new ExternalVoiceLink(_routing.Session, epoch, _delay.Value);
+        var link = new ExternalVoiceLink(_routing.Session, epoch, _delay.Value, _time);
         Volatile.Write(ref _link, link);
         if (await CallAsync(() => transport.Connect(link)).ConfigureAwait(false) is { } failure)
         {

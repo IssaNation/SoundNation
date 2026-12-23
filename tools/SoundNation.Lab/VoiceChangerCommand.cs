@@ -121,7 +121,7 @@ internal static class VoiceChangerCommand
 
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Ready: after {watch.Elapsed.TotalSeconds:0.0} s"));
         using var cancel = new ConsoleCancel();
-        var run = await VoiceChangerRun.SpeakAsync(clip, times, changer, cancel).ConfigureAwait(false);
+        var run = await VoiceChangerRun.SpeakAsync(clip, times, changer, timing, cancel).ConfigureAwait(false);
         var peak = GetPeakMemory(process!);
         if (run.ComputeMilliseconds.Length == 0)
         {

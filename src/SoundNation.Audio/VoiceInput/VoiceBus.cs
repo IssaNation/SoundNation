@@ -215,10 +215,13 @@ internal sealed class VoiceBus
 
         // A guess that goes back is no gap: it corrects itself, and taking audio for older than it is does no harm.
         var apart = captureTime - _receivedUntil;
-        if (_effects.Way != VoiceWay.Untouched && (apart > MaxJitter || (timed && apart < -MaxJitter)))
+        if (apart > MaxJitter || (timed && apart < -MaxJitter))
         {
-            _effects.Reset();
             _inputFill = 0;
+            if (_effects.Way != VoiceWay.Untouched)
+            {
+                _effects.Reset();
+            }
         }
 
         _receivedUntil = captureTime + AudioClock.FromFrames(packet.Length / Channels);
@@ -661,7 +664,11 @@ internal sealed class VoiceBus
         _inputTime + AudioClock.FromFrames(BlockFrames) - header.CaptureTime
             > link.Delay.Ticks + AudioClock.FromFrames(slackBlocks * BlockFrames);
 
-    private static int DelayBlocks(ExternalVoiceLink link) => (int)Math.Ceiling(link.Delay.TotalSeconds * BlocksPerSecond);
+    private static int DelayBlocks(ExternalVoiceLink link)
+    {
+        const long BlockTicks = AudioClock.TicksPerSecond / BlocksPerSecond;
+        return (int)((link.Delay.Ticks + BlockTicks - 1) / BlockTicks);
+    }
 
     // Silence, with the last sample played dying away over 5 ms so that it does not click.
     private void Decay()

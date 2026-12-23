@@ -25,8 +25,9 @@ internal sealed record VoiceChangerRun(SoundClip Output, double[] ComputeMillise
     /// <param name="input">The recording.</param>
     /// <param name="times">How often it is spoken.</param>
     /// <param name="changer">The voice changer. It is ready.</param>
+    /// <param name="timing">Its timing.</param>
     /// <param name="cancel">Ends it early.</param>
-    public static async Task<VoiceChangerRun> SpeakAsync(SoundClip input, int times, VoiceChanger changer, ConsoleCancel cancel)
+    public static async Task<VoiceChangerRun> SpeakAsync(SoundClip input, int times, VoiceChanger changer, VoiceChangerTiming timing, ConsoleCancel cancel)
     {
         var compute = new ConcurrentQueue<double>();
         var roundTrip = new ConcurrentQueue<double>();
@@ -45,7 +46,9 @@ internal sealed record VoiceChangerRun(SoundClip Output, double[] ComputeMillise
         await host.SwitchAsync(changer, epoch: 0).ConfigureAwait(false);
 
         var samples = input.ToArray();
-        var packets = (int)Math.Min(int.MaxValue / PacketFrames, (long)times * input.FrameCount / PacketFrames) + (int)(changer.Delay / PacketTime) + 1;
+
+        // Silence follows until the last word has come out of the engine's crossfade and of the bus.
+        var packets = (int)Math.Min(int.MaxValue / PacketFrames, (long)times * input.FrameCount / PacketFrames) + (int)(timing.Delay / PacketTime) + timing.Crossfade + 2;
         var output = new List<float>();
         var packet = new float[PacketFrames * Channels];
         var start = AudioClock.Now(time);

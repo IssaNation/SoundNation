@@ -184,6 +184,8 @@ process is `voice_helper.py` in the Python of the RVC engine. The app does not u
   says how far it is, or what went wrong. Use it as the voice source only when it is `Ready`.
 - It collects 10 ms blocks into a piece (`VoiceChangerTiming`, 250 ms by default) and keeps their headers. The process gets the
   samples with a number, and answers with as many samples. An answer with another number or length ends the process.
+- Each other voice begins a new session of the voice bus, and so does the moment when it is ready. So nothing is heard any more of
+  what the voice before said last, nor of what was said while the new one was loaded. Other settings change without a pause.
 - A piece begins anew after a new session and after anything that is missing between two blocks. Then the process forgets all
   it heard before. No piece ever holds blocks of two sessions.
 - At most two pieces are on their way. If the process is slower than that, whole pieces are left out (`PiecesLeftOut`), so it

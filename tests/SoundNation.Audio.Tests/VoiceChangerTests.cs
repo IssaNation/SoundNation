@@ -2,11 +2,13 @@ using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Text;
 using Microsoft.Extensions.Time.Testing;
+using Microsoft.Win32.SafeHandles;
 using SoundNation.Audio.Realtime;
 using SoundNation.Audio.Tests.Fakes;
 using SoundNation.Audio.Tests.Import.Workers;
 using SoundNation.Audio.VoiceChanging;
 using SoundNation.Audio.VoiceInput;
+using SoundNation.Core.Workers;
 using static SoundNation.Audio.Tests.Fakes.EngineBench;
 
 namespace SoundNation.Audio.Tests;
@@ -32,6 +34,9 @@ public sealed class VoiceChangerTests : IDisposable
     private Queue<Func<FakeVoiceHelper>> Next { get; } = [];
 
     private FakeVoiceHelper Helper => _helpers[^1];
+
+    // Whether the next processes stop reading after their first request.
+    private bool ReadsOnlyOnce { get; set; }
 
     public void Dispose()
     {
@@ -482,10 +487,105 @@ public sealed class VoiceChangerTests : IDisposable
         await bench.SettleAsync();
     }
 
-    private FakeWorkerProcess Start()
+    [Fact]
+    public async Task NothingSaidWithTheVoiceBeforeOrWhileAnotherIsLoadedIsHeardLater()
+    {
+        const float Before = 0.8f;
+        const float After = 0.4f;
+        var helper = new FakeVoiceHelper();
+        Next.Enqueue(() => helper);
+        await using var bench = new EngineBench();
+        await BecomeReadyAsync();
+        bench.Engine.SetExternalVoiceTransport(_changer);
+        await bench.StartAsync(Configuration with { VoiceSource = VoiceSource.External });
+        await UntilHeardAsync(Before * FakeVoiceHelper.Gain, Before);
+
+        // One piece is at work, some of the next is said, and then comes another voice.
+        helper.MayChange.Reset();
+        helper.MayLoad.Reset();
+        var pieces = helper.Pieces.Length;
+        await SayUntilAsync(() => helper.Pieces.Length > pieces);
+        await SayUntilAsync(() => bench.Engine.GetStatistics().VoiceBus.BlocksSubmitted % Piece == 2);
+        _changer.Use(Voice("b"));
+        Assert.Equal(VoiceChangerState.Loading, _changer.Status.State);
+
+        // The last sample dies away.
+        bench.Tick(Before);
+        helper.MayChange.Set();
+        await WaitUntilAsync(() => _changer.IsIdle, "The piece did not come back.");
+        for (var tick = 0; tick < 2 * Piece; tick++)
+        {
+            Assert.Equal(0f, TestAudio.Peak(bench.Tick(Before)));
+        }
+
+        // The session began at a count of 2, so this is in the middle of a piece again.
+        await SayUntilAsync(() => bench.Engine.GetStatistics().VoiceBus.BlocksSubmitted % Piece == 4);
+        helper.MayLoad.Set();
+        await UntilAsync(VoiceChangerState.Ready);
+
+        Assert.InRange(await UntilHeardAsync(After * FakeVoiceHelper.Gain, After), 0f, (After * FakeVoiceHelper.Gain) + 0.001f);
+        bench.Engine.SetExternalVoiceTransport(null);
+        await bench.SettleAsync();
+
+        async Task SayUntilAsync(Func<bool> isDone)
+        {
+            for (var tick = 0; !isDone(); tick++)
+            {
+                Assert.InRange(tick, 0, 5000);
+                bench.Tick(Before);
+                await Task.Delay(1, TestContext.Current.CancellationToken);
+            }
+        }
+
+        // Returns the loudest that was heard until then.
+        async Task<float> UntilHeardAsync(float wanted, float said)
+        {
+            var loudest = 0f;
+            for (var tick = 0; ; tick++)
+            {
+                Assert.InRange(tick, 0, 5000);
+                var heard = bench.Tick(said);
+                loudest = Math.Max(loudest, TestAudio.Peak(heard));
+                if (Math.Abs(heard[^1] - wanted) < 0.001f)
+                {
+                    return loudest;
+                }
+
+                await Task.Delay(1, TestContext.Current.CancellationToken);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task OneThatDoesNotReadItsSettingsIsEndedAlsoWhenNobodySpeaks()
+    {
+        ReadsOnlyOnce = true;
+        var voice = Voice("a");
+        await BecomeReadyAsync(voice);
+
+        _changer.Use(voice with { Pitch = 3 });
+        for (var seconds = 0; seconds < 10 && !Helper.Process.IsKilled; seconds++)
+        {
+            _time.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        await UntilAsync(VoiceChangerState.Failed);
+        Assert.Equal(VoiceChangerProblem.NoAnswer, _changer.Status.Problem);
+    }
+
+    [Fact]
+    public async Task OnceDisposedItDoesNotConnectAnyMore()
+    {
+        await BecomeReadyAsync();
+        _changer.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(Connect);
+    }
+
+    private IWorkerProcess Start()
     {
         _helpers.Add(Next.TryDequeue(out var next) ? next() : new());
-        return Helper.Process;
+        return ReadsOnlyOnce ? new DeafProcess(Helper.Process) : Helper.Process;
     }
 
     private void Log(string line)
@@ -519,7 +619,7 @@ public sealed class VoiceChangerTests : IDisposable
 
     private ExternalVoiceLink Connect()
     {
-        var link = new ExternalVoiceLink(_session, epoch: 0, _changer.Delay);
+        var link = new ExternalVoiceLink(_session, epoch: 0, _changer.Delay, _time);
         _changer.Connect(link);
         return link;
     }
@@ -532,6 +632,46 @@ public sealed class VoiceChangerTests : IDisposable
         {
             var marks = _sequence == 0 ? VoiceBlockMarks.SessionStart : VoiceBlockMarks.None;
             Assert.True(link.TrySubmit(new(VoiceBlockFormat.Version, marks, (uint)_session.Id, _sequence, _sequence * 100_000), samples));
+        }
+    }
+
+    // Reads one request. Writing another one does not return until it is killed, as with a pipe that is full.
+    private sealed class DeafProcess(FakeWorkerProcess process) : MemoryStream, IWorkerProcess
+    {
+        private readonly ManualResetEventSlim _killed = new();
+        private bool _hasRead;
+
+        public Stream Requests => this;
+
+        public Stream Answers => process.Answers;
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            if (_hasRead)
+            {
+                _killed.Wait();
+                throw new IOException();
+            }
+
+            _hasRead = true;
+            process.Requests.Write(buffer);
+            process.Requests.Flush();
+        }
+
+        public long Share(SafeFileHandle file) => process.Share(file);
+
+        public void Kill()
+        {
+            process.Kill();
+            _killed.Set();
+        }
+
+        public int? WaitForExit(TimeSpan limit) => process.WaitForExit(limit);
+
+        protected override void Dispose(bool disposing)
+        {
+            process.Dispose();
+            base.Dispose(disposing);
         }
     }
 

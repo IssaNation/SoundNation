@@ -382,6 +382,7 @@ class Changer:
         self._graphs.clear_cuda_graph_cache(rvc.net_g)
         rvc.net_g = net
         rvc.tgt_sr, rvc.if_f0, rvc.version = rate, pitched, version
+        rvc.resample_kernel.clear()  # it keeps them by the rate they start from, whatever rate they lead to
         if index is None:
             for name in ("index", "big_npy"):
                 rvc.__dict__.pop(name, None)

@@ -180,14 +180,13 @@ public sealed class VoiceChanger : IExternalVoiceTransport, IDisposable
     public void Connect(IExternalVoiceLink link)
     {
         ArgumentNullException.ThrowIfNull(link);
-        var pump = new Pump(this, link);
         lock (_gate)
         {
-            _pump = pump;
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _pump = new(this, link);
+            _pump.Start();
             ReportHealth();
         }
-
-        pump.Start();
     }
 
     /// <inheritdoc/>
@@ -545,7 +544,7 @@ public sealed class VoiceChanger : IExternalVoiceTransport, IDisposable
             {
                 Stage.Starting => MaxStartLooks,
                 Stage.Loading => MaxLoadLooks,
-                Stage.Ready when _pieces.Count > 0 => MaxPieceLooks,
+                Stage.Ready when _pieces.Count > 0 || run.IsSending => MaxPieceLooks,
                 _ => int.MaxValue,
             };
             run.Looks = limit == int.MaxValue ? 0 : run.Looks + 1;
@@ -574,6 +573,12 @@ public sealed class VoiceChanger : IExternalVoiceTransport, IDisposable
     private void SetStatus(VoiceChangerStatus status)
     {
         Volatile.Write(ref _status, status);
+        if (status.State is VoiceChangerState.Loading or VoiceChangerState.Ready)
+        {
+            // Nothing is heard of what the voice before said last, nor of what was said while this one was loaded.
+            _pump?.Link.BeginSession();
+        }
+
         ReportHealth();
     }
 
