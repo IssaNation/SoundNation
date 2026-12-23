@@ -72,9 +72,6 @@ internal sealed class OutputControl : IDisposable
     // How often a list that could not be read is read again while the order is followed, with a longer wait each time.
     private const int MaxRereads = 5;
 
-    // How often everything is looked at for one switch of a profile. Two are enough unless something changes meanwhile.
-    private const int MaxLooks = 8;
-
     private readonly DeviceLists _devices;
     private readonly DeviceNames _names;
     private readonly AudioControl _audio;
@@ -95,9 +92,6 @@ internal sealed class OutputControl : IDisposable
 
     // What profiles have switched, as far as this run knows. The note in the settings can have more: what a switch that is being prepared will do.
     private ProfileOutput? _done;
-
-    // Where a switch of a profile may have gone, when Windows did not say afterwards. The news of it is no choice of the user.
-    private string? _unsure;
 
     // A wish of the profile that was left, because Windows did not say what is connected or in use, or the way back could not be made safe.
     private Wish? _left;
@@ -419,18 +413,13 @@ internal sealed class OutputControl : IDisposable
                     _ordered = null;
                 }
 
-                if (!OutputSwitch.IsSame(_unsure, CurrentId))
+                // What a profile wanted before that counts no more. If its switch runs, that ends it itself.
+                _waiting.RemoveAll(wish => wish.Reason == OutputReason.Profile);
+                _isOvertaken = true;
+                if (_running is not { Reason: OutputReason.Profile })
                 {
-                    // What a profile wanted before that counts no more. If its switch runs, that ends it itself.
-                    _waiting.RemoveAll(wish => wish.Reason == OutputReason.Profile);
-                    _isOvertaken = true;
-                    if (_running is not { Reason: OutputReason.Profile })
-                    {
-                        ForgetProfile();
-                    }
+                    ForgetProfile();
                 }
-
-                _unsure = null;
             }
 
             // Not while the user switches themselves: that counts more, unless it is refused.
@@ -593,8 +582,8 @@ internal sealed class OutputControl : IDisposable
             await _devices.Load();
         }
 
-        // What has to be on the disk first is saved, and then everything is looked at again: much can happen meanwhile.
-        for (var look = 0; look < MaxLooks; look++)
+        // Everything is looked at again after each save that had to end first: much can happen meanwhile.
+        for (var isRewritten = false; ;)
         {
             var now = await ReadInStepAsync();
             if (IsProfileStopped(wish))
@@ -634,10 +623,26 @@ internal sealed class OutputControl : IDisposable
                 _audio.EndOnlyForMeMuted();
             }
 
-            if (IsOnDisk(step))
+            // As long as a save is on its way, the file can still get something older than what counts now. Asked only once: it can end at any time.
+            var isSaving = _settings.IsSaving;
+            if (!isSaving && IsOnDisk(step))
             {
                 await ChangeAsync(wish, plan, now, step);
                 return;
+            }
+
+            if (!isSaving)
+            {
+                if (_settings.IsSaveFailing || isRewritten)
+                {
+                    LeaveUnsaved(wish, step, now);
+                    return;
+                }
+
+                // Somebody has put another file there, such as from a backup, and only the changes since are in it.
+                var (note, audio) = (Note, _settings.Current.Audio);
+                _settings.SaveAgain(stored => stored with { Audio = MicrophoneGuard.Silenced(stored.Audio, audio), Profiles = stored.Profiles with { Output = note } });
+                isRewritten = true;
             }
 
             // Whoever wants something else need not wait for a slow disk.
@@ -648,18 +653,11 @@ internal sealed class OutputControl : IDisposable
             {
                 return;
             }
-
-            // The way back may do without: what is on the disk is enough then.
-            if (_settings.IsSaveFailing && !IsOnDisk(step))
-            {
-                LeaveUnsaved(wish, step, now);
-                return;
-            }
         }
 
         // That is no reason to forget what is to be taken back.
         _left = wish with { Target = null };
-        _log("Output of a profile: left as it is, because Windows did not say what it has, or it changed all the time.");
+        _log("Output of a profile: left as it is, because Windows did not say what it has.");
     }
 
     // What Windows has, once the list of the devices has it too. Until then somebody may have chosen another output, or one may have gone, and
@@ -687,11 +685,10 @@ internal sealed class OutputControl : IDisposable
     }
 
     // Whether a crash right after the switch would leave everything as it should be: the way back is known, and who is silent now is so at the
-    // next start too. They would be on another device then, and may not know that they are heard. As long as a save is on its way, the file can
-    // still become older than it is.
-    private bool IsOnDisk(ProfileOutputStep step) => !_settings.IsSaving
-        && (!_settings.IsSaveFailing
-            || (step.IsBack && (step.Switch is not { ChangesMain: true } || (_settings.OnDisk is { } disk && MicrophoneGuard.IsAsSilent(disk.Audio, _settings.Current.Audio)))));
+    // next start too. They would be on another device then, and may not know that they are heard.
+    private bool IsOnDisk(ProfileOutputStep step) => _settings.OnDisk is { } disk
+        && (step.IsBack || disk.Profiles.Output == Note)
+        && (step.Switch is not { ChangesMain: true } || MicrophoneGuard.IsAsSilent(disk.Audio, _settings.Current.Audio));
 
     private void LeaveUnsaved(Wish wish, ProfileOutputStep step, OutputDefaults now)
     {
@@ -749,6 +746,12 @@ internal sealed class OutputControl : IDisposable
                 windows.Change(target.Id, plan.ChangesMain, plan.ChangesCommunications);
                 return windows.Read();
             });
+            if (after is null && step is not null && !_disposed)
+            {
+                // It may have switched all the same. The list of the devices knows too, and sees that here, not when it could be a choice of the user.
+                await _devices.Load();
+                after = _devices.IsRead ? Defaults : null;
+            }
         }
 
         if (_disposed)
@@ -756,7 +759,6 @@ internal sealed class OutputControl : IDisposable
             return;
         }
 
-        _unsure = step is not null && after is null ? target.Id : null;
         if (after is null || !OutputSwitch.IsSame(after.Main, target.Id))
         {
             _unseen.Remove(target.Id);

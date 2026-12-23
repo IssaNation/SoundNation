@@ -2,6 +2,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using SoundNation.App.Services;
 using SoundNation.Audio;
+using SoundNation.Audio.Import;
 using SoundNation.Core.Library;
 using SoundNation.Core.Localization;
 using SoundNation.Core.Mixer;
@@ -216,10 +217,7 @@ public sealed class ProfileControlTests
         var sound = (await app.AddSoundsAsync("Loop"))[0];
         app.Services.Session.Library!.SetSoundPlay(sound, new() { Loop = true, MuteMicrophone = true, Mode = mode });
         var profiles = app.Services.Profiles;
-        var id = profiles.Create("Quiet");
-        profiles.Choose(id);
-        app.Services.Audio.SetLevel(EngineChannel.Sounds, 0);
-        profiles.Choose(null);
+        var id = CreateQuiet(app);
         app.Services.Playback.Press(sound);
         var first = Assert.Single(app.Services.Session.Player!.GetVoices(sound));
         profiles.Choose(id);
@@ -239,6 +237,67 @@ public sealed class ProfileControlTests
         Assert.True(app.Engine.IsMicrophoneHeard);
     }
 
+    // The profile goes on when the engine plays the sound already, and the app does not know its voice yet.
+    [AvaloniaFact]
+    public async Task ASoundThatIsJustStartingKeepsTheMicrophoneSilentThroughASwitch()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        var sound = (await app.AddSoundsAsync("Loop"))[0];
+        app.Services.Session.Library!.SetSoundPlay(sound, new() { Loop = true, MuteMicrophone = true });
+        var id = CreateQuiet(app);
+        app.Engine.AfterPlay = () => app.Services.Profiles.Choose(id);
+        app.Services.Playback.Press(sound);
+        Assert.Equal(0, app.Engine.Channels[EngineChannel.Sounds].Level);
+        Assert.False(app.Engine.IsMicrophoneHeard);
+
+        app.Engine.End(Assert.Single(app.Services.Session.Player!.GetVoices(sound)).Voice);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(app.Engine.IsMicrophoneHeard);
+    }
+
+    [AvaloniaFact]
+    public async Task ASoundThatIsLoadedWhereNobodyHearsItDoesNotTakeOverTheSilenceOfAnotherOne()
+    {
+        using var readable = new ManualResetEventSlim(initialState: true);
+        var decoder = new SoundFileDecoder();
+        using var app = new TestApp(decoders: MediaDecoders.InThisProcess((file, name, options, cancellationToken) =>
+        {
+            readable.Wait(cancellationToken);
+            return decoder.Decode(file, name, options, cancellationToken);
+        }));
+        await app.StartAsync();
+        var sounds = await app.AddSoundsAsync("First", "Second");
+        foreach (var sound in sounds)
+        {
+            app.Services.Session.Library!.SetSoundPlay(sound, new() { MuteMicrophone = true });
+        }
+
+        var id = CreateQuiet(app);
+        var cache = app.Services.Session.Cache!;
+        cache.MemoryBudgetBytes = 1;
+        readable.Reset();
+        var playback = app.Services.Playback;
+        try
+        {
+            playback.Press(sounds[0]);
+            Assert.True(playback.IsLoading(sounds[0]));
+            app.Services.Profiles.Choose(id);
+            Assert.False(app.Engine.IsMicrophoneHeard);
+
+            playback.Press(sounds[1]);
+            Assert.False(app.Engine.IsMicrophoneHeard);
+            playback.Stop(sounds[0]);
+            Assert.True(playback.IsLoading(sounds[1]));
+            Assert.True(app.Engine.IsMicrophoneHeard);
+        }
+        finally
+        {
+            playback.StopAll();
+            readable.Set();
+        }
+    }
+
     [AvaloniaFact]
     public async Task ASoundThatBeginsWhereNobodyHearsItDoesNotTakeOverTheSilenceOfAnotherOne()
     {
@@ -251,10 +310,7 @@ public sealed class ProfileControlTests
         }
 
         var profiles = app.Services.Profiles;
-        var id = profiles.Create("Quiet");
-        profiles.Choose(id);
-        app.Services.Audio.SetLevel(EngineChannel.Sounds, 0);
-        profiles.Choose(null);
+        var id = CreateQuiet(app);
         app.Services.Playback.Press(sounds[0]);
         profiles.Choose(id);
         app.Services.Playback.Press(sounds[1]);
@@ -329,5 +385,15 @@ public sealed class ProfileControlTests
         profiles.Choose(id);
         Assert.False(profiles.IsOnForGame);
         Assert.Equal(id, profiles.Chosen?.Id);
+    }
+
+    // One where nobody hears the sounds. "Everyday" is on afterwards.
+    private static string CreateQuiet(TestApp app)
+    {
+        var id = app.Services.Profiles.Create("Quiet");
+        app.Services.Profiles.Choose(id);
+        app.Services.Audio.SetLevel(EngineChannel.Sounds, 0);
+        app.Services.Profiles.Choose(null);
+        return id;
     }
 }

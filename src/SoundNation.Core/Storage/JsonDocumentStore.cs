@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -33,10 +34,10 @@ internal sealed class JsonDocumentStore<T> : IDisposable
     private volatile string? _unreadableCopyPath;
     private volatile bool _isReadOnly;
 
-    // Whether what was saved before is gone, and nothing has been restored since; and when this store last wrote a file that only stands in
-    // for it, such as the defaults of a reset. A file of another time is one that somebody put there. Only under the gate.
+    // Whether what was saved before is gone, and nothing has been restored since; and the hash of what this store has written since, which only
+    // stands in for it, such as the defaults of a reset. Any other file is one that somebody put there. Only under the gate.
     private bool _isLost;
-    private DateTime _standInTime;
+    private byte[]? _standIn;
 
     public JsonDocumentStore(string filePath, JsonTypeInfo<T> typeInfo, JsonDocumentPolicy<T> policy)
     {
@@ -204,7 +205,7 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         if (status == ReadStatus.Read)
         {
             _isReadOnly = _policy.ReadOnly || !CanSave(document!);
-            _isLost = _isLost && File.GetLastWriteTimeUtc(FilePath) == _standInTime;
+            _isLost = _isLost && _standIn is { } standIn && IsSame(standIn, await HashAsync(FilePath, cancellationToken).ConfigureAwait(false));
             return new(document!, DocumentLoadOutcome.Loaded);
         }
 
@@ -329,9 +330,9 @@ internal sealed class JsonDocumentStore<T> : IDisposable
                 stream.Flush(flushToDisk: true);
             }
 
-            var writtenAt = File.GetLastWriteTimeUtc(tempPath);
+            var standIn = _isLost ? await HashAsync(tempPath, cancellationToken).ConfigureAwait(false) : null;
             await FileRetry.RunAsync(() => PutInPlace(tempPath)).ConfigureAwait(false);
-            _standInTime = writtenAt;
+            _standIn = standIn;
         }
         finally
         {
@@ -354,12 +355,26 @@ internal sealed class JsonDocumentStore<T> : IDisposable
         File.Move(tempPath, FilePath, overwrite: true);
     }
 
+    // Sharing Delete lets another process's save rename the file while it is read here.
+    private static FileStream OpenToRead(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, bufferSize: 4096, FileOptions.Asynchronous);
+
+    private static bool IsSame(byte[] first, byte[] second) => first.AsSpan().SequenceEqual(second);
+
+    private static async Task<byte[]> HashAsync(string path, CancellationToken cancellationToken)
+    {
+        var stream = OpenToRead(path);
+        await using (stream.ConfigureAwait(false))
+        {
+            return await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     private async Task<(ReadStatus Status, T? Document)> ReadAsync(string path, CancellationToken cancellationToken)
     {
         try
         {
-            // Sharing Delete lets another process's save rename the file while it is read here.
-            var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, bufferSize: 4096, FileOptions.Asynchronous);
+            var stream = OpenToRead(path);
             await using (stream.ConfigureAwait(false))
             {
                 if (stream.Length > _policy.MaxFileBytes)

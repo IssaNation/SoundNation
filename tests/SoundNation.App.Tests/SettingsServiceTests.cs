@@ -135,11 +135,12 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.True(saved is { LowImpactMode: false, CloseToTray: true });
     }
 
-    // Such as from a backup, after a start without a file or after one that was broken.
+    // Such as from a backup, after a start without a file or after one that was broken. What tells it is its content, not its time.
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AFileThatSomebodyPutsThereWhileTheAppRunsIsKept(bool wasBroken)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AFileThatSomebodyPutsThereWhileTheAppRunsIsKept(bool wasBroken, bool isSameTime)
     {
         var path = _directory.Combine("settings.json");
         if (wasBroken)
@@ -154,7 +155,27 @@ public sealed class SettingsServiceTests : IDisposable
             await other.SaveAsync(new AppSettings { LowImpactMode = true }, TestContext.Current.CancellationToken);
         }
 
+        if (isSameTime)
+        {
+            File.SetLastWriteTimeUtc(_directory.Combine("backup.json"), File.GetLastWriteTimeUtc(path));
+        }
+
         File.Move(_directory.Combine("backup.json"), path, overwrite: true);
+        await settings.UpdateAsync(current => current with { CloseToTray = true });
+        Assert.True(await store.LoadAsync(TestContext.Current.CancellationToken) is { LowImpactMode: true, CloseToTray: true });
+    }
+
+    [AvaloniaFact]
+    public async Task AResetFileThatOnlyGotAnotherTimeIsNoFileOfSomebody()
+    {
+        var path = _directory.Combine("settings.json");
+        using var store = new JsonSettingsStore(path);
+        await store.SaveAsync(new AppSettings { LowImpactMode = true }, TestContext.Current.CancellationToken);
+        var settings = SettingsService.Load(store);
+        await File.WriteAllTextAsync(path, "broken", TestContext.Current.CancellationToken);
+        await store.LoadAsync(TestContext.Current.CancellationToken);
+        File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path).AddMinutes(-1));
+
         await settings.UpdateAsync(current => current with { CloseToTray = true });
         Assert.True(await store.LoadAsync(TestContext.Current.CancellationToken) is { LowImpactMode: true, CloseToTray: true });
     }

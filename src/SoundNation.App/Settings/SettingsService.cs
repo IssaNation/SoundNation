@@ -88,8 +88,8 @@ internal sealed class SettingsService
     public AppSettings? OnDisk => _lastSaved ?? (LoadProblem == SettingsLoadProblem.NotOpened ? null : AtStartup);
 
     /// <summary>
-    /// Gets a value indicating whether a change is still on its way to the file. If none is, and <see cref="IsSaveFailing"/> says no, the file
-    /// holds <see cref="Current"/>.
+    /// Gets a value indicating whether a change is still on its way to the file. If none is, <see cref="OnDisk"/> is what the last save left there.
+    /// That is <see cref="Current"/>, unless <see cref="IsSaveFailing"/> says otherwise or somebody has put another file there during the run.
     /// </summary>
     public bool IsSaving => !_lastSave.IsCompleted;
 
@@ -167,7 +167,13 @@ internal sealed class SettingsService
     /// <summary>
     /// Tries to save the changes again whose save failed.
     /// </summary>
-    public void RetrySave() => _lastSave = SaveAfterAsync(_lastSave, static settings => settings, _current);
+    public void RetrySave() => SaveAgain(static settings => settings);
+
+    /// <summary>
+    /// Saves something that <see cref="Current"/> has already, for a file that does not have it; see <see cref="IsSaving"/>.
+    /// </summary>
+    /// <param name="change">Returns the new document from the stored one.</param>
+    public void SaveAgain(Func<AppSettings, AppSettings> change) => _lastSave = SaveAfterAsync(_lastSave, change, _current);
 
     /// <summary>
     /// Waits until every change made so far has been saved or has failed.

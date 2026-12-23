@@ -199,12 +199,12 @@ public sealed class SetupRelatedPageTests
         await bench.ShowAsync(AppPage.Microphone);
         var page = (MicrophonePageViewModel)bench.Page;
 
-        bench.App.Services.Audio.SilencingVoices = [new(1)];
+        bench.App.Services.Audio.SilencingStarts = [1];
         Assert.Equal("Others do not hear you while a sound plays that mutes your microphone.", page.OthersHear);
         Assert.False(page.IsHeard);
         Assert.False(page.IsMuted);
 
-        bench.App.Services.Audio.SilencingVoices = [];
+        bench.App.Services.Audio.SilencingStarts = [];
         Assert.True(page.IsHeard);
     }
 

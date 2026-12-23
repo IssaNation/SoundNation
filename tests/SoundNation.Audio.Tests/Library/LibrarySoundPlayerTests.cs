@@ -1,5 +1,6 @@
 using SoundNation.Audio.Import;
 using SoundNation.Audio.Library;
+using SoundNation.Audio.Mixing;
 using SoundNation.Audio.Tests.Fakes;
 using SoundNation.Core.Library;
 using SoundNation.Core.Settings;
@@ -56,6 +57,28 @@ public sealed class LibrarySoundPlayerTests : LibraryTestBase
         Assert.Equal((SoundPlayOutcome.Started, AudioOutputs.Me), (started.Outcome, started.PlayingOn));
         bench.Run((LongFrames / Block) + 10);
         Assert.Equal(started.Voice, Assert.Single(player.GetVoices(sound.Id)).Voice);
+    }
+
+    [Fact]
+    public async Task EachVoiceIsKnownByTheNumberItWasAskedForWith()
+    {
+        await using var bench = await StartBenchAsync();
+        using var player = CreatePlayer(bench);
+        var sound = await AddHeldAsync("horn");
+        var result = player.Play(sound.Id, loop: true, start: 7);
+        Decoder.Release("horn");
+        var first = (await result.Later!).Voice;
+        Assert.Equal(7, player.GetStart(first));
+        Assert.Equal(0, player.GetStart(player.Play(sound.Id).Voice));
+
+        // Also after many that have ended.
+        for (var start = 8; start < 8 + (2 * VoicePool.Capacity); start++)
+        {
+            var next = player.Play(sound.Id, start: start).Voice;
+            Assert.Equal((start, 7), (player.GetStart(next), player.GetStart(first)));
+            bench.Engine.StopSound(next);
+            bench.Run(10);
+        }
     }
 
     [Fact]

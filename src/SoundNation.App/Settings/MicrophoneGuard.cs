@@ -123,6 +123,13 @@ internal sealed class MicrophoneGuard
     /// <param name="current">What the app runs with.</param>
     public static bool IsAsSilent(AudioSettings saved, AudioSettings current) => SilenceIn(saved) >= SilenceIn(current);
 
+    /// <summary>
+    /// Makes the microphone as silent in saved settings as it is with the present ones, if it is not already.
+    /// </summary>
+    /// <param name="saved">The settings on the disk.</param>
+    /// <param name="current">What the app runs with.</param>
+    public static AudioSettings Silenced(AudioSettings saved, AudioSettings current) => IsAsSilent(saved, current) ? saved : Silenced(saved, SilenceIn(current));
+
     private static Silence SilenceIn(AudioSettings audio) =>
         audio.EffectiveVoiceSource == VoiceSourceChoice.None ? Silence.Off
         : audio is { EffectiveVoiceSource: VoiceSourceChoice.Microphone, Microphone: null } ? Silence.Off

@@ -738,6 +738,28 @@ public sealed class ProfileOutputTests
         Assert.Equal((Headphones.Id, areCalls ? Headset.Id : Headphones.Id, areCalls ? Headphones.Id : Headset.Id), State(app));
     }
 
+    // Windows did not switch, and did not say so at first. The list of the devices does.
+    [AvaloniaFact]
+    public async Task ADeviceThatTheUserChoosesAfterARefusalIsTheirs()
+    {
+        using var app = await StartAsync();
+        var hold = app.WindowsOutput.Hold = new();
+        app.WindowsOutput.Refuses = true;
+        app.Services.Profiles.Choose("a");
+        await TestApp.WaitUntilAsync(() => app.WindowsOutput.Changes.Count == 1);
+        app.WindowsOutput.FailingReads = 1;
+        app.WindowsOutput.Hold = null;
+        hold.SetResult();
+        await SettleAsync(app);
+        Assert.Equal(Headphones.Id, app.Services.Outputs.CurrentId);
+        Assert.Null(app.Settings.Current.Profiles.Output);
+
+        app.WindowsOutput.Refuses = false;
+        await SwitchByHandAsync(app, Headset, isInWindows: true);
+        await ChooseAsync(app, null);
+        Assert.Equal(Headset.Id, app.WindowsOutput.Main);
+    }
+
     // Windows switches, does not say so, and tells of the change much later.
     [AvaloniaFact]
     public async Task TheLateNewsOfItsOwnSwitchIsNoChoiceOfTheUser()
@@ -759,6 +781,117 @@ public sealed class ProfileOutputTests
         Assert.NotNull(app.Settings.Current.Profiles.Output);
         await ChooseAsync(app, null);
         Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(app));
+    }
+
+    // Such as from a backup. The next save, which is that of the profile, puts only its own change into it.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASilentMicrophoneIsSavedAgainIfSomebodyPutAFileThereThatDoesNotHaveIt(bool isTurnedOff)
+    {
+        using var app = await StartAsync();
+        if (isTurnedOff)
+        {
+            app.Services.Audio.SetMicrophoneOn(false);
+        }
+        else
+        {
+            app.Services.Audio.SetMuted(EngineChannel.Microphone, true);
+        }
+
+        await app.Settings.FlushAsync();
+        await app.Store.SaveAsync(WithProfiles with { LowImpactMode = true }, TestContext.Current.CancellationToken);
+        var crashes = new List<AppSettings>();
+        app.Catalog.DevicesChanged += (_, _) => crashes.Add(app.Store.Stored);
+        await ChooseAsync(app, "a");
+        await ChooseAsync(app, null);
+        Assert.Equal([Headset.Id, Headphones.Id], app.WindowsOutput.Changes.Select(change => change.Id));
+        Assert.Equal(2, crashes.Count);
+        Assert.NotNull(crashes[0].Profiles.Output);
+        foreach (var saved in crashes)
+        {
+            using var next = await StartAsync(settings: saved, devices: app.Catalog.Devices);
+            Assert.False(next.Engine.WasMicrophoneHeard);
+        }
+
+        await app.Settings.FlushAsync();
+        Assert.True(app.Store.Stored.LowImpactMode);
+    }
+
+    // Each look at Windows ends while something else is being saved, and that is saved right after it.
+    [AvaloniaFact]
+    public async Task TheOutputGoesBackHoweverOftenSomethingElseIsSavedMeanwhile()
+    {
+        using var app = await StartAsync();
+        await ChooseAsync(app, "a");
+        await app.Settings.FlushAsync();
+        var saves = 0;
+        app.WindowsOutput.AfterChange = now =>
+        {
+            Dispatcher.UIThread.Invoke(() =>
+            {
+                if (saves < 20)
+                {
+                    saves++;
+                    app.Store.HoldSaves = new();
+                    app.Settings.Save(settings => settings with { CloseToTray = !settings.CloseToTray });
+                }
+            });
+            return now;
+        };
+        new SavingAfterEachStep(app).Run(() => app.Services.Profiles.Choose(null));
+        await TestApp.WaitUntilAsync(() => !app.Services.Outputs.IsSwitching);
+        Assert.Equal((20, Headphones.Id), (saves, app.WindowsOutput.Main));
+    }
+
+    // The user mutes themselves while Windows is looked at. That cannot be saved, and is tried again at once.
+    [AvaloniaFact]
+    public async Task TheWayBackWaitsForASaveThatIsTriedAgain()
+    {
+        using var app = await StartAsync();
+        await ChooseAsync(app, "a");
+        await app.Settings.FlushAsync();
+        var (hold, again) = (new TaskCompletionSource(), new TaskCompletionSource());
+        app.WindowsOutput.AfterChange = now =>
+        {
+            app.WindowsOutput.AfterChange = null;
+            app.Settings.FlushAsync().Wait(TimeSpan.FromSeconds(20));
+            Dispatcher.UIThread.Invoke(() =>
+            {
+                app.Store.HoldSaves = hold;
+                app.Store.FailWith = new IOException("locked");
+                app.Services.Audio.SetMuted(EngineChannel.Microphone, true);
+            });
+            return now;
+        };
+        app.Settings.SaveEnded += (_, error) =>
+        {
+            if (error is not null && app.Store.FailWith is not null)
+            {
+                Dispatcher.UIThread.Invoke(() =>
+                {
+                    app.Store.FailWith = null;
+                    app.Store.HoldSaves = again;
+                    app.Settings.RetrySave();
+                });
+            }
+        };
+        var told = new List<string?>();
+        app.Services.Notices.PropertyChanged += (_, _) => told.Add(app.Services.Notices.Text);
+        app.Services.Profiles.Choose(null);
+        await TestApp.WaitUntilAsync(() => app.Store.HoldSaves == hold);
+        await Task.Delay(50);
+        Dispatcher.UIThread.RunJobs();
+        hold.SetResult();
+        await TestApp.WaitUntilAsync(() => app.Store.HoldSaves == again);
+        await Task.Delay(50);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(Headset.Id, app.WindowsOutput.Main);
+        Release(app, again);
+        await SettleAsync(app);
+        Assert.Equal((Headphones.Id, Headphones.Id, Headphones.Id), State(app));
+        Assert.True(app.Store.Stored.Audio.MicrophoneMix.Muted);
+        Assert.DoesNotContain(told, text => text?.Contains("could not save", StringComparison.Ordinal) == true);
     }
 
     // Nobody is muted, or the disk has it already.
@@ -1155,6 +1288,30 @@ public sealed class ProfileOutputTests
     }
 
     private static AudioDeviceInfo Render(string name) => new($"{{0.0.0.00000000}}.{{{name}}}", name, AudioDeviceDirection.Render, 48000, 2);
+
+    // Lets a save that is held go on after each step of what runs on the UI thread, so that the step has seen it under way.
+    private sealed class SavingAfterEachStep(TestApp app) : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state) => Dispatcher.UIThread.Post(() => Run(() => d(state)));
+
+        public void Run(Action step)
+        {
+            var before = Current;
+            SetSynchronizationContext(this);
+            try
+            {
+                step();
+            }
+            finally
+            {
+                SetSynchronizationContext(before);
+                if (app.Store.HoldSaves is { } hold)
+                {
+                    Release(app, hold);
+                }
+            }
+        }
+    }
 
     // As the user does it: calls in Windows, and what they hear of SoundNation on the page Devices.
     private static async Task MoveAsync(TestApp app, AudioDeviceInfo device, bool areCalls)

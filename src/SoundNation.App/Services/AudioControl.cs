@@ -59,7 +59,7 @@ internal sealed class AudioControl : IDisposable
     private OnlyForMe? _onlyForMe;
 
     // What kept the microphone silent when a profile made the sounds silent. It goes on doing so until it is over.
-    private ImmutableHashSet<VoiceId> _stillSilencing = [];
+    private ImmutableHashSet<long> _stillSilencing = [];
 
     // Set on the engine's threads when one of the two devices stops. It may run again before the UI thread looks.
     private volatile bool _hasDeviceStopped;
@@ -136,10 +136,10 @@ internal sealed class AudioControl : IDisposable
     }
 
     /// <summary>
-    /// Gets or sets the voices that play for others and ask for a silent microphone; see <see cref="SilencedBySound"/>.
-    /// <see cref="VoiceId.None"/> is among them while such a sound is about to start.
+    /// Gets or sets what plays for others, or is about to, and asks for a silent microphone; see <see cref="SilencedBySound"/>. Each time a sound
+    /// is started has a number of its own, which it keeps until it is over.
     /// </summary>
-    public ImmutableHashSet<VoiceId> SilencingVoices
+    public ImmutableHashSet<long> SilencingStarts
     {
         get;
         set
@@ -333,7 +333,7 @@ internal sealed class AudioControl : IDisposable
         SaveSliders();
 
         // A profile that turns the sounds down does not turn the microphone on: that waits until the sound is over.
-        _stillSilencing = AreSoundsHeard ? SilencingVoices : _stillSilencing;
+        _stillSilencing = AreSoundsHeard ? SilencingStarts : _stillSilencing;
 
         // Who was not heard, because the microphone is not connected, may not know that another one would be. The engine knows it best, but
         // during a trial it uses another one.
@@ -543,8 +543,8 @@ internal sealed class AudioControl : IDisposable
     // Known before the engine is told of the sounds, so that not a moment of the microphone is heard with them.
     private void FindSilence()
     {
-        _stillSilencing = AreSoundsHeard ? [] : _stillSilencing.Intersect(SilencingVoices);
-        SilencedBySound = !(AreSoundsHeard ? SilencingVoices : _stillSilencing).IsEmpty;
+        _stillSilencing = AreSoundsHeard ? [] : _stillSilencing.Intersect(SilencingStarts);
+        SilencedBySound = !(AreSoundsHeard ? SilencingStarts : _stillSilencing).IsEmpty;
     }
 
     private bool AreSoundsHeard => _current.SoundsMix is { Muted: false, Level: > 0, Others: > 0 };

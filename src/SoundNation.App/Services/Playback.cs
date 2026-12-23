@@ -21,8 +21,11 @@ internal sealed class Playback : IDisposable
     private readonly Notices _notices;
     private readonly Action _chooseDevices;
 
-    // The request that counts for each sound that is being loaded to play.
-    private readonly Dictionary<(SoundId Id, bool IsPreview), Task<SoundPlayResult>> _loading = [];
+    // The request that counts for each sound that is being loaded to play, and its number.
+    private readonly Dictionary<(SoundId Id, bool IsPreview), (Task<SoundPlayResult> Later, long Start)> _loading = [];
+
+    // Each time a sound is started has a number of its own, from before it plays until it is over.
+    private long _lastStart;
 
     // The sounds whose hotkey is held and that stop when it is let go.
     private readonly HashSet<SoundId> _held = [];
@@ -143,7 +146,7 @@ internal sealed class Playback : IDisposable
                 _session.Player.StopOthers(id);
             }
 
-            SilenceBefore(sound);
+            voices.ForEach(voice => SilenceBefore(sound, _session.Player.GetStart(voice.Voice)));
             voices.ForEach(voice => _engine.ResumeSound(voice.Voice));
             FollowVoices();
         }
@@ -186,7 +189,7 @@ internal sealed class Playback : IDisposable
         }
         else if (_session.Player is { } player)
         {
-            Follow((id, true), player.Preview(id, likeThis));
+            Follow((id, true), start: 0, player.Preview(id, likeThis));
         }
     }
 
@@ -254,7 +257,7 @@ internal sealed class Playback : IDisposable
             && TryGetSound(paused.Tag, out var id)
             && _session.Snapshot.TryGetSound(id, out var sound))
         {
-            SilenceBefore(sound);
+            SilenceBefore(sound, _session.Player!.GetStart(voice));
         }
 
         _engine.ResumeSound(voice);
@@ -311,15 +314,16 @@ internal sealed class Playback : IDisposable
             SoundAudience.Others => AudioOutputs.Others,
             _ => AudioOutputs.Both,
         };
-        SilenceBefore(sound);
-        Follow((sound.Id, false), player.Play(sound.Id, outputs, play.Loop, stops: stops));
+        var start = ++_lastStart;
+        SilenceBefore(sound, start);
+        Follow((sound.Id, false), start, player.Play(sound.Id, outputs, play.Loop, stops: stops, start: start));
     }
 
-    private void Follow((SoundId Id, bool IsPreview) key, SoundPlayResult result)
+    private void Follow((SoundId Id, bool IsPreview) key, long start, SoundPlayResult result)
     {
         if (result.Later is { } later)
         {
-            _loading[key] = later;
+            _loading[key] = (later, start);
             LoadingChanged?.Invoke(this, key.Id);
             _ = FinishAsync(key, later);
         }
@@ -341,7 +345,8 @@ internal sealed class Playback : IDisposable
 
     // Before the sound starts or goes on, so that not a moment of the microphone is heard with it. FollowVoices
     // takes it back if the sound did not start.
-    private void SilenceBefore(Sound sound) => _audio.SilencingVoices = CanSilence(sound) ? _audio.SilencingVoices.Add(VoiceId.None) : _audio.SilencingVoices;
+    private void SilenceBefore(Sound sound, long start) =>
+        _audio.SilencingStarts = CanSilence(sound) ? _audio.SilencingStarts.Add(start) : _audio.SilencingStarts;
 
     private static bool CanSilence(Sound sound) => sound.EffectivePlay is { MuteMicrophone: true, Audience: not SoundAudience.Me };
 
@@ -349,14 +354,14 @@ internal sealed class Playback : IDisposable
     // by itself on another thread.
     private void FollowVoices()
     {
-        _audio.SilencingVoices =
+        _audio.SilencingStarts =
         [
             .. Voices()
                 .Where(voice => voice.State == VoicePlayState.Playing && voice.PlayingOn.HasFlag(AudioOutputs.Others))
-                .Select(voice => (voice.Voice, Id: TryGetSound(voice.Tag, out var id) ? id : default))
-                .Concat(_loading.Keys.Where(key => !key.IsPreview).Select(key => (Voice: VoiceId.None, key.Id)))
+                .Select(voice => (Id: TryGetSound(voice.Tag, out var id) ? id : default, Start: _session.Player?.GetStart(voice.Voice) ?? 0))
+                .Concat(_loading.Where(loading => !loading.Key.IsPreview).Select(loading => (loading.Key.Id, loading.Value.Start)))
                 .Where(playing => _session.Snapshot.TryGetSound(playing.Id, out var sound) && CanSilence(sound))
-                .Select(playing => playing.Voice),
+                .Select(playing => playing.Start),
         ];
         _poll.Wake();
         Changed?.Invoke(this, EventArgs.Empty);
@@ -367,7 +372,7 @@ internal sealed class Playback : IDisposable
         var result = await later;
 
         // Only if it was not stopped or asked for again since.
-        if (_loading.GetValueOrDefault(key) == later)
+        if (_loading.GetValueOrDefault(key).Later == later)
         {
             EndLoading(key);
         }
