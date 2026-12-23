@@ -272,6 +272,24 @@ public sealed class EngineInstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task ANoteThatSomebodyElseHasOpenCostsNothing()
+    {
+        _server.Instead = (request, _) => request.RequestUri!.AbsolutePath == "/infer/rtrvc.py" ? new(System.Net.HttpStatusCode.NotFound) : null;
+        await Assert.ThrowsAsync<FetchException>(() => Create().InstallAsync(null, _cancellationToken));
+        _server.Instead = null;
+        _server.Requests.Clear();
+        using (File.Open(Path.Combine(_home, EngineInstaller.MarkerFileName), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Equal(InstallState.Unfinished, Create().Look());
+            Assert.Equal(FetchProblem.Disk, (await Assert.ThrowsAsync<FetchException>(() => Create().InstallAsync(null, _cancellationToken))).Problem);
+            Assert.Empty(_server.Requests);
+        }
+
+        await Create().InstallAsync(null, _cancellationToken);
+        Assert.Equal(_list.Parts.Length - 2, _server.Requests.Count);
+    }
+
+    [Fact]
     public async Task ADamagedNoteStillSaysWhoseFolderItIs()
     {
         var installer = Create();

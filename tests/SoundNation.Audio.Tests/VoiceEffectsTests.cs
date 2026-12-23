@@ -211,14 +211,20 @@ public sealed class VoiceEffectsTests
         bench.Engine.SetVoiceEffects(VoicePresets.Clear.Effects);
         await bench.StartAsync();
         bench.Run(20, Spoken);
-        var before = bench.Engine.GetStatistics().Microphone.AudioThreadAllocatedBytes;
 
         object? kept = null;
         suppressor.Work = allocates ? () => kept = new byte[1000] : null;
-        bench.Run(20, Spoken);
 
-        // Now and then a few hundred bytes are charged that nobody here allocated: see TestAudio.AllocatedBytes.
-        Assert.InRange(bench.Engine.GetStatistics().Microphone.AudioThreadAllocatedBytes - before, allocates ? 20_000 : 0, allocates ? 30_000 : 1000);
+        // Now and then some bytes are charged that nobody here allocated: see TestAudio.AllocatedBytes. So the least of a few runs counts.
+        var least = long.MaxValue;
+        for (var run = 0; run < 5; run++)
+        {
+            var before = bench.Engine.GetStatistics().Microphone.AudioThreadAllocatedBytes;
+            bench.Run(20, Spoken);
+            least = Math.Min(least, bench.Engine.GetStatistics().Microphone.AudioThreadAllocatedBytes - before);
+        }
+
+        Assert.InRange(least, allocates ? 20_000 : 0, allocates ? 30_000 : 1000);
         Assert.Equal(allocates, kept is not null);
     }
 

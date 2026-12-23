@@ -2884,7 +2884,7 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
 
   <!-- Updates. -->
   <data name="Updates_Question" xml:space="preserve">
-    <value>May SoundNation look for updates? It is the only time it uses the internet.</value>
+    <value>May SoundNation look for updates? By itself, it uses the internet for nothing else.</value>
   </data>
   <data name="Updates_Available" xml:space="preserve">
     <value>Version {0} is available.</value>
@@ -2963,7 +2963,7 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <comment>Label of the choices "Off" to "Download and install when I quit".</comment>
   </data>
   <data name="Updates_NewHint" xml:space="preserve">
-    <value>Looking for updates is the only time SoundNation uses the internet. If you allow it here, it looks once a day. It never restarts by itself.</value>
+    <value>Looking for updates is the only thing SoundNation uses the internet for by itself. If you allow it here, it looks once a day. It never restarts by itself.</value>
   </data>
   <data name="Updates_NotChosen" xml:space="preserve">
     <value>Not chosen yet</value>

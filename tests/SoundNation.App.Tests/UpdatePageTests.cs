@@ -17,7 +17,7 @@ namespace SoundNation.App.Tests;
 /// </summary>
 public sealed class UpdatePageTests
 {
-    private const string Question = "May SoundNation look for updates? It is the only time it uses the internet.";
+    private const string Question = "May SoundNation look for updates? By itself, it uses the internet for nothing else.";
 
     [AvaloniaTheory]
     [InlineData(null, UpdateMode.Notify)]

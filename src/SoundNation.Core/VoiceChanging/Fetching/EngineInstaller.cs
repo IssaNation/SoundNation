@@ -112,7 +112,7 @@ public sealed class EngineInstaller
     /// Looks how far it is.
     /// </summary>
     public InstallState Look() =>
-        ReadMarker() is null ? InstallState.None
+        LookAtMarker() is null ? InstallState.None
         : Directory.Exists(Engine) ? InstallState.Finished
         : InstallState.Unfinished;
 
@@ -368,7 +368,20 @@ public sealed class EngineInstaller
     private long BytesOf(EnginePart part) => new FileInfo(FileOf(part)) is { Exists: true } file ? Math.Min(file.Length, part.Size) : 0;
 
     // What is there from another list does not count.
-    private HashSet<string> ReadFinished() => ReadMarker() is { } marker && marker.Engine == _list.Id ? [.. marker.Finished] : [];
+    private HashSet<string> ReadFinished() => LookAtMarker() is { } marker && marker.Engine == _list.Id ? [.. marker.Finished] : [];
+
+    // While another program has the file, nobody knows what is finished. That is no reason to say that nothing is there.
+    private EngineMarker? LookAtMarker()
+    {
+        try
+        {
+            return ReadMarker();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return new(string.Empty, []);
+        }
+    }
 
     // A damaged one still says whose folder this is.
     private EngineMarker? ReadMarker()
@@ -381,7 +394,13 @@ public sealed class EngineInstaller
 
         try
         {
-            var marker = file.Length <= MaxMarkerBytes ? JsonSerializer.Deserialize(File.ReadAllBytes(_marker), FetchingJsonContext.Default.EngineMarker) : null;
+            byte[] content = [];
+            if (file.Length <= MaxMarkerBytes)
+            {
+                Retry(() => content = File.ReadAllBytes(_marker));
+            }
+
+            var marker = JsonSerializer.Deserialize(content, FetchingJsonContext.Default.EngineMarker);
             return marker is { Engine: not null, Finished.IsDefault: false } ? marker : new(string.Empty, []);
         }
         catch (JsonException)
