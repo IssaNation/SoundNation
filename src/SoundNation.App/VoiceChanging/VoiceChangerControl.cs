@@ -292,7 +292,7 @@ internal sealed class VoiceChangerControl : IVoiceChanging, IDisposable
             return false;
         }
 
-        Voices = [.. Voices.Select(voice => voice.Id == id ? voice with { Name = name.Trim() } : voice).OrderBy(voice => voice.Name, StringComparer.CurrentCultureIgnoreCase)];
+        Voices = _library.Load();
         Follow();
         return true;
     }

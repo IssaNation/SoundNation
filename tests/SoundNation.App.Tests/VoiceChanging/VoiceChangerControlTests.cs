@@ -351,6 +351,30 @@ public sealed class VoiceChangerControlTests
     }
 
     [AvaloniaFact]
+    public async Task AVoiceThatIsAddedToNoneIsChosen()
+    {
+        using var bench = await StartAsync(change: changer => changer with { Voice = null });
+        Assert.Equal(VoiceChangingState.NoVoice, bench.Changer.State);
+        var source = bench.Changer.Voices[0];
+        var progress = new List<double>();
+
+        var added = await bench.Changer.AddAsync(
+            [new("Third", source.Model, null, VoiceTuning.Default) { Bytes = source.Bytes }, new("Gone", source.Model + "x", null, VoiceTuning.Default) { Bytes = source.Bytes }],
+            new Synchronous(progress),
+            CancellationToken.None);
+
+        Assert.Equal(1, added);
+        Assert.Equal("Third", bench.Changer.Voice!.Name);
+        Assert.Equal(3, bench.Changer.Voices.Length);
+        Assert.Equal(VoiceChangingState.Off, bench.Changer.State);
+        Assert.Equal(progress.Order(), progress);
+        Assert.Equal(0.5, progress[^1], 3);
+
+        Assert.True(bench.Changer.Rename(bench.Changer.Voice.Id, "First"));
+        Assert.Equal("First (2)", bench.Changer.Voice.Name);
+    }
+
+    [AvaloniaFact]
     public async Task AShorterDelayStartsTheEngineAgain()
     {
         using var bench = await StartAsync(isOn: true);
@@ -395,7 +419,7 @@ public sealed class VoiceChangerControlTests
     {
         using var files = new TemporaryDirectory();
         var model = Path.Combine(files.Path, "voice.pth");
-        await File.WriteAllBytesAsync(model, new byte[100]);
+        await File.WriteAllBytesAsync(model, new byte[1 << 20]);
         var folder = new TemporaryDirectory();
         var library = new VoiceLibrary(TestApp.PathsIn(folder.Path).VoicesDirectory, _ => { });
         var first = await library.AddAsync(new("First", model, null, VoiceTuning.Default), null, CancellationToken.None);
@@ -408,6 +432,11 @@ public sealed class VoiceChangerControlTests
         await app.StartAsync();
         await TestApp.WaitUntilAsync(() => bench.Changer.Voices.Length == 2);
         return bench;
+    }
+
+    private sealed class Synchronous(List<double> reports) : IProgress<double>
+    {
+        public void Report(double value) => reports.Add(value);
     }
 
     private sealed class Bench : IDisposable
