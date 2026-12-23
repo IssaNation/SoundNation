@@ -10,6 +10,7 @@ namespace SoundNation.Core.Settings;
 public sealed record OutputSettings
 {
     /// <summary>Gets the devices in the user's order, the favourite first.</summary>
+    [JsonConverter(typeof(LenientListConverter<AudioDeviceChoice>))]
     public ImmutableArray<AudioDeviceChoice> Order
     {
         get;

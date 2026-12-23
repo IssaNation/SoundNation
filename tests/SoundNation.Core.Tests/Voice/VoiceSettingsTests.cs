@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Voice;
 
@@ -62,6 +63,33 @@ public sealed class VoiceSettingsTests
         var effects = new VoiceEffectSettings { Gain = 31, GateThreshold = 0, NoiseSuppressionStrength = -0.1, CompressorAmount = 1.1, Bass = 13, Mids = double.NaN };
 
         Assert.Equal(VoicePresets.Clear.Effects, new VoiceSettings { Effects = effects }.ChosenEffects);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("[null]")]
+    public void AnEmptyListOfPresetsLosesNothingElse(string presets)
+    {
+        var json = $$"""{ "setup": { "completed": true }, "audio": { "voice": { "on": true, "presets": {{presets}} } } }""";
+
+        var settings = JsonSerializer.Deserialize(json, SettingsJsonContext.Default.AppSettings)!;
+
+        Assert.True(settings.Setup.Completed && settings.Audio.Voice.IsOn);
+        Assert.Empty(settings.Audio.Voice.Presets);
+        Assert.Contains("\"presets\": []", JsonSerializer.Serialize(settings, SettingsJsonContext.Default.AppSettings), StringComparison.Ordinal);
+    }
+
+    // The app allows no such names. But a name that was free can be that of a preset of SoundNation in another language.
+    [Fact]
+    public void EachPresetHasANameOfItsOwn()
+    {
+        string[] names = ["Same", " same ", "Same (2)", $"  {VoicePresets.Clear.Name.ToUpperInvariant()}"];
+        var voice = new VoiceSettings { Presets = [.. names.Select((name, i) => new VoicePresetSettings { Id = $"{i}", Name = name })] };
+
+        Assert.Equal(
+            ["Same", "same (2)", "Same (2) (2)", $"{VoicePresets.Clear.Name.ToUpperInvariant()} (2)"],
+            voice.AllPresets.Where(preset => preset.IsOwn).Select(preset => preset.Name));
     }
 
     [Fact]

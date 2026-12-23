@@ -9,6 +9,8 @@ public sealed class OutputSettingsTests
     [InlineData("{}")]
     [InlineData("""{ "outputs": null, "devices": null }""")]
     [InlineData("""{ "outputs": {} }""")]
+    [InlineData("""{ "outputs": { "order": null } }""")]
+    [InlineData("""{ "outputs": { "order": [] } }""")]
     public void WhatIsMissingReadsAsNothingSet(string json)
     {
         var settings = JsonSerializer.Deserialize(json, SettingsJsonContext.Default.AppSettings)!;

@@ -28,6 +28,7 @@ public sealed record VoiceSettings
     } = new();
 
     /// <summary>Gets the user's own presets, in the order they were made.</summary>
+    [JsonConverter(typeof(LenientListConverter<VoicePresetSettings>))]
     public ImmutableArray<VoicePresetSettings> Presets
     {
         get;
@@ -50,7 +51,7 @@ public sealed record VoiceSettings
 
     /// <summary>
     /// Gets every preset there is: those of SoundNation, then the user's own. An own one without an ID or a name, or with an ID
-    /// that is taken, is a mistake in the file and left out.
+    /// that is taken, is a mistake in the file and left out. A name that is taken, which can also be so in another language, gets a number.
     /// </summary>
     [JsonIgnore]
     public ImmutableArray<VoicePreset> AllPresets
@@ -65,11 +66,22 @@ public sealed record VoiceSettings
                     && own.Id != VoicePresets.NoneId
                     && !all.Any(preset => preset.Id == own.Id))
                 {
-                    all.Add(new(own.Id, own.Name.Trim(), own.Effects.Resolve(VoicePresets.Clear.Effects), IsOwn: true));
+                    all.Add(new(own.Id, FreeName(own.Name.Trim()), own.Effects.Resolve(VoicePresets.Clear.Effects), IsOwn: true));
                 }
             }
 
             return all.ToImmutable();
+
+            string FreeName(string name)
+            {
+                var free = name;
+                for (var number = 2; all.Any(preset => string.Equals(preset.Name, free, StringComparison.OrdinalIgnoreCase)); number++)
+                {
+                    free = $"{name} ({number})";
+                }
+
+                return free;
+            }
         }
     }
 
