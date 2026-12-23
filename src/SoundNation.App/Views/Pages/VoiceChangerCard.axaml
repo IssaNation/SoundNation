@@ -11,11 +11,12 @@
 
   <UserControl.Styles>
     <!-- Beside the list of voices, or alone in its place. -->
-    <Style Selector="Button#AddVoiceButton">
+    <Style Selector="WrapPanel#AddVoicePanel">
       <Setter Property="Grid.Column" Value="2" />
     </Style>
-    <Style Selector="Button#AddVoiceButton.Alone">
+    <Style Selector="WrapPanel#AddVoicePanel.Alone">
       <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Grid.ColumnSpan" Value="3" />
     </Style>
   </UserControl.Styles>
 
@@ -41,14 +42,28 @@
         </Grid>
         <Button x:Name="RetryButton" Content="{x:Static texts:Texts.Common_TryAgain}" Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" />
         <Button x:Name="ChooseAgainButton" Content="{x:Static texts:Texts.VoiceChanger_ChooseEngine}" Command="{Binding ChooseEngineCommand}" IsVisible="{Binding CanChooseAgain}" />
+        <Button x:Name="GetAgainButton" Content="{x:Static texts:Texts.Engine_GetAgain}" Command="{Binding GetEngineAgainCommand}" IsVisible="{Binding CanGetAgain}" />
       </StackPanel>
 
-      <StackPanel Spacing="12" IsVisible="{Binding NeedsEngine}">
-        <TextBlock x:Name="NeedsText" Text="{x:Static texts:Texts.VoiceChanger_Needs}" TextWrapping="Wrap" />
-        <Button x:Name="ChooseEngineButton" Content="{x:Static texts:Texts.VoiceChanger_ChooseEngine}" Command="{Binding ChooseEngineCommand}" />
+      <!-- No engine: what is needed, or how it is with fetching it. -->
+      <TextBlock x:Name="NeedsText" Text="{x:Static vm:VoiceChangerCardViewModel.NeedsText}" TextWrapping="Wrap" IsVisible="{Binding NeedsEngine}" />
+      <StackPanel Spacing="8" IsVisible="{Binding HasFetch}">
+        <TextBlock x:Name="FetchText" Text="{Binding FetchText}" TextWrapping="Wrap" controls:LiveText.IsOn="True" />
+        <ProgressBar x:Name="FetchBar" Value="{Binding Fetched}" Maximum="1" IsIndeterminate="{Binding IsFetchEndless}" MinWidth="0" IsVisible="{Binding HasFetchBar}"
+                     AutomationProperties.Name="{x:Static texts:Texts.Engine_Progress}" />
+        <TextBlock x:Name="FetchAmountText" Text="{Binding FetchAmount}" TextWrapping="Wrap" IsVisible="{Binding FetchAmount, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock x:Name="FetchHint" Classes="Secondary" Text="{x:Static texts:Texts.Engine_Meanwhile}" IsVisible="{Binding IsFetching}" />
       </StackPanel>
+      <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding CanDecide}">
+        <Button x:Name="GetEngineButton" Classes="accent" Content="{x:Static texts:Texts.Engine_Get}" Command="{Binding GetEngineCommand}" IsVisible="{Binding NeedsEngine}" />
+        <Button x:Name="PauseOrContinueButton" Classes.accent="{Binding IsFetchStopped}" Content="{Binding PauseOrContinueText}" Command="{Binding PauseOrContinueCommand}"
+                IsVisible="{Binding CanPauseOrContinue}" />
+        <Button x:Name="DeleteFetchedButton" Content="{x:Static texts:Texts.VoiceChanger_Delete}" Command="{Binding DeleteFetchedCommand}" IsVisible="{Binding IsFetchStopped}" />
+        <Button x:Name="ChooseEngineButton" Content="{x:Static texts:Texts.VoiceChanger_ChooseEngine}" Command="{Binding ChooseEngineCommand}" IsVisible="{Binding CanChooseEngine}" />
+      </WrapPanel>
+      <Border Classes="Line" IsVisible="{Binding IsFetching}" />
 
-      <StackPanel Spacing="8" IsVisible="{Binding HasEngine}">
+      <StackPanel Spacing="8" IsVisible="{Binding ShowsVoices}">
         <Grid ColumnDefinitions="*,Auto,Auto">
           <ComboBox x:Name="VoiceBox" ItemsSource="{Binding Voices}" SelectedItem="{Binding Voice}" DisplayMemberBinding="{Binding Name}" IsVisible="{Binding HasVoices}"
                     Margin="0,0,8,0" HorizontalAlignment="Stretch" VerticalAlignment="Center" PlaceholderText="{x:Static texts:Texts.VoiceChanger_ChooseVoice}"
@@ -57,14 +72,19 @@
                   AutomationProperties.Name="{Binding MoreName}" ToolTip.Tip="{Binding MoreName}">
             <ui:FASymbolIcon Symbol="More" FontSize="18" />
           </Button>
-          <Button x:Name="AddVoiceButton" Classes.Alone="{Binding !HasVoices}" VerticalAlignment="Center" Content="{x:Static texts:Texts.VoiceChanger_AddVoice}" IsEnabled="{Binding CanAdd}">
-            <Button.Flyout>
-              <MenuFlyout Placement="BottomEdgeAlignedRight">
-                <MenuItem Header="{x:Static texts:Texts.VoiceChanger_AddFile}" Command="{Binding AddFileCommand}" />
-                <MenuItem Header="{x:Static texts:Texts.VoiceChanger_AddFolder}" Command="{Binding AddFolderCommand}" />
-              </MenuFlyout>
-            </Button.Flyout>
-          </Button>
+          <WrapPanel x:Name="AddVoicePanel" Classes.Alone="{Binding !HasVoices}" ItemSpacing="8" LineSpacing="8" VerticalAlignment="Center">
+            <Button x:Name="FreeVoicesButton" Classes="accent" Content="{x:Static texts:Texts.FreeVoices_Get}" Command="{Binding GetFreeVoicesCommand}" IsVisible="{Binding OffersFreeVoices}"
+                    IsEnabled="{Binding CanAdd}" />
+            <Button x:Name="AddVoiceButton" Content="{x:Static texts:Texts.VoiceChanger_AddVoice}" IsEnabled="{Binding CanAdd}">
+              <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                  <MenuItem Header="{x:Static texts:Texts.FreeVoices_Get}" Command="{Binding GetFreeVoicesCommand}" IsVisible="{Binding HasFreeVoices}" />
+                  <MenuItem Header="{x:Static texts:Texts.VoiceChanger_AddFile}" Command="{Binding AddFileCommand}" />
+                  <MenuItem Header="{x:Static texts:Texts.VoiceChanger_AddFolder}" Command="{Binding AddFolderCommand}" />
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
+          </WrapPanel>
         </Grid>
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" IsVisible="{Binding IsAdding}">
           <TextBlock x:Name="AddingText" Text="{Binding AddingText}" VerticalAlignment="Center" controls:LiveText.IsOn="True" />

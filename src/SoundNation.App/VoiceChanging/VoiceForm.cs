@@ -48,7 +48,7 @@ internal sealed class VoiceForm : StackPanel
         {
             // A training leaves many files that are all nearly the same voice. Those that somebody made a preset of are the good ones.
             var hasPresets = voices.Any(voice => voice.IsPreset);
-            _choices.AddRange(voices.Select(voice => NewChoice(voice, voice.IsPreset || !hasPresets)));
+            _choices.AddRange(voices.Select(voice => NewChoice(Texts.VoiceChanger_NameAndSize.With(voice.Name, FileSize.Describe(voice.Bytes)), voice.IsPreset || !hasPresets)));
             AutomationProperties.SetName(_all, Texts.VoiceChanger_All);
             _all.Click += (_, _) =>
             {
@@ -126,9 +126,11 @@ internal sealed class VoiceForm : StackPanel
         }
     }
 
-    private static CheckBox NewChoice(NewVoice voice, bool isChosen)
+    /// <summary>
+    /// Makes a line of a list of voices.
+    /// </summary>
+    internal static CheckBox NewChoice(string text, bool isChosen)
     {
-        var text = Texts.VoiceChanger_NameAndSize.With(voice.Name, FileSize.Describe(voice.Bytes));
         var choice = new CheckBox { IsChecked = isChosen, Content = NewText(text) };
         AutomationProperties.SetName(choice, text);
         return choice;

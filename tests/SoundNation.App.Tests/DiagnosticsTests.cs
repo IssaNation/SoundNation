@@ -3,6 +3,7 @@ using SoundNation.App.Diagnostics;
 using SoundNation.App.ViewModels;
 using SoundNation.App.VoiceChanging;
 using SoundNation.Audio;
+using SoundNation.Core.VoiceChanging.Fetching;
 using SoundNation.Platform.Windows;
 
 namespace SoundNation.App.Tests;
@@ -111,6 +112,7 @@ public sealed class DiagnosticsTests : IDisposable
 
         await app.Services.Devices.Load();
         app.Changer.Show(VoiceChangingState.Failed, VoiceChangingProblem.Memory);
+        app.Fetching.Show(FetchState.Failed, new(InstallStep.Downloading, 5 << 20, 9 << 20), problem: FetchProblem.Proxy);
         app.Engine.SetStatus(app.Engine.GetEndpointStatus(EndpointRole.Me) with
         {
             DeviceSampleRate = 44100,
@@ -123,6 +125,7 @@ public sealed class DiagnosticsTests : IDisposable
         Assert.Contains("2 sounds", report, StringComparison.Ordinal);
         Assert.Contains("Failed, problem: Memory, on: yes, gaps: no, delay: ", report, StringComparison.Ordinal);
         Assert.Contains("Engine chosen: yes, voice chosen: yes, voices: 2, shorter delay: no, kept ready: no", report, StringComparison.Ordinal);
+        Assert.Contains("Fetching the engine: Failed, problem: Proxy, Downloading 5 of 9 MB, engine in use was fetched: no", report, StringComparison.Ordinal);
         Assert.Contains("Buffer: 40 ms, voice source: Microphone", report, StringComparison.Ordinal);
         Assert.Equal(DiagnosticsReport.LogLines, report[report.IndexOf("Log" + Environment.NewLine, StringComparison.Ordinal)..].Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Length - 1);
         Assert.Contains("Line 149.", report, StringComparison.Ordinal);

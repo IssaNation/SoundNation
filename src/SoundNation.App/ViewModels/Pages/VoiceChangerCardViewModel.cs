@@ -11,6 +11,7 @@ using SoundNation.App.VoiceChanging;
 using SoundNation.Core.Localization;
 using SoundNation.Core.Profiles;
 using SoundNation.Core.VoiceChanging;
+using SoundNation.Core.VoiceChanging.Fetching;
 
 namespace SoundNation.App.ViewModels.Pages;
 
@@ -110,10 +111,13 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
     public bool CanSwitch => Changer.IsOn || Changer.CanBeOn;
 
     /// <summary>Gets a value indicating whether to say what is needed, and to ask for the engine.</summary>
-    public bool NeedsEngine => Changer.State == VoiceChangingState.NoEngine && _search is null;
+    public bool NeedsEngine => Changer.State == VoiceChangingState.NoEngine && Fetch == FetchState.None && _search is null;
 
     /// <summary>Gets a value indicating whether there is an engine, so that voices are of use.</summary>
-    public bool HasEngine => Changer.State is not (VoiceChangingState.NoEngine or VoiceChangingState.PreparingEngine);
+    public bool HasEngine => Changer.State is not (VoiceChangingState.NoEngine or VoiceChangingState.PreparingEngine) && Fetching.State != FetchState.Deleting;
+
+    /// <summary>Gets a value indicating whether to show the voices. They can be added while the engine is still being fetched.</summary>
+    public bool ShowsVoices => HasEngine || Fetching.State == FetchState.Running || IsAdding;
 
     /// <summary>Gets what it is doing or what is wrong, or <see langword="null"/> while it is just off.</summary>
     [ObservableProperty]
@@ -209,7 +213,7 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
 
     /// <summary>Gets a value indicating whether voices are being copied.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanAdd))]
+    [NotifyPropertyChangedFor(nameof(CanAdd), nameof(ShowsVoices))]
     public partial bool IsAdding { get; private set; }
 
     /// <summary>Gets that in words.</summary>
@@ -231,6 +235,7 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
     public void Open()
     {
         Changer.Changed += OnChanged;
+        Fetching.Changed += OnChanged;
         _services.Audio.Changed += OnChanged;
         _services.Profiles.Changed += OnChanged;
         Refresh();
@@ -242,6 +247,7 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
     public void Close()
     {
         Changer.Changed -= OnChanged;
+        Fetching.Changed -= OnChanged;
         _services.Audio.Changed -= OnChanged;
         _services.Profiles.Changed -= OnChanged;
     }
@@ -301,6 +307,12 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
             return;
         }
 
+        // What was begun is of no use any more, unless it is what the user has just chosen.
+        if (Fetching.State is FetchState.Paused or FetchState.Failed && !Fetching.IsOwn)
+        {
+            await DeleteEngineAsync();
+        }
+
         // In the folder that was chosen: the voices can be beside the engine.
         if (Changer.Voices.IsEmpty && CanAdd && await SearchAsync(Texts.VoiceChanger_SearchingVoices, () => FindVoices(folder)) is { IsEmpty: false } found)
         {
@@ -311,9 +323,11 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
     [RelayCommand]
     private async Task RemoveEngineAsync()
     {
-        if (await _services.Dialogs.ConfirmAsync(Texts.VoiceChanger_RemoveTitle, WithWarning(Texts.VoiceChanger_RemoveText), Texts.VoiceChanger_RemoveConfirm))
+        var isOwn = Fetching.IsOwn;
+        var text = isOwn ? Texts.Engine_RemoveText.With(FileSize.Describe(EngineList.Current.InstalledBytes)) : Texts.VoiceChanger_RemoveText;
+        if (await _services.Dialogs.ConfirmAsync(Texts.VoiceChanger_RemoveTitle, WithWarning(text), Texts.VoiceChanger_RemoveConfirm))
         {
-            await Changer.RemoveEngineAsync();
+            await (isOwn ? DeleteEngineAsync() : Changer.RemoveEngineAsync());
         }
     }
 
@@ -390,13 +404,15 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
         }
     }
 
-    private async Task<T> SearchAsync<T>(string text, Func<T> find)
+    private Task<T> SearchAsync<T>(string text, Func<T> find) => SearchAsync(text, () => Task.Run(find));
+
+    private async Task<T> SearchAsync<T>(string text, Func<Task<T>> find)
     {
         _search = text;
         Refresh();
         try
         {
-            return await Task.Run(find);
+            return await find();
         }
         finally
         {
@@ -414,18 +430,29 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
         }
 
         var voices = form.Chosen;
+        await AddAsync(voices.Length, (progress, cancellation) => Changer.AddAsync(voices, progress, cancellation));
+    }
+
+    // Shows how far it is, and what came of it.
+    private async Task AddAsync(int count, Func<IProgress<double>, CancellationToken, Task<int>> add)
+    {
         using var cancellation = new CancellationTokenSource();
         _adding = cancellation;
-        (Added, AddingText) = (0, TextFormat.Count(voices.Length, Texts.VoiceChanger_AddingOne, Texts.VoiceChanger_AddingOther));
+        (Added, AddingText) = (0, TextFormat.Count(count, Texts.VoiceChanger_AddingOne, Texts.VoiceChanger_AddingOther));
         IsAdding = true;
         int added;
+        string? problem = null;
         try
         {
-            added = await Changer.AddAsync(voices, new Progress<double>(Report), cancellation.Token);
+            added = await add(new Progress<double>(Report), cancellation.Token);
         }
         catch (OperationCanceledException)
         {
             return;
+        }
+        catch (FetchException exception)
+        {
+            (added, problem) = (0, FetchTexts.Describe(exception.Problem));
         }
         finally
         {
@@ -434,13 +461,13 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
             AddingText = null;
         }
 
-        if (added == voices.Length)
+        if (added == count)
         {
             _services.Notices.Show(TextFormat.Count(added, Texts.VoiceChanger_AddedOne, Texts.VoiceChanger_AddedOther));
         }
         else if (!cancellation.IsCancellationRequested)
         {
-            await SayAsync(Texts.VoiceChanger_NotAddedTitle, Texts.VoiceChanger_NotAdded.With(added, voices.Length));
+            await SayAsync(Texts.VoiceChanger_NotAddedTitle, problem ?? Texts.VoiceChanger_NotAdded.With(added, count));
         }
 
         void Report(double progress)
@@ -480,7 +507,9 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
         var hasFailed = state == VoiceChangingState.Failed && !isAsleep;
         Status = _search ?? (isAsleep ? IsOn ? Texts.VoiceChanger_MicrophoneOff : null : Describe(state));
         IsBusy = _search is not null || (!isAsleep && (state == VoiceChangingState.PreparingEngine || (IsOn && state != VoiceChangingState.Ready && !state.NeedsUser())));
-        CanChooseAgain = hasFailed && Changer.Problem is VoiceChangingProblem.EngineMissing or VoiceChangingProblem.EngineNotAllowed;
+        var lacksEngine = hasFailed && Changer.Problem is VoiceChangingProblem.EngineMissing or VoiceChangingProblem.EngineNotAllowed;
+        CanGetAgain = lacksEngine && Fetching.IsOwn;
+        CanChooseAgain = lacksEngine && !CanGetAgain;
         CanRetry = hasFailed && Changer.Problem is VoiceChangingProblem.None or VoiceChangingProblem.Engine or VoiceChangingProblem.GraphicsCard
             or VoiceChangingProblem.Memory or VoiceChangingProblem.NoAnswer;
 
@@ -489,6 +518,7 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanSwitch));
         OnPropertyChanged(nameof(NeedsEngine));
         OnPropertyChanged(nameof(HasEngine));
+        OnPropertyChanged(nameof(ShowsVoices));
         OnPropertyChanged(nameof(CanAdd));
         OnPropertyChanged(nameof(HasShortDelay));
         OnPropertyChanged(nameof(KeepsReady));
@@ -497,6 +527,8 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
         {
             slider.Refresh();
         }
+
+        RefreshFetch();
     }
 
     // Whole sentences, one after the other.
@@ -505,7 +537,7 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
         var text = state switch
         {
             VoiceChangingState.PreparingEngine => Texts.VoiceChanger_Preparing,
-            VoiceChangingState.NoVoice => HasVoices ? Texts.VoiceChanger_NoVoiceChosen : Texts.VoiceChanger_NoVoices,
+            VoiceChangingState.NoVoice => HasVoices ? Texts.VoiceChanger_NoVoiceChosen : HasFreeVoices ? Texts.FreeVoices_None : Texts.VoiceChanger_NoVoices,
             VoiceChangingState.Starting => Texts.VoiceChanger_Starting,
             VoiceChangingState.Loading => Texts.VoiceChanger_Loading,
             VoiceChangingState.Off when IsOn => Texts.VoiceChanger_Loading,
@@ -513,8 +545,8 @@ internal sealed partial class VoiceChangerCardViewModel : ViewModelBase
             VoiceChangingState.Ready => Texts.VoiceChanger_Ready,
             VoiceChangingState.Failed => Changer.Problem switch
             {
-                VoiceChangingProblem.EngineMissing => Texts.VoiceChanger_EngineMissing,
-                VoiceChangingProblem.EngineNotAllowed => Texts.VoiceChanger_EngineNotAllowed,
+                VoiceChangingProblem.EngineMissing => Fetching.IsOwn ? Texts.Engine_OwnMissing : Texts.VoiceChanger_EngineMissing,
+                VoiceChangingProblem.EngineNotAllowed => Fetching.IsOwn ? Texts.Engine_OwnNotAllowed : Texts.VoiceChanger_EngineNotAllowed,
                 VoiceChangingProblem.GraphicsCard => Texts.VoiceChanger_GraphicsCard,
                 VoiceChangingProblem.Memory => Texts.VoiceChanger_Memory,
                 VoiceChangingProblem.NoAnswer => Texts.VoiceChanger_NoAnswer,

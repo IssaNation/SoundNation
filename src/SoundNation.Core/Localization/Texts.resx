@@ -3805,8 +3805,8 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Others hear another voice instead of yours. While this is on, they hear the changed voice or nothing, but never your real one.</value>
   </data>
   <data name="VoiceChanger_Needs" xml:space="preserve">
-    <value>This needs an NVIDIA graphics card and the engine RVC, a free program that takes about 15 GB. If RVC is on this PC, choose its folder.</value>
-    <comment>Engine: the program that changes the voice. RVC: its name.</comment>
+    <value>This needs an NVIDIA graphics card and the engine RVC, a free program. SoundNation can get it for you: {0} to download, {1} on the disk. If RVC is on this PC already, choose its folder.</value>
+    <comment>Engine: the program that changes the voice. RVC: its name. {0} and {1}: sizes, such as 3.5 GB.</comment>
   </data>
   <data name="VoiceChanger_ChooseEngine" xml:space="preserve">
     <value>Choose the engine's folder...</value>
@@ -3985,7 +3985,7 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   </data>
   <data name="VoiceChanger_Delete" xml:space="preserve">
     <value>Delete...</value>
-    <comment>Menu item for a voice. A question follows.</comment>
+    <comment>Menu item for a voice, and button for what is there of the engine. A question follows.</comment>
   </data>
   <data name="VoiceChanger_RenameTitle" xml:space="preserve">
     <value>Rename this voice</value>
@@ -4145,6 +4145,267 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   <data name="VoiceChanger_RemoveConfirm" xml:space="preserve">
     <value>Remove</value>
     <comment>Button that confirms the question.</comment>
+  </data>
+  <data name="Engine_Get" xml:space="preserve">
+    <value>Get the engine...</value>
+    <comment>Button. Engine: the program that changes the voice.</comment>
+  </data>
+  <data name="Engine_Looking" xml:space="preserve">
+    <value>Looking at the graphics card and the disk...</value>
+  </data>
+  <data name="Engine_NoCardTitle" xml:space="preserve">
+    <value>There is no suitable graphics card</value>
+    <comment>Title of a dialog.</comment>
+  </data>
+  <data name="Engine_NoCard" xml:space="preserve">
+    <value>The voice changer needs a graphics card from NVIDIA, a GTX 10 series or later with at least 4 GB of memory. SoundNation found none from NVIDIA in this PC. If there is one, install its driver and try again.</value>
+  </data>
+  <data name="Engine_SmallCard" xml:space="preserve">
+    <value>The graphics card in this PC is too old or has too little memory. The voice changer needs one from NVIDIA, a GTX 10 series or later with at least 4 GB of memory.</value>
+  </data>
+  <data name="Engine_OldDriverTitle" xml:space="preserve">
+    <value>The graphics card needs a newer driver</value>
+    <comment>Title of a dialog.</comment>
+  </data>
+  <data name="Engine_OldDriver" xml:space="preserve">
+    <value>The graphics card is good enough, but its driver is too old. Get the newest one from NVIDIA, and then try again.</value>
+  </data>
+  <data name="Engine_FormTitle" xml:space="preserve">
+    <value>Get the engine?</value>
+    <comment>Title of a dialog.</comment>
+  </data>
+  <data name="Engine_FormWhat" xml:space="preserve">
+    <value>SoundNation downloads only the parts of RVC that the voice changer needs, each from where its makers publish it. Every file is checked before it is used.</value>
+    <comment>RVC: the name of a program.</comment>
+  </data>
+  <data name="Engine_FormSize" xml:space="preserve">
+    <value>{0} to download, {1} on the disk afterwards.</value>
+    <comment>{0} and {1}: sizes, such as 3.5 GB.</comment>
+  </data>
+  <data name="Engine_FormSpace" xml:space="preserve">
+    <value>Until it is ready, it needs {0} of free space. There is {1}.</value>
+    <comment>{0} and {1}: sizes, such as 7.5 GB.</comment>
+  </data>
+  <data name="Engine_FormSpaceUnknown" xml:space="preserve">
+    <value>Until it is ready, it needs {0} of free space.</value>
+    <comment>{0}: a size, such as 7.5 GB.</comment>
+  </data>
+  <data name="Engine_FormPlace" xml:space="preserve">
+    <value>It goes into this folder:
+{0}</value>
+    <comment>{0}: a path, on a line of its own.</comment>
+  </data>
+  <data name="Engine_Change" xml:space="preserve">
+    <value>Change...</value>
+    <comment>Button. Windows' window for choosing a folder follows.</comment>
+  </data>
+  <data name="Engine_ChangeName" xml:space="preserve">
+    <value>Change the folder...</value>
+    <comment>The button "Change..." for screen readers.</comment>
+  </data>
+  <data name="Engine_PickPlace" xml:space="preserve">
+    <value>Choose where the engine goes</value>
+    <comment>Title of Windows' window for choosing a folder.</comment>
+  </data>
+  <data name="Engine_PlaceNotOnThisPC" xml:space="preserve">
+    <value>This folder is not on a drive of this PC. Choose another one.</value>
+  </data>
+  <data name="Engine_PlaceNotNtfs" xml:space="preserve">
+    <value>The engine cannot be on this drive, because the drive does not have the format NTFS. Choose another drive.</value>
+    <comment>NTFS: a name.</comment>
+  </data>
+  <data name="Engine_PlaceSynchronized" xml:space="preserve">
+    <value>OneDrive would upload all of the engine from this folder. Choose one outside of OneDrive.</value>
+  </data>
+  <data name="Engine_PlaceTooLong" xml:space="preserve">
+    <value>The path of this folder is too long. Choose a folder with a shorter one.</value>
+  </data>
+  <data name="Engine_PlaceNotEmpty" xml:space="preserve">
+    <value>There is something else in this folder already. Choose another one.</value>
+  </data>
+  <data name="Engine_PlaceFull" xml:space="preserve">
+    <value>This drive does not have enough free space. Free some, or choose another drive.</value>
+  </data>
+  <data name="Engine_Sources" xml:space="preserve">
+    <value>Where it comes from and its licenses</value>
+    <comment>Heading of a part that opens and closes.</comment>
+  </data>
+  <data name="Engine_Part" xml:space="preserve">
+    <value>{0}. License: {1}.</value>
+    <comment>{0}: one or more names with their versions, such as Python 3.12.10. {1}: one or more licenses, such as MIT.</comment>
+  </data>
+  <data name="Engine_PackagesOne" xml:space="preserve">
+    <value>1 small package for Python. License: {1}.</value>
+    <comment>Python: a name. {1}: a license, such as MIT.</comment>
+  </data>
+  <data name="Engine_PackagesOther" xml:space="preserve">
+    <value>{0:N0} small packages for Python. Licenses: {1}.</value>
+    <comment>Python: a name. {0}: a number other than 1. {1}: licenses, such as MIT, BSD-3-Clause.</comment>
+  </data>
+  <data name="Engine_Cuda" xml:space="preserve">
+    <value>PyTorch contains NVIDIA's CUDA libraries. NVIDIA's own terms apply to them.</value>
+    <comment>PyTorch and CUDA: names.</comment>
+  </data>
+  <data name="Engine_CudaTerms" xml:space="preserve">
+    <value>Open NVIDIA's terms</value>
+    <comment>A link to a website.</comment>
+  </data>
+  <data name="Engine_OpenSite" xml:space="preserve">
+    <value>Open {0}</value>
+    <comment>A link to a website. {0}: its address, such as python.org.</comment>
+  </data>
+  <data name="Engine_Rules" xml:space="preserve">
+    <value>RVC is free under the MIT license. The page of its models also says that they are for research, and that you are responsible for what you make with them.</value>
+    <comment>RVC: the name of a program. MIT: the name of a license.</comment>
+  </data>
+  <data name="Engine_Servers" xml:space="preserve">
+    <value>As with every download, the servers see the IP address of this PC.</value>
+  </data>
+  <data name="Engine_Downloading" xml:space="preserve">
+    <value>The engine is being downloaded.</value>
+  </data>
+  <data name="Engine_Unpacking" xml:space="preserve">
+    <value>The engine is being unpacked.</value>
+  </data>
+  <data name="Engine_Finishing" xml:space="preserve">
+    <value>The engine is almost ready.</value>
+  </data>
+  <data name="Engine_Progress" xml:space="preserve">
+    <value>Getting the engine</value>
+    <comment>Name of a progress bar, for screen readers.</comment>
+  </data>
+  <data name="Engine_Amount" xml:space="preserve">
+    <value>{0} of {1}</value>
+    <comment>How much of the engine is downloaded or unpacked. {0} and {1}: sizes, such as 1.2 GB.</comment>
+  </data>
+  <data name="Engine_AmountAndTime" xml:space="preserve">
+    <value>{0} of {1}, {2}</value>
+    <comment>How much of the engine is downloaded. {0} and {1}: sizes, such as 1.2 GB. {2}: how long it takes from here, such as "about 4 minutes left".</comment>
+  </data>
+  <data name="Engine_SecondsLeft" xml:space="preserve">
+    <value>less than a minute left</value>
+    <comment>After how much is downloaded.</comment>
+  </data>
+  <data name="Engine_MinutesLeftOne" xml:space="preserve">
+    <value>about 1 minute left</value>
+    <comment>After how much is downloaded.</comment>
+  </data>
+  <data name="Engine_MinutesLeftOther" xml:space="preserve">
+    <value>about {0:N0} minutes left</value>
+    <comment>After how much is downloaded. {0}: a number other than 1.</comment>
+  </data>
+  <data name="Engine_HoursLeftOne" xml:space="preserve">
+    <value>about 1 hour left</value>
+    <comment>After how much is downloaded.</comment>
+  </data>
+  <data name="Engine_HoursLeftOther" xml:space="preserve">
+    <value>about {0:N0} hours left</value>
+    <comment>After how much is downloaded. {0}: a number other than 1.</comment>
+  </data>
+  <data name="Engine_Meanwhile" xml:space="preserve">
+    <value>You can use SoundNation meanwhile, and already add voices. If you close it, the download stops, and you can continue it later from there.</value>
+  </data>
+  <data name="Engine_Pause" xml:space="preserve">
+    <value>Pause</value>
+    <comment>Button. It stops the download of the engine for now.</comment>
+  </data>
+  <data name="Engine_Continue" xml:space="preserve">
+    <value>Continue</value>
+    <comment>Button. It goes on with the download of the engine.</comment>
+  </data>
+  <data name="Engine_Paused" xml:space="preserve">
+    <value>The download of the engine is paused. {0} of {1} is there.</value>
+    <comment>{0} and {1}: sizes, such as 1.2 GB.</comment>
+  </data>
+  <data name="Engine_DeleteTitle" xml:space="preserve">
+    <value>Delete what is there of the engine?</value>
+    <comment>Title of a question.</comment>
+  </data>
+  <data name="Engine_DeleteText" xml:space="preserve">
+    <value>{0} is downloaded already. If you want the engine later, its download begins again from the start.</value>
+    <comment>{0}: a size, such as 1.2 GB.</comment>
+  </data>
+  <data name="Engine_Deleting" xml:space="preserve">
+    <value>Deleting the engine...</value>
+  </data>
+  <data name="Engine_NotDeleted" xml:space="preserve">
+    <value>Not all of the engine could be deleted. Another program may be using it.</value>
+  </data>
+  <data name="Engine_NotAllowed" xml:space="preserve">
+    <value>The engine is there, but Windows did not let SoundNation use it. Try again. If that does not help, restart the PC.</value>
+  </data>
+  <data name="Engine_RemoveText" xml:space="preserve">
+    <value>SoundNation downloaded this engine, so it is deleted. This frees about {0}. Your voices stay.</value>
+    <comment>In the question whether to remove the engine. {0}: a size, such as 5.2 GB.</comment>
+  </data>
+  <data name="Engine_GetAgain" xml:space="preserve">
+    <value>Get it again...</value>
+    <comment>Button. It: the engine. A question follows.</comment>
+  </data>
+  <data name="Engine_GetAgainTitle" xml:space="preserve">
+    <value>Delete the engine and get it again?</value>
+    <comment>Title of a question.</comment>
+  </data>
+  <data name="Engine_GetAgainText" xml:space="preserve">
+    <value>What is there of the engine is deleted. After that you can download it again, which is {0}. Your voices stay.</value>
+    <comment>{0}: a size, such as 3.5 GB.</comment>
+  </data>
+  <data name="Engine_OwnMissing" xml:space="preserve">
+    <value>The engine is gone, or something is missing in it. You can get it again.</value>
+  </data>
+  <data name="Engine_OwnNotAllowed" xml:space="preserve">
+    <value>Windows does not let the engine run shut off from your files, so SoundNation does not start it. You can get it again.</value>
+  </data>
+  <data name="Fetch_Connection" xml:space="preserve">
+    <value>There is no connection to the internet, or it broke off again and again. What is there already stays. Try again later.</value>
+  </data>
+  <data name="Fetch_Proxy" xml:space="preserve">
+    <value>This network asks for a name and a password (proxy), so SoundNation cannot download anything here. Try again in another network.</value>
+  </data>
+  <data name="Fetch_Gone" xml:space="preserve">
+    <value>A server does not have one of the files any more, or does not give it. Try again later. If that does not help, look for a new version of SoundNation.</value>
+  </data>
+  <data name="Fetch_Changed" xml:space="preserve">
+    <value>One of the files is not the one that it should be, so SoundNation does not use it. Try again. If that does not help, look for a new version of SoundNation.</value>
+  </data>
+  <data name="Fetch_DiskFull" xml:space="preserve">
+    <value>There is not enough free space on the disk. Free some, and then try again.</value>
+  </data>
+  <data name="Fetch_Disk" xml:space="preserve">
+    <value>A file could not be saved or deleted. A virus scanner can be the reason. Try again.</value>
+  </data>
+  <data name="FreeVoices_Get" xml:space="preserve">
+    <value>Free voices...</value>
+    <comment>Button and menu item.</comment>
+  </data>
+  <data name="FreeVoices_None" xml:space="preserve">
+    <value>There is no voice yet. You can get free ones, or add a file of your own for RVC that ends in .pth.</value>
+    <comment>RVC: the name of a program.</comment>
+  </data>
+  <data name="FreeVoices_Title" xml:space="preserve">
+    <value>Get free voices</value>
+    <comment>Title of a dialog with a list.</comment>
+  </data>
+  <data name="FreeVoices_There" xml:space="preserve">
+    <value>{0}, already there</value>
+    <comment>A line in a list, which cannot be chosen. {0}: a voice's name.</comment>
+  </data>
+  <data name="FreeVoices_Voices" xml:space="preserve">
+    <value>The voices are from the collection RVC-VCTK_Voice-sample by Nekochu on Hugging Face. License: Apache-2.0.</value>
+    <comment>All but the sentence itself are names.</comment>
+  </data>
+  <data name="FreeVoices_Recordings" xml:space="preserve">
+    <value>They were made from the CSTR VCTK Corpus, recordings by the University of Edinburgh. License: CC BY 4.0.</value>
+    <comment>CSTR VCTK Corpus and CC BY 4.0: names.</comment>
+  </data>
+  <data name="FreeVoices_People" xml:space="preserve">
+    <value>The voices belong to real people who recorded sentences for research. So do not use them to pretend to be somebody.</value>
+  </data>
+  <data name="EngineNotice_Ready" xml:space="preserve">
+    <value>The engine of the voice changer is ready.</value>
+  </data>
+  <data name="EngineNotice_Failed" xml:space="preserve">
+    <value>The engine of the voice changer could not be fetched.</value>
   </data>
   <data name="VoiceNotice_Lost" xml:space="preserve">
     <value>The changed voice has stopped, so nobody hears you now.</value>
