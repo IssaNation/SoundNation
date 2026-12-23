@@ -1,40 +1,70 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:SoundNation.App.Controls"
              xmlns:texts="using:SoundNation.Core.Localization"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              x:Class="SoundNation.App.Views.Pages.MixerChanges"
              x:ClassModifier="internal"
              AutomationProperties.AccessibilityView="Raw">
 
-  <StackPanel Spacing="12">
-    <TextBlock x:Name="AboutText" TextWrapping="Wrap" />
-    <StackPanel x:Name="Table" Spacing="4">
-      <Grid ColumnDefinitions="*,84,84" ColumnSpacing="12" Margin="0,0,8,0" AutomationProperties.AccessibilityView="Raw">
-        <TextBlock Grid.Column="1" Classes="Secondary" Text="{x:Static texts:Texts.Mixer_ChangesBefore}" TextAlignment="Right" AutomationProperties.AccessibilityView="Raw" />
-        <TextBlock Grid.Column="2" Classes="Secondary" Text="{x:Static texts:Texts.Mixer_ChangesNow}" TextAlignment="Right" AutomationProperties.AccessibilityView="Raw" />
-      </Grid>
-      <ListBox x:Name="ChangeList" Margin="-12,0" AutomationProperties.Name="{x:Static texts:Texts.Mixer_ChangesTitle}">
-        <ListBox.Styles>
-          <Style Selector="ListBoxItem" x:DataType="vm:MixerChangeRow">
-            <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
-            <Setter Property="Padding" Value="12,8,20,8" />
-          </Style>
-        </ListBox.Styles>
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:MixerChangeRow">
-            <Grid ColumnDefinitions="*,84,84" ColumnSpacing="12">
-              <StackPanel Spacing="2">
-                <TextBlock Text="{Binding App}" TextWrapping="Wrap" />
-                <!-- In the color of the row, which is another one while it is selected in high contrast. -->
-                <TextBlock Text="{Binding Device}" FontSize="12" TextWrapping="Wrap" />
-              </StackPanel>
-              <TextBlock Grid.Column="1" Text="{Binding Before}" TextWrapping="Wrap" TextAlignment="Right" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="2" Text="{Binding Now}" TextWrapping="Wrap" TextAlignment="Right" VerticalAlignment="Center" />
+  <DockPanel>
+    <TextBlock x:Name="NotKeptText" DockPanel.Dock="Bottom" Margin="0,12,0,0" TextWrapping="Wrap" IsVisible="False" controls:LiveText.IsOn="True" />
+
+    <!-- The margin is for the scroll bar. -->
+    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-16,0">
+      <StackPanel Spacing="20" Margin="0,0,16,0">
+        <TextBlock x:Name="NoneText" Text="{x:Static texts:Texts.Mixer_ChangesNone}" TextWrapping="Wrap" />
+
+        <StackPanel x:Name="DevicePart" Spacing="8">
+          <TextBlock Text="{x:Static texts:Texts.MixerDevice_ChangesAbout}" TextWrapping="Wrap" />
+          <ItemsControl x:Name="DeviceList" AutomationProperties.Name="{x:Static texts:Texts.MixerDevice_PlaysOn}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MixerDeviceRow">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,6">
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding App}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Text}" FontSize="12" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="{x:Static texts:Texts.MixerDevice_Keep}" Click="OnKeepClick" VerticalAlignment="Center"
+                          AutomationProperties.Name="{Binding KeepName}" ToolTip.Tip="{Binding KeepName}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <StackPanel x:Name="Table" Spacing="12">
+          <TextBlock Text="{x:Static texts:Texts.Mixer_ChangesAbout}" TextWrapping="Wrap" />
+          <StackPanel Spacing="4">
+            <Grid ColumnDefinitions="*,84,84" ColumnSpacing="12" Margin="0,0,8,0" AutomationProperties.AccessibilityView="Raw">
+              <TextBlock Grid.Column="1" Classes="Secondary" Text="{x:Static texts:Texts.Mixer_ChangesBefore}" TextAlignment="Right" AutomationProperties.AccessibilityView="Raw" />
+              <TextBlock Grid.Column="2" Classes="Secondary" Text="{x:Static texts:Texts.Mixer_ChangesNow}" TextAlignment="Right" AutomationProperties.AccessibilityView="Raw" />
             </Grid>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-    </StackPanel>
-  </StackPanel>
+            <ListBox x:Name="ChangeList" Margin="-12,0" AutomationProperties.Name="{x:Static texts:Texts.Mixer_ChangesTitle}">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem" x:DataType="vm:MixerChangeRow">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+                  <Setter Property="Padding" Value="12,8,20,8" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:MixerChangeRow">
+                  <Grid ColumnDefinitions="*,84,84" ColumnSpacing="12">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding App}" TextWrapping="Wrap" />
+                      <!-- In the color of the row, which is another one while it is selected in high contrast. -->
+                      <TextBlock Text="{Binding Device}" FontSize="12" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding Before}" TextWrapping="Wrap" TextAlignment="Right" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{Binding Now}" TextWrapping="Wrap" TextAlignment="Right" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
 
 </UserControl>

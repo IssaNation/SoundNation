@@ -47,6 +47,20 @@
       <TextBlock x:Name="BrowserText" Classes="Label" Text="{x:Static texts:Texts.Mixer_Browser}" IsVisible="{Binding IsBrowser}" />
     </StackPanel>
 
+    <StackPanel Spacing="8" IsVisible="{Binding HasDevices}">
+      <TextBlock Text="{x:Static texts:Texts.MixerDevice_PlaysOn}" />
+      <ComboBox x:Name="DeviceBox" ItemsSource="{Binding Devices}" SelectedItem="{Binding Device}" IsEnabled="{Binding CanChange}" HorizontalAlignment="Stretch"
+                DropDownClosed="OnDevicesClosed" PlaceholderText="{Binding DevicePlaceholder}" DisplayMemberBinding="{Binding Name}" TextBlock.TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Device.Name}"
+                AutomationProperties.Name="{x:Static texts:Texts.MixerDevice_PlaysOn}" />
+      <TextBlock x:Name="DeviceNote" Text="{Binding DeviceNote}" FontSize="13" TextWrapping="Wrap" controls:LiveText.IsOn="True"
+                 IsVisible="{Binding DeviceNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock x:Name="DeviceHint" Classes="Label" Text="{x:Static texts:Texts.MixerDevice_Hint}" />
+    </StackPanel>
+    <StackPanel x:Name="DeviceMissing" Spacing="8" IsVisible="{Binding IsDeviceMissing}">
+      <TextBlock Classes="Label" Text="{x:Static texts:Texts.MixerDevice_Missing}" />
+      <Button x:Name="WindowsMixerButton" Content="{x:Static texts:Texts.Mixer_OpenWindows}" Command="{Binding OpenWindowsMixerCommand}" />
+    </StackPanel>
+
     <StackPanel Spacing="8">
       <TextBlock Text="{x:Static texts:Texts.Mixer_MoveTo}" />
       <UniformGrid x:Name="ChannelButtons" Columns="2" ColumnSpacing="8" RowSpacing="8">

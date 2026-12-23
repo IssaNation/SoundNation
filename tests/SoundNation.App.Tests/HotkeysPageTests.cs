@@ -194,9 +194,9 @@ public sealed class HotkeysPageTests
         Assert.InRange(bench.Window.GetVisualDescendants().OfType<HotkeyBox>().Count(), 4, 40);
 
         // The Tab key gets to the first one, and still past the last one that has a control.
-        var last = bench.Find<ItemsControl>("MixerList").GetVisualDescendants().OfType<Button>().Last(button => button.Name == "SetButton");
+        var last = bench.Find<HotkeyBox>("SwitchOutputBox").GetVisualDescendants().OfType<Button>().Last(button => button.Name == "SetButton");
         last.Focus();
-        Assert.Equal(["Set hotkey for Mute everything, or end that", "Change hotkey for Sound 001"], Reached(RawInputModifiers.None, 2));
+        Assert.Equal(["Set hotkey for Switch output", "Change hotkey for Sound 001"], Reached(RawInputModifiers.None, 2));
         bench.Find<FAItemsRepeater>("SoundList").GetVisualDescendants().OfType<Button>().First(button => button.Name == "SetButton").Focus();
         Assert.Equal(Enumerable.Range(1, 30).Select(i => $"Change hotkey for Sound {i:000}"), Reached(RawInputModifiers.None, 30));
         Assert.Equal(Enumerable.Range(1, 30).Reverse().Select(i => $"Change hotkey for Sound {i:000}"), Reached(RawInputModifiers.Shift, 30));

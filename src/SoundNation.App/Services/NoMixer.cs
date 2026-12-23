@@ -39,6 +39,14 @@ internal sealed class NoMixer : IMixer
     {
     }
 
+    public void SetDevice(string key, string? deviceId)
+    {
+    }
+
+    public Task LookAtDeviceAsync(string? key) => Task.CompletedTask;
+
+    public Task<bool> KeepDeviceAsync(string program) => Task.FromResult(true);
+
     public Task<bool> RestoreAsync() => Task.FromResult(true);
 
     public IDisposable WatchMeters(Action<MixerMeters> receive) => new Nothing();

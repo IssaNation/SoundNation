@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace SoundNation.Core.Mixer;
 
 /// <summary>
-/// The thread that sees and changes the volume of other programs. Everything about their sessions happens on it, so nobody else
+/// The thread that sees and changes the volume and the device of other programs. Everything about their sessions happens on it, so nobody else
 /// ever waits for Windows or for the disk, and the callbacks of Windows only leave a note.
 /// </summary>
 /// <remarks>The methods can be called on any thread. <see cref="Stop"/> has to be called for the volumes to go back.</remarks>
@@ -14,29 +14,38 @@ public sealed class MixerThread : ISessionSink, IDisposable
 
     private readonly BlockingCollection<Action> _work = [];
     private readonly Thread _thread;
-    private readonly Func<IJournalFile> _openJournal;
+    private readonly Func<IJournalFile<JournalDocument>> _openJournal;
+    private readonly Func<IJournalFile<DeviceDocument>> _openDeviceJournal;
     private readonly Func<ISessionSink, ISessionSource> _openSessions;
     private readonly Action<string> _log;
     private readonly TimeProvider _time;
     private readonly MixerWish _first;
     private SessionMixer? _mixer;
+    private DeviceMixer? _devices;
     private Action<MixerMeters>? _meters;
     private TimeSpan _nextMeters;
     private volatile bool _isStopping;
 
     /// <param name="journalPath">The file of the journal.</param>
+    /// <param name="devicesPath">The file with what was changed about devices.</param>
     /// <param name="openSessions">Makes what finds the sessions. Called on the thread.</param>
     /// <param name="wish">What the user wants at the start.</param>
     /// <param name="log">Records an event, without the names of programs and devices.</param>
-    public MixerThread(string journalPath, Func<ISessionSink, ISessionSource> openSessions, MixerWish wish, Action<string> log)
-        : this(() => new JournalFile(journalPath), openSessions, wish, log, TimeProvider.System)
+    public MixerThread(string journalPath, string devicesPath, Func<ISessionSink, ISessionSource> openSessions, MixerWish wish, Action<string> log)
+        : this(() => new JournalFile(journalPath), () => new DeviceJournalFile(devicesPath), openSessions, wish, log, TimeProvider.System)
     {
     }
 
     internal MixerThread(
-        Func<IJournalFile> openJournal, Func<ISessionSink, ISessionSource> openSessions, MixerWish wish, Action<string> log, TimeProvider time)
+        Func<IJournalFile<JournalDocument>> openJournal,
+        Func<IJournalFile<DeviceDocument>> openDeviceJournal,
+        Func<ISessionSink, ISessionSource> openSessions,
+        MixerWish wish,
+        Action<string> log,
+        TimeProvider time)
     {
         _openJournal = openJournal;
+        _openDeviceJournal = openDeviceJournal;
         _openSessions = openSessions;
         _first = wish;
         _log = log;
@@ -56,37 +65,48 @@ public sealed class MixerThread : ISessionSink, IDisposable
     /// <param name="wish">The wish.</param>
     public void SetWish(MixerWish wish) => TryPost(() => _mixer!.SetWish(wish));
 
+    /// <summary>Chooses the device of an app; see <see cref="IMixer.SetDevice"/>.</summary>
+    /// <param name="key">The app's key.</param>
+    /// <param name="deviceId">The device's ID, or <see langword="null"/> for Windows' default.</param>
+    public void SetDevice(string key, string? deviceId) => TryPost(() => _devices!.SetDevice(key, deviceId));
+
+    /// <summary>Looks again which device Windows has for apps; see <see cref="IMixer.LookAtDeviceAsync"/>.</summary>
+    /// <param name="key">The app's key, or <see langword="null"/> for all.</param>
+    /// <returns>Whether it was done.</returns>
+    public Task<bool> LookAtDeviceAsync(string? key) => AskAsync(() =>
+    {
+        _devices!.Look(key);
+        return true;
+    });
+
+    /// <summary>Lets a program keep its device; see <see cref="IMixer.KeepDeviceAsync"/>.</summary>
+    /// <param name="program">The program's file.</param>
+    /// <returns>Whether it was done.</returns>
+    public Task<bool> KeepDeviceAsync(string program) => AskAsync(() => _devices!.Forget(program));
+
     /// <summary>
     /// Puts everything back at once.
     /// </summary>
     /// <param name="wish">What the user wants from now on. It should change nothing.</param>
+    /// <param name="isLater">Whether to do later what cannot be done now about the device of a program.</param>
     /// <returns>Whether nothing of SoundNation is left.</returns>
-    public Task<bool> RestoreAsync(MixerWish wish)
+    public async Task<bool> RestoreAsync(MixerWish wish, bool isLater = true)
     {
-        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!TryPost(() =>
-        {
-            try
-            {
-                var isDone = _mixer!.Restore(wish);
-
-                // Whoever waits sees at once what is left.
-                _mixer.IsChanged = false;
-                Changed?.Invoke(_mixer.CreateSnapshot());
-                done.SetResult(isDone);
-            }
-            catch (Exception exception)
-            {
-                done.TrySetResult(false);
-                Report(exception);
-            }
-        }))
-        {
-            done.SetResult(false);
-        }
-
-        return done.Task;
+        // First the devices: what moves is another session, which has a volume of its own.
+        var devices = RestoreDevicesAsync(isLater);
+        var areVolumesDone = await RestoreVolumesAsync(wish).ConfigureAwait(false);
+        return await devices.ConfigureAwait(false) && areVolumesDone;
     }
+
+    /// <summary>The first half of <see cref="RestoreAsync"/>.</summary>
+    /// <param name="isLater">Whether to do later what cannot be done now.</param>
+    /// <returns>Whether no device of SoundNation is left.</returns>
+    public Task<bool> RestoreDevicesAsync(bool isLater = true) => AskAsync(() => _devices!.Restore(isLater));
+
+    /// <summary>The second half of <see cref="RestoreAsync"/>.</summary>
+    /// <param name="wish">What the user wants from now on.</param>
+    /// <returns>Whether no volume of SoundNation is left.</returns>
+    public Task<bool> RestoreVolumesAsync(MixerWish wish) => AskAsync(() => _mixer!.Restore(wish));
 
     /// <summary>
     /// Asks for the meters, or ends that.
@@ -110,7 +130,7 @@ public sealed class MixerThread : ISessionSink, IDisposable
     public void Dispose() => Stop(TimeSpan.FromSeconds(5));
 
     /// <inheritdoc/>
-    void ISessionSink.Appeared(IAppSession session) => _mixer!.Appeared(session);
+    void ISessionSink.Appeared(IAppSession session) => Appear(session);
 
     /// <inheritdoc/>
     void ISessionSink.Touched(IAppSession session, (float Volume, bool IsMuted) reported) => _mixer!.Touched(session, reported);
@@ -122,7 +142,7 @@ public sealed class MixerThread : ISessionSink, IDisposable
     void ISessionSink.Ended(IAppSession session) => _mixer!.Ended(session);
 
     /// <inheritdoc/>
-    void ISessionSink.SetAccess(bool hasAccess) => _mixer!.SetAccess(hasAccess);
+    void ISessionSink.SetAccess(bool hasAccess) => SetAccess(hasAccess);
 
     /// <inheritdoc/>
     public bool TryPost(Action action)
@@ -139,25 +159,71 @@ public sealed class MixerThread : ISessionSink, IDisposable
         }
     }
 
+    private Task<bool> AskAsync(Func<bool> action)
+    {
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!TryPost(() =>
+        {
+            try
+            {
+                var isDone = action();
+
+                // Whoever waits sees at once what there is.
+                RaiseChanged();
+                done.SetResult(isDone);
+            }
+            catch (Exception exception)
+            {
+                done.TrySetResult(false);
+                Report(exception);
+            }
+        }))
+        {
+            done.SetResult(false);
+        }
+
+        return done.Task;
+    }
+
+    private void Appear(IAppSession session)
+    {
+        _mixer!.Appeared(session);
+        _devices!.Appeared(session);
+    }
+
+    private void SetAccess(bool hasAccess)
+    {
+        _mixer!.SetAccess(hasAccess);
+        _devices!.DevicesChanged();
+    }
+
+    private void RaiseChanged()
+    {
+        _mixer!.IsChanged = _devices!.IsChanged = false;
+        Changed?.Invoke(_devices.Complete(_mixer.CreateSnapshot()));
+    }
+
     private void Run()
     {
         using var mixer = _mixer = new(new(_openJournal(), IsGone), _first, _time);
+        using var devices = _devices = new(new(_openDeviceJournal(), IsGone), mixer, _time);
         ISessionSource? sessions = null;
         try
         {
             Try(() =>
             {
                 sessions = _openSessions(this);
+                devices.Devices = sessions.Devices;
                 sessions.Start();
             });
             while (!_isStopping)
             {
                 TimeSpan? next = null;
                 Try(() => next = mixer.Run());
-                if (mixer.IsChanged)
+                Try(() => next = devices.Run() is { } due && !(due > next) ? due : next);
+                if (mixer.IsChanged || devices.IsChanged)
                 {
-                    mixer.IsChanged = false;
-                    Try(() => Changed?.Invoke(mixer.CreateSnapshot()));
+                    Try(RaiseChanged);
                 }
 
                 if (_work.TryTake(out var action, ToMilliseconds(NextTime(next))))

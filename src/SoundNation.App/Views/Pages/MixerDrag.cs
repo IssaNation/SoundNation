@@ -7,12 +7,11 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using SoundNation.App.ViewModels.Pages;
-using SoundNation.Core.Mixer;
 
 namespace SoundNation.App.Views.Pages;
 
 /// <summary>
-/// Dragging an app into another channel with the mouse or a pen. A finger scrolls instead, and the app's flyout can do
+/// Dragging an app into another channel, or on a device, with the mouse or a pen. A finger scrolls instead, and the app's flyout can do
 /// the same. It works as dragging a tile of the soundboard does.
 /// </summary>
 internal sealed class MixerDrag
@@ -23,22 +22,26 @@ internal sealed class MixerDrag
 
     private readonly Control _host;
     private readonly Canvas _layer;
-    private readonly Action<MixerAppViewModel, MixerChannel> _move;
+    private readonly Control _bar;
+    private readonly Action<MixerAppViewModel?, Point> _dragging;
+    private readonly Action<MixerAppViewModel, IMixerDropTarget> _drop;
     private Button? _button;
     private MixerAppViewModel? _app;
     private IPointer? _pointer;
     private Point _start;
     private Border? _ghost;
-    private MixerStripViewModel? _target;
+    private IMixerDropTarget? _target;
 
     /// <param name="host">What has the channels and their apps in it.</param>
     /// <param name="layer">Covers the page, and shows what is dragged. It must not take the pointer.</param>
-    /// <param name="move">Puts an app into a channel.</param>
-    public MixerDrag(Control host, Canvas layer, Action<MixerAppViewModel, MixerChannel> move)
+    /// <param name="bar">Has the devices in it, and covers a part of the channels while it can be seen.</param>
+    /// <param name="dragging">Called with the app and the place where the drag begins, and with nothing when it is over.</param>
+    /// <param name="drop">Called when an app is let go of over something that takes it.</param>
+    public MixerDrag(Control host, Canvas layer, Control bar, Action<MixerAppViewModel?, Point> dragging, Action<MixerAppViewModel, IMixerDropTarget> drop)
     {
         ArgumentNullException.ThrowIfNull(host);
 
-        (_host, _layer, _move) = (host, layer, move);
+        (_host, _layer, _bar, _dragging, _drop) = (host, layer, bar, dragging, drop);
 
         // The apps are buttons, which keep these to themselves.
         host.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
@@ -58,6 +61,7 @@ internal sealed class MixerDrag
         _button?.Classes.Remove("Dragged");
         _target?.IsDropTarget = false;
         (_button, _app, _pointer, _ghost, _target) = (null, null, null, null, null);
+        _dragging(null, default);
         pointer?.Capture(null);
     }
 
@@ -93,6 +97,7 @@ internal sealed class MixerDrag
             _ghost = Copy(_button!);
             _layer.Children.Add(_ghost);
             _button!.Classes.Add("Dragged");
+            _dragging(_app, _start);
         }
 
         Canvas.SetLeft(_ghost, position.X + GhostOffset);
@@ -113,9 +118,9 @@ internal sealed class MixerDrag
         var (app, target, wasDragging) = (_app, _target, _ghost is not null);
         Cancel();
         e.Handled |= wasDragging;
-        if (app is not null && target?.Channel is { } channel)
+        if (app is not null && target is not null)
         {
-            _move(app, channel);
+            _drop(app, target);
         }
     }
 
@@ -128,11 +133,15 @@ internal sealed class MixerDrag
         }
     }
 
-    // The channel under the pointer, unless the app is in it.
-    private MixerStripViewModel? FindTarget(PointerEventArgs e) => _host.GetVisualDescendants().OfType<Border>()
-        .Where(strip => strip.Classes.Contains("Hue") && new Rect(strip.Bounds.Size).Contains(e.GetPosition(strip)))
-        .Select(strip => strip.DataContext as MixerStripViewModel)
-        .FirstOrDefault(strip => strip is { IsChannel: true } && strip.Channel != _app!.App.Channel);
+    // What is under the pointer: a device, or else a channel, unless the app is in it.
+    private IMixerDropTarget? FindTarget(PointerEventArgs e) => _bar.IsVisible && IsOver(_bar, e)
+        ? _bar.GetVisualDescendants().OfType<Border>().FirstOrDefault(device => device.Classes.Contains("DropDevice") && IsOver(device, e))?.DataContext as IMixerDropTarget
+        : _host.GetVisualDescendants().OfType<Border>()
+            .Where(strip => strip.Classes.Contains("Hue") && IsOver(strip, e))
+            .Select(strip => strip.DataContext as MixerStripViewModel)
+            .FirstOrDefault(strip => strip is { IsChannel: true } && strip.Channel != _app!.App.Channel);
+
+    private static bool IsOver(Control control, PointerEventArgs e) => new Rect(control.Bounds.Size).Contains(e.GetPosition(control));
 
     // A picture, because a second button for the same app would only be in the way. Nothing is behind its text while it
     // is drawn, which only plain smoothing can take.

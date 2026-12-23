@@ -8,12 +8,15 @@ namespace SoundNation.App.Services;
 /// One line in a list to choose a device from.
 /// </summary>
 /// <param name="Id">The device's ID, or <see langword="null"/> for no device.</param>
-/// <param name="Name">What to show.</param>
+/// <param name="Name">What to show: the user's own name, or Windows'.</param>
 /// <param name="Device">The device, or <see langword="null"/> for none and for one that is not connected.</param>
 internal sealed record DeviceChoice(string? Id, string Name, AudioDeviceInfo? Device)
 {
     /// <summary>Gets a value indicating whether this is a chosen device that is not connected now.</summary>
     public bool IsMissing => Id is not null && Device is null;
+
+    /// <summary>Gets what Windows calls the device, or <see langword="null"/> for no device.</summary>
+    public string? WindowsName { get; init; }
 
     /// <inheritdoc/>
     public override string ToString() => Name;
@@ -27,17 +30,20 @@ internal sealed class DeviceLists : IDisposable
 {
     private readonly IAudioDeviceCatalog _catalog;
     private readonly SettingsService _settings;
+    private readonly DeviceNames _names;
     private readonly UiRefresh _refresh;
     private Task? _loading;
     private bool _again;
 
-    public DeviceLists(IAudioDeviceCatalog catalog, SettingsService settings)
+    public DeviceLists(IAudioDeviceCatalog catalog, SettingsService settings, DeviceNames names)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(names);
 
         _catalog = catalog;
         _settings = settings;
+        _names = names;
         _refresh = new(OnDevicesChanged);
         catalog.DevicesChanged += OnCatalogChanged;
     }
@@ -48,8 +54,20 @@ internal sealed class DeviceLists : IDisposable
     /// <summary>Gets a value indicating whether the lists have been read.</summary>
     public bool IsLoaded { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether Windows gave the lists at the last look. If not, they are empty, which does not mean
+    /// that the devices are gone.
+    /// </summary>
+    public bool IsRead { get; private set; }
+
     /// <summary>Gets the devices that play.</summary>
     public IReadOnlyList<AudioDeviceInfo> Playback { get; private set; } = [];
+
+    /// <summary>
+    /// Gets the devices to hear something on: those that play, without the ones whose sound ends up in a microphone.
+    /// </summary>
+    public IEnumerable<AudioDeviceInfo> Outputs =>
+        Playback.Where(device => !KnownCables.FeedsMicrophone(device) && !IsSame(device.Id, _settings.Current.Audio.Others?.DeviceId));
 
     /// <summary>Gets the devices that record.</summary>
     public IReadOnlyList<AudioDeviceInfo> Recording { get; private set; } = [];
@@ -86,12 +104,13 @@ internal sealed class DeviceLists : IDisposable
             _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Unknown device."),
         };
         var choices = new List<DeviceChoice> { new(null, Texts.Device_None, null) };
-        choices.AddRange(devices.Select(device => new DeviceChoice(device.Id, device.Name, device)));
+        choices.AddRange(devices.Select(device => new DeviceChoice(device.Id, _names.Of(device.Id, device.Name), device) { WindowsName = device.Name }));
         if (chosen?.DeviceId is { Length: > 0 } id && !choices.Exists(choice => IsSame(choice.Id, id)))
         {
             // Before the first look nobody knows whether it is there.
-            var name = chosen.Name ?? Texts.Device_Unknown;
-            choices.Add(new(id, IsLoaded ? Texts.Device_Absent.With(name) : name, null));
+            var windowsName = chosen.Name ?? Texts.Device_Unknown;
+            var name = _names.Of(id, windowsName);
+            choices.Add(new(id, IsLoaded ? Texts.Device_Absent.With(name) : name, null) { WindowsName = windowsName });
         }
 
         return choices;
@@ -131,7 +150,9 @@ internal sealed class DeviceLists : IDisposable
             _again = false;
 
             // Each device takes a round trip to Windows' audio service.
-            var devices = await Task.Run(_catalog.Enumerate);
+            var read = await Task.Run(_catalog.TryEnumerate);
+            var devices = read ?? [];
+            IsRead = read is not null;
             Playback = [.. devices.Where(device => device.Direction == AudioDeviceDirection.Render)];
             Recording = [.. devices.Where(device => device.Direction == AudioDeviceDirection.Capture)];
             IsLoaded = true;

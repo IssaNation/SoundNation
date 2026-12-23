@@ -24,6 +24,12 @@ public interface IAppSession
     /// <summary>Gets where its program is, or <see langword="null"/> if Windows does not say or there is none.</summary>
     string? ProgramPath { get; }
 
+    /// <summary>Gets the file of its own process, by which Windows remembers a device for it. An app can consist of several programs.</summary>
+    string? ProgramFile { get; }
+
+    /// <summary>Gets the ID of its process, or <see langword="null"/> if there is none or not a single one.</summary>
+    uint? ProcessId { get; }
+
     /// <summary>Gets the ID of the device it plays on.</summary>
     string DeviceId { get; }
 

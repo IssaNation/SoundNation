@@ -1,13 +1,16 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
 using SoundNation.App.Controls;
+using SoundNation.App.Services;
 using SoundNation.App.ViewModels;
 using SoundNation.App.ViewModels.Pages;
 using SoundNation.App.Views.Pages;
@@ -22,6 +25,8 @@ public sealed class MixerPageTests
     private static readonly MixerApp Chat = FakeMixer.App("discord.exe", "Discord", MixerChannel.Chat);
     private static readonly MixerApp Browser = FakeMixer.App("chrome.exe", "Google Chrome", MixerChannel.Media);
     private static readonly MixerApp Player = FakeMixer.App("spotify.exe", "Spotify", MixerChannel.Media);
+
+    private static readonly AudioDeviceInfo Speakers = new("{0.0.0.00000000}.{speakers}", "Speakers", AudioDeviceDirection.Render, 48000, 2);
 
     // Strips and rows.
     public static TheoryData<double, double> Layouts => new() { { 1280, 800 }, { 640, 480 } };
@@ -307,7 +312,8 @@ public sealed class MixerPageTests
     {
         using var app = Create(Game);
         app.Mixer.SetChannel(MixerChannel.Game, new(80, false));
-        app.Mixer.State = app.Mixer.State with { Changes = [new("Elden Ring", "Headphones", new(100, false), new(80, false)), new("Zoom", "Speakers", new(100, true), null)] };
+        app.Mixer.State = app.Mixer.State with { Changes = [new("Elden Ring", "Headphones", new(100, false), new(80, false)), new("Zoom", "Speakers", new(100, true), null) { DeviceId = "{speakers}" }] };
+        app.Services.DeviceNames.Set("{speakers}", "Desk");
         using var driver = new MixerDriver(app);
         List<string> rows = [];
         app.Dialogs.OnShow = dialog =>
@@ -318,7 +324,7 @@ public sealed class MixerPageTests
 
         // The question is answered with no.
         await driver.Page.ShowChangesCommand.ExecuteAsync(null);
-        Assert.Equal(["Elden Ring on Headphones. Before: 100%. Now: 80%.", "Zoom on Speakers. Before: Muted. Now: Not running."], rows);
+        Assert.Equal(["Elden Ring on Headphones. Before: 100%. Now: 80%.", "Zoom on Desk. Before: Muted. Now: Not running."], rows);
         Assert.Equal(["What SoundNation changed", "Restore Windows audio?"], app.Dialogs.Shown);
         Assert.Equal(80, app.Mixer.State[MixerChannel.Game].Percent);
         Assert.Null(app.Services.Notices.Text);
@@ -326,7 +332,7 @@ public sealed class MixerPageTests
         app.Dialogs.Confirms = true;
         await driver.Page.RestoreCommand.ExecuteAsync(null);
         Assert.Equal(100, app.Mixer.State[MixerChannel.Game].Percent);
-        Assert.Equal("Your apps have the volume again that they had before SoundNation.", app.Services.Notices.Text);
+        Assert.Equal("Your apps have the volume and the device again that they had before SoundNation.", app.Services.Notices.Text);
 
         app.Mixer.CanRestore = false;
         await driver.Page.RestoreCommand.ExecuteAsync(null);
@@ -444,6 +450,279 @@ public sealed class MixerPageTests
         var model = new MainWindowViewModel(app.Services);
         model.NavigateTo(AppPage.Soundboard);
         Assert.Equal(AppPage.Soundboard, new MainWindowViewModel(app.Services).Page);
+    }
+
+    [AvaloniaFact]
+    public async Task ADeviceIsChosenInTheCard()
+    {
+        using var app = Create(Game with { Sessions = [new("Headphones", new(100, false), IsOutside: false, IsActive: true) { DeviceId = TestApp.Headphones.Id }] });
+        app.Catalog.Devices = [.. app.Catalog.Devices, Speakers];
+        app.Services.DeviceNames.Set(TestApp.Headphones.Id, "My headset");
+        using var driver = new MixerDriver(app);
+        driver.Open("Elden Ring");
+        Assert.Equal(["eldenring.exe"], app.Mixer.Looks);
+
+        // What others hear is no place for an app.
+        var box = driver.Find<ComboBox>("DeviceBox");
+        Assert.Equal(["Windows' default (My headset)", "My headset", "Speakers"], Lines());
+        Assert.Equal(("Windows' default (My headset)", "My headset: 100%"), (box.SelectedItem?.ToString(), driver.Find<TextBlock>("WindowsText").Text));
+
+        box.SelectedIndex = 2;
+        SoundboardDriver.Settle();
+        Assert.Equal(Speakers.Id, app.Mixer.State.Apps[0].Device?.Id);
+        Assert.False(driver.Find<TextBlock>("DeviceNote").IsVisible);
+
+        // It is unplugged, and still what Windows has for the app.
+        app.Catalog.Devices = [TestApp.Headphones];
+        app.Catalog.RaiseDevicesChanged();
+        await TestApp.WaitUntilAsync(() => box.ItemCount == 3 && box.SelectedItem is DeviceChoice { IsMissing: true });
+        Assert.Equal($"{Speakers.Id} (not connected)", box.SelectedItem?.ToString());
+        Assert.Equal(Speakers.Id, app.Mixer.State.Apps[0].Device?.Id);
+
+        // Somebody chose it in Windows, where also the other end of a cable can be chosen.
+        app.Catalog.Devices = [TestApp.Headphones, TestApp.Cable];
+        app.Catalog.RaiseDevicesChanged();
+        app.Mixer.SetDevice("eldenring.exe", TestApp.Cable.Id);
+        await TestApp.WaitUntilAsync(() => box.SelectedItem?.ToString() == TestApp.Cable.Id);
+
+        box.SelectedIndex = 0;
+        SoundboardDriver.Settle();
+        Assert.Equal(new(MixerDeviceKind.Default), app.Mixer.State.Apps[0].Device! with { Name = null });
+
+        driver.Click(driver.Find<ToggleSwitch>("LeaveAloneSwitch"));
+        Assert.False(box.IsEffectivelyEnabled);
+
+        string[] Lines() => [.. box.Items.Select(line => line!.ToString()!)];
+    }
+
+    [AvaloniaTheory]
+    [InlineData(MixerDeviceProblem.NotConnected, "This device is not connected any more.")]
+    [InlineData(MixerDeviceProblem.ForOthers, "Others hear what plays on this device, so SoundNation sends no app there.")]
+    [InlineData(MixerDeviceProblem.Refused, "Windows did not take this. Try again, or choose the device in Windows' volume mixer.")]
+    [InlineData(MixerDeviceProblem.NoJournal, "SoundNation could not write down which device Elden Ring had before, so it changed nothing.")]
+    public void ADeviceThatIsNotTakenIsToldAbout(MixerDeviceProblem problem, string expected)
+    {
+        using var app = Create(Game);
+        app.Mixer.DeviceProblem = problem;
+        using var driver = new MixerDriver(app);
+        driver.Open("Elden Ring");
+        var box = driver.Find<ComboBox>("DeviceBox");
+        box.SelectedIndex = 1;
+        SoundboardDriver.Settle();
+
+        // The list shows what Windows has.
+        Assert.Equal((0, expected), (box.SelectedIndex, driver.Find<TextBlock>("DeviceNote").Text));
+    }
+
+    [AvaloniaFact]
+    public void TheCardOfADroppedAppSaysWhatWentWrong()
+    {
+        using var app = Create(Game);
+        app.Catalog.Devices = [.. app.Catalog.Devices, Speakers];
+        app.Mixer.DeviceProblem = MixerDeviceProblem.NotConnected;
+        using var driver = new MixerDriver(app);
+        driver.Drag("Elden Ring", MixerChannel.Other);
+        var target = driver.Find<Border>("DeviceBar").GetVisualDescendants().OfType<Border>()
+            .Single(border => border.DataContext is MixerDropDevice { Name: "Speakers" } && border.Classes.Contains("DropDevice"));
+        driver.Drop(driver.PointOn(target));
+        Assert.Equal("This device is not connected any more.", driver.Find<TextBlock>("DeviceNote").Text);
+
+        // It is told about once.
+        driver.Press(Key.Escape);
+        driver.Open("Elden Ring");
+        Assert.False(driver.Find<TextBlock>("DeviceNote").IsVisible);
+    }
+
+    [AvaloniaFact]
+    public void TheKeyboardStaysInTheCardWhenTheListOfDevicesCloses()
+    {
+        using var app = Create(Game);
+        using var driver = new MixerDriver(app);
+        driver.Open("Elden Ring");
+        var box = driver.Find<ComboBox>("DeviceBox");
+        box.Focus();
+        driver.Press(Key.F4);
+        Assert.True(box.IsDropDownOpen);
+
+        driver.Press(Key.Escape);
+        Assert.False(box.IsDropDownOpen);
+        Assert.Same(box, driver.Focused);
+
+        driver.Press(Key.Escape);
+        Assert.Same(driver.AppButton("Elden Ring"), driver.Focused);
+    }
+
+    [AvaloniaFact]
+    public void WhatWindowsHasIsShownAlsoWhenItIsNoSingleDevice()
+    {
+        using var app = Create(Game with { Device = new(MixerDeviceKind.Mixed) }, Player with { Device = new(MixerDeviceKind.Unknown) }, Chat with { Device = null });
+        using var driver = new MixerDriver(app);
+        var (game, chat, player) = (driver.Page.Channels[0].Apps[0], driver.Page.Channels[1].Apps[0], driver.Page.Channels[2].Apps[0]);
+        Assert.Equal((null, "Several devices", true), (game.Device, game.DevicePlaceholder, game.HasDevices));
+        Assert.Equal((null, "Windows does not say", true), (player.Device, player.DevicePlaceholder, player.HasDevices));
+        Assert.Equal((false, false), (chat.HasDevices, chat.IsDeviceMissing));
+
+        app.Mixer.State = app.Mixer.State with { Apps = [Game with { StillOn = Game.Sessions[0] }] };
+        Assert.Equal("Elden Ring still plays on Headphones. Restart it, or choose the device in its own settings.", game.DeviceNote);
+
+        // A restart does not help while that device is not connected.
+        app.Mixer.State = app.Mixer.State with { Apps = [Game with { Device = new(MixerDeviceKind.Chosen, "{gone}", "Television"), StillOn = Game.Sessions[0] }] };
+        Assert.Equal((true, null), (game.Device?.IsMissing, game.DeviceNote));
+    }
+
+    [AvaloniaFact]
+    public void WithoutThatPartOfWindowsTheCardLeadsToWindows()
+    {
+        using var app = Create(Game);
+        app.Mixer.State = app.Mixer.State with { CanChooseDevice = false, Apps = [app.Mixer.State.Apps[0] with { Device = null }] };
+        using var driver = new MixerDriver(app);
+        driver.Open("Elden Ring");
+        Assert.False(driver.Find<ComboBox>("DeviceBox").IsEffectivelyVisible);
+        driver.Click(driver.Find<Button>("WindowsMixerButton"));
+        Assert.Equal("ms-settings:apps-volume", Assert.Single(app.Dialogs.Opened).OriginalString);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Layouts))]
+    public void AnAppCanBeDraggedOnADevice(double width, double height)
+    {
+        using var app = Create(Game, Chat with { Device = null });
+        app.Catalog.Devices = [.. app.Catalog.Devices, Speakers];
+        using var driver = new MixerDriver(app, width, height);
+        var bar = driver.Find<Border>("DeviceBar");
+        Assert.False(bar.IsVisible);
+
+        // It has none of its own.
+        driver.Drag("Discord", MixerChannel.Media);
+        Assert.False(bar.IsVisible);
+        driver.Drop(new(5, 5));
+
+        driver.Drag("Elden Ring", MixerChannel.Other);
+        Assert.Equal(["Headphones", "Speakers"], driver.Page.DropDevices.Select(device => device.Name));
+        var target = bar.GetVisualDescendants().OfType<Border>().Single(border => border.DataContext is MixerDropDevice { Name: "Speakers" } && border.Classes.Contains("DropDevice"));
+        var point = driver.PointOn(target);
+        driver.Window.MouseMove(point, RawInputModifiers.LeftMouseButton);
+        Assert.Equal([false, true], driver.Page.DropDevices.Select(device => device.IsDropTarget));
+        Assert.DoesNotContain(driver.Page.Channels, strip => strip.IsDropTarget);
+
+        // Beside the devices nothing below the bar is meant.
+        driver.Window.MouseMove(bar.TranslatePoint(new(bar.Bounds.Width - 4, 4), driver.Window)!.Value, RawInputModifiers.LeftMouseButton);
+        Assert.DoesNotContain(driver.Page.Channels, strip => strip.IsDropTarget);
+        driver.Drop(point);
+
+        Assert.Equal(Speakers.Id, app.Mixer.State.Apps.Single(shown => shown.Name == "Elden Ring").Device?.Id);
+        Assert.Equal(["Elden Ring"], driver.AppsIn("Game"));
+        Assert.False(bar.IsVisible);
+        Assert.Equal("Speakers", driver.Find<ComboBox>("DeviceBox").SelectedItem?.ToString());
+    }
+
+    [AvaloniaFact]
+    public async Task ChangedDevicesAreListedAndCanBeKept()
+    {
+        using var app = Create(Game);
+        var windowsDefault = new MixerDevice(MixerDeviceKind.Default);
+        app.Services.DeviceNames.Set(TestApp.Headphones.Id, "My headset");
+        app.Mixer.State = app.Mixer.State with
+        {
+            DeviceChanges =
+            [
+                new("a", "Discord", new(MixerDeviceKind.Chosen, TestApp.Headphones.Id, "Headphones"), windowsDefault, IsRunning: true, IsToPutBack: false),
+                new("b", "Spotify", new(MixerDeviceKind.Chosen, "gone"), new(MixerDeviceKind.Mixed), IsRunning: false, IsToPutBack: false),
+                new("c", "Steam", new(MixerDeviceKind.Chosen, "gone"), windowsDefault, IsRunning: false, IsToPutBack: true),
+                new("d", "Zoom", windowsDefault, new(MixerDeviceKind.Chosen, "tv", "Television"), IsRunning: true, IsToPutBack: true),
+            ],
+        };
+        using var driver = new MixerDriver(app);
+        await app.Services.Devices.Load();
+        app.Dialogs.Window = driver.Window;
+        driver.Page.ShowChangesCommand.Execute(null);
+        await TestApp.WaitUntilAsync(() => MixerDriver.Dialog(driver.Window) is { IsLoaded: true });
+        Assert.Contains(null, app.Mixer.Looks);
+        Assert.Equal(
+            [
+                "Discord: Plays on My headset. Before: Windows' default.",
+                "Spotify: Plays on Unknown device. Before: Several devices.",
+                "Steam: Gets its old device back when it next plays: Windows' default.",
+                "Zoom: Gets its old device back as soon as that is connected: Television.",
+            ],
+            Rows());
+        Assert.False(driver.Find<StackPanel>("Table").IsVisible);
+
+        // What cannot be written down stays in the list.
+        app.Mixer.CanKeep = false;
+        Press("Let Steam keep the device it has now");
+        Assert.Equal(4, Rows().Count());
+        var note = driver.Find<TextBlock>("NotKeptText");
+        Assert.Equal((true, "SoundNation could not save this, so nothing has changed for Steam. Try again later."), (note.IsEffectivelyVisible, note.Text));
+        Assert.Equal("Let Steam keep the device it has now", AutomationProperties.GetName(driver.Focused!));
+        app.Mixer.CanKeep = true;
+
+        Press("Let Discord keep the device it has now");
+        Assert.Equal(["b", "c", "d"], app.Mixer.State.DeviceChanges.Select(change => change.Program));
+        Assert.Equal("Let Spotify keep the device it has now", AutomationProperties.GetName(driver.Focused!));
+        Assert.False(note.IsVisible);
+
+        Press("Let Spotify keep the device it has now");
+        Press("Let Steam keep the device it has now");
+        Press("Let Zoom keep the device it has now");
+        Assert.True(driver.Find<TextBlock>("NoneText").IsVisible);
+        Assert.Equal("Close", (driver.Focused as Button)?.Content);
+        driver.Press(Key.Escape);
+
+        IEnumerable<string> Rows() => driver.Find<ItemsControl>("DeviceList").ItemsSource!.Cast<MixerDeviceRow>().Select(row => $"{row.App}: {row.Text}");
+
+        void Press(string name)
+        {
+            driver.Window.GetVisualDescendants().OfType<Button>().Single(button => AutomationProperties.GetName(button) == name).Focus(NavigationMethod.Tab);
+            driver.Press(Key.Space);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ThatADeviceIsNotKeptIsSaidAlsoAfterTheDialog()
+    {
+        using var app = Create(Game);
+        app.Mixer.State = app.Mixer.State with
+        {
+            DeviceChanges = [new("a", "Zoom", new(MixerDeviceKind.Chosen, "tv", "Television"), new(MixerDeviceKind.Default), IsRunning: false, IsToPutBack: true)],
+        };
+        using var driver = new MixerDriver(app);
+        app.Dialogs.Window = driver.Window;
+        var shown = driver.Page.ShowChangesCommand.ExecuteAsync(null);
+        await TestApp.WaitUntilAsync(() => MixerDriver.Dialog(driver.Window) is { IsLoaded: true });
+        (app.Mixer.CanKeep, app.Mixer.HoldKeep) = (false, new());
+        driver.Window.GetVisualDescendants().OfType<Button>().Single(button => AutomationProperties.GetName(button) == "Let Zoom keep the device it has now").Focus(NavigationMethod.Tab);
+        driver.Press(Key.Space);
+        driver.Press(Key.Escape);
+        await shown;
+        Assert.Null(app.Services.Notices.Text);
+
+        app.Mixer.HoldKeep.SetResult();
+        await TestApp.WaitUntilAsync(() => app.Services.Notices.Text is not null);
+        Assert.Equal("SoundNation could not save this, so nothing has changed for Zoom. Try again later.", app.Services.Notices.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task WhatGoesBackLaterIsSaidBeforeAndAfter()
+    {
+        using var app = Create(Game);
+        app.Mixer.CanRestore = false;
+        app.Mixer.State = app.Mixer.State with
+        {
+            DeviceChanges = [new("a", "Zoom", new(MixerDeviceKind.Chosen, "tv", "Television"), new(MixerDeviceKind.Default), IsRunning: false, IsToPutBack: false)],
+        };
+        using var driver = new MixerDriver(app);
+        Assert.EndsWith("An app that has no sound now gets its device back when it next plays.", driver.Page.RestoreText, StringComparison.Ordinal);
+        app.Dialogs.Confirms = true;
+        await driver.Page.RestoreCommand.ExecuteAsync(null);
+        Assert.Equal("Some apps get their device back later. \"What SoundNation changed\" shows which ones.", app.Services.Notices.Text);
+
+        // A promise that is not on the disk may not be kept.
+        app.Mixer.State = app.Mixer.State with { AreDeviceNotesSaved = false };
+        await driver.Page.RestoreCommand.ExecuteAsync(null);
+        Assert.Equal(
+            "SoundNation could not save which apps still get their device back, so it may forget that when it closes. Some apps get their device back later. \"What SoundNation changed\" shows which ones.",
+            app.Services.Notices.Text);
     }
 
     private static TestApp Create(params MixerApp[] apps)

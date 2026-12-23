@@ -2137,6 +2137,150 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <comment>Button.</comment>
   </data>
 
+  <!-- Switching between outputs, and the user's own names for devices. -->
+  <data name="Outputs_Title" xml:space="preserve">
+    <value>Your outputs</value>
+    <comment>Heading of a list of devices the user switches between, such as headphones and speakers.</comment>
+  </data>
+  <data name="Outputs_Hint" xml:space="preserve">
+    <value>Switch where your apps and SoundNation play, here, at the tray icon or with a hotkey. Windows keeps your choice, also when SoundNation is closed.</value>
+  </data>
+  <data name="Outputs_Empty" xml:space="preserve">
+    <value>Add the devices you switch between, your favorite first.</value>
+  </data>
+  <data name="Outputs_Add" xml:space="preserve">
+    <value>Add a device</value>
+    <comment>Button that opens a list of devices.</comment>
+  </data>
+  <data name="Outputs_Use" xml:space="preserve">
+    <value>Use now</value>
+    <comment>Button beside a device: switch to it.</comment>
+  </data>
+  <data name="Outputs_UseNamed" xml:space="preserve">
+    <value>Use {0} now</value>
+    <comment>The button "Use now" for a screen reader. {0}: a device's name.</comment>
+  </data>
+  <data name="Outputs_MoreFor" xml:space="preserve">
+    <value>More for {0}</value>
+    <comment>Name of a button that opens a menu. {0}: a device's name.</comment>
+  </data>
+  <data name="Outputs_MoveUp" xml:space="preserve">
+    <value>Move up</value>
+    <comment>Menu item: closer to the start of the list.</comment>
+  </data>
+  <data name="Outputs_MoveDown" xml:space="preserve">
+    <value>Move down</value>
+    <comment>Menu item: closer to the end of the list.</comment>
+  </data>
+  <data name="Outputs_Remove" xml:space="preserve">
+    <value>Remove from the list</value>
+    <comment>Menu item. The device itself stays as it is.</comment>
+  </data>
+  <data name="Outputs_InUse" xml:space="preserve">
+    <value>In use</value>
+    <comment>The state of a device: Windows plays to it.</comment>
+  </data>
+  <data name="Outputs_Absent" xml:space="preserve">
+    <value>Not connected</value>
+    <comment>The state of a device.</comment>
+  </data>
+  <data name="Outputs_ForOthers" xml:space="preserve">
+    <value>Left out, because others would hear your apps</value>
+    <comment>The state of a device whose sound goes to voice chat, such as a virtual cable.</comment>
+  </data>
+  <data name="Outputs_Follow" xml:space="preserve">
+    <value>Follow this order</value>
+    <comment>Name of a switch. The order: that of the devices in the list.</comment>
+  </data>
+  <data name="Outputs_FollowHint" xml:space="preserve">
+    <value>If the device in use goes, SoundNation switches to the next one. If one higher up comes, it switches to that. Some wireless headsets stay connected for Windows while they are off, so nothing is switched then.</value>
+  </data>
+  <data name="Outputs_HotkeyIs" xml:space="preserve">
+    <value>The hotkey {0} switches to the next one.</value>
+    <comment>{0}: a key or keys, such as Ctrl + F8. One: a device of the list.</comment>
+  </data>
+  <data name="Outputs_NoHotkey" xml:space="preserve">
+    <value>There is no hotkey for switching yet.</value>
+  </data>
+  <data name="Outputs_OpenHotkeys" xml:space="preserve">
+    <value>Open Hotkeys</value>
+    <comment>Button that opens the page "Hotkeys".</comment>
+  </data>
+  <data name="Outputs_HotkeyName" xml:space="preserve">
+    <value>Switch output</value>
+    <comment>What a hotkey does: it goes to the next device of the user's list.</comment>
+  </data>
+  <data name="Outputs_HotkeyHint" xml:space="preserve">
+    <value>"Switch output" goes to the next connected device in your order on the Devices page.</value>
+  </data>
+  <data name="Outputs_Output" xml:space="preserve">
+    <value>Output</value>
+    <comment>The device that apps and SoundNation play on. Shown on the screen for a moment after a hotkey, above the device's name, and the name of a list of devices.</comment>
+  </data>
+  <data name="Outputs_NoOrder" xml:space="preserve">
+    <value>No devices to switch between yet</value>
+    <comment>Shown on the screen for a moment after the hotkey. In a few words.</comment>
+  </data>
+  <data name="Outputs_NoOther" xml:space="preserve">
+    <value>No other device connected</value>
+    <comment>Shown on the screen for a moment after the hotkey. In a few words.</comment>
+  </data>
+  <data name="Outputs_NotSwitchedShort" xml:space="preserve">
+    <value>Not switched</value>
+    <comment>Shown on the screen for a moment after the hotkey, if Windows refused. In a few words.</comment>
+  </data>
+  <data name="Outputs_PartlySwitchedShort" xml:space="preserve">
+    <value>Only partly switched</value>
+    <comment>Shown on the screen for a moment after the hotkey, if Windows moved some sounds and not the others. In a few words.</comment>
+  </data>
+  <data name="Outputs_PartlySwitched" xml:space="preserve">
+    <value>Windows did not move all sound to {0}. You can choose the output in the sound settings of Windows.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Outputs_NotSwitched" xml:space="preserve">
+    <value>Windows did not switch to {0}. You can choose the output in the sound settings of Windows.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Outputs_Switched" xml:space="preserve">
+    <value>Your output is {0} now.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Outputs_Followed" xml:space="preserve">
+    <value>Your output is {0} now, as in your order.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Outputs_HearYourselfOff" xml:space="preserve">
+    <value>Your output is {0} now. "Hear yourself" is off, because on speakers your microphone would howl.</value>
+    <comment>{0}: a device's name. "Hear yourself": the switch of that name.</comment>
+  </data>
+  <data name="Outputs_OtherApp" xml:space="preserve">
+    <value>Devices of {0} are connected. If your output jumps back after a switch, {1} probably chose it.</value>
+    <comment>{0}: a maker or a product, such as SteelSeries Sonar. {1}: a program, such as Sonar.</comment>
+  </data>
+  <data name="DeviceName_Rename" xml:space="preserve">
+    <value>Rename</value>
+    <comment>Button and menu item for a device.</comment>
+  </data>
+  <data name="DeviceName_RenameNamed" xml:space="preserve">
+    <value>Rename {0}</value>
+    <comment>The button "Rename" for a screen reader. {0}: a device's name.</comment>
+  </data>
+  <data name="DeviceName_Title" xml:space="preserve">
+    <value>Name this device</value>
+    <comment>Heading of a dialog.</comment>
+  </data>
+  <data name="DeviceName_Windows" xml:space="preserve">
+    <value>Windows calls it {0}.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="DeviceName_Hint" xml:space="preserve">
+    <value>Your name is only for SoundNation. Other apps show the name from Windows.</value>
+  </data>
+  <data name="DeviceName_UseWindows" xml:space="preserve">
+    <value>Use Windows' name</value>
+    <comment>Button that takes the user's own name away.</comment>
+  </data>
+
   <!-- The test of the virtual cable. -->
   <data name="Cable_BrowserFailed" xml:space="preserve">
     <value>Your browser did not open. The address is {0}</value>
@@ -3189,7 +3333,7 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <comment>Name of a switch.</comment>
   </data>
   <data name="Mixer_LeaveAloneHint" xml:space="preserve">
-    <value>It gets back the volume it had, and SoundNation does not change it any more.</value>
+    <value>It gets back the volume it had and keeps its device. SoundNation does not change it any more.</value>
     <comment>Below the switch "Leave this app alone".</comment>
   </data>
   <data name="Mixer_Windows" xml:space="preserve">
@@ -3257,7 +3401,7 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <comment>In the dialog "What SoundNation changed".</comment>
   </data>
   <data name="Mixer_ChangesNone" xml:space="preserve">
-    <value>Nothing. All apps have the volume they had before SoundNation.</value>
+    <value>Nothing. All apps have the volume and the device they had before SoundNation.</value>
     <comment>In the dialog "What SoundNation changed".</comment>
   </data>
   <data name="Mixer_ChangesBefore" xml:space="preserve">
@@ -3285,16 +3429,110 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <comment>Title of a question.</comment>
   </data>
   <data name="Mixer_RestoreText" xml:space="preserve">
-    <value>Every app gets back the volume it had before SoundNation. The faders, the mutes and the balance go back to where they change nothing. Your apps stay in their channels.</value>
+    <value>Every app gets back the volume and the device it had before SoundNation. The faders, the mutes and the balance go back to where they change nothing. Your apps stay in their channels.</value>
   </data>
   <data name="Mixer_RestoreConfirm" xml:space="preserve">
     <value>Restore</value>
     <comment>Button.</comment>
   </data>
   <data name="Mixer_Restored" xml:space="preserve">
-    <value>Your apps have the volume again that they had before SoundNation.</value>
+    <value>Your apps have the volume and the device again that they had before SoundNation.</value>
   </data>
   <data name="Mixer_RestoreFailed" xml:space="preserve">
     <value>Not everything could be put back. "What SoundNation changed" shows what is left.</value>
+  </data>
+
+  <!-- Mixer: the device of an app. -->
+  <data name="MixerDevice_PlaysOn" xml:space="preserve">
+    <value>Plays on</value>
+    <comment>Name of a list of devices.</comment>
+  </data>
+  <data name="MixerDevice_Default" xml:space="preserve">
+    <value>Windows' default ({0})</value>
+    <comment>Line of a list of devices: whatever Windows plays on. {0}: the device that is now.</comment>
+  </data>
+  <data name="MixerDevice_DefaultUnknown" xml:space="preserve">
+    <value>Windows' default</value>
+    <comment>The same if that device is not known, and in sentences.</comment>
+  </data>
+  <data name="MixerDevice_Several" xml:space="preserve">
+    <value>Several devices</value>
+    <comment>In place of a device, for an app that has not the same one everywhere.</comment>
+  </data>
+  <data name="MixerDevice_Unknown" xml:space="preserve">
+    <value>Windows does not say</value>
+    <comment>In place of a device.</comment>
+  </data>
+  <data name="MixerDevice_Hint" xml:space="preserve">
+    <value>This stays, also when SoundNation is closed.</value>
+    <comment>Below the list "Plays on".</comment>
+  </data>
+  <data name="MixerDevice_StillOn" xml:space="preserve">
+    <value>{0} still plays on {1}. Restart it, or choose the device in its own settings.</value>
+    <comment>After a device was chosen. {0}: an app. {1}: another device.</comment>
+  </data>
+  <data name="MixerDevice_NotConnected" xml:space="preserve">
+    <value>This device is not connected any more.</value>
+    <comment>After a device was chosen.</comment>
+  </data>
+  <data name="MixerDevice_ForOthers" xml:space="preserve">
+    <value>Others hear what plays on this device, so SoundNation sends no app there.</value>
+    <comment>After a device was chosen.</comment>
+  </data>
+  <data name="MixerDevice_Refused" xml:space="preserve">
+    <value>Windows did not take this. Try again, or choose the device in Windows' volume mixer.</value>
+    <comment>After a device was chosen.</comment>
+  </data>
+  <data name="MixerDevice_NoJournal" xml:space="preserve">
+    <value>SoundNation could not write down which device {0} had before, so it changed nothing.</value>
+    <comment>After a device was chosen. {0}: an app.</comment>
+  </data>
+  <data name="MixerDevice_Missing" xml:space="preserve">
+    <value>SoundNation cannot choose the device of an app on this PC. You can do it in Windows' volume mixer.</value>
+    <comment>Above a button that opens it.</comment>
+  </data>
+  <data name="MixerDevice_Drop" xml:space="preserve">
+    <value>Drop it here to choose where it plays</value>
+    <comment>Above devices, while an app is dragged.</comment>
+  </data>
+  <data name="MixerDevice_ChangesAbout" xml:space="preserve">
+    <value>These apps play on another device because you chose it here. That stays when you quit SoundNation.</value>
+    <comment>Above a list of apps.</comment>
+  </data>
+  <data name="MixerDevice_ChangesRow" xml:space="preserve">
+    <value>Plays on {0}. Before: {1}.</value>
+    <comment>Below the name of an app. {0}, {1}: devices.</comment>
+  </data>
+  <data name="MixerDevice_ChangesLater" xml:space="preserve">
+    <value>Gets its old device back when it next plays: {0}.</value>
+    <comment>Below the name of an app. {0}: a device.</comment>
+  </data>
+  <data name="MixerDevice_ChangesAbsent" xml:space="preserve">
+    <value>Gets its old device back as soon as that is connected: {0}.</value>
+    <comment>Below the name of an app. {0}: a device.</comment>
+  </data>
+  <data name="MixerDevice_Keep" xml:space="preserve">
+    <value>Keep</value>
+    <comment>Button beside such an app: it keeps the device that was chosen here.</comment>
+  </data>
+  <data name="MixerDevice_KeepNamed" xml:space="preserve">
+    <value>Let {0} keep the device it has now</value>
+    <comment>The same for a screen reader and as a tooltip. {0}: an app.</comment>
+  </data>
+  <data name="MixerDevice_NotKept" xml:space="preserve">
+    <value>SoundNation could not save this, so nothing has changed for {0}. Try again later.</value>
+    <comment>After the button "Keep" was pressed. {0}: an app.</comment>
+  </data>
+  <data name="MixerDevice_RestoreLater" xml:space="preserve">
+    <value>An app that has no sound now gets its device back when it next plays.</value>
+    <comment>Added to the question before restoring.</comment>
+  </data>
+  <data name="MixerDevice_NotSaved" xml:space="preserve">
+    <value>SoundNation could not save which apps still get their device back, so it may forget that when it closes.</value>
+    <comment>Shown after restoring. A whole sentence; another one follows.</comment>
+  </data>
+  <data name="MixerDevice_RestoredLater" xml:space="preserve">
+    <value>Some apps get their device back later. "What SoundNation changed" shows which ones.</value>
+    <comment>Shown after restoring. In quotes: a menu item.</comment>
   </data>
 </root>

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Avalonia.Threading;
 using SoundNation.Core.Mixer;
 
 namespace SoundNation.App.Tests;
@@ -9,7 +10,7 @@ namespace SoundNation.App.Tests;
 internal sealed class FakeMixer : IMixer
 {
     private readonly List<Action<MixerMeters>> _watchers = [];
-    private MixerState _state = MixerState.Empty;
+    private MixerState _state = MixerState.Empty with { CanChooseDevice = true };
 
     public event EventHandler? Changed;
 
@@ -32,9 +33,24 @@ internal sealed class FakeMixer : IMixer
     /// <summary>Gets or sets what <see cref="RestoreAsync"/> returns.</summary>
     public bool CanRestore { get; set; } = true;
 
+    /// <summary>Gets or sets what goes wrong with a device that is chosen, so that the app keeps the old one.</summary>
+    public MixerDeviceProblem DeviceProblem { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether it can be noted that a program keeps its device.</summary>
+    public bool CanKeep { get; set; } = true;
+
+    /// <summary>Gets or sets what that waits for.</summary>
+    public TaskCompletionSource? HoldKeep { get; set; }
+
+    /// <summary>Gets the apps whose device was looked at.</summary>
+    public List<string?> Looks { get; } = [];
+
     /// <summary>Makes an app with one session.</summary>
     public static MixerApp App(string key, string name, MixerChannel channel, int percent = 100, bool isMuted = false, bool isActive = true, bool isOutside = false) =>
-        new(key, name, ExecutablePath: null, channel, new(percent, isMuted), IsLeftAlone: false, [new("Headphones", new(percent, isMuted), isOutside, isActive)]);
+        new(key, name, ExecutablePath: null, channel, new(percent, isMuted), IsLeftAlone: false, [new("Headphones", new(percent, isMuted), isOutside, isActive)])
+        {
+            Device = key == MixerApp.SystemSoundsKey ? null : new(MixerDeviceKind.Default),
+        };
 
     public void SetChannel(MixerChannel channel, MixLevel mix) => State = State with { Channels = State.Channels.SetItem((int)channel, Limit(mix)) };
 
@@ -48,12 +64,39 @@ internal sealed class FakeMixer : IMixer
 
     public void SetLeftAlone(string key, bool isLeftAlone) => Edit(key, app => app with { IsLeftAlone = isLeftAlone });
 
+    // Not at once: only Windows knows the device, which answers a moment later.
+    public void SetDevice(string key, string? deviceId) => Dispatcher.UIThread.Post(() => Edit(key, app => app with
+    {
+        Device = DeviceProblem != MixerDeviceProblem.None ? app.Device : new(deviceId is null ? MixerDeviceKind.Default : MixerDeviceKind.Chosen, deviceId, deviceId),
+        DeviceProblem = DeviceProblem,
+        StillOn = null,
+    }));
+
+    // After what was asked for before. It ends what is told about the last choice.
+    public async Task LookAtDeviceAsync(string? key)
+    {
+        Looks.Add(key);
+        await Dispatcher.UIThread.InvokeAsync(
+            () => State = State with { Apps = [.. State.Apps.Select(app => key is null || app.Key == key ? app with { DeviceProblem = MixerDeviceProblem.None } : app)] },
+            DispatcherPriority.Default);
+    }
+
+    public async Task<bool> KeepDeviceAsync(string program)
+    {
+        await (HoldKeep?.Task ?? Task.CompletedTask);
+        State = State with { DeviceChanges = State.DeviceChanges.RemoveAll(change => CanKeep && change.Program == program) };
+        return CanKeep;
+    }
+
     public Task<bool> RestoreAsync()
     {
         State = MixerState.Empty with
         {
+            CanChooseDevice = State.CanChooseDevice,
+            AreDeviceNotesSaved = State.AreDeviceNotesSaved,
             Apps = [.. State.Apps.Select(app => app with { Mix = MixLevel.Neutral })],
             Changes = CanRestore ? [] : State.Changes,
+            DeviceChanges = CanRestore ? [] : [.. State.DeviceChanges.Select(change => change with { IsToPutBack = true })],
         };
         return Task.FromResult(CanRestore);
     }

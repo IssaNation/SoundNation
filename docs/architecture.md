@@ -2,7 +2,7 @@
 
 This page explains how SoundNation is put together. It summarizes sections 3 and 5 of the [plan](PLAN.md), which has the reasons behind each choice.
 
-**Much of this is planned, not built.** Milestones M0 to M3 built the audio engine, the sound library, hotkeys and play modes, the updater, the data folders, and the app window with its soundboard, microphone, device, hotkey, settings and setup pages. Milestone M6 added the mixer for other apps: its page, the small one at the tray icon, its hotkeys and its change journal. The voice changer does not exist yet. Each section says which parts are built.
+**Much of this is planned, not built.** Milestones M0 to M3 built the audio engine, the sound library, hotkeys and play modes, the updater, the data folders, and the app window with its soundboard, microphone, device, hotkey, settings and setup pages. Milestone M6 added the mixer for other apps: its page, the small one at the tray icon, its hotkeys and its change journal. M7 added switching the output device, following an order of devices, the user's own names for devices, and the output device of each app. The voice changer does not exist yet. Each section says which parts are built.
 
 ## Projects and layers
 
@@ -10,11 +10,11 @@ Built: the projects and the references between them.
 
 | Project | Purpose | May depend on |
 |---|---|---|
-| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), sound packs (`Packs`), backups (`Backups`), what the mixer writes and its journal (`Mixer`), the update policy (`Updates`) and the log file (`Diagnostics`). | No other SoundNation project |
-| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`), and the volume of other apps in Windows (`Sessions`). | Core |
+| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), sound packs (`Packs`), backups (`Backups`), what the mixer writes and its journal (`Mixer`), when to switch the output device (`Outputs`), the update policy (`Updates`) and the log file (`Diagnostics`). | No other SoundNation project |
+| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`), the volume of other apps in Windows (`Sessions`), and Windows' default output device (`Outputs`). | Core |
 | `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`), start with Windows (`Startup`), the fenced-in process that decodes files (`Workers`), the icons of programs (`Shell`), whether the window in front covers its screen, and a check for Windows shutting down. | Core |
 | `src/SoundNation.App` | The Avalonia user interface: views and view models, the services that run the engine and the library (`Services`), the tray icon, settings, the log and the diagnostics (`Diagnostics`), and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
-| `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks, sound files and libraries, the mixer, and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
+| `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks, sound files and libraries, the mixer, the default output device, and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
 | `tests/*` | Automated tests. | Not used by any project in `src` |
 
 ```text
@@ -101,19 +101,19 @@ The rules cover our own code. NAudio, which calls it, may once grow a buffer on 
 
 ## Changes to Windows audio are journaled and reversible
 
-Built for the volume and mute of apps, the only things SoundNation changes in Windows. What comes later, such as an app's output device or the default device, has to keep the same rules.
+Built for the volume, the mute and the output device of apps. What comes later has to keep the same rules. Windows' default device is the exception: it is the user's own choice, as if made in Windows' settings, so it stays when SoundNation quits and is not in a journal. See [The output device](#the-output-device).
 
 SoundNation must never leave the PC silent or on the wrong device.
 
-- Every change SoundNation makes to Windows' own audio state is written to a journal before it is made.
-- Things are put back on quit, on the next start after a crash, on uninstall, and when the user asks for it (`IMixer.RestoreAsync`). A value is put back only if it is still the one SoundNation wrote, so changes you made yourself are kept.
+- Every other change SoundNation makes to Windows' own audio state is written to a journal before it is made.
+- Things are put back on quit, on the next start after a crash, on uninstall, and when the user asks for it (`IMixer.RestoreAsync`). Only the device of an app stays on a quit and a start, because the user chose it to stay. A value is put back only if it is still the one SoundNation wrote, so changes you made yourself are kept.
 - A muted microphone is never unmuted automatically.
-- Anything that moves audio, such as switching the default device or sending an app to another device, happens only when you ask for it.
+- Anything that moves audio, such as switching the default device or sending an app to another device, happens only when you ask for it, or have turned on that it follows your order.
 - Each recovery path is tested by killing the app, not assumed to work.
 
 ## Mixer
 
-Built. It sets the volume and mute that Windows keeps for each program on each device (an audio session). Nothing is routed, and no device's own volume is touched.
+Built. It sets the volume and mute that Windows keeps for each program on each device (an audio session), and [the device that a program plays on](#the-device-of-an-app). No device's own volume is touched.
 
 - **`SessionMixer`** (Core) decides what to write. It knows no Windows, thread or timer, so its tests can stop it at every step.
 - **`MixerThread`** (Core) is the one thread that runs it and owns every COM object. Windows' callbacks and the UI only leave work for it.
@@ -136,15 +136,40 @@ Windows makes this harder in two ways, both measured:
 
 **Meters:** Windows gives the level of an app before its volume and mute (measured), so `SessionMixer` multiplies it by the volume. A meter shows what you hear.
 
-**Quitting** puts everything back in a step of its own that needs no UI thread. **Uninstalling** does so from the journal (`MixerRecovery`), for at most five seconds, and never stops the uninstall.
+**Quitting** puts all volumes and mutes back in a step of its own that needs no UI thread. **Uninstalling** does so from the journal (`MixerRecovery`), for at most five seconds, and never stops the uninstall.
 
-What cannot be put right:
+What cannot be put right about volumes:
 
 - A program that ended after SoundNation crashed keeps the changed volume until both run again. If SoundNation is uninstalled before that, it stays, and is set in Windows' volume mixer.
 - A program that starts within 5 seconds after SoundNation quit can get the changed volume, because Windows has not stored the original yet. The same goes for a power cut in these seconds. SoundNation puts it right only if it starts again within 6 seconds.
 - A volume that the user sets after a crash and that lies within the noted range looks like SoundNation's own.
 
 `SOUNDNATION_MIXER_ONLY`, a list of program file names with `;` between them, limits the mixer to these programs. Set it when you try a build, so that your own programs are left alone. `SoundNation.Lab mixer try` checks all of this in Windows on a silent process of its own.
+
+### The device of an app
+
+Windows keeps a device for each program file and each of its three kinds of sound, also while neither the program nor SoundNation runs. Its own volume mixer changes it through an interface that is not documented (`WindowsAppDevices`). Where a Windows does not have it, the app says so and opens Windows' volume mixer instead.
+
+**Windows owns the truth.** `DeviceMixer` (Core, on the mixer's thread) writes only when the user chooses a device or wants the old one back. Nothing is enforced, so a choice made in Windows always stays. Nobody tells when it changes, so Windows is asked again when an app's card or the list of changes opens.
+
+**The notes**, `mixer-devices.json`, have for each program the device from before SoundNation's first change and the one it chose. These are the rules:
+
+- Per program, all three values are read before the first is written. If one cannot be read, nothing is written for that program and its note is not touched. So an app of several programs can be changed in part, and its card then says that Windows did not take the choice.
+- The note is on the disk before Windows is told. Afterwards Windows is asked what it has; only that is shown.
+- The first original stays through any number of choices. A note goes when Windows has the original again, when it has a device that SoundNation did not choose, when the user keeps the device, or when the program is gone from the PC. Keeping counts only once that is on the disk; if it cannot be saved, everything stays as it was and the user is told.
+- **Restore** gives each program its original. If that cannot be done now, because the program has no sound or the old device is not connected, the note is marked and it is done as soon as it can be. A newer choice ends that, but not one of which Windows took nothing. If the mark cannot be saved, the user is told that it may be forgotten.
+- What is asked for after Restore happens after it. So the devices go back at once, and only the volumes wait until the faders are saved.
+- If the file is damaged, the save before it is used. The user may have decided otherwise since, so nothing in it is put back by itself. It is only listed, and Restore can be pressed again. A file with entries of which none makes sense is damaged too, also for the volumes.
+- An uninstall does the same for programs that have sound at that moment. For the others the chosen device stays.
+
+Measured, and the reason for some of the code:
+
+- Windows knows a program only by a process that has or had a session. A choice for one process reaches all processes of the file at once.
+- It takes only a device that is connected.
+- While the device that a program has is not connected, the interface says that it has the default, and Windows goes back to the device later. So "the default" is believed only if Windows has nothing stored for the program in the registry, which is only read.
+- A stream that follows the default moves within a second. An app that chooses its device itself stays, which is found by looking two seconds later.
+
+A device that feeds a microphone is never offered, and neither is the one that others hear. Both are checked again on the mixer's thread, because the list on the screen can be old. A program that is updated into another folder is a new program for Windows and for the notes.
 
 ## Where user data lives
 
@@ -155,7 +180,7 @@ Built: the folders (`Core/Paths`), the settings file (`Core/Settings`) and the l
 | Settings | `%APPDATA%\SoundNation\settings.json` |
 | Sound library and boards | `%LOCALAPPDATA%\SoundNation\Library` |
 | Backups of the settings file and the library file | `%LOCALAPPDATA%\SoundNation\Backups` |
-| What the mixer changed in Windows | `%LOCALAPPDATA%\SoundNation\mixer-journal.json`, never in a backup |
+| What the mixer changed in Windows | `%LOCALAPPDATA%\SoundNation\mixer-journal.json` for volumes and `mixer-devices.json` for devices, never in a backup |
 | Logs | `%LOCALAPPDATA%\SoundNation\Logs` |
 | Everything, in the portable copy | a `data` folder beside `SoundNation.exe` |
 
@@ -201,6 +226,33 @@ The window asks Windows for the Mica backdrop and uses a solid background where 
 
 The look is called Harbor. `Themes/Harbor.axaml` has the accent and the app's own brushes for dark, light and Windows' contrast themes, and `Themes/FluentColors.axaml` the colours that FluentAvalonia's controls are drawn with. Pages use brushes from there and never a colour, so a contrast theme shows the user's own colours everywhere.
 
+## The output device
+
+Built. The user has an order of devices, the favorite first, and switches between them on the Devices page, at the tray icon or with a hotkey.
+
+**Windows owns the truth.** It keeps its default device, also after SoundNation has ended. SoundNation keeps no copy that it would enforce: it shows what Windows has, and changes it only when the user asks, or has turned on "Follow this order". It never sets it again because somebody else changed it.
+
+- **`OutputSwitch`**, **`OutputFollower`** and **`OutputWatch`** (Core) decide what to switch and when, and tell what somebody chose in Windows from what Windows did by itself. They know no Windows and no timer, so each case is a small test.
+- **`WindowsOutput`** (Audio) reads the defaults and changes them through `IPolicyConfig`. Windows does not document it, but its own settings and many programs use it. If it is missing or refuses, the user is told once and the rest works. With `SOUNDNATION_MIXER_ONLY` set, whatever its value, it changes nothing.
+- **`OutputControl`** (App) does it: in the background, one switch at a time, and a newer wish takes the place of one that waits. It reads back what Windows has, and does not try twice. Windows has three defaults and can move only some of them. If the main one, for multimedia, moved, it is a switch, and either way the user is told that not all sound moved.
+
+A switch moves the default for console and multimedia. Two things go along only if they were on the device that is left: Windows' default for calls, and "You hear". If "You hear" moves while the user hears their own microphone, that is turned off, because on speakers it would howl. One save has both, so a crash cannot bring it back on the speakers. A device that others hear, such as a virtual cable, is never switched to. That is looked at again right before Windows is told, and before "You hear" moves.
+
+If calls have a device of their own and it goes, Windows uses the main one for them until it is back. A switch then leaves the device for calls alone, until it is back or somebody chooses another one. SoundNation knows this only from what it saw itself, and stores nothing of it.
+
+The hotkey goes on from the default that Windows has at that moment. If Windows does not say, nothing is switched. A device chosen on a page after the press counts more than the press.
+
+**Following the order** compares the devices once they have been quiet for two seconds. If the device in use goes, the first connected one of the order is next. If one comes that is higher up, it is next, unless the user has chosen a device outside of the order. Anything else, a switch by hand too, stays as it is until a device comes or goes again. The first look after the start only remembers.
+
+What the user does counts more than the order:
+
+- A switch by hand counts from the moment it is asked for. While it waits or runs the order does nothing, and what came or went before it is settled. If Windows refuses it, the order has its say again after another two seconds.
+- A choice made in Windows during the two seconds stays. It is told from what Windows does by itself: the connected devices are the same as before, and the device that is left is still connected. If the order wants the same device, the switch is made all the same, because "You hear" has to go along. A switch of the order that has begun, but of which Windows was not told yet, is given up too, also when the order is turned off.
+
+If Windows does not give the list of devices, for example while its audio service starts again, nothing is known to have gone. The list is read again at the next press of the hotkey, when a page that shows devices or the small mixer is opened, and, while the order is followed, up to five times with a longer pause each time.
+
+**The user's names for devices** (`DeviceNames`) are only for showing. Everything that recognizes a device uses its ID or Windows' name. Windows' name is also shown where the user has to find the device in another program: in the setup, in the cable check and as the microphone to choose in Discord.
+
 ## The app around the engine
 
 Built. `App.axaml.cs` is the only place that chooses implementations. It makes one `AppServices`, which every page's view model gets; there is no container and no message bus. The services belong to the UI thread, and none of them waits there.
@@ -211,6 +263,7 @@ Built. `App.axaml.cs` is the only place that chooses implementations. It makes o
 - **`HotkeyService`** keeps the hotkey listener in step with the settings and the library, and does what a hotkey is for. See [Hotkeys](#hotkeys).
 - **`AudioControl`** is the only code that changes the engine's devices, voice source, levels and mutes. It follows the settings. While a sound plays that asks for it, it keeps the microphone silent without changing the user's own mute. Sliders reach the engine at once and are saved half a second after they rest.
 - **`MixerControl`** changes the volume of other apps. See [Mixer](#mixer).
+- **`OutputControl`** switches Windows' default device and what the user hears SoundNation on. See [The output device](#the-output-device).
 - **`LivePoll`** is the one timer behind progress and meters. It stops while the window is hidden or minimised, and when nothing can move.
 - **`DeviceLists`**, **`SoundPictures`**, **`Notices`** and **`IDialogs`** are what the pages share besides.
 
@@ -262,12 +315,12 @@ Built. The listener is in Core and Platform.Windows, and can be tried out with `
 - Only modifier keys and keys bound to an action are tracked. Nothing records or logs other keys.
 - A held hotkey is released if its key-up may have been lost (a focus change, the lock screen, a device change), after checking the real key state.
 - A hotkey can optionally be reserved through Windows (`RegisterHotKey`), so the game does not also get it. Windows reports a reserved press only by its virtual key, so only keys whose virtual key is their own in every layout can be reserved: F1 to F24, the keypad keys other than Enter, Pause, and the media and volume keys. Any other hotkey is watched only.
-- A sound's hotkey is stored with the sound, and those of the program (stop all, mute, hear yourself, hotkeys off or on, and those of the mixer) in the settings. A hotkey belongs to one thing: giving it to another takes it from the first. If a file has one twice, the program's own wins, then the sound that was added first.
+- A sound's hotkey is stored with the sound, and those of the program (stop all, mute, hear yourself, hotkeys off or on, switch output, and those of the mixer) in the settings. A hotkey belongs to one thing: giving it to another takes it from the first. If a file has one twice, the program's own wins, then the sound that was added first.
 - The keyboard is not listened to before there is a hotkey, or the user is choosing one. Turned off, only the hotkey that turns them on again works.
 - To choose a hotkey, the user presses it. The listener reports it, and no hotkey works meanwhile. `HotkeyBox` takes the keys and extra mouse buttons from the window for that time, and until the last one is let go, so that they do nothing else. It stops waiting when the user turns to anything else: a click, another window, minimising, another page.
 - Windows hides keys from SoundNation while a program that runs as administrator is in front. The Hotkeys page names that program. Reserved hotkeys work there too.
 - The mixer's hotkeys change a channel or the balance by 5. While one is held, a timer in `HotkeyService` goes on with it. It stops when the key is let go, when hotkeys change or are turned off, while one is chosen, and as soon as a program is in front whose keys are hidden. It does not start for a reserved hotkey there, because its release would not arrive. Mutes never repeat.
-- After a hotkey that changes a volume, the balance or a mute, `Indicator` shows a small bar for a moment on the screen with the window in front. The bar never takes the focus and lets clicks through, also to other programs; `PassiveWindow` has the window styles for that. Nothing is drawn into the game, so a game in exclusive full screen hides it.
+- After a hotkey that changes a volume, the balance, a mute or the output, `Indicator` shows a small bar for a moment on the screen with the window in front. The bar never takes the focus and lets clicks through, also to other programs; `PassiveWindow` has the window styles for that. Nothing is drawn into the game, so a game in exclusive full screen hides it.
 
 ## Updates
 

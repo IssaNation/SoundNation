@@ -49,10 +49,28 @@ public interface IMixer
     void SetLeftAlone(string key, bool isLeftAlone);
 
     /// <summary>
-    /// Puts back everything in Windows that SoundNation changed, and all faders, mutes and the balance to where they
-    /// change nothing. Apps stay in their channels.
+    /// Chooses the playback device of an app, as Windows' own volume mixer does. It stays when SoundNation has ended.
     /// </summary>
-    /// <returns>Whether all of it could be put back. What could not is still in <see cref="MixerState.Changes"/>.</returns>
+    /// <param name="key">The app's key.</param>
+    /// <param name="deviceId">The device's ID, or <see langword="null"/> for Windows' default.</param>
+    void SetDevice(string key, string? deviceId);
+
+    /// <summary>Looks again which device Windows has for apps. Nobody tells when that is changed elsewhere.</summary>
+    /// <param name="key">The app's key, or <see langword="null"/> for all apps.</param>
+    /// <returns>A task that completes when <see cref="State"/> has it.</returns>
+    Task LookAtDeviceAsync(string? key);
+
+    /// <summary>Lets a program keep the device that was chosen here, and forgets what it had before.</summary>
+    /// <param name="program">See <see cref="MixerDeviceChange.Program"/>.</param>
+    /// <returns>Whether that is on the disk. If not, everything stays as it was, also a device that was to be put back.</returns>
+    Task<bool> KeepDeviceAsync(string program);
+
+    /// <summary>
+    /// Puts back everything in Windows that SoundNation changed, and all faders, mutes and the balance to where they
+    /// change nothing. Apps stay in their channels. The device of a program that has no sound now follows when it has.
+    /// </summary>
+    /// <returns>Whether all of it could be put back. What could not is still in <see cref="MixerState.Changes"/> and
+    /// <see cref="MixerState.DeviceChanges"/>.</returns>
     Task<bool> RestoreAsync();
 
     /// <summary>

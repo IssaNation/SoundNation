@@ -16,6 +16,9 @@ internal static unsafe partial class SessionInterop
     public const int StateActive = 1;
     public const int StateExpired = 2;
 
+    /// <summary>The code with which Windows gives one process of a session that has several.</summary>
+    public const int NoSingleProcess = 0x0889000D;
+
     private const uint ClsContextAll = 23;
     private const uint ProcessQueryLimitedInformation = 0x1000;
     private const int MaxPathLength = 32768;
@@ -82,8 +85,10 @@ internal static unsafe partial class SessionInterop
     /// <summary>
     /// Finds out which program a process runs, with the least access there is.
     /// </summary>
+    /// <param name="processId">The process.</param>
+    /// <param name="isNative">Whether to give the path as the system names it, with the volume instead of a letter.</param>
     /// <returns>Its path, or <see langword="null"/> if Windows does not say.</returns>
-    public static string? FindProgram(uint processId)
+    public static string? FindProgram(uint processId, bool isNative = false)
     {
         using var process = OpenProcess(ProcessQueryLimitedInformation, inheritHandle: false, processId);
         if (process.IsInvalid)
@@ -95,7 +100,7 @@ internal static unsafe partial class SessionInterop
         var length = (uint)buffer.Length;
         fixed (char* path = buffer)
         {
-            return QueryFullProcessImageName(process, 0, path, &length) ? new string(buffer, 0, (int)length) : null;
+            return QueryFullProcessImageName(process, isNative ? 1u : 0, path, &length) ? new string(buffer, 0, (int)length) : null;
         }
     }
 

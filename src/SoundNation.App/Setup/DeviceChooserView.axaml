@@ -11,8 +11,12 @@
 
   <!-- The Devices page and the Microphone page both show it. -->
   <StackPanel Spacing="8">
-    <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Chosen}" HorizontalAlignment="Stretch"
-              DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{Binding Title}" />
+    <Grid ColumnDefinitions="*,Auto">
+      <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Chosen}" HorizontalAlignment="Stretch"
+                DisplayMemberBinding="{Binding Name}" TextBlock.TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Chosen.Name}" AutomationProperties.Name="{Binding Title}" />
+      <Button x:Name="RenameButton" Grid.Column="1" Margin="8,0,0,0" Content="{x:Static texts:Texts.DeviceName_Rename}" Command="{Binding RenameCommand}"
+              IsVisible="{Binding CanRename}" AutomationProperties.Name="{Binding RenameName}" />
+    </Grid>
     <Grid ColumnDefinitions="Auto,*">
       <ui:FASymbolIcon Symbol="Important" FontSize="18" Margin="0,1,8,0" VerticalAlignment="Top" IsVisible="{Binding IsWarning}"
                        Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.AccessibilityView="Raw" />

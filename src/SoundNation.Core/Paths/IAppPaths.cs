@@ -39,6 +39,11 @@ public interface IAppPaths
     string MixerJournalPath { get; }
 
     /// <summary>
+    /// Gets the full path of the file that says what SoundNation changed about the playback device of other programs.
+    /// </summary>
+    string MixerDevicesPath { get; }
+
+    /// <summary>
     /// Gets the folder for log files (local to this PC).
     /// </summary>
     string LogsDirectory { get; }

@@ -1,9 +1,11 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SoundNation.App.Services;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
 using SoundNation.Core.Localization;
 using SoundNation.Core.Mixer;
+using SoundNation.Core.Outputs;
 
 namespace SoundNation.App.Shell;
 
@@ -16,6 +18,7 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
     private readonly AppServices _services;
     private readonly Action<AppPage?> _openWindow;
     private bool _isOpen;
+    private bool _isRefreshing;
 
     /// <param name="services">The app's services.</param>
     /// <param name="openWindow">Shows the main window, with a page or with the one it has.</param>
@@ -30,6 +33,22 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
     }
 
     public IReadOnlyList<FlyoutChannel> Channels { get; }
+
+    /// <summary>Gets the devices of the user's order, and the one in use if it is another one. Empty without an order.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOutputs))]
+    public partial IReadOnlyList<FlyoutOutput> Outputs { get; private set; } = [];
+
+    public bool HasOutputs => Outputs.Count > 0;
+
+    /// <summary>Gets or sets the device Windows plays to. Another choice switches to it.</summary>
+    [ObservableProperty]
+    public partial FlyoutOutput? Output { get; set; }
+
+    /// <summary>Gets a value indicating whether to say where the user hears SoundNation: unless the choice above says it already.</summary>
+    public bool HasDeviceText => !HasOutputs
+        || _services.Audio.GetAdvice(EndpointRole.Me).Severity != Severity.None
+        || !OutputSwitch.IsSame(_services.Settings.Current.Audio.Me?.DeviceId, _services.Outputs.CurrentId);
 
     /// <summary>Gets on which device the user hears sounds, or why on none, as a sentence.</summary>
     public string DeviceText => _services.Audio.GetAdvice(EndpointRole.Me).Text is var text && text != Texts.Device_NotInUse
@@ -115,7 +134,12 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
             _services.Audio.Changed += OnChanged;
             _services.Audio.StatusChanged += OnChanged;
             _services.Settings.Changed += OnChanged;
+            _services.Outputs.Changed += OnChanged;
             OnChanged(this, EventArgs.Empty);
+            if (HasOutputs && !_services.Devices.IsRead)
+            {
+                _ = _services.Devices.Load();
+            }
         }
     }
 
@@ -131,6 +155,7 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
             _services.Audio.Changed -= OnChanged;
             _services.Audio.StatusChanged -= OnChanged;
             _services.Settings.Changed -= OnChanged;
+            _services.Outputs.Changed -= OnChanged;
         }
     }
 
@@ -142,11 +167,57 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
 
     private void OnChanged(object? sender, EventArgs e)
     {
-        // Everything here follows from the services.
+        RefreshOutputs();
+
+        // Everything else here follows from the services.
         OnPropertyChanged(string.Empty);
         foreach (var channel in Channels)
         {
             channel.Refresh();
         }
     }
+
+    partial void OnOutputChanged(FlyoutOutput? value)
+    {
+        // The list sets null while its lines change.
+        if (!_isRefreshing && value is { CanUse: true })
+        {
+            _services.Outputs.SwitchTo(value.Id, OutputReason.Elsewhere);
+        }
+    }
+
+    private void RefreshOutputs()
+    {
+        _isRefreshing = true;
+        var current = _services.Outputs.CurrentId;
+        var outputs = _services.Outputs.GetOrder().Select(entry => new FlyoutOutput(
+            entry.Id,
+            entry.State == OutputState.Absent ? Texts.Device_Absent.With(entry.Name) : entry.Name,
+            CanUse: entry.State is OutputState.Ready or OutputState.InUse)).ToList();
+        if (outputs.Count > 0 && !outputs.Exists(output => OutputSwitch.IsSame(output.Id, current))
+            && _services.Devices.Playback.FirstOrDefault(device => OutputSwitch.IsSame(device.Id, current)) is { } other)
+        {
+            outputs.Add(new(other.Id, _services.DeviceNames.Of(other.Id, other.Name), CanUse: true));
+        }
+
+        if (!outputs.SequenceEqual(Outputs))
+        {
+            Outputs = outputs;
+        }
+
+        Output = outputs.Find(output => OutputSwitch.IsSame(output.Id, current));
+        _isRefreshing = false;
+    }
+}
+
+/// <summary>
+/// One device to switch to.
+/// </summary>
+/// <param name="Id">The device's ID.</param>
+/// <param name="Name">What to show.</param>
+/// <param name="CanUse">Whether it can be switched to now.</param>
+internal sealed record FlyoutOutput(string Id, string Name, bool CanUse)
+{
+    /// <inheritdoc/>
+    public override string ToString() => Name;
 }

@@ -49,4 +49,7 @@ public enum HotkeyAction
 
     /// <summary>Mutes everything, or ends that.</summary>
     MuteEverything,
+
+    /// <summary>Switches Windows and what the user hears to the next device of their order.</summary>
+    SwitchOutput,
 }

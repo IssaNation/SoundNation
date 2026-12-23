@@ -10,7 +10,7 @@ public sealed class MixerThreadTests : IDisposable
     private static readonly TimeSpan Long = TimeSpan.FromSeconds(30);
 
     private readonly TemporaryDirectory _directory = new();
-    private readonly FakeWindows _windows = new(TimeProvider.System);
+    private readonly FakeWindows _windows = new(TimeProvider.System) { Devices = new() };
     private readonly BlockingCollection<MixerSnapshot> _snapshots = [];
     private readonly ConcurrentQueue<string> _log = [];
     private MixerThread? _mixer;
@@ -47,6 +47,32 @@ public sealed class MixerThreadTests : IDisposable
         mixer.SetWish(new());
         Assert.False(await mixer.RestoreAsync(new()));
         Assert.True(mixer.Stop(Long));
+    }
+
+    [Fact]
+    public async Task ItChoosesDevicesAndPutsThemBack()
+    {
+        var program = _windows.Open(App).ProgramFile!;
+        var mixer = Start(new());
+        Assert.True(Next(_ => true).CanChooseDevice);
+
+        mixer.SetDevice(App, "Headset");
+        Assert.Equal("Headset", Next(snapshot => !snapshot.DeviceChanges.IsEmpty).Apps[0].Device?.Id);
+        Assert.Equal(["Headset", "Headset", "Headset"], _windows.Devices![program]);
+
+        // The user takes it back in Windows, and wants to keep the next one.
+        _windows.Devices.SetOutside(program, AppDeviceRole.Console, "Monitor");
+        Assert.True(await mixer.LookAtDeviceAsync(null));
+        Next(snapshot => snapshot.Apps[0].Device?.Kind == MixerDeviceKind.Mixed);
+        Assert.True(await mixer.KeepDeviceAsync(program));
+        Next(snapshot => snapshot.DeviceChanges.IsEmpty);
+
+        mixer.SetDevice(App, null);
+        Next(snapshot => !snapshot.DeviceChanges.IsEmpty);
+        Assert.True(await mixer.RestoreAsync(new()));
+        Assert.Equal(["Monitor", "Headset", "Headset"], _windows.Devices[program]);
+        Assert.True(mixer.Stop(Long));
+        Assert.Empty(_log);
     }
 
     [Fact]
@@ -105,7 +131,7 @@ public sealed class MixerThreadTests : IDisposable
     [Fact]
     public void ItStopsWhenTheSessionsCannotBeSeen()
     {
-        _mixer = new(_directory.Combine("journal.json"), _ => throw new InvalidOperationException(), new(), _log.Enqueue);
+        _mixer = new(_directory.Combine("journal.json"), _directory.Combine("devices.json"), _ => throw new InvalidOperationException(), new(), _log.Enqueue);
         _mixer.Start();
         Assert.True(_mixer.Stop(Long));
         Assert.Single(_log);
@@ -113,7 +139,7 @@ public sealed class MixerThreadTests : IDisposable
 
     private MixerThread Start(MixerWish wish)
     {
-        _mixer = new(_directory.Combine("journal.json"), _windows.Connect, wish, _log.Enqueue);
+        _mixer = new(_directory.Combine("journal.json"), _directory.Combine("devices.json"), _windows.Connect, wish, _log.Enqueue);
         _mixer.Changed += _snapshots.Add;
         _mixer.Start();
         return _mixer;

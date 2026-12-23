@@ -32,6 +32,7 @@ public sealed class AppPathsTests
         Assert.Equal(Path.Combine(Local, "SoundNation", "Library"), paths.LibraryDirectory);
         Assert.Equal(Path.Combine(Local, "SoundNation", "Logs"), paths.LogsDirectory);
         Assert.Equal(Path.Combine(Local, "SoundNation", "mixer-journal.json"), paths.MixerJournalPath);
+        Assert.Equal(Path.Combine(Local, "SoundNation", "mixer-devices.json"), paths.MixerDevicesPath);
     }
 
     [Fact]
@@ -54,7 +55,7 @@ public sealed class AppPathsTests
 
         var installFolder = InstallRoot + Path.DirectorySeparatorChar;
         Assert.All(
-            [paths.SettingsDirectory, paths.SettingsFilePath, paths.LibraryDirectory, paths.LogsDirectory, paths.MixerJournalPath],
+            [paths.SettingsDirectory, paths.SettingsFilePath, paths.LibraryDirectory, paths.LogsDirectory, paths.MixerJournalPath, paths.MixerDevicesPath],
             path => Assert.False(path.StartsWith(installFolder, StringComparison.OrdinalIgnoreCase), path));
     }
 

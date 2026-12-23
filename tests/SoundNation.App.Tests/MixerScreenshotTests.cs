@@ -25,7 +25,7 @@ public sealed class MixerScreenshotTests
         ["explorer.exe", "notepad.exe", "regedit.exe", @"System32\dxdiag.exe", @"System32\cmd.exe", @"System32\charmap.exe", @"System32\taskmgr.exe", @"System32\msinfo32.exe", @"System32\mmc.exe"];
 
     public static TheoryData<string, string> StatesAndThemes => new MatrixTheoryData<string, string>(
-        ["none", "few", "many", "muted", "marks", "problem", "card", "browser", "changes", "no changes", "restore", "menu", "drag"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
+        ["none", "few", "many", "muted", "marks", "problem", "card", "device", "devices", "no device", "browser", "changes", "not kept", "no changes", "restore", "menu", "drag"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(StatesAndThemes))]
@@ -77,6 +77,12 @@ public sealed class MixerScreenshotTests
             return;
         }
 
+        app.Catalog.Devices =
+        [
+            .. app.Catalog.Devices,
+            new("{speakers}", "Speakers (Realtek(R) Audio)", AudioDeviceDirection.Render, 48000, 2),
+            new("{monitor}", "27-inch monitor with a long name (NVIDIA High Definition Audio)", AudioDeviceDirection.Render, 48000, 2),
+        ];
         ImmutableArray<MixerApp> apps =
         [
             App(0, "chrome.exe", "Google Chrome", MixerChannel.Media, percent: 60),
@@ -91,6 +97,7 @@ public sealed class MixerScreenshotTests
             Apps = apps,
             Channels = [new(80, false), new(100, false), new(45, false), new(70, false)],
             Balance = state == "few" ? 0 : 30,
+            CanChooseDevice = true,
             Changes =
             [
                 new("Elden Ring", "Headphones", new(100, false), new(80, false)),
@@ -98,6 +105,11 @@ public sealed class MixerScreenshotTests
                 new("Spotify", "Speakers", new(12, false), new(5, false)),
                 new("Zoom", "Headphones", new(100, false), null),
                 new("Steam", "Headphones", new(100, false), new(70, true)),
+            ],
+            DeviceChanges =
+            [
+                new("a", "Elden Ring", new(MixerDeviceKind.Chosen, "{speakers}", "Speakers (Realtek(R) Audio)"), new(MixerDeviceKind.Default), IsRunning: true, IsToPutBack: false),
+                new("b", "Zoom", new(MixerDeviceKind.Default), new(MixerDeviceKind.Chosen, "{tv}", "Television"), IsRunning: true, IsToPutBack: true),
             ],
         };
         switch (state)
@@ -135,6 +147,16 @@ public sealed class MixerScreenshotTests
                 app.Services.Audio.SetMicrophoneOn(false);
                 app.Services.Audio.SetLevel(EngineChannel.Sounds, 0.5);
                 break;
+            case "device":
+                // It went on elsewhere.
+                app.Mixer.State = app.Mixer.State with
+                {
+                    Apps = [.. apps.Select(shown => shown.Name != "Elden Ring" ? shown : shown with { Device = new(MixerDeviceKind.Chosen, "{monitor}"), StillOn = shown.Sessions[0] })],
+                };
+                break;
+            case "no device":
+                app.Mixer.State = app.Mixer.State with { CanChooseDevice = false };
+                break;
             case "problem":
                 app.Mixer.State = new() { Problem = MixerProblem.NoAccess };
                 break;
@@ -146,7 +168,7 @@ public sealed class MixerScreenshotTests
                 };
                 break;
             case "no changes":
-                app.Mixer.State = app.Mixer.State with { Changes = [] };
+                app.Mixer.State = app.Mixer.State with { Changes = [], DeviceChanges = [] };
                 break;
         }
     }
@@ -156,8 +178,14 @@ public sealed class MixerScreenshotTests
         using var driver = new MixerDriver(app, window);
         switch (state)
         {
-            case "card" or "browser":
-                driver.Open(state == "card" ? "Elden Ring" : "Google Chrome");
+            case "card" or "device" or "devices" or "no device" or "browser":
+                driver.Open(state == "browser" ? "Google Chrome" : "Elden Ring");
+                if (state == "devices")
+                {
+                    driver.Find<ComboBox>("DeviceBox").Focus();
+                    driver.Press(Avalonia.Input.Key.F4);
+                }
+
                 break;
             case "menu":
                 driver.Click(driver.Find<Button>("MoreButton"));
@@ -165,15 +193,22 @@ public sealed class MixerScreenshotTests
             case "drag":
                 driver.Drag("Elden Ring", MixerChannel.Chat);
                 break;
-            case "changes" or "no changes" or "restore":
+            case "changes" or "not kept" or "no changes" or "restore":
                 app.Dialogs.Window = window;
                 (state == "restore" ? Page(window).RestoreCommand : Page(window).ShowChangesCommand).Execute(null);
                 await TestApp.WaitUntilAsync(() => MixerDriver.Dialog(window) is { IsLoaded: true });
+                if (state == "not kept")
+                {
+                    app.Mixer.CanKeep = false;
+                    window.GetVisualDescendants().OfType<Button>().First(button => button.DataContext is MixerDeviceRow).Focus();
+                    driver.Press(Avalonia.Input.Key.Space);
+                }
+
                 break;
         }
 
         SoundboardDriver.Settle();
-        if (state is "card" or "browser" or "menu")
+        if (state is "card" or "device" or "devices" or "no device" or "browser" or "menu")
         {
             // Until then, Escape would go to the page.
             await TestApp.WaitUntilAsync(() => driver.Focused?.FindAncestorOfType<OverlayPopupHost>() is not null);
@@ -187,9 +222,15 @@ public sealed class MixerScreenshotTests
         {
             driver.Drop(new Point(5, window.Height - 5));
         }
-        else if (state is "card" or "browser" or "menu" or "changes" or "no changes" or "restore")
+        else if (state is "card" or "device" or "devices" or "no device" or "browser" or "menu" or "changes" or "not kept" or "no changes" or "restore")
         {
             driver.Press(Avalonia.Input.Key.Escape);
+            if (state == "devices")
+            {
+                // The first one only closed the list.
+                driver.Press(Avalonia.Input.Key.Escape);
+            }
+
             await TestApp.WaitUntilAsync(() => MixerDriver.Dialog(window) is null && !window.GetVisualDescendants().OfType<OverlayPopupHost>().Any());
         }
     }

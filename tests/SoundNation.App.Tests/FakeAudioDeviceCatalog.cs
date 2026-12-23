@@ -13,10 +13,19 @@ internal sealed class FakeAudioDeviceCatalog(params AudioDeviceInfo[] devices) :
 
     public int EnumerateCalls { get; private set; }
 
+    /// <summary>Gets or sets a value indicating whether Windows' audio service does not answer.</summary>
+    public bool IsUnavailable { get; set; }
+
     public IReadOnlyList<AudioDeviceInfo> Enumerate()
     {
         EnumerateCalls++;
-        return Devices;
+        return IsUnavailable ? [] : Devices;
+    }
+
+    public IReadOnlyList<AudioDeviceInfo>? TryEnumerate()
+    {
+        var devices = Enumerate();
+        return IsUnavailable ? null : devices;
     }
 
     public void RaiseDevicesChanged() => DevicesChanged?.Invoke(this, EventArgs.Empty);

@@ -48,7 +48,9 @@ internal sealed class WasapiEndpointSource : IAudioEndpointSource
 
     private void AddActiveEndpoints(DataFlow flow, List<AudioDeviceInfo> endpoints)
     {
-        var defaultId = FindDefault(flow);
+        // Windows' settings call the first one the default device.
+        var defaultId = FindDefault(flow, Role.Multimedia);
+        var callsId = FindDefault(flow, Role.Communications);
         using var devices = _enumerator.EnumerateAudioEndPoints(flow, DeviceState.Active);
         foreach (var device in devices)
         {
@@ -56,18 +58,17 @@ internal sealed class WasapiEndpointSource : IAudioEndpointSource
             {
                 if (TryDescribe(device) is { } endpoint)
                 {
-                    endpoints.Add(endpoint with { IsDefault = endpoint.Id == defaultId });
+                    endpoints.Add(endpoint with { IsDefault = endpoint.Id == defaultId, IsDefaultForCalls = endpoint.Id == callsId });
                 }
             }
         }
     }
 
-    // Not the default for calls: Windows' settings call this one the default device.
-    private string? FindDefault(DataFlow flow)
+    private string? FindDefault(DataFlow flow, Role role)
     {
         try
         {
-            if (!_enumerator.TryGetDefaultAudioEndpoint(flow, Role.Multimedia, out var device))
+            if (!_enumerator.TryGetDefaultAudioEndpoint(flow, role, out var device))
             {
                 return null;
             }

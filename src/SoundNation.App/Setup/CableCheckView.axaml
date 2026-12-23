@@ -15,7 +15,7 @@
       <TextBlock TextWrapping="Wrap" Text="{x:Static texts:Texts.Cable_WhichEnd}" />
       <ComboBox x:Name="EndBox" ItemsSource="{Binding End.Choices}" SelectedItem="{Binding End.Chosen}" IsEnabled="{Binding CanPick}"
                 HorizontalAlignment="Stretch" PlaceholderText="{x:Static texts:Texts.Cable_ChooseEnd}"
-                DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{x:Static texts:Texts.Cable_EndName}" />
+                DisplayMemberBinding="{Binding Name}" TextBlock.TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding End.Chosen.Name}" AutomationProperties.Name="{x:Static texts:Texts.Cable_EndName}" />
       <TextBlock Classes="Secondary"
                  Text="{x:Static texts:Texts.Cable_ListensNote}" />
     </StackPanel>

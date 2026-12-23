@@ -15,7 +15,7 @@ namespace SoundNation.Lab;
 /// <c>list</c> only reads. <c>try</c> writes, but only to processes that it has started itself: the filter it gives to the mixer knows
 /// their IDs and the file name of the helper, and no session of another program ever gets past it.
 /// </remarks>
-internal static class MixerCommand
+internal static partial class MixerCommand
 {
     private const float Own = 0.8f;
 
@@ -38,7 +38,7 @@ internal static class MixerCommand
             // Started by 'try' only.
             case "HELPER" when args.Length == 2:
                 return MixerHelper.Run(args[1..], output);
-            case "STAND-IN" when args.Length == 4:
+            case "STAND-IN" when args.Length >= 5:
                 return StandIn(args[1..], output);
             default:
                 throw new LabUsageException("mixer needs 'list' or 'try --device <playback device>'.");
@@ -68,15 +68,26 @@ internal static class MixerCommand
         return LabCommandLine.Success;
     }
 
-    // Plays the part of SoundNation until it is killed: a mixer whose fader moves all the time or rests.
+    // Plays the part of SoundNation until it is killed: a mixer whose fader moves all the time or rests, or that sends the app from one device to
+    // the other.
     private static int StandIn(string[] args, TextWriter output)
     {
-        var processId = uint.Parse(args[1], CultureInfo.InvariantCulture);
+        var processId = uint.Parse(args[2], CultureInfo.InvariantCulture);
+        var devices = args[4..];
         using var catalog = new AudioDeviceCatalog();
-        using var mixer = new MixerThread(args[0], sink => new WindowsSessions(sink, catalog, Only([processId]), _ => { }), Wish(50, isMuted: true), _ => { });
+        using var mixer = new MixerThread(
+            args[0],
+            args[1],
+            sink =>
+            {
+                var sessions = new WindowsSessions(sink, catalog, Only([processId]), _ => { }) { FeedsMicrophone = FeedsMicrophoneExcept(devices.LastOrDefault()) };
+                return devices.Length > 0 ? new ToldSessions(sessions, args[1], output) : sessions;
+            },
+            devices.Length > 0 ? new() : Wish(50, isMuted: true),
+            _ => { });
         mixer.Changed += snapshot =>
         {
-            if (!snapshot.Changes.IsEmpty)
+            if (devices.Length > 0 ? !snapshot.Apps.IsEmpty : !snapshot.Changes.IsEmpty)
             {
                 output.WriteLine("changed");
             }
@@ -91,9 +102,16 @@ internal static class MixerCommand
             isLeft.Set();
         })
         { IsBackground = true }.Start();
-        for (var i = 0; !isLeft.Wait(args[2] == "moving" ? 8 : Timeout.Infinite); i++)
+        for (var i = 0; !isLeft.Wait(args[3] == "resting" ? Timeout.Infinite : 8); i++)
         {
-            mixer.SetWish(Wish(10 + (i % 80), isMuted: true));
+            if (devices.Length > 0)
+            {
+                mixer.SetDevice(HelperKey, devices[(i + 1) % devices.Length]);
+            }
+            else
+            {
+                mixer.SetWish(Wish(10 + (i % 80), isMuted: true));
+            }
         }
 
         return LabCommandLine.Success;
@@ -137,7 +155,7 @@ internal static class MixerCommand
         }
     }
 
-    private sealed class Trial(TextWriter output) : IDisposable
+    private sealed partial class Trial(TextWriter output) : IDisposable
     {
         private readonly HashSet<uint> _started = [];
         private readonly string _folder = Path.Combine(Path.GetTempPath(), "SoundNation.Lab mixer " + Guid.NewGuid().ToString("N"));
@@ -181,6 +199,7 @@ internal static class MixerCommand
                 await TwoProcessesAsync();
                 await CrashesAsync();
                 await UninstallAsync();
+                await DevicesAsync();
             }
             finally
             {
@@ -370,19 +389,7 @@ internal static class MixerCommand
                 try
                 {
                     helper.Open();
-                    using (var mixer = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, ["mixer", "stand-in", Journal, helper.Id.ToString(CultureInfo.InvariantCulture), how])
-                    {
-                        RedirectStandardInput = true,
-                        RedirectStandardOutput = true,
-                        UseShellExecute = false,
-                    })!)
-                    {
-                        mixer.StandardOutput.ReadLine();
-                        await Task.Delay(Random.Shared.Next(300, 900));
-                        mixer.Kill();
-                        await mixer.WaitForExitAsync();
-                    }
-
+                    await KillStandInAsync(helper, how);
                     var left = helper.Get();
                     var name = string.Create(CultureInfo.InvariantCulture, $"SoundNation killed ({how}, {wait} s ago), app {app}");
                     Check($"{name}: it is left at {left.Volume:0.###}, muted", left.IsMuted && left.Volume < Own - 0.01f);
@@ -412,20 +419,9 @@ internal static class MixerCommand
         {
             using var app = Start();
             app.Open();
-            using (var mixer = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, ["mixer", "stand-in", Journal, app.Id.ToString(CultureInfo.InvariantCulture), "resting"])
-            {
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-            })!)
-            {
-                mixer.StandardOutput.ReadLine();
-                mixer.Kill();
-                await mixer.WaitForExitAsync();
-            }
-
+            await KillStandInAsync(app, "resting");
             var clock = Stopwatch.StartNew();
-            var isDone = MixerRecovery.Run(Journal, Only(_started), TimeSpan.FromSeconds(5), output.WriteLine);
+            var isDone = MixerRecovery.Run(Journal, Devices, Only(_started), TimeSpan.FromSeconds(5), output.WriteLine);
             Check($"uninstalling after a crash puts it back, in {clock.ElapsedMilliseconds} ms", isDone && app.Get() == (Own, false) && IsJournalEmpty());
         }
 
@@ -446,10 +442,38 @@ internal static class MixerCommand
             }
         });
 
+        // Lets a second Lab be SoundNation for a moment, and kills it. Returns what it said until then.
+        private async Task<string> KillStandInAsync(MixerHelperProcess app, string how)
+        {
+            string[] devices = how == "choosing" ? [_first!, _second!] : [];
+            using var mixer = Process.Start(new ProcessStartInfo(
+                Environment.ProcessPath!, ["mixer", "stand-in", Journal, Devices, app.Id.ToString(CultureInfo.InvariantCulture), how, .. devices])
+            {
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+            })!;
+            await mixer.StandardOutput.ReadLineAsync();
+
+            // Read all the time: it would stand still once nobody takes what it says.
+            var said = mixer.StandardOutput.ReadToEndAsync();
+            await Task.Delay(Random.Shared.Next(300, 900));
+            mixer.Kill();
+            await mixer.WaitForExitAsync();
+            return await said;
+        }
+
+        private MixerThread Create(MixerWish wish, string journal, string devices) => new(
+            journal,
+            devices,
+            sink => new WindowsSessions(sink, _catalog, Only(_started), output.WriteLine) { FeedsMicrophone = FeedsMicrophoneExcept(_second) },
+            wish,
+            output.WriteLine);
+
         private void StartMixer(MixerWish wish)
         {
             _snapshot = null;
-            _mixer = new(Journal, sink => new WindowsSessions(sink, _catalog, Only(_started), output.WriteLine), wish, output.WriteLine);
+            _mixer = Create(wish, Journal, Devices);
             _mixer.Changed += snapshot => _snapshot = snapshot;
             _mixer.Start();
         }

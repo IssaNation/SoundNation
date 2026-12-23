@@ -19,7 +19,7 @@ internal sealed partial class MixerStripViewModel(
     string muteName,
     Func<(double Level, bool IsMuted)> read,
     Action<double> setLevel,
-    Action<bool> setMuted) : ViewModelBase
+    Action<bool> setMuted) : ViewModelBase, IMixerDropTarget
 {
     public string Name { get; } = name;
 
@@ -105,7 +105,7 @@ internal sealed partial class MixerStripViewModel(
     [ObservableProperty]
     public partial double Peak { get; set; }
 
-    /// <summary>Gets or sets a value indicating whether an app is dragged over it that would go here.</summary>
+    /// <inheritdoc/>
     [ObservableProperty]
     public partial bool IsDropTarget { get; set; }
 

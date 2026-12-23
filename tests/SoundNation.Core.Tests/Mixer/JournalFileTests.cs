@@ -67,6 +67,10 @@ public sealed class JournalFileTests : IDisposable
     [InlineData("")]
     [InlineData("{ \"entries\": [ {")]
     [InlineData("{ \"entries\": null }")]
+    [InlineData("{}")]
+    [InlineData("{ \"entries\": [{}] }")]
+    [InlineData("{ \"entries\": [{ \"id\": \"\", \"volume\": { \"before\": 1, \"low\": 0, \"high\": 0 } }] }")]
+    [InlineData("{ \"entries\": [null, { \"id\": \"a\", \"mute\": { \"before\": 7, \"low\": 0, \"high\": 1 } }] }")]
     public void ADamagedFileIsReplacedByTheSaveBefore(string damaged)
     {
         using (var file = new JournalFile(JournalPath))

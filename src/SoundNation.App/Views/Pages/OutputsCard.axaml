@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             x:Class="SoundNation.App.Views.Pages.OutputsCard"
+             x:ClassModifier="internal"
+             x:DataType="vm:OutputsCardViewModel"
+             AutomationProperties.AccessibilityView="Raw">
+
+  <Border Classes="Card">
+    <StackPanel Spacing="12">
+      <StackPanel Spacing="2">
+        <TextBlock Text="{x:Static texts:Texts.Outputs_Title}" Classes="SectionTitle" />
+        <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Outputs_Hint}" />
+      </StackPanel>
+
+      <TextBlock x:Name="EmptyText" Text="{x:Static texts:Texts.Outputs_Empty}" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}" />
+      <ItemsControl x:Name="Rows" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsEmpty}" AutomationProperties.Name="{x:Static texts:Texts.Outputs_Title}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="8" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:OutputRow">
+            <Grid ColumnDefinitions="24,*,Auto,Auto" MinHeight="40">
+              <ui:FASymbolIcon Symbol="Checkmark" FontSize="16" HorizontalAlignment="Left" IsVisible="{Binding IsInUse}"
+                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                <TextBlock Classes="Secondary" FontSize="12" Text="{Binding StateText}" IsVisible="{Binding StateText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+              <Button Grid.Column="2" Margin="12,0,0,0" Content="{x:Static texts:Texts.Outputs_Use}" IsVisible="{Binding CanUse}" VerticalAlignment="Center"
+                      Command="{Binding $parent[ItemsControl].((vm:OutputsCardViewModel)DataContext).UseCommand}" CommandParameter="{Binding}"
+                      AutomationProperties.Name="{Binding UseName}" />
+              <Button Grid.Column="3" Classes="Subtle" Margin="4,0,0,0" VerticalAlignment="Center" Click="OnMoreClick"
+                      AutomationProperties.Name="{Binding MoreName}" ToolTip.Tip="{Binding MoreName}">
+                <ui:FASymbolIcon Symbol="More" FontSize="18" />
+              </Button>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Button x:Name="AddOutputButton" Content="{x:Static texts:Texts.Outputs_Add}" IsEnabled="{Binding CanAdd}" Click="OnAddClick" />
+
+      <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" />
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{x:Static texts:Texts.Outputs_Follow}" TextWrapping="Wrap" />
+          <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Outputs_FollowHint}" />
+        </StackPanel>
+        <ToggleSwitch x:Name="FollowSwitch" Grid.Column="1" IsChecked="{Binding IsFollowed}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}"
+                      VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.Outputs_Follow}" AutomationProperties.HelpText="{x:Static texts:Texts.Outputs_FollowHint}" />
+      </Grid>
+
+      <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" />
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+        <TextBlock x:Name="HotkeyLine" Text="{Binding HotkeyLine}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button x:Name="OpenHotkeysButton" Grid.Column="1" Content="{x:Static texts:Texts.Outputs_OpenHotkeys}" Command="{Binding OpenHotkeysCommand}" VerticalAlignment="Center" />
+      </Grid>
+      <TextBlock x:Name="OtherAppsNote" Classes="Secondary" Text="{Binding OtherAppsNote}"
+                 IsVisible="{Binding OtherAppsNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+  </Border>
+
+</UserControl>

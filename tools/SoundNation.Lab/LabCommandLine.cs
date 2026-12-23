@@ -36,8 +36,14 @@ internal static class LabCommandLine
           mixer list
                     List the programs that have sound, as the app's mixer sees them. Read-only.
           mixer try --device <playback device>
-                    Check on a silent helper process that the mixer changes volumes and puts
-                    them back, also after a crash. It changes no other program. Three minutes.
+                    Check on a silent helper process that the mixer changes volumes and devices
+                    and puts them back, also after a crash. It changes no other program.
+                    Four minutes.
+          output show
+                    Print which device Windows plays to by default. Read-only.
+          output try --device <playback device> --yes-move-all-sound
+                    Check that SoundNation can switch Windows' default device: every program
+                    moves to the device for two seconds, and back again, also with Ctrl+C.
           import <files|folders> [--write-wav <folder>] [--worker <SoundNation.exe>] [--json]
                     Decode and measure sound files as the app does: format, length,
                     loudness, gain and warnings. Exit code 1 if a file failed.

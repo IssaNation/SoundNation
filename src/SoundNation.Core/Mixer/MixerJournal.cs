@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using SoundNation.Core.Storage;
 
 namespace SoundNation.Core.Mixer;
 
@@ -13,71 +12,18 @@ namespace SoundNation.Core.Mixer;
 /// It is a file of this PC, apart from the settings and the backups. Everything here is on the mixer's thread. The one
 /// decision it takes is what happens to a note whose program is gone; the rest is in <see cref="SessionMixer"/>.
 /// </remarks>
-internal sealed class MixerJournal : IDisposable
+internal sealed class MixerJournal : Journal<JournalDocument>
 {
-    private readonly IJournalFile _file;
     private readonly Func<string, bool> _isGone;
     private Dictionary<string, JournalEntry> _entries = [];
 
     /// <param name="file">Where it is kept.</param>
     /// <param name="isGone">Tells whether a program was removed from the PC. Not sure means no.</param>
-    public MixerJournal(IJournalFile file, Func<string, bool> isGone)
-    {
-        _file = file;
-        _isGone = isGone;
-    }
-
-    /// <summary>Gets a value indicating whether the file was read. Before that nothing may be changed in Windows.</summary>
-    public bool IsLoaded { get; private set; }
-
-    /// <summary>Gets a value indicating whether the file does not hold all of this.</summary>
-    public bool IsDirty { get; private set; }
+    public MixerJournal(IJournalFile<JournalDocument> file, Func<string, bool> isGone)
+        : base(file) => _isGone = isGone;
 
     /// <summary>Gets all entries.</summary>
     public IReadOnlyCollection<JournalEntry> Entries => _entries.Values;
-
-    /// <summary>
-    /// Reads the file.
-    /// </summary>
-    /// <returns>Whether that worked. A damaged file is set aside and counts as empty.</returns>
-    public bool TryLoad()
-    {
-        try
-        {
-            var read = _file.Load();
-            _entries = read.Entries.Where(entry => entry.Program is null || !_isGone(entry.Program)).ToDictionary(entry => entry.Id);
-            IsDirty = _entries.Count != read.Entries.Count;
-            IsLoaded = true;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-        }
-
-        return IsLoaded;
-    }
-
-    /// <summary>
-    /// Brings the file up to date.
-    /// </summary>
-    /// <returns>Whether the file holds all of this now.</returns>
-    public bool TrySave()
-    {
-        if (!IsDirty)
-        {
-            return true;
-        }
-
-        try
-        {
-            _file.Save(new() { Entries = [.. _entries.Values] });
-            IsDirty = false;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-        }
-
-        return !IsDirty;
-    }
 
     /// <summary>Finds the note about a volume or a mute.</summary>
     /// <param name="key">What it is about.</param>
@@ -93,7 +39,7 @@ internal sealed class MixerJournal : IDisposable
     public void Set(IAppSession session, bool isMute, JournalNote note, float volume)
     {
         var entry = _entries.GetValueOrDefault(session.Id) ?? new() { Id = session.Id };
-        Put((entry with { Program = session.ProgramPath, App = session.Name, Device = session.DeviceName, ShownVolume = volume }).With(isMute, note));
+        Put((entry with { Program = session.ProgramPath, App = session.Name, Device = session.DeviceName, DeviceId = session.DeviceId, ShownVolume = volume }).With(isMute, note));
     }
 
     /// <summary>Replaces a note that is there.</summary>
@@ -127,7 +73,14 @@ internal sealed class MixerJournal : IDisposable
     public void SetProcesses(string id, ImmutableDictionary<string, ProcessValues>? processes) => Put(_entries[id] with { Processes = processes });
 
     /// <inheritdoc/>
-    public void Dispose() => _file.Dispose();
+    protected override bool Take(JournalDocument document, bool isPreviousCopy)
+    {
+        _entries = document.Entries.Where(entry => entry.Program is null || !_isGone(entry.Program)).ToDictionary(entry => entry.Id);
+        return _entries.Count == document.Entries.Count;
+    }
+
+    /// <inheritdoc/>
+    protected override JournalDocument Create() => new() { Entries = [.. _entries.Values] };
 
     private void Put(JournalEntry entry)
     {
@@ -153,75 +106,24 @@ internal sealed class MixerJournal : IDisposable
 /// <param name="IsMute">Whether it is about the mute.</param>
 internal readonly record struct JournalKey(string Id, bool IsMute);
 
-/// <summary>
-/// Reads and writes the journal's file. It throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> if it cannot.
-/// </summary>
-internal interface IJournalFile : IDisposable
-{
-    JournalDocument Load();
-
-    /// <summary>Returns once it is on the disk.</summary>
-    void Save(JournalDocument document);
-}
-
-/// <summary>
-/// The journal in a JSON file. It keeps the save before as well: a journal that is lost would leave apps quiet.
-/// </summary>
+/// <summary>The journal in its file.</summary>
 /// <param name="path">The file.</param>
-internal sealed class JournalFile(string path) : IJournalFile
+internal sealed class JournalFile(string path) : JournalFile<JournalDocument>(path, JournalJsonContext.Default.JournalDocument, Upgrade)
 {
-    private readonly JsonDocumentStore<JournalDocument> _store = new(
-        path,
-        JournalJsonContext.Default.JournalDocument,
-        new() { CreateDefault = () => new(), CreateReset = () => new(), Upgrade = Upgrade, KeepPreviousCopy = true });
-
-    // The mixer's thread has nothing else to do and no context to come back to.
-    public JournalDocument Load()
-    {
-        // Nobody else saves it: only one SoundNation runs with these folders.
-        _store.DeleteAbandonedTempFiles();
-        var load = _store.LoadAsync().GetAwaiter().GetResult();
-        if (load is { Outcome: DocumentLoadOutcome.Loaded, Document.Entries.Count: 0 })
-        {
-            DeletePreviousCopy();
-        }
-
-        return load.Document;
-    }
-
-    public void Save(JournalDocument document)
-    {
-        _store.SaveAsync(document).GetAwaiter().GetResult();
-        if (document.Entries.Count == 0)
-        {
-            DeletePreviousCopy();
-        }
-    }
-
-    public void Dispose() => _store.Dispose();
-
-    // When nothing is left to put back, the save before is only a list of the user's programs.
-    private void DeletePreviousCopy()
-    {
-        try
-        {
-            File.Delete(path + JsonDocumentStore<JournalDocument>.PreviousCopySuffix);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // The next start tries again.
-        }
-    }
-
     // What makes no sense in an entry is left out, and the rest is used.
-    private static JournalDocument Upgrade(JournalDocument? read) => new()
+    private static JournalDocument Upgrade(JournalDocument? read)
     {
-        Entries = [.. (read?.Entries ?? throw new JsonException())
-            .Where(entry => entry?.Id is not null)
-            .Select(entry => entry with { Volume = Checked(entry.Volume), Mute = Checked(entry.Mute), Processes = Checked(entry.Processes) })
-            .Where(entry => entry.Volume is not null || entry.Mute is not null)
-            .DistinctBy(entry => entry.Id)],
-    };
+        var entries = read?.Entries ?? throw new JsonException();
+        JournalDocument document = new()
+        {
+            Entries = [.. entries
+                .Where(entry => entry?.Id is { Length: > 0 })
+                .Select(entry => entry with { Volume = Checked(entry.Volume), Mute = Checked(entry.Mute), Processes = Checked(entry.Processes) })
+                .Where(entry => entry.Volume is not null || entry.Mute is not null)
+                .DistinctBy(entry => entry.Id)],
+        };
+        return document.IsEmpty && entries.Count > 0 ? throw new JsonException() : document;
+    }
 
     private static JournalNote? Checked(JournalNote? note) =>
         note is { Before: >= 0 and <= 1, Low: >= 0 and <= 1, High: >= 0 and <= 1 } ? note : null;
@@ -231,11 +133,14 @@ internal sealed class JournalFile(string path) : IJournalFile
 }
 
 /// <summary>The journal's file.</summary>
-internal sealed record JournalDocument
+internal sealed record JournalDocument : IJournalDocument
 {
     public int SchemaVersion { get; init; } = 1;
 
     public IReadOnlyList<JournalEntry> Entries { get; init; } = [];
+
+    [JsonIgnore]
+    public bool IsEmpty => Entries.Count == 0;
 }
 
 /// <summary>
@@ -254,6 +159,9 @@ internal sealed record JournalEntry
 
     /// <summary>Gets the name of the device, to show it.</summary>
     public string? Device { get; init; }
+
+    /// <summary>Gets the ID of the device, by which the user may have given it another name.</summary>
+    public string? DeviceId { get; init; }
 
     /// <summary>Gets the volume without SoundNation, to show it when only the mute was changed.</summary>
     public float ShownVolume { get; init; }

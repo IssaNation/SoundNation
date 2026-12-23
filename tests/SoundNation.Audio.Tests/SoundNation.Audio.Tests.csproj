@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- For the source-generated COM of a test. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -10,6 +12,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\SoundNation.Audio\SoundNation.Audio.csproj" />
+  </ItemGroup>
+
+  <!-- The part of the Lab that puts the output back. It has to be right before anybody runs it on a real PC. -->
+  <ItemGroup>
+    <Compile Include="..\..\tools\SoundNation.Lab\OutputTrial.cs" Link="Outputs\OutputTrial.cs" />
   </ItemGroup>
 
   <ItemGroup>

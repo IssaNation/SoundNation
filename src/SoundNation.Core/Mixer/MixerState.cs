@@ -25,6 +25,18 @@ public sealed record MixerState
     /// <summary>Gets what is different in Windows because of SoundNation.</summary>
     public ImmutableArray<MixerChange> Changes { get; init; } = [];
 
+    /// <summary>Gets the programs that play on another device because of SoundNation. They go on doing so when it has ended.</summary>
+    public ImmutableArray<MixerDeviceChange> DeviceChanges { get; init; } = [];
+
+    /// <summary>Gets a value indicating whether the device of apps can be chosen. The part of Windows for that is not documented, and may be missing.</summary>
+    public bool CanChooseDevice { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="DeviceChanges"/> are on the disk as they are here. If not, a SoundNation that ends now forgets what
+    /// the user decided about them last.
+    /// </summary>
+    public bool AreDeviceNotesSaved { get; init; } = true;
+
     /// <summary>Gets why the mixer does not work, if it does not.</summary>
     public MixerProblem Problem { get; init; }
 
@@ -41,7 +53,22 @@ public sealed record MixerState
 /// <param name="Before">What Windows had before, and gets back.</param>
 /// <param name="Now">What it has now, or <see langword="null"/> if the app has ended. Then it gets it back when the app
 /// starts again.</param>
-public sealed record MixerChange(string AppName, string DeviceName, MixLevel Before, MixLevel? Now);
+public sealed record MixerChange(string AppName, string DeviceName, MixLevel Before, MixLevel? Now)
+{
+    /// <summary>Gets the ID of that device, by which the user may have given it another name.</summary>
+    public string? DeviceId { get; init; }
+}
+
+/// <summary>
+/// A program that plays on another device because of SoundNation.
+/// </summary>
+/// <param name="Program">The program's file.</param>
+/// <param name="AppName">The app's name.</param>
+/// <param name="Now">What SoundNation chose.</param>
+/// <param name="Before">What Windows had before, and gets back if the user wants that.</param>
+/// <param name="IsRunning">Whether it has sound now. Otherwise Windows cannot be told anything about it.</param>
+/// <param name="IsToPutBack">Whether the user wants the device from before back, which was not possible yet.</param>
+public sealed record MixerDeviceChange(string Program, string AppName, MixerDevice Now, MixerDevice Before, bool IsRunning, bool IsToPutBack);
 
 /// <summary>Why the mixer does not work.</summary>
 public enum MixerProblem

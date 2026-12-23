@@ -27,4 +27,7 @@ public sealed record AudioDeviceInfo(
     /// only a suggestion for the user: SoundNation never opens a device because it is the default.
     /// </summary>
     public bool IsDefault { get; init; }
+
+    /// <summary>Gets a value indicating whether this is the device Windows plays or records calls with by default.</summary>
+    public bool IsDefaultForCalls { get; init; }
 }

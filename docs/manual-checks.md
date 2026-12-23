@@ -1,4 +1,4 @@
-# Hand checks for milestones M0 to M6
+# Hand checks for milestones M0 to M7
 
 The automated tests and the agents' own runs covered what a program can check by itself, on virtual devices and with simulated clicks. The checks below need a person, your real headset and microphone, and a real game. Each one says why it matters, what to run, what to do and what counts as a pass. If a check fails, copy the console text (or take a screenshot) and send it in.
 
@@ -314,7 +314,7 @@ Play something in a browser and start a game. On the **Hotkeys** page, give **Ga
 | Opening and closing | Left-click the tray icon, also when it is among the hidden icons. Click it again. Open it again and press Escape. Open it again and click somewhere else. | The small mixer appears at the icon, whole and beside the taskbar, and goes away each time. A second click never closes and opens it at once. |
 | Taskbar elsewhere | If you use the taskbar at another edge, or let it hide by itself, do the check above there. | It appears at the icon and is whole. |
 | Small mixer | Move each fader and the balance, and press each button. Look at the **Mixer** page afterwards. | You hear each change, and the page shows the same. **Open the mixer** and **Open SoundNation** open the window. |
-| Keyboard | Press Win+B, go to the icon with the arrows and press Enter. Go through the small mixer with Tab and the arrows, with Narrator on. | The first fader has the focus. Each control is read with its name and its state. |
+| Keyboard | Press Win+B, go to the icon with the arrows and press Enter. Go through the small mixer with Tab and the arrows, with Narrator on. | The first fader has the focus, and Shift+Tab goes to the output. Each control is read with its name and its state. |
 | Holding a key | Hold **Game quieter** for three seconds and let go. Hold it again and press Alt+Tab, let go, and come back. | The volume goes down in steps after a moment, and stops when you let go. It never goes on by itself. |
 | In a game | In a game in a borderless window, press the four hotkeys, and the ones for the microphone. Press a mouse button in the game where the bar is. | A small bar near the bottom shows each change for a moment. The game keeps the keyboard and the mouse, does not minimize, and the click reaches it. |
 | Exclusive full screen | Do the same in a game in exclusive full screen. | The volumes change and the game is not disturbed. The bar may not be seen. |
@@ -322,3 +322,51 @@ Play something in a browser and start a game. On the **Hotkeys** page, give **Ga
 | Two screens | If you have screens with different scaling, press a hotkey with a window in front on one, then on the other. Open the small mixer from the taskbar of each. | Both appear on the right screen, sharp, whole and in proportion. |
 | Low-impact mode | Turn on **Low-impact mode** in **Settings**, start the app again, open the small mixer and press a hotkey. | Both look as before, without a black or see-through edge. |
 | Turned off | On the **Hotkeys** page, turn off **Show changes on the screen** and press a hotkey. | The volume changes and no bar appears. The tones of the microphone's mute are still there. |
+
+## 13. Switching the output
+
+**Why:** switching the default device changes the sound of the whole PC, so no test and no try has ever done it. The tests pretend to be Windows. They only checked that the part of Windows that does it can be created and that its description agrees with other open programs. Do the first check before all others. If it fails, tell us and leave out the rest.
+
+You need two devices on which you can listen, such as a headset and speakers. Leave any call. Note what Windows' **Settings** > **System** > **Sound** shows as the output, to choose it again if something goes wrong.
+
+First, with nobody listening and quiet music in a browser. This moves the sound of every program to the device you name for two seconds and then puts it back:
+
+```powershell
+.\artifacts\lab\SoundNation.Lab.exe output show
+.\artifacts\lab\SoundNation.Lab.exe output try --device "YOUR SPEAKERS" --yes-move-all-sound
+```
+
+| Check | What to do | Pass |
+|---|---|---|
+| The first switch | Run the two commands above with the headset as Windows' output. | The music moves to the speakers and comes back. The Lab says that Windows has the new device when read back at once, and at the end that everything is as it was. A virtual cable as the device is refused. |
+| Interrupted | Run the second one again and press Ctrl+C while the music is on the speakers. Run it once more and close its window then. | Both times the music is back on the headset, and `output show` shows the same devices as before. |
+| Use now | On the page **Devices**, add both devices under **Your outputs** and press **Use now** at the speakers. Open Windows' sound settings. | The music moves, and Windows shows the speakers. **You hear** has moved with them if it was on the headset. |
+| Calls | In Windows, choose another device for calls (**More sound settings** > right-click > **Set as Default Communication Device**). Switch. Unplug the device for calls, switch again, and plug it in. Then make both the same and switch once more. | The device for calls stays the first time, and Windows gives calls back to it when it is plugged in. The last time it goes along. |
+| Hotkey | Give **Switch output** a key on the **Hotkeys** page, and press it several times in a game, also fast. | The sound moves each time, and the small bar shows the name of the device. The game keeps the keyboard and the mouse. After fast presses the last name shown is the device in use. |
+| Small mixer | Click the tray icon and choose the other device at the top. Do it with the keyboard too. | The list opens and the small mixer stays open. The sound moves. |
+| Hearing yourself | Hear yourself on the headset, with **You hear** on it too, and switch to the speakers. | Nothing howls. A message says that you no longer hear yourself. |
+| Follow this order | Put the headset first and turn on **Follow this order**. Unplug the headset, wait, and plug it in again. Do it with a Bluetooth headset too. | About two seconds after each change the sound is on the speakers, then on the headset, and a message says so. It does not jump back and forth. |
+| Your choice stays | With the order on and the headset in use, choose the speakers by hand and wait a minute. | They stay, until a device comes or goes. |
+| Your choice in Windows stays | With the order on and a third device, unplug the one in use and at once choose the third one in Windows. | It stays. If you were slower than two seconds, SoundNation may have switched before you, and your choice stays then too. |
+| A wireless headset | Turn a headset with a USB receiver off and on. | If Windows still shows it as connected, nothing is switched, as the page says. |
+| Another audio app | If you have SteelSeries Sonar, Wave Link, Razer Synapse or FxSound, open the page and switch. | One line names the app. If it switches back, SoundNation leaves it so. |
+| After the quit | Switch, and quit SoundNation. | Windows keeps the device. |
+| Your names | Rename the headset. Look at the page, the small mixer, the bar at the bottom of the soundboard, the setup, and Windows. | Your name is everywhere in SoundNation, but the setup and Windows still show Windows' name. **Use Windows' name** in the same dialog brings the old one back. |
+| Narrator | Go through the card with Tab, open the menu of a device, move it down, and rename it. | Each button is read with its device. After the move you are on the same device. |
+
+## 14. The device of an app
+
+**Why:** the automated checks send a silent program of their own from one device to another. Real apps follow in their own ways, and some choose their device themselves.
+
+You need two playback devices, such as a headset and speakers. Play music in a browser. Keep Windows' volume mixer open (Windows' settings, **System > Sound > Volume mixer**).
+
+| Check | What to do | Pass |
+|---|---|---|
+| Choosing | Open the browser on the page **Mixer** and choose the other device under **Plays on**. Choose Windows' default again. | The music moves within about a second, both times. Windows shows the same device. |
+| Dropping | Drag the browser on a device in the bar that appears. Do it again with the window as small as it gets, and from a strip further down. | The bar is never under the mouse when the drag begins. The music moves, and the app's card opens. |
+| A game and a voice chat | Do the same with a running game, and with Discord. | They move, or the card says that they still play on the old device and what to do. After a restart they play on the new one, unless their own settings name a device. |
+| It stays | Quit SoundNation. Restart the browser, then the PC. | The browser still plays on the device you chose. |
+| Changed in Windows | Choose a device in SoundNation, and then another one in Windows' volume mixer. Open the app's card again. | The card shows the one from Windows, and it stays. |
+| Unplugging | Send the browser to the headset and unplug that. Open the card. Plug the headset in again. | The card shows the headset as not connected, and the music goes on elsewhere. It comes back to the headset by itself. |
+| Putting back | Send two apps to another device and close one of them. Press **...** > **Restore Windows audio...** and read the question. Open the closed app again. | The question says that one app gets its device back later. The other one moves at once. The closed app plays on its old device soon after it starts. |
+| Uninstall | With the test build of section 7, send an app to another device and uninstall the test build while the app plays. | The app plays on its old device again. |

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using NAudio.CoreAudioApi;
+using NAudio.CoreAudioApi.Interfaces;
 using NAudio.Wave;
 
 namespace SoundNation.Lab;
@@ -24,6 +25,7 @@ internal static class MixerHelper
         using var enumerator = new MMDeviceEnumerator();
         using var device = enumerator.GetDevice(args[0]);
         Stream? stream = null;
+        WasapiPlayer? follower = null;
         output.WriteLine("ready");
         while (Console.ReadLine() is { } line)
         {
@@ -34,6 +36,9 @@ internal static class MixerHelper
                     // What an app would be heard with: the volume at the moment it starts to play.
                     stream = new(device);
                     Tell();
+                    break;
+                case "follow":
+                    output.WriteLine(Follow(words[1..]));
                     break;
                 case "get":
                     Tell();
@@ -46,18 +51,79 @@ internal static class MixerHelper
                 case "close":
                     stream?.Dispose();
                     stream = null;
+                    follower?.Dispose();
+                    follower = null;
                     output.WriteLine("closed");
                     break;
             }
         }
 
         stream?.Dispose();
+        follower?.Dispose();
         return LabCommandLine.Success;
+
+        // Plays where Windows wants it to, as most programs do. Not a moment on any other device than these: it is still at rest when it looks.
+        string Follow(string[] allowed)
+        {
+            follower = new WasapiPlayerBuilder().WithDefaultDeviceStreamRouting().WithLatency(50).BuildAsync().GetAwaiter().GetResult();
+            follower.Init(new Silence());
+            var devices = FindDevices(enumerator, (uint)Environment.ProcessId, isActive: false);
+            if (devices.Count == 0 || devices.Exists(id => !allowed.Contains(id, StringComparer.OrdinalIgnoreCase)))
+            {
+                follower.Dispose();
+                follower = null;
+                return "refused";
+            }
+
+            follower.Play();
+            return "playing";
+        }
 
         void Tell()
         {
             var volume = stream!.Client.SimpleAudioVolume;
             output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{volume.Volume:R} {(volume.Mute ? 1 : 0)}"));
+        }
+    }
+
+    /// <summary>
+    /// Finds the playback devices on which a process has sessions.
+    /// </summary>
+    /// <param name="enumerator">What knows the devices.</param>
+    /// <param name="processId">The process.</param>
+    /// <param name="isActive">Whether only those count on which it plays.</param>
+    /// <returns>The IDs.</returns>
+    public static List<string> FindDevices(MMDeviceEnumerator enumerator, uint processId, bool isActive = true)
+    {
+        List<string> found = [];
+        using var devices = enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
+        foreach (var device in devices)
+        {
+            using (device)
+            {
+                var sessions = device.AudioSessionManager.Sessions;
+                for (var i = 0; i < sessions.Count; i++)
+                {
+                    using var session = sessions[i];
+                    if (session.GetProcessID == processId && (!isActive || session.State == AudioSessionState.AudioSessionStateActive) && !found.Contains(device.ID))
+                    {
+                        found.Add(device.ID);
+                    }
+                }
+            }
+        }
+
+        return found;
+    }
+
+    private sealed class Silence : IWaveProvider
+    {
+        public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(48000, 2);
+
+        public int Read(Span<byte> buffer)
+        {
+            buffer.Clear();
+            return buffer.Length;
         }
     }
 
@@ -140,6 +206,14 @@ internal sealed class MixerHelperProcess : IDisposable
     /// <summary>Starts to play.</summary>
     /// <returns>The volume and the mute it had right then.</returns>
     public (float Volume, bool IsMuted) Open() => Ask("open");
+
+    /// <summary>Starts to play where Windows wants it to, and moves with that.</summary>
+    /// <param name="allowed">The IDs of the devices where it may play. On any other it does not start.</param>
+    public void Follow(params string[] allowed)
+    {
+        _process.StandardInput.WriteLine($"follow {string.Join(' ', allowed)}");
+        Expect("playing");
+    }
 
     /// <summary>Asks what it hears of itself.</summary>
     public (float Volume, bool IsMuted) Get() => Ask("get");

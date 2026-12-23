@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml.Templates;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -30,7 +31,7 @@ internal sealed partial class MixerPage : UserControl
     public MixerPage()
     {
         InitializeComponent();
-        _drag = new(Host, DragLayer, (app, channel) => Move(app, channel, NavigationMethod.Pointer));
+        _drag = new(Host, DragLayer, DeviceBar, OnDragging, OnDrop);
         Host.SizeChanged += (_, e) => Arrange(e.NewSize);
     }
 
@@ -70,11 +71,17 @@ internal sealed partial class MixerPage : UserControl
         e.Handled = true;
     }
 
-    private void Open(Button button)
+    private void Open(Button button, bool hasJustChosen = false)
     {
         if (button.DataContext is not MixerAppViewModel app)
         {
             return;
+        }
+
+        // To look again ends what the card says about the last choice.
+        if (!hasJustChosen)
+        {
+            app.Look();
         }
 
         var card = new MixerAppCard { DataContext = app };
@@ -89,11 +96,37 @@ internal sealed partial class MixerPage : UserControl
         flyout.ShowAt(button);
     }
 
+    // The devices are shown where the pointer is not, so that nobody drops an app on one by accident.
+    private void OnDragging(MixerAppViewModel? app, Point start)
+    {
+        DeviceBar.VerticalAlignment = start.Y > Bounds.Height / 2 ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+        (DataContext as MixerPageViewModel)?.ShowDropDevices(app);
+    }
+
+    private void OnDrop(MixerAppViewModel app, IMixerDropTarget target)
+    {
+        if (target is MixerStripViewModel { Channel: { } channel })
+        {
+            Move(app, channel, NavigationMethod.Pointer);
+        }
+        else if (target is MixerDropDevice device)
+        {
+            // Its card says how that went, and that it stays.
+            (DataContext as MixerPageViewModel)?.Send(app, device);
+            if (FindButton(app) is { } button)
+            {
+                Open(button, hasJustChosen: true);
+            }
+        }
+    }
+
+    private Button? FindButton(MixerAppViewModel app) => Host.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.DataContext == app);
+
     // The focus goes with the app.
     private void Move(MixerAppViewModel app, MixerChannel channel, NavigationMethod method)
     {
         (DataContext as MixerPageViewModel)?.Move(app, channel);
         UpdateLayout();
-        Host.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.DataContext == app)?.Focus(method);
+        FindButton(app)?.Focus(method);
     }
 }
