@@ -6,6 +6,7 @@ LICENSE  -text
 
 # Line endings in the working tree, matching .editorconfig.
 *.cs     text eol=crlf diff=csharp
+*.py     text eol=crlf diff=python
 *.ps1    text eol=crlf
 *.psm1   text eol=crlf
 *.cmd    text eol=crlf

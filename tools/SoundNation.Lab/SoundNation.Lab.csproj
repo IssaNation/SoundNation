@@ -18,6 +18,11 @@
     <ProjectReference Include="..\..\src\SoundNation.Platform.Windows\SoundNation.Platform.Windows.csproj" />
   </ItemGroup>
 
+  <!-- What the RVC engine's Python runs, for voice-changer. -->
+  <ItemGroup>
+    <Content Include="..\..\src\SoundNation.VoiceHelper\voice_helper.py" Link="voice_helper.py" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- For audio-check with a library: the decoder tests' 1 kHz mono tone in each format. -->
   <ItemGroup>
     <LibraryTone Include="aac-22k-mono.m4a;alac-22k-mono.m4a;flac-16bit-22k-mono.flac;mp3-8k-mono.mp3;opus-mono.opus;vorbis-22k-mono.ogg" />

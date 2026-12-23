@@ -175,6 +175,29 @@ it gives back is shaped. The level, the mute and the sends of the microphone com
 
 The Lab's `voice-effects` runs the same effects over a file.
 
+### The voice changer
+
+`VoiceChanger` is an external source that gives the voice to another process and gets it back changed (`VoiceChanging`). The
+process is `voice_helper.py` in the Python of the RVC engine. The app does not use it yet; the Lab's `voice-changer` does.
+
+- `Use` starts the process if there is none, and gives it a voice (`ChangedVoice`) or other settings for the one it has. `Status`
+  says how far it is, or what went wrong. Use it as the voice source only when it is `Ready`.
+- It collects 10 ms blocks into a piece (`VoiceChangerTiming`, 250 ms by default) and keeps their headers. The process gets the
+  samples with a number, and answers with as many samples. An answer with another number or length ends the process.
+- A piece begins anew after a new session and after anything that is missing between two blocks. Then the process forgets all
+  it heard before. No piece ever holds blocks of two sessions.
+- At most two pieces are on their way. If the process is slower than that, whole pieces are left out (`PiecesLeftOut`), so it
+  never falls behind for good.
+- The declared delay is a piece and an allowance for the computing (100 ms by default). What comes out is 150 to 160 ms older
+  still, because the engine holds that back for its crossfade.
+- One thread counts how long an answer takes: 120 s for the start, 60 s for a voice, 3 s for a piece. After that it ends the
+  process. The time a PC sleeps does not count.
+- The two pipes carry a kind, a length and the content (`VoiceHelperProtocol`). The process can read no more than what every user of the
+  PC can, and gets the files of a voice as open handles, never their names.
+
+The tests use a stand-in for the process. Those of the Python file itself are in `tests/SoundNation.VoiceHelper.Tests`, and need no
+engine; with the engine's Python they also compare its readers with those of torch and faiss.
+
 ## Real-time rules
 
 The code that runs on an audio thread (`WasapiRenderDevice.Read`, `OutputStream` and `OutputMixer`

@@ -155,6 +155,8 @@ def read_voice(file, make):
         if len(described) != 1:
             raise ValueError("not the file of a voice")
         folder = described[0][:-len("data.pkl")]
+        if any(entry.compress_type != zipfile.ZIP_STORED for entry in archive.infolist()):
+            raise ValueError("a compressed file, which could be far larger than it looks")
 
         def rebuild(storage, offset, shape, steps, *_):
             kind, name = storage
@@ -418,7 +420,7 @@ class Changer:
         size, last = 1, offset
         for length, step in zip(shape, steps, strict=True):
             size, last = size * length, last + (length - 1) * step
-        if min(offset, *shape, *steps) < 0 or size > len(numbers) or (size > 0 and last >= len(numbers)):
+        if min((offset, *shape, *steps)) < 0 or size > len(numbers) or (size > 0 and last >= len(numbers)):
             raise ValueError("a tensor that is larger than its content")
         return self._torch.from_numpy(numbers.copy()).as_strided(shape, steps, offset).clone()
 

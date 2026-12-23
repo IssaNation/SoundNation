@@ -34,6 +34,7 @@
 [Oo]bj/
 /artifacts/
 /publish/
+__pycache__/
 TestResults/
 *.trx
 *.coverage
