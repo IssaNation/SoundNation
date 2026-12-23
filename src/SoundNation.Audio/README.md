@@ -100,8 +100,8 @@ output, so it does not matter which thread, device or driver was held up on the 
   nothing from the queue, not even for a fade: it fades out the last frame that it played. It looks at the
   settings again after it has read the queue. When it opens again, it plays only what was recorded since. Me
   follows the same rule, so turning on your own voice takes until the queue has filled with new audio.
-- **Too old** means older than the queue's target (50 ms by default) plus 400 ms, and the declared latency of an
-  external source. Everything up to such a frame is dropped, the frames kept for interpolation included, and the
+- **Too old** means older than the queue's target (50 ms by default) plus 400 ms, the declared latency of an
+  external source, and the 20 ms that noise suppression holds the voice back. Everything up to such a frame is dropped, the frames kept for interpolation included, and the
   queue fills again. That counts as a resync. The 400 ms are what ordinary running can need: 250 ms
   for the slowest wireless microphones, 100 ms for a thread or device that is held up, and the rest for packets.
 - **Without a capture time** (Windows flags it, or it is more than 300 ms old or 50 ms ahead), a packet follows on from
@@ -118,6 +118,8 @@ What the rules cannot do:
   about a quarter of a second from right before an unmute can be heard after it. Dropping that much after every
   unmute would cut off the first word for everybody, so the engine does not.
 - For packets without a time, the age is an estimate and can be off by a few milliseconds at the limit.
+- The voice effects keep to the same times. So what a wireless microphone passes off as recorded after an unmute goes
+  through them like the rest.
 - A sound for me alone can be heard on the device of others if that device was mine until a moment ago and Windows is
   slow to close it.
 
@@ -134,12 +136,13 @@ fails, hangs or cannot work, the source counts as failed (`VoiceBusStatistics.He
 - The microphone is the clock: one block is played for every 10 ms recorded. A source that delivers
   300 ms at a time therefore plays without gaps, as long as each batch is on time.
 - Every mute, unmute, source change, reopened microphone, stall and `ResetVoiceBus` begins a new
-  **session**, and so does connecting others, or turning the microphone's level or its send to others
+  **session**, and so does turning all voice effects or noise suppression on or off, connecting others, or turning the microphone's level or its send to others
   up from zero. Everything from before it is dropped, wherever it is on its way, so that nothing said
   while muted, or before it, is heard after an unmute.
 - Each start of a source gets a new link, and a link serves only the capture threads it was made for. A thread that
   had to be given up can wake up at any time, and then finds no link it may use.
-- What the microphone recorded before a session is told by the time Windows gives each packet. A packet
+- What the microphone recorded before a session is told by the time Windows gives each packet, for as long as the session
+  lasts: the times jitter, so a later packet can begin before an earlier one ended. A packet
   without a usable time is dropped until one with a time has shown that the old ones are through. With a
   driver that never gives a time, as much audio is dropped as the driver and the device buffer can
   hold: with the default buffers, the first 350 ms after an unmute.
@@ -148,6 +151,28 @@ fails, hangs or cannot work, the source counts as failed (`VoiceBusStatistics.He
   the declared latency plus two seconds without an answer in time, `VoiceBusNotResponding` is raised.
 - When the source delivers nothing for 100 ms, the voice goes silent and `VoiceBusStalled` is
   raised. The unchanged microphone never takes its place.
+
+### Voice effects
+
+`SetVoiceEffects` sets what is done to the voice on its way (`VoiceChain`), in this order: gain, low cut, noise suppression and
+gate clean it, and equalizer, compressor and a limiter (-3 dBFS) shape it. An external source gets the cleaned voice, and what
+it gives back is shaped. The level, the mute and the sends of the microphone come after all of it.
+
+- A session runs in one of three ways. With every effect off, the voice stays **untouched**: the same samples, stereo, no delay.
+  With effects it is mono, the average of both sides. Without noise suppression that costs no delay. With it, the
+  voice comes 20 ms later, and up to 10 ms more pass until a frame of 480 samples is full.
+- Going from one way to another begins a new session. That interrupts the voice for about a tenth of a second, and for longer
+  with a driver that gives no times. Every other change glides within one block of up to 10 ms. A gate that is turned on or up
+  begins closed: what is too quiet to open it could otherwise keep it open for good.
+- **The effects remember nothing across a session.** Filters, levels and noise suppression hold on to what was said, so every new
+  session makes them as good as new. What comes out after an unmute is, sample for sample, what new effects
+  make of the same input. They also begin anew when the times of two packets are more than 20 ms apart, as after lost audio or
+  sleep. Each frame keeps its own capture time on the way through, so the outputs still drop what is too old or was said while closed.
+- `MicrophoneStatistics.MaxEffectsMilliseconds` is the longest that one packet took with effects, up to the outputs' queues.
+  `Meters.Gate` shows the level that the gate compares with its threshold: the voice after noise suppression, averaged over 5 ms.
+  With the gate off, but another effect on, it shows it too, so a threshold can be chosen first.
+
+The Lab's `voice-effects` runs the same effects over a file.
 
 ## Real-time rules
 
@@ -190,7 +215,8 @@ How the control side talks to the audio threads without breaking those rules:
 memory allocated inside our callbacks after the first few, and must stay at zero. It covers our own
 code only. NAudio's recorder grows a buffer on the capture thread when it first meets a larger silent
 packet than before; that happens once or twice per opened microphone and is accepted. The unit
-tests check the same for every audio-thread type without hardware.
+tests check the same for every audio-thread type without hardware. They cannot see one thing: native code creates a static
+field whose value has to be worked out when it is first used. So types on the audio threads keep such values in instance fields.
 
 ## Glitch counters
 

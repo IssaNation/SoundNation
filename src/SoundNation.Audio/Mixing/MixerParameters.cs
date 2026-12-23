@@ -1,4 +1,5 @@
 using SoundNation.Audio.Realtime;
+using SoundNation.Core.Settings;
 
 namespace SoundNation.Audio.Mixing;
 
@@ -56,6 +57,10 @@ internal sealed class MixerParameters
             ToOthers = outputs.HasFlag(AudioOutputs.Others) ? level : current.ToOthers,
         });
     }
+
+    /// <summary>Sets the level, the mute and both sends of a channel at once, so that nothing in between is ever heard.</summary>
+    public void SetMix(EngineChannel channel, ChannelMix mix) =>
+        Set(channel, Get(channel) with { Level = mix.Level, IsMuted = mix.Muted, ToMe = mix.Me, ToOthers = mix.Others });
 
     /// <summary>The gain from a channel to one output: level times send, or 0 when muted.</summary>
     public float GetEffectiveGain(EngineChannel channel, AudioOutputs output) => Get(channel).GainTo(output);

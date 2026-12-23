@@ -141,9 +141,11 @@ internal sealed class SettingsService
             _current = updated;
         }
 
+        // Before the event: whoever changes something more because of this change is saved after it, as it is in Current.
+        var save = SaveAfterAsync(_lastSave, change);
+        _lastSave = save;
         Changed?.Invoke(this, EventArgs.Empty);
-        _lastSave = SaveAfterAsync(_lastSave, change);
-        return _lastSave;
+        return save;
     }
 
     /// <summary>

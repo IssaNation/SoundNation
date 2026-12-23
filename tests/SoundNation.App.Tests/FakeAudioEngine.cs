@@ -1,4 +1,6 @@
 using SoundNation.Audio;
+using SoundNation.Core.Settings;
+using SoundNation.Core.Voice;
 
 namespace SoundNation.App.Tests;
 
@@ -44,6 +46,9 @@ internal sealed class FakeAudioEngine : IAudioEngine
     /// <summary>Gets how each sound that was started plays.</summary>
     public List<PlayOptions> Played { get; } = [];
 
+    /// <summary>Gets each sound that was started.</summary>
+    public List<SoundClip> PlayedClips { get; } = [];
+
     /// <summary>Gets the configuration in use.</summary>
     public AudioEngineConfiguration? Configuration { get; private set; }
 
@@ -51,7 +56,10 @@ internal sealed class FakeAudioEngine : IAudioEngine
     public bool IsMicrophoneOpen => IsRunning && Configuration is { VoiceSource: VoiceSource.Microphone, Microphone.IsNone: false };
 
     /// <summary>Gets a value indicating whether others can hear the microphone now.</summary>
-    public bool IsMicrophoneHeard => IsMicrophoneOpen && !Channels[EngineChannel.Microphone].Muted;
+    public bool IsMicrophoneHeard => IsMicrophoneOpen && Channels[EngineChannel.Microphone] is { Muted: false, Level: > 0, Others: > 0 };
+
+    /// <summary>Gets a value indicating whether the user hears their microphone now.</summary>
+    public bool IsMicrophoneHeardByUser => IsMicrophoneOpen && Channels[EngineChannel.Microphone] is { Muted: false, Level: > 0, Me: > 0 };
 
     /// <summary>Gets a value indicating whether the microphone's device was open at any time.</summary>
     public bool WasMicrophoneOpened { get; private set; }
@@ -65,6 +73,9 @@ internal sealed class FakeAudioEngine : IAudioEngine
         [EngineChannel.Microphone] = new(),
         [EngineChannel.Sounds] = new(),
     };
+
+    /// <summary>Gets the effects on the voice.</summary>
+    public VoiceEffects VoiceEffects { get; private set; }
 
     /// <summary>Gets the problems that devices have when they are to be opened.</summary>
     public Dictionary<EndpointRole, EndpointProblem> Problems { get; } = [];
@@ -189,6 +200,7 @@ internal sealed class FakeAudioEngine : IAudioEngine
         }
 
         Played.Add(options);
+        PlayedClips.Add(clip);
         var voice = new VoiceId(++_lastVoice);
         var length = options.Trim?.FitTo(clip.Duration.TotalSeconds) is { } part ? TimeSpan.FromSeconds(part.End!.Value - part.Start) : clip.Duration;
         _voices.Add(new(voice, options.Tag, VoicePlayState.Playing, playingOn, TimeSpan.Zero, length));
@@ -229,29 +241,58 @@ internal sealed class FakeAudioEngine : IAudioEngine
 
     public void SetChannelLevel(EngineChannel channel, float level)
     {
-        Record($"Level {channel} {level:0.##}");
-        Channels[channel].Level = level;
+        ChangeLevel(channel, level);
+        Watch();
     }
 
     public void SetChannelMuted(EngineChannel channel, bool muted)
     {
-        Record($"{(muted ? "Mute" : "Unmute")} {channel}");
-        Channels[channel].Muted = muted;
+        ChangeMuted(channel, muted);
         Watch();
     }
 
     public void SetSendLevel(EngineChannel channel, AudioOutputs outputs, float level)
     {
-        Record($"Send {channel} {outputs} {level:0.##}");
-        if (outputs.HasFlag(AudioOutputs.Me))
+        ChangeSend(channel, outputs, level);
+        Watch();
+    }
+
+    // Written down as the single calls would be, so that a test does not depend on which of them the app uses. All of it is heard at once.
+    public void SetChannel(EngineChannel channel, ChannelMix mix)
+    {
+        var now = Channels[channel];
+        if (mix.Muted && !now.Muted)
         {
-            Channels[channel].Me = level;
+            ChangeMuted(channel, true);
         }
 
-        if (outputs.HasFlag(AudioOutputs.Others))
+        if (mix.Level != now.Level)
         {
-            Channels[channel].Others = level;
+            ChangeLevel(channel, mix.Level);
         }
+
+        if (mix.Me != now.Me)
+        {
+            ChangeSend(channel, AudioOutputs.Me, mix.Me);
+        }
+
+        if (mix.Others != now.Others)
+        {
+            ChangeSend(channel, AudioOutputs.Others, mix.Others);
+        }
+
+        if (!mix.Muted && now.Muted)
+        {
+            ChangeMuted(channel, false);
+        }
+
+        Watch();
+    }
+
+    public void SetVoiceEffects(VoiceEffects effects)
+    {
+        Record("Effects");
+        VoiceEffects = effects;
     }
 
     public AudioEngineStatistics GetStatistics() => new() { IsRunning = IsRunning };
@@ -274,6 +315,13 @@ internal sealed class FakeAudioEngine : IAudioEngine
 
         IsRunning = false;
         IsDisposed = true;
+    }
+
+    /// <summary>Begins anew to watch whether others can hear the microphone; see <see cref="WasMicrophoneHeard"/>.</summary>
+    public void WatchMicrophone()
+    {
+        WasMicrophoneHeard = false;
+        Watch();
     }
 
     /// <summary>Changes the state of a device, as when it is unplugged.</summary>
@@ -343,6 +391,32 @@ internal sealed class FakeAudioEngine : IAudioEngine
                 DeviceId = selection.DeviceId,
                 DeviceName = selection.LastKnownName,
             });
+        }
+    }
+
+    private void ChangeLevel(EngineChannel channel, float level)
+    {
+        Record($"Level {channel} {level:0.##}");
+        Channels[channel].Level = level;
+    }
+
+    private void ChangeMuted(EngineChannel channel, bool muted)
+    {
+        Record($"{(muted ? "Mute" : "Unmute")} {channel}");
+        Channels[channel].Muted = muted;
+    }
+
+    private void ChangeSend(EngineChannel channel, AudioOutputs outputs, float level)
+    {
+        Record($"Send {channel} {outputs} {level:0.##}");
+        if (outputs.HasFlag(AudioOutputs.Me))
+        {
+            Channels[channel].Me = level;
+        }
+
+        if (outputs.HasFlag(AudioOutputs.Others))
+        {
+            Channels[channel].Others = level;
         }
     }
 

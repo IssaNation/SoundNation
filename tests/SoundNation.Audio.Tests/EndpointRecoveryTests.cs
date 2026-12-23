@@ -322,8 +322,8 @@ public sealed class EndpointRecoveryTests
             () => bench.StateOf(EndpointRole.Others) == EndpointState.Running && bench.StateOf(EndpointRole.Microphone) == EndpointState.Running,
             "The other devices waited for the one that hangs.");
 
-        // On a busy PC the others may be done before its turn comes.
-        await WaitUntilAsync(() => bench.StateOf(EndpointRole.Me) != EndpointState.Off, "The device that hangs was not opened.");
+        // On a busy PC the others may be done before its turn comes. Its time limit runs only once the call does.
+        await WaitUntilAsync(() => bench.HeadphonesDevice.OpenGate.IsBlocking, "The device that hangs was not opened.");
 
         // Others can be heard while the headphones still hang.
         Assert.Equal(EndpointState.Opening, bench.StateOf(EndpointRole.Me));

@@ -30,6 +30,12 @@ public sealed class AudioEngineMeters
     /// </summary>
     public PeakMeter Voice { get; } = new();
 
+    /// <summary>
+    /// Gets the meter for what the gate of the voice effects looks at: after the gain and noise suppression. It is silent while
+    /// no effect is on. Compare it with <see cref="Core.Voice.VoiceEffects.GateThreshold"/>.
+    /// </summary>
+    public PeakMeter Gate { get; } = new();
+
     internal PeakMeter For(AudioOutputs output) => output == AudioOutputs.Me ? Me : Others;
 
     internal void Clear()
@@ -38,5 +44,6 @@ public sealed class AudioEngineMeters
         Others.Clear();
         Microphone.Clear();
         Voice.Clear();
+        Gate.Clear();
     }
 }

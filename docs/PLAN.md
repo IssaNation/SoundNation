@@ -1,6 +1,6 @@
 # SoundNation plan
 
-Status: **approved by the owner on 2026-12-20, including the mixer (section 5). Milestones M0 to M4 are done. M5 is built; its release is still to be published. M6, the first part of the mixer, is done. M7 is built; one check and one decision of the owner are open (section 5).** M1's run across devices with different sample rates is still open: it needs a person with such devices ([check 1c](manual-checks.md)). Reviewed by Astra 6.3 (high) on 2026-12-20; its findings are folded in. Last updated 2026-12-22.
+Status: **approved by the owner on 2026-12-20, including the mixer (section 5). Milestones M0 to M4 are done. M5 is built; its release is still to be published. M6, the first part of the mixer, is done. M7 is built; one check and one decision of the owner are open (section 5). M8 is built; listening to it with a real voice is still to be done ([checks 15 and 16](manual-checks.md)).** M1's run across devices with different sample rates is still open: it needs a person with such devices ([check 1c](manual-checks.md)). Reviewed by Astra 6.3 (high) on 2026-12-20; its findings are folded in. Last updated 2026-12-22.
 
 Owner's steer (2026-12-20): where a simpler design is much easier to build and maintain, it wins over the last bit of performance. Performance targets cover the soundboard and its UI only; the voice changer's speed, memory and delay are that module's own design question in Stage 2.
 
@@ -173,7 +173,7 @@ These run after the first soundboard beta (M5) and before the voice changer.
 
 **M7. Devices.** Hotkey to switch output device; fallback order when a headset disconnects; send an app to a device by dragging it; your own nicknames for devices; detection of other audio apps.
 
-**M8. Microphone.** Gain, noise gate, compressor, EQ and limiter; noise suppression with RNNoise (open source); hear myself; presets.
+**M8. Microphone.** Gain, noise gate, compressor, EQ and limiter; noise suppression with RNNoise (open source); hear myself; presets. Added while building it: "Only for me", to try the effects without being heard by others.
 
 **M9. Profiles.** Channel layout, levels, devices, mic preset and sound board saved per game and switched when the game comes to the front.
 

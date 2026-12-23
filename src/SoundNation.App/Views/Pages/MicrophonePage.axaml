@@ -5,6 +5,7 @@
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              xmlns:controls="using:SoundNation.App.Controls"
              xmlns:setup="using:SoundNation.App.Setup"
+             xmlns:pages="using:SoundNation.App.Views.Pages"
              x:Class="SoundNation.App.Views.Pages.MicrophonePage"
              x:ClassModifier="internal"
              x:DataType="vm:MicrophonePageViewModel"
@@ -61,15 +62,17 @@
           </StackPanel>
         </Border>
 
+        <pages:VoiceEffectsCard DataContext="{Binding Voice}" />
+
         <Border Classes="Card">
           <StackPanel Spacing="16">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel Spacing="2" VerticalAlignment="Center">
                 <TextBlock Text="{x:Static texts:Texts.Common_HearYourself}" TextWrapping="Wrap" />
                 <TextBlock Classes="Secondary"
-                           Text="{x:Static texts:Texts.Microphone_HearYourselfHint}" />
+                           Text="{Binding HearsSelfHint}" />
               </StackPanel>
-              <ToggleSwitch x:Name="HearSelfSwitch" Grid.Column="1" IsChecked="{Binding HearsSelf}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}"
+              <ToggleSwitch x:Name="HearSelfSwitch" Grid.Column="1" IsChecked="{Binding HearsSelf}" IsEnabled="{Binding CanChooseHearsSelf}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}"
                             VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.Common_HearYourself}" />
             </Grid>
             <controls:LevelSlider x:Name="OwnLevelSlider" Header="{x:Static texts:Texts.Microphone_YourVoice}" HeaderWidth="72" HasMeter="False" Level="{Binding OwnLevel}"

@@ -48,6 +48,9 @@ public readonly record struct MicrophoneStatistics
     /// <summary>Gets the bytes allocated on the capture thread after its first packets; the real-time rules require zero.</summary>
     public long AudioThreadAllocatedBytes { get; init; }
 
+    /// <summary>Gets the longest time the voice effects took for one packet, in milliseconds, or NaN if they did not run.</summary>
+    public double MaxEffectsMilliseconds { get; init; }
+
     /// <summary>Gets the capture thread's Windows priority, or <see cref="int.MinValue"/> before the first packet.</summary>
     public int AudioThreadPriority { get; init; }
 
@@ -55,6 +58,7 @@ public readonly record struct MicrophoneStatistics
     internal static readonly MicrophoneStatistics Closed = new()
     {
         MaxPacketIntervalMilliseconds = double.NaN,
+        MaxEffectsMilliseconds = double.NaN,
         AudioThreadPriority = int.MinValue,
     };
 

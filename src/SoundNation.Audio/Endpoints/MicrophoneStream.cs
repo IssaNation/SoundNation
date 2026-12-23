@@ -128,10 +128,15 @@ internal sealed class MicrophoneStream : IEndpointStream, ICaptureCallback
         DroppedFrames = Volatile.Read(ref _droppedFrames),
         MaxPacketIntervalMilliseconds = _packetInterval.Max,
         AudioThreadAllocatedBytes = Volatile.Read(ref _allocatedBytes),
+        MaxEffectsMilliseconds = VoiceBus.MaxEffectsMilliseconds,
         AudioThreadPriority = Volatile.Read(ref _threadPriority),
     };
 
-    public void ResetWindows() => _packetInterval.RequestReset();
+    public void ResetWindows()
+    {
+        _packetInterval.RequestReset();
+        VoiceBus.ResetWindows();
+    }
 
     /// <summary>Closes the device. Blocks until its audio thread has ended.</summary>
     public void Dispose()

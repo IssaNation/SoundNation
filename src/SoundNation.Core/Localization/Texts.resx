@@ -1971,7 +1971,7 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <comment>Label and name of a volume slider. There is little room.</comment>
   </data>
   <data name="Microphone_HearYourselfHint" xml:space="preserve">
-    <value>Plays your microphone to you, a moment late. Use headphones: with speakers it can howl. When you are muted, you do not hear yourself either.</value>
+    <value>Plays your voice to you with its effects, a moment late. Use headphones: with speakers it can howl. When you are muted, you do not hear yourself either.</value>
   </data>
   <data name="Microphone_YourVoice" xml:space="preserve">
     <value>Your voice</value>
@@ -3534,5 +3534,202 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   <data name="MixerDevice_RestoredLater" xml:space="preserve">
     <value>Some apps get their device back later. "What SoundNation changed" shows which ones.</value>
     <comment>Shown after restoring. In quotes: a menu item.</comment>
+  </data>
+  <data name="VoicePreset_Clear" xml:space="preserve">
+    <value>Clear voice</value>
+    <comment>Name of a preset for the effects on the user's voice.</comment>
+  </data>
+  <data name="VoicePreset_NoisyRoom" xml:space="preserve">
+    <value>Noisy room</value>
+    <comment>Name of a preset for the effects on the user's voice.</comment>
+  </data>
+  <data name="VoicePreset_Broadcast" xml:space="preserve">
+    <value>Broadcast</value>
+    <comment>Name of a preset for the effects on the user's voice: full and close, as on the radio.</comment>
+  </data>
+  <data name="VoicePreset_QuietMicrophone" xml:space="preserve">
+    <value>Quiet microphone</value>
+    <comment>Name of a preset for the effects on the user's voice.</comment>
+  </data>
+  <data name="VoicePreset_NoiseSuppressionOnly" xml:space="preserve">
+    <value>Only noise suppression</value>
+    <comment>Name of a preset for the effects on the user's voice.</comment>
+  </data>
+  <data name="VoiceEffects_Title" xml:space="preserve">
+    <value>Voice effects</value>
+    <comment>Name of a switch: what makes the user's voice clearer and more even.</comment>
+  </data>
+  <data name="VoiceEffects_Hint" xml:space="preserve">
+    <value>Takes out noise and makes your voice clear and even. Discord and other apps can do that too: use only one of them, because twice sounds worse than once.</value>
+  </data>
+  <data name="VoiceEffects_Preset" xml:space="preserve">
+    <value>Preset</value>
+    <comment>Name of a list of sets of effects, for screen readers.</comment>
+  </data>
+  <data name="VoiceEffects_NoPreset" xml:space="preserve">
+    <value>Your own values</value>
+    <comment>In a list, while no preset is chosen.</comment>
+  </data>
+  <data name="VoiceEffects_Save" xml:space="preserve">
+    <value>Save as preset</value>
+    <comment>Button that opens a dialog.</comment>
+  </data>
+  <data name="VoiceEffects_Changed" xml:space="preserve">
+    <value>You changed this preset.</value>
+    <comment>Beside the button that undoes it.</comment>
+  </data>
+  <data name="VoiceEffects_Back" xml:space="preserve">
+    <value>Undo the changes</value>
+    <comment>Button: back to the values of the preset.</comment>
+  </data>
+  <data name="VoiceEffects_Delete" xml:space="preserve">
+    <value>Delete</value>
+    <comment>Menu item for a preset the user made. A question follows.</comment>
+  </data>
+  <data name="VoiceEffects_DeleteText" xml:space="preserve">
+    <value>Your voice stays as it is now.</value>
+    <comment>In the question whether to delete a preset.</comment>
+  </data>
+  <data name="VoiceEffects_SaveTitle" xml:space="preserve">
+    <value>Save as preset</value>
+    <comment>Heading of a dialog that asks for a name.</comment>
+  </data>
+  <data name="VoiceEffects_RenameTitle" xml:space="preserve">
+    <value>Rename this preset</value>
+    <comment>Heading of a dialog that asks for a name.</comment>
+  </data>
+  <data name="VoiceEffects_NameTaken" xml:space="preserve">
+    <value>There is a preset with this name already.</value>
+    <comment>Below the field for a name.</comment>
+  </data>
+  <data name="VoiceEffects_Decibels" xml:space="preserve">
+    <value>{0} dB</value>
+    <comment>{0}: a number, such as -48.</comment>
+  </data>
+  <data name="VoiceEffects_DecibelsMore" xml:space="preserve">
+    <value>{0:+0;-0;0} dB</value>
+    <comment>How much something is turned up or down. {0}: a number, with + or - before it.</comment>
+  </data>
+  <data name="VoiceEffects_NoiseSuppression" xml:space="preserve">
+    <value>Noise suppression</value>
+    <comment>Name of a switch.</comment>
+  </data>
+  <data name="VoiceEffects_NoiseSuppressionHint" xml:space="preserve">
+    <value>Takes out fans, keyboards and other noise, also while you speak.</value>
+  </data>
+  <data name="VoiceEffects_Strength" xml:space="preserve">
+    <value>Strength</value>
+    <comment>Label of a slider. There is little room.</comment>
+  </data>
+  <data name="VoiceEffects_StrengthName" xml:space="preserve">
+    <value>Strength of the noise suppression</value>
+    <comment>Name of a slider for a screen reader.</comment>
+  </data>
+  <data name="VoiceEffects_Gate" xml:space="preserve">
+    <value>Noise gate</value>
+    <comment>Name of a switch.</comment>
+  </data>
+  <data name="VoiceEffects_GateHint" xml:space="preserve">
+    <value>Keeps you silent until you speak. Speak, and set the slider a little to the left of where the bar below it gets.</value>
+    <comment>The bar moves with the user's voice.</comment>
+  </data>
+  <data name="VoiceEffects_Threshold" xml:space="preserve">
+    <value>Opens at</value>
+    <comment>Label of a slider: how loud the user has to be to be heard. There is little room.</comment>
+  </data>
+  <data name="VoiceEffects_ThresholdName" xml:space="preserve">
+    <value>The noise gate opens at</value>
+    <comment>Name of a slider for a screen reader. Its value follows, such as -48 dB.</comment>
+  </data>
+  <data name="VoiceEffects_Compressor" xml:space="preserve">
+    <value>Compressor</value>
+    <comment>Name of a switch.</comment>
+  </data>
+  <data name="VoiceEffects_CompressorHint" xml:space="preserve">
+    <value>Makes quiet words louder and loud ones softer.</value>
+  </data>
+  <data name="VoiceEffects_Amount" xml:space="preserve">
+    <value>Amount</value>
+    <comment>Label of a slider. There is little room.</comment>
+  </data>
+  <data name="VoiceEffects_AmountName" xml:space="preserve">
+    <value>Amount of the compressor</value>
+    <comment>Name of a slider for a screen reader.</comment>
+  </data>
+  <data name="VoiceEffects_More" xml:space="preserve">
+    <value>Gain, low cut and equalizer</value>
+    <comment>Heading of a part that opens and closes.</comment>
+  </data>
+  <data name="VoiceEffects_Gain" xml:space="preserve">
+    <value>Gain</value>
+    <comment>Heading, and label and name of a slider. There is little room.</comment>
+  </data>
+  <data name="VoiceEffects_GainHint" xml:space="preserve">
+    <value>Makes a quiet microphone louder, before all other effects.</value>
+  </data>
+  <data name="VoiceEffects_LowCut" xml:space="preserve">
+    <value>Low cut</value>
+    <comment>Name of a switch.</comment>
+  </data>
+  <data name="VoiceEffects_LowCutHint" xml:space="preserve">
+    <value>Takes out rumble that is lower than any voice, such as bumps against the desk.</value>
+  </data>
+  <data name="VoiceEffects_Equalizer" xml:space="preserve">
+    <value>Equalizer</value>
+    <comment>Name of a switch.</comment>
+  </data>
+  <data name="VoiceEffects_EqualizerHint" xml:space="preserve">
+    <value>Changes the tone of your voice, from its deepest part to its highest.</value>
+    <comment>Five sliders follow.</comment>
+  </data>
+  <data name="VoiceEffects_Bass" xml:space="preserve">
+    <value>Bass</value>
+    <comment>Label and name of a slider for the tone of the voice: its deepest part. There is little room.</comment>
+  </data>
+  <data name="VoiceEffects_Warmth" xml:space="preserve">
+    <value>Warmth</value>
+    <comment>Label and name of a slider for the tone of the voice, above "Bass". There is little room.</comment>
+  </data>
+  <data name="VoiceEffects_Mids" xml:space="preserve">
+    <value>Mids</value>
+    <comment>Label and name of a slider for the tone of the voice, above "Warmth". There is little room.</comment>
+  </data>
+  <data name="VoiceEffects_Clarity" xml:space="preserve">
+    <value>Clarity</value>
+    <comment>Label and name of a slider for the tone of the voice, above "Mids": what makes words easy to understand. There is little room.</comment>
+  </data>
+  <data name="VoiceEffects_Brightness" xml:space="preserve">
+    <value>Brightness</value>
+    <comment>Label and name of a slider for the tone of the voice: its highest part. There is little room.</comment>
+  </data>
+  <data name="OnlyForMe_Title" xml:space="preserve">
+    <value>Only for me</value>
+    <comment>Name of a switch: to try the effects without being heard.</comment>
+  </data>
+  <data name="OnlyForMe_Hint" xml:space="preserve">
+    <value>Hear your voice with its effects while others hear nothing of it. Use headphones. When you leave this page or the window, others can hear you again, if they could before. An app that uses your microphone itself still hears you.</value>
+  </data>
+  <data name="OnlyForMe_NotNow" xml:space="preserve">
+    <value>This needs your microphone and the device you hear on. One of them is not running.</value>
+    <comment>In place of the description of the switch "Only for me", while it cannot be used.</comment>
+  </data>
+  <data name="OnlyForMe_On" xml:space="preserve">
+    <value>Only you hear yourself now. SoundNation sends others nothing from your microphone.</value>
+  </data>
+  <data name="OnlyForMe_NoLevel" xml:space="preserve">
+    <value>Nobody hears you now, not even you: the level is at 0%.</value>
+    <comment>While the switch "Only for me" is on.</comment>
+  </data>
+  <data name="OnlyForMe_Ended" xml:space="preserve">
+    <value>"Only for me" has ended, because your microphone or your output changed. You are muted now.</value>
+    <comment>In quotes: the switch of that name.</comment>
+  </data>
+  <data name="OnlyForMe_Muted" xml:space="preserve">
+    <value>Muted. Press to end "Only for me"</value>
+    <comment>On the button that mutes the microphone, while the switch "Only for me" is on and the microphone was muted before. The user stays muted then.</comment>
+  </data>
+  <data name="OnlyForMe_HearYourself" xml:space="preserve">
+    <value>"Only for me" is on, so you hear yourself anyway.</value>
+    <comment>In place of the description of the switch "Hear yourself". In quotes: another switch.</comment>
   </data>
 </root>

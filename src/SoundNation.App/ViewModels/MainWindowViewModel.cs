@@ -66,9 +66,10 @@ internal sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        // This before Page: the window then selects the page in its list, which comes here again and must find it open.
         CurrentPage.OnNavigatedFrom();
-        Page = page;
         CurrentPage = target;
+        Page = page;
         target.OnNavigatedTo();
         if (page is AppPage.Mixer or AppPage.Soundboard)
         {

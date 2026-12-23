@@ -11,4 +11,6 @@ namespace SoundNation.Core.Settings;
     ReadCommentHandling = JsonCommentHandling.Skip,
     AllowTrailingCommas = true)]
 [JsonSerializable(typeof(AppSettings))]
+[JsonSerializable(typeof(AudioDeviceChoice[]))]
+[JsonSerializable(typeof(VoicePresetSettings[]))]
 internal sealed partial class SettingsJsonContext : JsonSerializerContext;

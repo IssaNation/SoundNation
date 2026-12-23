@@ -1,11 +1,12 @@
 using SoundNation.Audio.Mixing;
 using SoundNation.Audio.Realtime;
+using SoundNation.Audio.VoiceInput.Effects;
 
 namespace SoundNation.Audio.VoiceInput;
 
 /// <summary>
 /// Turns microphone packets into the voice others hear and writes it into one queue per output: either the
-/// microphone as it is, or what an <see cref="IExternalVoiceTransport"/> makes of it.
+/// microphone, or what an <see cref="IExternalVoiceTransport"/> makes of it, both with the user's effects.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -24,6 +25,11 @@ namespace SoundNation.Audio.VoiceInput;
 /// that time whether it may still be heard (<see cref="DriftCorrector"/>). When Windows does not vouch for
 /// the time, the bus assumes the oldest it can be.
 /// </para>
+/// <para>
+/// The effects (<see cref="VoiceChain"/>) come after what is too old was dropped. They begin anew with every session, and after every
+/// gap in the times, so nothing from before either comes out of them later. An external source gets the voice cleaned, and what it
+/// gives back is shaped; the silence that the bus makes itself is not.
+/// </para>
 /// </remarks>
 internal sealed class VoiceBus
 {
@@ -41,7 +47,6 @@ internal sealed class VoiceBus
     private const int BlocksPerSecond = VoiceBlockFormat.SampleRate / BlockFrames;
     private const int DecayFrames = VoiceBlockFormat.SampleRate * 5 / 1000;
     private const int JoinFrames = VoiceBlockFormat.SampleRate * 2 / 1000;
-    private const float MaxSample = 4f;
 
     // A block may be this much older than the transport's latency when a session starts to play, and this
     // much older when it is played: it has waited for the margin by then, and capture times jitter.
@@ -66,6 +71,9 @@ internal sealed class VoiceBus
     // microphone's clock may have run too far away from this PC's.
     private const long MaxUntimedRun = AudioClock.TicksPerSecond;
 
+    // How far apart the times of two packets, or blocks, that follow each other may be. More is a gap: audio was lost, or the PC slept.
+    private const long MaxJitter = AudioClock.TicksPerSecond / 50;
+
     private readonly VoiceRouting _routing;
     private readonly MixerParameters _parameters;
     private readonly PeakMeter _meter;
@@ -74,10 +82,13 @@ internal sealed class VoiceBus
     private readonly long _undeliveredFrames;
     private readonly long _captureDelay;
     private readonly AudioRingBuffer?[] _targets = new AudioRingBuffer?[2];
+    private readonly VoiceChain _effects;
+    private readonly WindowedRange _effectsTime = new();
 
     private readonly float[] _input = new float[BlockFrames];
     private readonly float[] _output = new float[BlockFrames];
     private readonly float[] _stereo = new float[BlockFrames * Channels];
+    private readonly float[] _cleaned = new float[VoiceChain.BlockFrames * Channels];
     private int _inputFill;
     private long _inputTime;
 
@@ -107,6 +118,9 @@ internal sealed class VoiceBus
     private int _missedInARow;
     private float _lastSample;
 
+    // Up to when the source's audio has been shaped, on the clock of its blocks.
+    private long _shapedUntil;
+
     // How long the source has owed an answer. Sessions that began because it had none do not set it back.
     private int _blocksWaited;
     private bool _keepWaiting;
@@ -133,6 +147,7 @@ internal sealed class VoiceBus
     /// <param name="epoch">Which links this microphone may use: see <see cref="ExternalVoiceLink.Epoch"/>.</param>
     /// <param name="buffer">The device buffer: the most audio that can wait there for this thread.</param>
     /// <param name="captureDelay">The most audio that can be on its way through the driver before it gets there.</param>
+    /// <param name="effects">The effects, for this bus alone.</param>
     public VoiceBus(
         VoiceRouting routing,
         MixerParameters parameters,
@@ -140,7 +155,8 @@ internal sealed class VoiceBus
         TimeProvider time,
         int epoch,
         TimeSpan buffer,
-        TimeSpan captureDelay)
+        TimeSpan captureDelay,
+        VoiceChain? effects = null)
     {
         _routing = routing;
         _parameters = parameters;
@@ -149,15 +165,23 @@ internal sealed class VoiceBus
         _epoch = epoch;
         _undeliveredFrames = AudioEngineFormat.ToFrames(buffer + captureDelay);
         _captureDelay = captureDelay.Ticks;
+        _effects = effects ?? new VoiceChain(new RnNoise(), new PeakMeter());
+        StartSession();
     }
 
     /// <summary>Gets what happened to the external source, for the control side to pass on.</summary>
     public SpscQueue<EngineEventKind> Events { get; } = new(64);
 
+    /// <summary>Gets the longest that a packet took with effects on, or NaN before one did. Any thread.</summary>
+    public double MaxEffectsMilliseconds => _effectsTime.Max;
+
     /// <summary>Sets the queue that carries the voice to one output, or <see langword="null"/> for none. Control side.</summary>
     /// <param name="output">0 for me, 1 for others.</param>
     /// <param name="ring">The queue. This bus becomes its only writer.</param>
     public void SetTarget(int output, AudioRingBuffer? ring) => Volatile.Write(ref _targets[output], ring);
+
+    /// <summary>Starts <see cref="MaxEffectsMilliseconds"/> anew. Any thread.</summary>
+    public void ResetWindows() => _effectsTime.RequestReset();
 
     /// <summary>
     /// Takes one microphone packet.
@@ -196,9 +220,17 @@ internal sealed class VoiceBus
             _timedUntil = captureTime + AudioClock.FromFrames(packet.Length / Channels);
         }
 
+        // A guess that goes back is no gap: it corrects itself, and taking audio for older than it is does no harm.
+        var apart = captureTime - _receivedUntil;
+        if (_effects.Way != VoiceWay.Untouched && (apart > MaxJitter || (timed && apart < -MaxJitter)))
+        {
+            _effects.Reset();
+            _inputFill = 0;
+        }
+
         _receivedUntil = captureTime + AudioClock.FromFrames(packet.Length / Channels);
 
-        if (_discarding)
+        if (_discarding || timed)
         {
             packet = DropOlderThanSession(packet, ref captureTime, timed);
         }
@@ -208,9 +240,18 @@ internal sealed class VoiceBus
             return 0;
         }
 
-        return _routing.Source switch
+        var source = _routing.Source;
+        if (_effects.Way != VoiceWay.Untouched && source != VoiceSource.None)
         {
-            VoiceSource.Microphone => Write(packet, captureTime, latency: 0),
+            var started = _time.GetTimestamp();
+            var dropped = ProcessWithEffects(packet, captureTime, source);
+            _effectsTime.Add(_time.GetElapsedTime(started).TotalMilliseconds);
+            return dropped;
+        }
+
+        return source switch
+        {
+            VoiceSource.Microphone => Write(packet, captureTime),
             VoiceSource.External => ProcessExternal(packet, captureTime),
             _ => 0,
         };
@@ -234,6 +275,15 @@ internal sealed class VoiceBus
         LatencyMilliseconds = Volatile.Read(ref _latencyMilliseconds),
     };
 
+    private static void ToStereo(ReadOnlySpan<float> mono, Span<float> stereo)
+    {
+        for (var i = 0; i < mono.Length; i++)
+        {
+            stereo[i * Channels] = mono[i];
+            stereo[(i * Channels) + 1] = mono[i];
+        }
+    }
+
     private static void Count(ref long counter) => Volatile.Write(ref counter, counter + 1);
 
     private void StartSession()
@@ -247,6 +297,8 @@ internal sealed class VoiceBus
         Volatile.Write(ref _anchored, false);
         _missedInARow = 0;
         _lastSample = 0f;
+        _shapedUntil = long.MaxValue;
+        _effects.Begin(_routing.Effects);
     }
 
     private void StartDiscarding()
@@ -285,8 +337,9 @@ internal sealed class VoiceBus
     }
 
     // What the microphone recorded before the session began can still be on its way: in the rest of a
-    // packet, or in several packets when this thread was held up. Packets come in the order they were
-    // recorded, so the first one that is known to be newer ends the search.
+    // packet, or in several packets when this thread was held up. The first one that is known to be newer ends
+    // the search. But the times of packets jitter and can overlap, so each time is looked at also after that:
+    // the effects would remember what is older than the session.
     private ReadOnlySpan<float> DropOlderThanSession(ReadOnlySpan<float> packet, scoped ref long captureTime, bool timed)
     {
         var frames = packet.Length / Channels;
@@ -301,12 +354,47 @@ internal sealed class VoiceBus
         }
 
         var older = (int)Math.Clamp(AudioClock.ToFrames(_routing.Session.StartedAt - captureTime), 0, frames);
-        _discarding = older == frames;
+        _discarding &= older == frames;
         captureTime += AudioClock.FromFrames(older);
         return packet[(older * Channels)..];
     }
 
-    private int Write(ReadOnlySpan<float> samples, long captureTime, long latency)
+    private int ProcessWithEffects(ReadOnlySpan<float> packet, long captureTime, VoiceSource source)
+    {
+        _effects.Use(_routing.Effects);
+        var frames = packet.Length / Channels;
+        var dropped = 0;
+
+        // When a new session begins meanwhile, the rest is older than it.
+        for (var at = 0; at < frames && _routing.Session.Id == _session;)
+        {
+            at += _effects.Clean(packet, at, captureTime);
+            var voice = _effects.Voice;
+            if (voice.IsEmpty)
+            {
+                continue;
+            }
+
+            var times = _effects.Times;
+            var cleaned = _cleaned.AsSpan(0, voice.Length * Channels);
+            if (source == VoiceSource.External)
+            {
+                ToStereo(voice, cleaned);
+                dropped += ProcessExternal(cleaned, times[0]);
+            }
+            else
+            {
+                _effects.Shape(voice);
+                ToStereo(voice, cleaned);
+                dropped += Write(cleaned, times[0], times);
+            }
+        }
+
+        return dropped;
+    }
+
+    // Without times for each frame, the frames follow on from the capture time.
+    private int Write(ReadOnlySpan<float> samples, long captureTime, ReadOnlySpan<long> times = default, long latency = 0)
     {
         var frames = samples.Length / Channels;
         var dropped = 0;
@@ -321,10 +409,10 @@ internal sealed class VoiceBus
 
             if (ring.Session != _session)
             {
-                ring.MarkSession(_session, latency);
+                ring.MarkSession(_session, latency + _effects.Delay);
             }
 
-            dropped += frames - ring.Write(samples, captureTime);
+            dropped += frames - (times.IsEmpty ? ring.Write(samples, captureTime) : ring.Write(samples, times));
         }
 
         _meter.Update(PeakMeter.PeakOf(samples), frames);
@@ -366,13 +454,8 @@ internal sealed class VoiceBus
             }
 
             RenderNextBlock(link);
-            for (var i = 0; i < BlockFrames; i++)
-            {
-                _stereo[i * Channels] = _output[i];
-                _stereo[(i * Channels) + 1] = _output[i];
-            }
-
-            dropped += Write(_stereo, _outputTime, link?.MaxLatency.Ticks ?? 0);
+            ToStereo(_output, _stereo);
+            dropped += Write(_stereo, _outputTime, latency: link?.MaxLatency.Ticks ?? 0);
             if (_routing.Session.Id != _session)
             {
                 // A new session began, here at a stall or on the control side. The rest is older than it.
@@ -554,7 +637,18 @@ internal sealed class VoiceBus
     {
         foreach (ref var sample in _output.AsSpan())
         {
-            sample = float.IsFinite(sample) ? Math.Clamp(sample, -MaxSample, MaxSample) : 0f;
+            sample = float.IsFinite(sample) ? Math.Clamp(sample, -VoiceChain.MaxSample, VoiceChain.MaxSample) : 0f;
+        }
+
+        if (_effects.Way != VoiceWay.Untouched)
+        {
+            if (header.CaptureTime - _shapedUntil > MaxJitter)
+            {
+                _effects.ResetShape();
+            }
+
+            _effects.Shape(_output);
+            _shapedUntil = header.CaptureTime + AudioClock.FromFrames(BlockFrames);
         }
 
         if (_missedInARow > 0)

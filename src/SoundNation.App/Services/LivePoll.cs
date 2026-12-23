@@ -20,6 +20,9 @@ internal readonly ref struct LiveFrame
 
     /// <summary>Gets the peak of the microphone, before its level and mute.</summary>
     public float Microphone { get; init; }
+
+    /// <summary>Gets how loud the voice is where the gate of its effects looks at it; see <see cref="AudioEngineMeters.Gate"/>.</summary>
+    public float Gate { get; init; }
 }
 
 /// <summary>
@@ -153,6 +156,7 @@ internal sealed class LivePoll : IDisposable
             Me = meters.Me.Peak,
             Others = meters.Others.Peak,
             Microphone = meters.Microphone.Peak,
+            Gate = meters.Gate.Peak,
         };
 
         _ticking = true;
@@ -186,7 +190,7 @@ internal sealed class LivePoll : IDisposable
         if (!isPlaying && !IsAnyDeviceRunning())
         {
             // A device that just closed may take a moment to set its meter to zero.
-            var isSilent = frame is { Me: 0, Others: 0, Microphone: 0 };
+            var isSilent = frame is { Me: 0, Others: 0, Microphone: 0, Gate: 0 };
             if (isSilent || ++_idleFrames >= LastFrames)
             {
                 _idleFrames = 0;

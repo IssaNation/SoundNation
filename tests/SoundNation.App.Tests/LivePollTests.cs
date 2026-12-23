@@ -46,12 +46,13 @@ public sealed class LivePollTests
         app.Services.Audio.Start();
         var poll = Visible(app);
         app.Engine.Meters.Microphone.Update(0.5f, 480);
-        var peak = 0f;
+        app.Engine.Meters.Gate.Update(0.25f, 480);
+        var peaks = (0f, 0f);
 
-        using var registration = poll.Register(frame => peak = frame.Microphone);
+        using var registration = poll.Register(frame => peaks = (frame.Microphone, frame.Gate));
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(0.5f, peak);
+        Assert.Equal((0.5f, 0.25f), peaks);
         Assert.True(poll.IsRunning);
         Assert.Equal(LivePoll.MeterInterval, poll.Interval);
     }

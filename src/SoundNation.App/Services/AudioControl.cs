@@ -3,12 +3,13 @@ using SoundNation.App.Diagnostics;
 using SoundNation.App.Settings;
 using SoundNation.Audio;
 using SoundNation.Core.Settings;
+using SoundNation.Core.Voice;
 
 namespace SoundNation.App.Services;
 
 /// <summary>
 /// Runs the engine with the user's audio settings. No other code in the app calls the engine's settings:
-/// devices, voice source, levels, mutes and sends.
+/// devices, voice source, levels, mutes, sends and the effects on the voice.
 /// </summary>
 /// <remarks>
 /// <para>Everything here is called on the UI thread, and events are raised on it. Nothing waits for a device.</para>
@@ -16,6 +17,17 @@ namespace SoundNation.App.Services;
 /// setting is saved and whatever the engine still waits for. Turning it on goes only through a configuration
 /// made after the latest wish, so nothing that was on its way can turn it on again. The engine gets the
 /// levels and mutes before it starts, and it always starts without a voice.</para>
+/// <para><b>"Only for me"</b> (<see cref="IsOnlyForMe"/>) is put on top of everything else each time the engine is told
+/// something, so no slider, hotkey, saved setting, configuration or sound can undo it. Others get nothing until it ends:</para>
+/// <list type="bullet">
+/// <item>By its switch, or because its page or the window is left: what was before comes back, in one step.</item>
+/// <item>With any mute or unmute of the microphone, by a button, a hotkey, the tray, the small mixer or "Mute everything": it is muted
+/// then, whatever was asked for. Who presses the hotkey wants silence, but it would unmute somebody who was muted before.</item>
+/// <item>By itself, when the microphone or the device the user hears stops, changes or is turned off, the output is switched, or a
+/// <see cref="Trial"/> begins: the microphone is muted then, also in the settings, since the user did not ask for the end.</item>
+/// <item>By quitting: the engine goes on as it is until it stops. Nothing of it is saved, so a crash leaves nothing either.</item>
+/// </list>
+/// <para>All else leaves it on: levels, sends and effects, a sound that mutes the microphone, another device for others.</para>
 /// <para>Before the setup is completed no device is opened, except those of a <see cref="Trial"/>.</para>
 /// </remarks>
 internal sealed class AudioControl : IDisposable
@@ -36,10 +48,16 @@ internal sealed class AudioControl : IDisposable
 
     // Sliders moved since the last save. Until then their value counts more than the settings.
     private readonly Dictionary<Slider, double> _moved = [];
+    private VoiceEffects? _movedEffects;
     private AudioSettings _current;
 
-    // The same with the microphone muted while SilencedBySound, and the sounds while AreSoundsSilenced: what the engine was told.
+    // The same with the microphone muted while SilencedBySound, the sounds while AreSoundsSilenced, and the microphone only for the
+    // user while IsOnlyForMe: what the engine was told.
     private AudioSettings _sent;
+    private OnlyForMe? _onlyForMe;
+
+    // Set on the engine's threads when one of the two devices stops. It may run again before the UI thread looks.
+    private volatile bool _hasDeviceStopped;
 
     // What the engine should run with, and what it was last told. They differ while a call waits.
     private AudioEngineConfiguration _wanted = new() { VoiceSource = VoiceSource.None };
@@ -72,7 +90,7 @@ internal sealed class AudioControl : IDisposable
     }
 
     /// <summary>
-    /// Raised after a device, level, mute or send that the engine should run with has changed.
+    /// Raised after a device, level, mute, send or effect that the engine should run with has changed, or <see cref="IsOnlyForMe"/>.
     /// </summary>
     public event EventHandler? Changed;
 
@@ -80,6 +98,11 @@ internal sealed class AudioControl : IDisposable
     /// Raised after a device's status changed; see <see cref="GetStatus"/>.
     /// </summary>
     public event EventHandler? StatusChanged;
+
+    /// <summary>
+    /// Raised after <see cref="IsOnlyForMe"/> ended without the user asking for it. The microphone is muted then.
+    /// </summary>
+    public event EventHandler? OnlyForMeEnded;
 
     /// <summary>
     /// Gets or sets devices and a voice source to use instead of the saved ones, for a setup that lets the
@@ -133,6 +156,24 @@ internal sealed class AudioControl : IDisposable
         }
     }
 
+    /// <summary>
+    /// Gets a value indicating whether only the user hears the microphone, to try it. <see cref="Microphone"/> goes on to say what
+    /// comes back afterwards.
+    /// </summary>
+    public bool IsOnlyForMe => _onlyForMe is not null;
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="IsOnlyForMe"/> is possible: the microphone and the device the user hears run.
+    /// </summary>
+    public bool CanBeOnlyForMe => Trial is null
+        && _settings.Current.Setup.Completed
+        && IsMicrophoneOn
+        && _statuses[(int)EndpointRole.Microphone].State == EndpointState.Running
+        && _statuses[(int)EndpointRole.Me].State == EndpointState.Running;
+
+    /// <summary>Gets the effects on the voice as they are now, a slider that is being moved included.</summary>
+    public VoiceSettings Voice => _current.Voice;
+
     /// <summary>Gets the microphone channel as it is now, a slider that is being moved included.</summary>
     public ChannelMix Microphone => _current.MicrophoneMix;
 
@@ -178,16 +219,87 @@ internal sealed class AudioControl : IDisposable
     }
 
     /// <summary>
-    /// Mutes or unmutes a channel.
+    /// Mutes or unmutes a channel. For the microphone, this ends <see cref="IsOnlyForMe"/>, and the microphone is muted then in any case.
     /// </summary>
     public void SetMuted(EngineChannel channel, bool muted)
     {
+        var endsOnlyForMe = IsOnlyForMe && channel == EngineChannel.Microphone && !_disposed;
+        if (endsOnlyForMe)
+        {
+            _onlyForMe = null;
+            muted = true;
+        }
+
         if (muted)
         {
             _engine.SetChannelMuted(channel, true);
         }
 
         SaveAudio(audio => With(audio, channel, settings => settings with { Muted = muted }));
+        if (endsOnlyForMe)
+        {
+            // Nothing was saved if it was so before.
+            Apply();
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>
+    /// Begins or ends that only the user hears the microphone. Does nothing when it is not possible; see <see cref="CanBeOnlyForMe"/>.
+    /// </summary>
+    /// <param name="on">Whether only the user hears it. If not, what was before comes back.</param>
+    public void SetOnlyForMe(bool on)
+    {
+        if (_disposed || on == IsOnlyForMe || (on && !CanBeOnlyForMe))
+        {
+            return;
+        }
+
+        if (_onlyForMe is { } tried && !IsStillOnlyForMe(tried))
+        {
+            // It has ended by itself, and the news of it is still on its way.
+            EndOnlyForMeMuted();
+            return;
+        }
+
+        _hasDeviceStopped = false;
+        _onlyForMe = on ? new(_settings.Current.Audio.Microphone?.DeviceId, _settings.Current.Audio.Me?.DeviceId, OwnLevel: 1) : null;
+        Apply();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Ends <see cref="IsOnlyForMe"/> for another reason than the user's wish, with the microphone muted: the user may be talking to
+    /// nobody by now, and must not be heard without knowing it.
+    /// </summary>
+    public void EndOnlyForMeMuted()
+    {
+        if (IsOnlyForMe && !_disposed)
+        {
+            SetMuted(EngineChannel.Microphone, true);
+            OnlyForMeEnded?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>
+    /// Moves a slider of the effects on the voice: at once in the engine, and in the settings once the slider rests.
+    /// </summary>
+    /// <param name="effects">All values, with the new one.</param>
+    public void MoveEffects(VoiceEffects effects)
+    {
+        _movedEffects = effects;
+        ApplyMoved();
+    }
+
+    /// <summary>
+    /// Changes the effects on the voice or their presets, and saves it. A slider that was moved is saved first.
+    /// </summary>
+    /// <param name="change">Returns the new settings from the given ones. It is called more than once, as for <see cref="SettingsService.UpdateAsync"/>.</param>
+    public void ChangeVoice(Func<VoiceSettings, VoiceSettings> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        SaveSliders();
+        SaveAudio(audio => audio with { Voice = change(audio.Voice) });
     }
 
     /// <summary>
@@ -276,15 +388,16 @@ internal sealed class AudioControl : IDisposable
     public void SaveSliders()
     {
         _saveTimer.Stop();
-        if (_moved.Count == 0)
+        if (_moved.Count == 0 && _movedEffects is null)
         {
             return;
         }
 
         // Only these fields, so that a mute made in the meantime is not written back.
-        var moved = _moved.ToArray();
+        var (moved, effects) = (_moved.ToArray(), _movedEffects);
         _moved.Clear();
-        SaveAudio(audio => moved.Aggregate(audio, With));
+        _movedEffects = null;
+        SaveAudio(audio => With(moved.Aggregate(audio, With), effects));
     }
 
     /// <summary>
@@ -319,16 +432,33 @@ internal sealed class AudioControl : IDisposable
             _ => settings with { Level = moved.Value },
         });
 
+    private static AudioSettings With(AudioSettings audio, VoiceEffects? effects) =>
+        effects is { } values ? audio with { Voice = audio.Voice with { Effects = audio.Voice.Effects.With(values) } } : audio;
+
     private void OnSettingsChanged(object? sender, EventArgs e) => Apply();
 
-    private void OnEndpointStatusChanged(object? sender, EndpointStatus status) => _statusRefresh.Request();
+    private void OnEndpointStatusChanged(object? sender, EndpointStatus status)
+    {
+        if (status is { Role: EndpointRole.Microphone or EndpointRole.Me, State: not EndpointState.Running })
+        {
+            _hasDeviceStopped = true;
+        }
 
-    private void SaveAudio(Func<AudioSettings, AudioSettings> change, bool completesSetup = false) =>
+        _statusRefresh.Request();
+    }
+
+    private void SaveAudio(Func<AudioSettings, AudioSettings> change, bool completesSetup = false)
+    {
+        // A change that ends "Only for me" mutes the microphone in the same save: with two, a crash in between would leave it live.
+        var tried = _onlyForMe;
         _settings.Save(settings => settings with
         {
-            Audio = change(settings.Audio),
+            Audio = change(settings.Audio) is var audio && tried?.IsStillChosen(audio) == false
+                ? With(audio, EngineChannel.Microphone, microphone => microphone with { Muted = true })
+                : audio,
             Setup = completesSetup ? settings.Setup with { Completed = true } : settings.Setup,
         });
+    }
 
     private void Move(Slider slider, double level)
     {
@@ -338,6 +468,11 @@ internal sealed class AudioControl : IDisposable
         }
 
         _moved[slider] = Math.Clamp(level, 0, ChannelSettings.MaxLevel);
+        ApplyMoved();
+    }
+
+    private void ApplyMoved()
+    {
         _saveTimer.Stop();
         _saveTimer.Start();
         Apply();
@@ -349,17 +484,20 @@ internal sealed class AudioControl : IDisposable
         var saved = _settings.Current;
         if (Trial is null && !saved.Setup.Completed)
         {
-            return Nothing;
+            return With(Nothing with { Voice = saved.Audio.Voice }, _movedEffects);
         }
 
         var audio = saved.Audio;
         if (Trial is { } trial)
         {
-            audio = With(trial with { Channels = audio.Channels }, EngineChannel.Microphone, microphone => microphone with { Muted = true });
+            audio = With(trial with { Channels = audio.Channels, Voice = audio.Voice }, EngineChannel.Microphone, microphone => microphone with { Muted = true });
         }
 
-        return _moved.Aggregate(audio, With);
+        return With(_moved.Aggregate(audio, With), _movedEffects);
     }
+
+    // Whether what the user tries is still what they began to try. The statuses come later than the settings.
+    private bool IsStillOnlyForMe(OnlyForMe tried) => CanBeOnlyForMe && !_hasDeviceStopped && tried.IsStillChosen(_settings.Current.Audio);
 
     private void Apply()
     {
@@ -368,11 +506,24 @@ internal sealed class AudioControl : IDisposable
             return;
         }
 
+        if (_onlyForMe is { } tried && !IsStillOnlyForMe(tried))
+        {
+            EndOnlyForMeMuted();
+        }
+
         var before = _sent;
         var followed = _current;
         _current = Follow();
         _sent = SilencedBySound ? With(_current, EngineChannel.Microphone, microphone => microphone with { Muted = true }) : _current;
         _sent = AreSoundsSilenced ? With(_sent, EngineChannel.Sounds, sounds => sounds with { Muted = true }) : _sent;
+        if (_onlyForMe is not null)
+        {
+            // Last, so that nothing undoes it. A send that goes to 0 meanwhile keeps its last level: 1 in its place would be a shock.
+            var own = _current.MicrophoneMix.Me is > 0 and var level ? level : _onlyForMe.OwnLevel;
+            _onlyForMe = _onlyForMe with { OwnLevel = own };
+            _sent = With(_sent, EngineChannel.Microphone, microphone => microphone with { Muted = false, Me = own, Others = 0 });
+        }
+
         var configuration = _current.ToEngineConfiguration();
         if (configuration.Microphone.IsNone)
         {
@@ -394,6 +545,11 @@ internal sealed class AudioControl : IDisposable
         Configure();
         SetChannel(EngineChannel.Microphone, before.MicrophoneMix, _sent.MicrophoneMix);
         SetChannel(EngineChannel.Sounds, before.SoundsMix, _sent.SoundsMix);
+        if (_sent.Voice.ActiveEffects is var effects && effects != before.Voice.ActiveEffects)
+        {
+            _engine.SetVoiceEffects(effects);
+        }
+
         if (_current != followed)
         {
             Changed?.Invoke(this, EventArgs.Empty);
@@ -402,24 +558,9 @@ internal sealed class AudioControl : IDisposable
 
     private void SetChannel(EngineChannel channel, ChannelMix before, ChannelMix now)
     {
-        if (now.Level != before.Level)
+        if (now != before)
         {
-            _engine.SetChannelLevel(channel, now.Level);
-        }
-
-        if (now.Me != before.Me)
-        {
-            _engine.SetSendLevel(channel, AudioOutputs.Me, now.Me);
-        }
-
-        if (now.Others != before.Others)
-        {
-            _engine.SetSendLevel(channel, AudioOutputs.Others, now.Others);
-        }
-
-        if (now.Muted != before.Muted)
-        {
-            _engine.SetChannelMuted(channel, now.Muted);
+            _engine.SetChannel(channel, now);
         }
     }
 
@@ -540,6 +681,11 @@ internal sealed class AudioControl : IDisposable
             _statuses[(int)role] = status;
         }
 
+        if (_onlyForMe is { } tried && !IsStillOnlyForMe(tried))
+        {
+            EndOnlyForMeMuted();
+        }
+
         if (changed)
         {
             StatusChanged?.Invoke(this, EventArgs.Empty);
@@ -548,4 +694,12 @@ internal sealed class AudioControl : IDisposable
 
     /// <summary>A value that a slider moves: a channel's level, or its send to an output.</summary>
     private readonly record struct Slider(EngineChannel Channel, AudioOutputs Output);
+
+    /// <summary>With which devices the user tries the microphone, and how loud they hear it.</summary>
+    private sealed record OnlyForMe(string? MicrophoneId, string? MeId, double OwnLevel)
+    {
+        public bool IsStillChosen(AudioSettings audio) => audio.EffectiveVoiceSource != VoiceSourceChoice.None
+            && audio.Microphone?.DeviceId == MicrophoneId
+            && audio.Me?.DeviceId == MeId;
+    }
 }

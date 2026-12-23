@@ -12,6 +12,7 @@ using SoundNation.App.Controls;
 using SoundNation.App.Editor;
 using SoundNation.App.Soundboard;
 using SoundNation.App.ViewModels;
+using SoundNation.App.ViewModels.Pages;
 using SoundNation.App.Views;
 using SoundNation.Audio;
 using SoundNation.Core.Backups;
@@ -19,6 +20,7 @@ using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Localization;
 using SoundNation.Core.Packs;
 using SoundNation.Core.Settings;
+using SoundNation.Core.Voice;
 
 namespace SoundNation.App.Tests;
 
@@ -50,6 +52,9 @@ public sealed class KeyboardTests
     [InlineData("delete backups", "Cancel")]
     [InlineData("feedback pair", "Cancel")]
     [InlineData("rename device", "Name")]
+    [InlineData("save preset", "Name")]
+    [InlineData("rename preset", "Name")]
+    [InlineData("delete preset", "Cancel")]
     public async Task ADialogIsUsedWithTheKeyboard(string name, string start)
     {
         using var bench = await OpenAsync(name);
@@ -95,6 +100,9 @@ public sealed class KeyboardTests
     [InlineData("files not added")]
     [InlineData("delete backups")]
     [InlineData("feedback pair")]
+    [InlineData("save preset")]
+    [InlineData("rename preset")]
+    [InlineData("delete preset")]
     public async Task ADialogCanBeTranslated(string name)
     {
         using var language = PseudoLanguage.For(PseudoLanguage.Theme);
@@ -412,16 +420,36 @@ public sealed class KeyboardTests
         return points;
     }
 
+    // All of the effects on the voice, so that everything on the Microphone page is there.
+    private static AppSettings WithOwnPreset => TestApp.SetUp with
+    {
+        Audio = TestApp.SetUp.Audio with
+        {
+            Voice = new()
+            {
+                On = true,
+                Preset = "mine",
+                Presets = [new() { Id = "mine", Name = "Evening", Effects = new VoiceEffectSettings().With(VoicePresets.All[2].Effects) }],
+                Effects = new VoiceEffectSettings().With(VoicePresets.All[2].Effects with { Gain = 3 }),
+            },
+        },
+    };
+
     // A page with sounds, a board, a message at the bottom and one at the top.
     private static async Task<Bench> OpenPageAsync(string page, string theme = "dark")
     {
         var bench = new Bench();
-        var app = bench.Use(new TestApp(backupReport: new(RestoreOutcome.Restored, BackupParts.Library | BackupParts.Settings)));
+        var app = bench.Use(new TestApp(WithOwnPreset, backupReport: new(RestoreOutcome.Restored, BackupParts.Library | BackupParts.Settings)));
         await app.StartAsync();
         await app.AddSoundsAsync("Airhorn", "Crickets");
         await app.Services.Devices.Load();
         bench.Show(app, AppPage.Soundboard, theme).AddBoard("Fun", "Airhorn");
         app.Services.NavigateTo(Enum.Parse<AppPage>(page));
+        if (((MainWindowViewModel)bench.Window.DataContext!).CurrentPage is MicrophonePageViewModel microphone)
+        {
+            microphone.Voice.IsMoreOpen = true;
+        }
+
         app.Services.Notices.Show("Airhorn is ready now.", "Play", () => { });
         SoundboardDriver.Settle();
         return bench;
@@ -477,6 +505,21 @@ public sealed class KeyboardTests
                 SoundboardDriver.Settle();
                 bench.Window.GetVisualDescendants().OfType<Button>().First(button => button is { Name: "RenameButton", IsEffectivelyVisible: true }).Focus(NavigationMethod.Tab);
                 bench.OpenDialog = () => Press(bench.Window, Key.Enter);
+                return bench;
+
+            case "save preset" or "rename preset" or "delete preset":
+                app = bench.Use(new TestApp(WithOwnPreset));
+                await app.StartAsync();
+                bench.Show(app, AppPage.Microphone);
+                bench.Focus<Button>(name == "save preset" ? "SavePresetButton" : "MoreButton");
+                bench.OpenDialog = () =>
+                {
+                    Press(bench.Window, Key.Enter);
+                    if (name != "save preset")
+                    {
+                        ChooseInMenu(bench.Window, name == "rename preset" ? Texts.DeviceName_Rename : Texts.VoiceEffects_Delete);
+                    }
+                };
                 return bench;
 
             case "feedback pair":

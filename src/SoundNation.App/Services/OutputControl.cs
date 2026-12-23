@@ -514,6 +514,12 @@ internal sealed class OutputControl : IDisposable
         CurrentId = target.Id;
         _follower?.OnSwitched(after, wish.Connected);
 
+        // Before what the user hears moves, and also if it stays: they may have put the headset down.
+        if (plan.ChangesMain)
+        {
+            _audio.EndOnlyForMeMuted();
+        }
+
         // The same once more: others may hear it since Windows was told.
         plan = plan with { ChangesHearing = plan.ChangesHearing && FindOutput(target.Id) is not null };
         var isMicrophoneLeftOut = plan.ChangesHearing && MoveHearing(target, hearing);
@@ -555,20 +561,23 @@ internal sealed class OutputControl : IDisposable
         {
             // Two whole messages, because one takes the place of the other.
             var text = Texts.Outputs_HearYourselfOff.With(name);
-            _notices.Show(isDone ? text : $"{text} {Texts.Outputs_PartlySwitched.With(name)}");
+            Show(isDone ? text : $"{text} {Texts.Outputs_PartlySwitched.With(name)}");
         }
         else if (!isDone)
         {
-            _notices.Show(Texts.Outputs_PartlySwitched.With(name));
+            Show(Texts.Outputs_PartlySwitched.With(name));
         }
         else if (wish.Reason == OutputReason.Order && (plan.ChangesMain || plan.ChangesHearing))
         {
-            _notices.Show(Texts.Outputs_Followed.With(name));
+            Show(Texts.Outputs_Followed.With(name));
         }
         else if (wish.Reason == OutputReason.Page)
         {
             _notices.Say(Texts.Outputs_Switched.With(name));
         }
+
+        // That the user was muted a moment ago, maybe because a device went, must not be gone with the next message.
+        void Show(string text) => _notices.Show(_notices.Text == Texts.OnlyForMe_Ended ? $"{Texts.OnlyForMe_Ended} {text}" : text);
     }
 
     // It has begun if Windows moved some of the sound, but not what counts as the output.
