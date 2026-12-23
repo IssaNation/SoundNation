@@ -1,7 +1,12 @@
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SoundNation.App.Services;
+using SoundNation.App.Shell;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
 using SoundNation.Core.Hotkeys;
@@ -76,7 +81,7 @@ public sealed class OnlyForMeTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AMuteEndsItAndDoesWhatItAlwaysDoes(bool wasMuted)
+    public async Task AMuteEndsItMutedEvenWhereItWouldUnmute(bool wasMuted)
     {
         using var app = await StartAsync();
         app.Services.Audio.SetMuted(Mic, wasMuted);
@@ -86,13 +91,61 @@ public sealed class OnlyForMeTests
         app.Hotkeys.Press("F6");
         Dispatcher.UIThread.RunJobs();
 
-        // To the state of before, which is also what the buttons show.
         Assert.False(app.Services.Audio.IsOnlyForMe);
-        Assert.Equal(!wasMuted, app.Services.Audio.Microphone.Muted);
-        Assert.Equal(wasMuted, app.Engine.IsMicrophoneHeard);
-        Assert.Equal(!wasMuted, app.Store.Stored.Audio.MicrophoneMix.Muted);
-        Assert.Equal(0, app.Engine.Channels[Mic].Me);
+        Assert.True(app.Services.Audio.Microphone.Muted);
+        Assert.False(app.Engine.WasMicrophoneHeard || app.Engine.IsMicrophoneHeardByUser);
+        Assert.True(app.Store.Stored.Audio.MicrophoneMix.Muted);
         Assert.NotEqual(Texts.OnlyForMe_Ended, app.Services.Notices.Text);
+
+        app.Hotkeys.Press("F6");
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(app.Engine.IsMicrophoneHeard);
+        Assert.Equal(0, app.Engine.Channels[Mic].Me);
+
+        // The first tone was that of a mute.
+        app.Hotkeys.Press("F6");
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(app.Services.Audio.Microphone.Muted);
+        var tones = app.Engine.PlayedClips;
+        Assert.Equal(3, tones.Count);
+        Assert.Same(tones[2], tones[0]);
+        Assert.NotSame(tones[2], tones[1]);
+    }
+
+    // A button that showed "not muted" after it was pressed would be worse than none.
+    [AvaloniaFact]
+    public async Task TheMuteButtonsShowThatItIsStillMuted()
+    {
+        using var app = await StartAsync();
+        var window = app.ShowWindow();
+        app.Services.NavigateTo(AppPage.Microphone);
+        Dispatcher.UIThread.RunJobs();
+        var flyout = new FlyoutWindow(new(app.Services, _ => { }), TimeProvider.System);
+        flyout.Toggle();
+        Dispatcher.UIThread.RunJobs();
+        var onPage = window.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == "MuteButton");
+        foreach (var button in new[] { onPage, flyout.MuteMicrophoneButton })
+        {
+            app.Services.Audio.SetMuted(Mic, true);
+            Begin(app);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(button.IsChecked);
+
+            ControlAutomationPeer.CreatePeerForElement(button).GetProvider<IToggleProvider>()!.Toggle();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(app.Services.Audio.IsOnlyForMe || app.Engine.WasMicrophoneHeard);
+            Assert.True(onPage.IsChecked);
+            Assert.True(flyout.MuteMicrophoneButton.IsChecked);
+
+            ControlAutomationPeer.CreatePeerForElement(button).GetProvider<IToggleProvider>()!.Toggle();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(app.Engine.IsMicrophoneHeard);
+            Assert.False(onPage.IsChecked);
+            Assert.False(flyout.MuteMicrophoneButton.IsChecked);
+        }
+
+        flyout.Close();
     }
 
     // As when the settings were changed meanwhile, or two buttons are pressed at once.
@@ -108,8 +161,8 @@ public sealed class OnlyForMeTests
         app.Services.Audio.SetMuted(Mic, isMuted);
 
         Assert.False(app.Services.Audio.IsOnlyForMe);
-        Assert.Equal(!isMuted, app.Engine.IsMicrophoneHeard);
-        Assert.Equal(0, app.Engine.Channels[Mic].Me);
+        Assert.True(app.Services.Audio.Microphone.Muted && app.Store.Stored.Audio.MicrophoneMix.Muted);
+        Assert.False(app.Engine.WasMicrophoneHeard || app.Engine.IsMicrophoneHeardByUser);
     }
 
     [AvaloniaFact]
@@ -437,15 +490,15 @@ public sealed class OnlyForMeTests
         var notices = 0;
         audio.OnlyForMeEnded += (_, _) => notices++;
 
-        // Each says whether the user asks for its end.
+        // Each says whether the user asks for its end, and by that for being heard again.
         (string Name, bool Ends, Action Do)[] events =
         [
             ("begin", false, () => audio.SetOnlyForMe(true)),
             ("begin", false, () => audio.SetOnlyForMe(true)),
             ("begin", false, () => audio.SetOnlyForMe(true)),
             ("end", true, () => audio.SetOnlyForMe(false)),
-            ("mute", true, () => audio.SetMuted(Mic, !audio.Microphone.Muted)),
-            ("unmute", true, () => audio.SetMuted(Mic, false)),
+            ("mute", false, () => audio.SetMuted(Mic, !audio.Microphone.Muted)),
+            ("unmute", false, () => audio.SetMuted(Mic, false)),
             ("silence", false, () => audio.AreSoundsSilenced = !audio.AreSoundsSilenced),
             ("play", false, () => app.Services.Playback.Play(sound)),
             ("stop", false, () => app.Engine.StopAllSounds()),
@@ -504,9 +557,9 @@ public sealed class OnlyForMeTests
             }
             else if (isOn && !ends)
             {
-                // By itself: muted, saved so, and said once.
+                // By a mute or by itself: muted and saved so. Said only if it was by itself, and once.
                 Assert.True(app.Engine.Channels[Mic].Muted && audio.Microphone.Muted && app.Settings.Current.Audio.MicrophoneMix.Muted, trail);
-                Assert.Equal(before + 1, notices);
+                Assert.Equal(name is "mute" or "unmute" ? before : before + 1, notices);
             }
 
             if (!audio.IsOnlyForMe)

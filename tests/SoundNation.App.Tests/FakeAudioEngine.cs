@@ -46,6 +46,9 @@ internal sealed class FakeAudioEngine : IAudioEngine
     /// <summary>Gets how each sound that was started plays.</summary>
     public List<PlayOptions> Played { get; } = [];
 
+    /// <summary>Gets each sound that was started.</summary>
+    public List<SoundClip> PlayedClips { get; } = [];
+
     /// <summary>Gets the configuration in use.</summary>
     public AudioEngineConfiguration? Configuration { get; private set; }
 
@@ -197,6 +200,7 @@ internal sealed class FakeAudioEngine : IAudioEngine
         }
 
         Played.Add(options);
+        PlayedClips.Add(clip);
         var voice = new VoiceId(++_lastVoice);
         var length = options.Trim?.FitTo(clip.Duration.TotalSeconds) is { } part ? TimeSpan.FromSeconds(part.End!.Value - part.Start) : clip.Duration;
         _voices.Add(new(voice, options.Tag, VoicePlayState.Playing, playingOn, TimeSpan.Zero, length));

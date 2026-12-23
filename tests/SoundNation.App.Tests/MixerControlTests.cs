@@ -238,8 +238,10 @@ public sealed class MixerControlTests : IDisposable
         Assert.False(_app.Engine.WasMicrophoneHeard || _app.Engine.IsMicrophoneHeardByUser);
         Assert.True(_app.Store.Stored.Audio.MicrophoneMix.Muted);
 
-        // The microphone stays as it was before.
+        // Its end too, although the microphone was not muted before.
+        audio.SetMuted(EngineChannel.Microphone, false);
         audio.SetOnlyForMe(true);
+        _app.Engine.WatchMicrophone();
         mixer.SetAllMuted(false);
         Assert.False(audio.IsOnlyForMe);
         Assert.False(_app.Engine.WasMicrophoneHeard || _app.Engine.IsMicrophoneHeardByUser);

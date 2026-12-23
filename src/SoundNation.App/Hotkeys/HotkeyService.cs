@@ -524,11 +524,11 @@ internal sealed class HotkeyService : IDisposable
 
             // While the setup tries the microphone it is muted anyway, and what the user chooses there counts.
             case HotkeyAction.MuteMicrophone when _audio.Trial is null:
-                var isMuted = !_audio.Microphone.Muted;
-                _audio.SetMuted(EngineChannel.Microphone, isMuted);
+                _audio.SetMuted(EngineChannel.Microphone, !_audio.Microphone.Muted);
                 if (_settings.Current.Hotkeys.EffectiveMuteTones)
                 {
-                    _playTone(isMuted ? MuteTone.Muted : MuteTone.Unmuted);
+                    // What is so now, which is not always what was asked for.
+                    _playTone(_audio.Microphone.Muted ? MuteTone.Muted : MuteTone.Unmuted);
                 }
 
                 Adjusted?.Invoke(this, action);

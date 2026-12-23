@@ -21,8 +21,8 @@ namespace SoundNation.App.Services;
 /// something, so no slider, hotkey, saved setting, configuration or sound can undo it. Others get nothing until it ends:</para>
 /// <list type="bullet">
 /// <item>By its switch, or because its page or the window is left: what was before comes back, in one step.</item>
-/// <item>With any mute or unmute of the microphone, by a button, a hotkey, the tray, the small mixer or "Mute everything": that then
-/// does what it always does to what was before.</item>
+/// <item>With any mute or unmute of the microphone, by a button, a hotkey, the tray, the small mixer or "Mute everything": it is muted
+/// then, whatever was asked for. Who presses the hotkey wants silence, but it would unmute somebody who was muted before.</item>
 /// <item>By itself, when the microphone or the device the user hears stops, changes or is turned off, the output is switched, or a
 /// <see cref="Trial"/> begins: the microphone is muted then, also in the settings, since the user did not ask for the end.</item>
 /// <item>By quitting: the engine goes on as it is until it stops. Nothing of it is saved, so a crash leaves nothing either.</item>
@@ -216,7 +216,7 @@ internal sealed class AudioControl : IDisposable
     }
 
     /// <summary>
-    /// Mutes or unmutes a channel. For the microphone, this ends <see cref="IsOnlyForMe"/>.
+    /// Mutes or unmutes a channel. For the microphone, this ends <see cref="IsOnlyForMe"/>, and the microphone is muted then in any case.
     /// </summary>
     public void SetMuted(EngineChannel channel, bool muted)
     {
@@ -224,6 +224,7 @@ internal sealed class AudioControl : IDisposable
         if (endsOnlyForMe)
         {
             _onlyForMe = null;
+            muted = true;
         }
 
         if (muted)

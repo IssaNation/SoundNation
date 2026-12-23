@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using SoundNation.App.Views;
 using SoundNation.Platform.Windows;
@@ -32,6 +33,9 @@ internal sealed partial class FlyoutWindow : Window
         DataContext = viewModel;
         InitializeComponent();
         Deactivated += (_, _) => Leave();
+
+        // As on the Microphone page: the button shows what is so, whatever it made of the click.
+        MuteMicrophoneButton.Click += (_, _) => MuteMicrophoneButton.SetCurrentValue(ToggleButton.IsCheckedProperty, viewModel.IsMicrophoneMuted);
     }
 
     /// <summary>

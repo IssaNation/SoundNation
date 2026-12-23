@@ -278,9 +278,10 @@ The microphone has rules without exceptions, each with a test:
 - No device is opened before the user has done the setup or chosen a device by hand. A microphone that is being tried in the setup is muted.
 - If the settings could not be read, or the last mute or "off" could not be saved, the microphone starts silent and the user is told. `MicrophoneGuard` remembers a change that could not be saved in a small file, `microphone-silenced`, beside the settings or, if that folder takes no file, in the library's folder. The file can only silence the microphone, and is deleted once the settings are saved. Where neither folder takes the file either, the app cannot keep this promise, and the line at the top says so.
 
-**"Only for me"** on the Microphone page lets the user hear their voice with its effects while others are sent nothing. `AudioControl` puts it on top of all else each time it tells the engine something, and in one step with it, so no slider, hotkey, setting or sound can undo it. Nothing of it is saved. There are two ways out:
+**"Only for me"** on the Microphone page lets the user hear their voice with its effects while others are sent nothing. `AudioControl` puts it on top of all else each time it tells the engine something, and in one step with it, so no slider, hotkey, setting or sound can undo it. Nothing of it is saved. There are three ways out:
 
-- The user ends it, with its switch or by leaving the page or the window: what was before comes back. Any use of a mute, "Mute everything" and its end too, ends it first and then does what it always does.
+- The user ends it, with its switch or by leaving the page or the window: what was before comes back.
+- The user uses a mute, whichever it is: the microphone is then muted, even if the same press would otherwise unmute it. Somebody who was muted before and presses the hotkey to be silent must not go live by it. One more press unmutes.
 - It ends by itself, because the microphone or the device the user hears stopped or changed, or the output was switched: the microphone is then muted, also in the settings, and a message says so. The user did not ask for the end, and must not be heard without knowing it.
 
 `OnlyForMeTests` has a test for each of these, and one that does hundreds of such things at random. They look at every call to the engine, not only at the end.

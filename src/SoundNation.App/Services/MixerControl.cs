@@ -94,15 +94,10 @@ internal sealed class MixerControl : IMixer, IDisposable
     /// <inheritdoc/>
     public void SetAllMuted(bool isMuted)
     {
-        // The microphone first, and not again: unmuting it is up to the user.
-        if (isMuted && !_wish.IsAllMuted)
+        // The microphone first, and not again: unmuting it is up to the user. "Only for me" ends muted with any use of a mute.
+        if (_audio.IsOnlyForMe || (isMuted && !_wish.IsAllMuted))
         {
             _audio.SetMuted(EngineChannel.Microphone, true);
-        }
-        else
-        {
-            // The end of it is a use of the mute too.
-            _audio.SetOnlyForMe(false);
         }
 
         _audio.AreSoundsSilenced = isMuted;
