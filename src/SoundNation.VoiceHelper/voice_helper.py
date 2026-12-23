@@ -313,7 +313,7 @@ class Changer:
         self.change(bytes(4 * self._piece), True)
 
     def load(self, order):
-        """Takes another voice. If it is refused, the one before it stays."""
+        """Takes another voice. If it is refused, none can be used until the next one was taken."""
         model = open_shared(order["model"])
         index = open_shared(order["index"]) if order.get("index") else None
         try:
@@ -393,9 +393,15 @@ class Changer:
         gc.collect()
         torch.cuda.empty_cache()
 
-        # The first pieces of a voice take longer, so they are not anybody's.
-        for _ in range(2):
-            self.change(bytes(4 * self._piece), True)
+        # The first pieces of a voice take longer, so they are not anybody's. They also show whether it works: what a file says
+        # about a voice need not fit the voice.
+        try:
+            for _ in range(2):
+                self.change(bytes(4 * self._piece), True)
+        except torch.cuda.OutOfMemoryError:
+            raise
+        except Exception as error:
+            raise Refused("voice", f"The voice does not work: {describe(error)}") from error
         self._forget()
 
     def _make_net(self, content):

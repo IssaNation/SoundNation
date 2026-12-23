@@ -11,7 +11,9 @@ import os
 import pickle
 import struct
 import sys
+import types
 import unittest
+import unittest.mock
 import zipfile
 from collections import OrderedDict
 
@@ -183,6 +185,36 @@ class VoiceFileTests(unittest.TestCase):
         zipfile.ZipFile(empty, "w").close()
         with self.assertRaisesRegex(ValueError, "not the file of a voice"):
             self.read(empty)
+
+
+class TrialTests(unittest.TestCase):
+    """What becomes of a voice that can be read, but does not work."""
+
+    class OutOfMemory(Exception):
+        pass
+
+    def load(self, error):
+        def change(*_):
+            raise error
+
+        changer = object.__new__(voice_helper.Changer)
+        changer._torch = types.SimpleNamespace(cuda=types.SimpleNamespace(OutOfMemoryError=self.OutOfMemory, empty_cache=lambda: None))
+        changer._graphs = types.SimpleNamespace(clear_cuda_graph_cache=lambda _: None)
+        changer._rvc = types.SimpleNamespace(net_g=None, resample_kernel={})
+        changer._make_net = lambda _: (None, 48000, "v2", 1)
+        changer._prepare = lambda *_: setattr(changer, "_piece", 480)
+        changer.change = change
+        with unittest.mock.patch.object(voice_helper, "read_voice"):
+            changer._load(None, None, {})
+
+    def test_it_is_refused(self):
+        with self.assertRaisesRegex(voice_helper.Refused, "does not work: RuntimeError: sizes") as refusal:
+            self.load(RuntimeError("sizes"))
+        self.assertEqual("voice", refusal.exception.code)
+
+    def test_too_little_memory_is_not_the_voices_fault(self):
+        with self.assertRaises(self.OutOfMemory):
+            self.load(self.OutOfMemory())
 
 
 @unittest.skipIf(faiss is None, "needs the engine's Python")
