@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using SoundNation.Core.Localization;
@@ -295,15 +294,7 @@ public sealed partial class WindowsSessions : ISessionSource
     {
         if (!_names.TryGetValue(path, out var name))
         {
-            try
-            {
-                name = FileVersionInfo.GetVersionInfo(path).FileDescription?.Trim();
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-            }
-
-            _names[path] = name = string.IsNullOrEmpty(name) ? Path.GetFileNameWithoutExtension(path) : name;
+            _names[path] = name = ProgramName.Of(path);
         }
 
         return name;
