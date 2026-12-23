@@ -230,7 +230,7 @@ internal sealed class VoiceBus
 
         _receivedUntil = captureTime + AudioClock.FromFrames(packet.Length / Channels);
 
-        if (_discarding)
+        if (_discarding || timed)
         {
             packet = DropOlderThanSession(packet, ref captureTime, timed);
         }
@@ -337,8 +337,9 @@ internal sealed class VoiceBus
     }
 
     // What the microphone recorded before the session began can still be on its way: in the rest of a
-    // packet, or in several packets when this thread was held up. Packets come in the order they were
-    // recorded, so the first one that is known to be newer ends the search.
+    // packet, or in several packets when this thread was held up. The first one that is known to be newer ends
+    // the search. But the times of packets jitter and can overlap, so each time is looked at also after that:
+    // the effects would remember what is older than the session.
     private ReadOnlySpan<float> DropOlderThanSession(ReadOnlySpan<float> packet, scoped ref long captureTime, bool timed)
     {
         var frames = packet.Length / Channels;
@@ -353,7 +354,7 @@ internal sealed class VoiceBus
         }
 
         var older = (int)Math.Clamp(AudioClock.ToFrames(_routing.Session.StartedAt - captureTime), 0, frames);
-        _discarding = older == frames;
+        _discarding &= older == frames;
         captureTime += AudioClock.FromFrames(older);
         return packet[(older * Channels)..];
     }

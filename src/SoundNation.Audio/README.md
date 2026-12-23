@@ -141,7 +141,8 @@ fails, hangs or cannot work, the source counts as failed (`VoiceBusStatistics.He
   while muted, or before it, is heard after an unmute.
 - Each start of a source gets a new link, and a link serves only the capture threads it was made for. A thread that
   had to be given up can wake up at any time, and then finds no link it may use.
-- What the microphone recorded before a session is told by the time Windows gives each packet. A packet
+- What the microphone recorded before a session is told by the time Windows gives each packet, for as long as the session
+  lasts: the times jitter, so a later packet can begin before an earlier one ended. A packet
   without a usable time is dropped until one with a time has shown that the old ones are through. With a
   driver that never gives a time, as much audio is dropped as the driver and the device buffer can
   hold: with the default buffers, the first 350 ms after an unmute.
@@ -161,7 +162,8 @@ it gives back is shaped. The level, the mute and the sends of the microphone com
   With effects it is mono, the average of both sides. Without noise suppression that costs no delay. With it, the
   voice comes 20 ms later, and up to 10 ms more pass until a frame of 480 samples is full.
 - Going from one way to another begins a new session. That interrupts the voice for about a tenth of a second, and for longer
-  with a driver that gives no times. Every other change glides within one block of up to 10 ms.
+  with a driver that gives no times. Every other change glides within one block of up to 10 ms. A gate that is turned on or up
+  begins closed: what is too quiet to open it could otherwise keep it open for good.
 - **The effects remember nothing across a session.** Filters, levels and noise suppression hold on to what was said, so every new
   session makes them as good as new. What comes out after an unmute is, sample for sample, what new effects
   make of the same input. They also begin anew when the times of two packets are more than 20 ms apart, as after lost audio or

@@ -106,6 +106,44 @@ public sealed class VoiceEffectsSecrecyTests
         }
     }
 
+    // The clock of a real driver jitters, so a packet can begin before the end of the one before it. That one was the first that others
+    // may hear a part of.
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    [InlineData(2, true)]
+    public void PacketsThatOverlapCarryNothingAcrossTheUnmute(int way, bool external)
+    {
+        const long Opened = 48_000;
+        for (var late = 1; late < Block; late += 23)
+        {
+            var rig = new VoiceBusRig(Ways[way], external);
+            Set(rig, Switch.Mute, isOpen: false);
+            rig.AdvanceTo(Opened);
+            Set(rig, Switch.Mute, isOpen: true);
+            rig.AdvanceTo(Opened + Block);
+            foreach (var start in new[] { Opened - late, Opened - (late / 2) - 1, Opened - 1 })
+            {
+                // All of it is secret that was recorded before the unmute, and the rest is silent.
+                var packet = TestAudio.Constant(Block, Secret);
+                packet.AsSpan((int)(Opened - start) * 2).Clear();
+                rig.Push(packet, VoiceBusRig.TimeOf(start));
+            }
+
+            for (var frame = Opened + Block - 1; frame < Opened + 24_000; frame += Block)
+            {
+                rig.AdvanceTo(frame + Block);
+                rig.Push(new float[Block * 2], VoiceBusRig.TimeOf(frame));
+            }
+
+            var heard = rig.TakeHeard();
+            Assert.True(heard.Times.Length > 20_000);
+            Assert.All(heard.Samples, sample => Assert.Equal(0f, sample));
+        }
+    }
+
     // "Only for me" in the app: the whole engine, with threads that are held up, and the switch turned at any time.
     [Theory]
     [InlineData(0, false)]
