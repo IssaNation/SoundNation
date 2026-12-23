@@ -3,6 +3,7 @@ using SoundNation.App.Editor;
 using SoundNation.App.Hotkeys;
 using SoundNation.App.Settings;
 using SoundNation.App.ViewModels;
+using SoundNation.App.VoiceChanging;
 using SoundNation.Audio;
 using SoundNation.Core;
 using SoundNation.Core.Backups;
@@ -138,6 +139,11 @@ internal sealed class AppServices
     /// Gets or sets the volume of other apps. The composition root sets it before anything uses it; <see cref="Quit"/> ends it.
     /// </summary>
     public IMixer Mixer { get; set; } = new NoMixer();
+
+    /// <summary>
+    /// Gets or sets the voice changer. The composition root sets it before anything uses it; <see cref="Quit"/> ends it.
+    /// </summary>
+    public IVoiceChanging VoiceChanging { get; set; } = new NoVoiceChanging();
 
     /// <summary>Gets the lists of devices.</summary>
     public DeviceLists Devices { get; }
