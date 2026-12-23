@@ -2,7 +2,7 @@
 
 This page explains how SoundNation is put together. It summarizes sections 3 and 5 of the [plan](PLAN.md), which has the reasons behind each choice.
 
-**Much of this is planned, not built.** Milestones M0 to M3 built the audio engine, the sound library, hotkeys and play modes, the updater, the data folders, and the app window with its soundboard, microphone, device, hotkey, settings and setup pages. Milestone M6 added the mixer for other apps: its page, the small one at the tray icon, its hotkeys and its change journal. M7 added switching the output device, following an order of devices, the user's own names for devices, and the output device of each app. The voice changer does not exist yet. Each section says which parts are built.
+**Much of this is planned, not built.** Milestones M0 to M3 built the audio engine, the sound library, hotkeys and play modes, the updater, the data folders, and the app window with its soundboard, microphone, device, hotkey, settings and setup pages. Milestone M6 added the mixer for other apps: its page, the small one at the tray icon, its hotkeys and its change journal. M7 added switching the output device, following an order of devices, the user's own names for devices, and the output device of each app. M11 and M12 added the voice changer, with an engine that is on the PC already. Each section says which parts are built.
 
 ## Projects and layers
 
@@ -11,7 +11,7 @@ Built: the projects and the references between them.
 | Project | Purpose | May depend on |
 |---|---|---|
 | `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), sound packs (`Packs`), backups (`Backups`), what the mixer writes and its journal (`Mixer`), when to switch the output device (`Outputs`), profiles for games (`Profiles`), the update policy (`Updates`) and the log file (`Diagnostics`). | No other SoundNation project |
-| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`), the volume of other apps in Windows (`Sessions`), and Windows' default output device (`Outputs`). Also the voice changer's side in the app (`VoiceChanging`), which only the Lab uses so far. | Core |
+| `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`), the volume of other apps in Windows (`Sessions`), and Windows' default output device (`Outputs`). Also the voice changer's side in the app (`VoiceChanging`). | Core |
 | `src/SoundNation.VoiceHelper` | One Python file, the process that changes a voice. It runs in the Python of the RVC engine, not in ours, and is no .NET project. | The engine |
 | `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`), start with Windows (`Startup`), the fenced-in process that decodes files or changes a voice (`Workers`), the icons of programs (`Shell`), which programs run and which one is in front, and a check for Windows shutting down. | Core |
 | `src/SoundNation.App` | The Avalonia user interface: views and view models, the services that run the engine and the library (`Services`), the tray icon, settings, the log and the diagnostics (`Diagnostics`), and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
@@ -42,7 +42,7 @@ Mostly built. The engine in `src/SoundNation.Audio` has both outputs, the microp
 Hotkey thread (Raw Input) ─┐
 UI (Avalonia) ─────────────┼─ commands ─► audio engine (real-time threads, 48 kHz)
                            │
-  Microphone ─► voice bus ─┤   voice bus source is exactly one of: raw mic / voice changer (Stage 2) / none
+  Microphone ─► voice bus ─┤   voice bus source is exactly one of: raw mic / voice changer / none
   Sounds ─────► sound bus ─┤
                            ├─► "others" mix ─► limiter ─► virtual cable ─► Discord / game
                            └─► "me" mix ─────► limiter ─► your headphones
@@ -63,7 +63,7 @@ UI (Avalonia) ─────────────┼─ commands ─► audi
 - The cable's far end is refused as the microphone, because others would hear themselves in a loop. The check compares the names of the two Windows devices, so it is a heuristic, and one pair can be allowed. While Windows cannot say, others hear no voice and the microphone's status says why.
 - Me stays closed on the device that others hear, because everything meant for you alone would reach the call.
 - The others output decides whether the voice may be heard at the moment it plays it: from the mute, level and send as they are then, and from the time each piece of audio was recorded. Speech from while it was closed, or older than about half a second (plus a voice changer's declared delay), is dropped, whatever held it up on the way.
-- The voice bus source can be an external one, which Stage 2's voice changer will use. Its audio comes in numbered sessions: a mute, unmute or switch begins a new one, and everything from an older one is dropped. Audio that is older than the source's declared delay allows is not played either.
+- The voice bus source can be an external one, which the voice changer is. Its audio comes in numbered sessions: a mute, unmute or switch begins a new one, and everything from an older one is dropped. Audio that is older than the source's declared delay allows is not played either.
 - The voice effects run inside the voice bus: gain, low cut, noise suppression and gate before a voice changer, and equalizer, compressor and limiter after it. With all of them off, the voice stays exactly as it was. They begin anew with every session, so nothing said while muted can come out of them later. Noise suppression delays the voice by 20 to 30 ms.
 - The engine counts audio glitches (underruns, microphone queue problems, capture overruns and gaps, and gaps and dropped excess in an external voice). Settings shows the count.
 
@@ -381,8 +381,16 @@ Built. Updates come from this repository's GitHub Releases through [Velopack](ht
 - SoundNation never restarts itself to install an update. A downloaded update is installed after you quit, or at the next start if the app did not quit normally.
 - The policy (`Core/Updates`) has no Velopack types; the Velopack code is in `App/Updates`.
 
-## Later: the voice changer
+## The voice changer
 
-Its parts are built, but only the Lab uses them; the app has no voice changer yet. It runs as a separate helper process: `SoundNation.VoiceHelper/voice_helper.py`, in the Python of the RVC engine. SoundNation sends it microphone audio and gets the changed voice back, and the changed voice becomes the source of the voice bus. The helper never opens audio devices itself, so every sound still goes through SoundNation's limiter and mute. [SoundNation.Audio](../src/SoundNation.Audio/README.md) describes the app's side, and section 6 of the [plan](PLAN.md) has the details and what comes next.
+Built, for an engine that is on the PC already; getting one comes later. It runs as a separate helper process: `SoundNation.VoiceHelper/voice_helper.py`, in the Python of the RVC engine. SoundNation sends it microphone audio and gets the changed voice back, and the changed voice becomes the source of the voice bus. The helper never opens audio devices itself, so every sound still goes through SoundNation's limiter and mute. [SoundNation.Audio](../src/SoundNation.Audio/README.md) describes the app's side, and section 6 of the [plan](PLAN.md) has the details and what comes next.
+
+In the app (`App/VoiceChanging`):
+
+- **What is wanted is only in the settings** (`audio.changer`), so the page, the hotkey and a profile change it in the same way. While it is on there, `AudioControl` gives the engine the external source and never the microphone, whether or not there is anything to hear. That does not wait for the voice changer, nor for a device that hangs. So no failure can bring out the real voice.
+- `VoiceChangerControl` follows the same settings. It starts the engine's process, tells it the voice and how to use it, keeps it for 10 minutes after it was turned off, and ends it when there is no microphone, engine or voice. A process that was ready and ends by itself is started again, three times within 10 minutes at most. One that never got ready is only tried again when the user wants it.
+- When the engine or the voice in use is removed, the changer is off and the microphone muted, in one save.
+- `EngineCage` opens the engine's folder to the process when the user has agreed, and closes it again when the engine is removed or replaced. Uninstalling does that too (`UpdaterHook`).
+- The voices are folders in `%LOCALAPPDATA%\SoundNation\Voices`. No backup and no sound pack has them.
 
 The files of a voice are files from strangers too. So the helper runs in an AppContainer, the cage that Windows has for apps from its store (`WorkerContainer` in `Platform.Windows/Workers`), in the same kind of job as the process that decodes sounds. There it opens no network connection, and reads nothing but Windows and what was opened to the container: the engine's folder and the helper's own file. It gets the files of a voice from the app, already open, and reads them with code of its own that takes nothing but numbers, names and lists. Unlike the process that decodes sounds it may make code while it runs, because Python cannot do without.

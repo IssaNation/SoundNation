@@ -1,6 +1,6 @@
 # SoundNation
 
-SoundNation is a free, open-source soundboard and app volume mixer for Windows. It needs no account and no internet connection. A voice changer is planned for the same program.
+SoundNation is a free, open-source soundboard and app volume mixer for Windows. It needs no account and no internet connection. A voice changer is being built into the same program.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/soundboard-light.png">

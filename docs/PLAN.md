@@ -216,7 +216,7 @@ Where this differs from the list above, this is what counts.
 
 ### In the app (M12, designed on 2026-12-23)
 
-- **One switch.** On the Microphone page the voice changer is on or off, and a hotkey does the same. While it is on, others get the changed voice or nothing: also while it loads, after it failed, and when the engine or the voice is gone. The microphone's own switch, its mute, its level and the effects work as before; the effects come after the voice changer.
+- **One switch.** On the Microphone page the voice changer is on or off, and a hotkey does the same. While it is on, others get the changed voice or nothing: also while it loads, after it failed, and when the engine or the voice is gone. The microphone's own switch, its mute, its level and the effects work as before. Noise suppression and the gate come before the voice changer, the tone after it.
 - **Turning it off keeps it loaded for 10 minutes,** so that a hotkey can go back and forth at once. Then the engine ends and gives its memory back. "Keep it ready" keeps it for good. While the microphone is off, nothing is loaded.
 - **When the engine ends by itself** after the voice was heard, the user gets the tone for "muted" and it starts again by itself, three times within ten minutes at most. Until then the user is silent.
 - **The engine.** The user chooses a folder. The app looks for an engine in it and up to two folders deeper, so the folder of Gaming-Voice-Changer will do. It says what the one permission is for and asks. Choosing another engine, "Remove" and uninstalling SoundNation take the permission back.
