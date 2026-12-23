@@ -117,7 +117,7 @@ internal sealed class JournalFile(string path) : JournalFile<JournalDocument>(pa
         JournalDocument document = new()
         {
             Entries = [.. entries
-                .Where(entry => entry?.Id is not null)
+                .Where(entry => entry?.Id is { Length: > 0 })
                 .Select(entry => entry with { Volume = Checked(entry.Volume), Mute = Checked(entry.Mute), Processes = Checked(entry.Processes) })
                 .Where(entry => entry.Volume is not null || entry.Mute is not null)
                 .DistinctBy(entry => entry.Id)],

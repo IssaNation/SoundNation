@@ -184,6 +184,24 @@ public class DeviceMixerTests
     }
 
     [Fact]
+    public void WhatCouldNotBeWrittenIsNotNotedEither()
+    {
+        _world.Open();
+        _world.Start();
+
+        // Windows says nothing any more once the note is on the disk.
+        _world.Devices.IsSilent = (_, _) => _world.Journal.OnDisk.Programs.Count > 0;
+        _world.Choose("Headset");
+        Assert.Equal((0, MixerDeviceProblem.Refused), (_world.Devices.SetCount, _world.TheApp.DeviceProblem));
+        Assert.Empty(_world.Journal.OnDisk.Programs);
+
+        // So this is the user's own choice.
+        _world.SetOutside(AppFile, "Headset");
+        Assert.True(_world.Restore());
+        _world.AssertUntouched();
+    }
+
+    [Fact]
     public void WithoutANoteOnTheDiskNothingIsChanged()
     {
         _world.Open();
@@ -458,6 +476,22 @@ public class DeviceMixerTests
         _world.Close(1);
         _world.Open();
         Assert.Equal((MixerDeviceKind.Default, MixerDeviceProblem.None), (_world.TheApp.Device!.Kind, _world.TheApp.DeviceProblem));
+    }
+
+    [Fact]
+    public void AProgramThatStartsRightAfterwardsKnowsNothingOfAnOldChoice()
+    {
+        _world.Open();
+        _world.Start();
+        _world.Plug("Headset", isConnected: false);
+        _world.Choose("Headset");
+        Assert.Equal(MixerDeviceProblem.NotConnected, _world.TheApp.DeviceProblem);
+        _world.Close(1);
+
+        // Now it is looked whether the app has moved.
+        _world.Wait(DeviceMixer.MoveTime.TotalSeconds);
+        _world.Open();
+        Assert.Equal(MixerDeviceProblem.None, _world.TheApp.DeviceProblem);
     }
 
     [Fact]

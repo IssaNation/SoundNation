@@ -39,6 +39,9 @@ internal sealed class FakeMixer : IMixer
     /// <summary>Gets or sets a value indicating whether it can be noted that a program keeps its device.</summary>
     public bool CanKeep { get; set; } = true;
 
+    /// <summary>Gets or sets what that waits for.</summary>
+    public TaskCompletionSource? HoldKeep { get; set; }
+
     /// <summary>Gets the apps whose device was looked at.</summary>
     public List<string?> Looks { get; } = [];
 
@@ -78,10 +81,11 @@ internal sealed class FakeMixer : IMixer
             DispatcherPriority.Default);
     }
 
-    public Task<bool> KeepDeviceAsync(string program)
+    public async Task<bool> KeepDeviceAsync(string program)
     {
+        await (HoldKeep?.Task ?? Task.CompletedTask);
         State = State with { DeviceChanges = State.DeviceChanges.RemoveAll(change => CanKeep && change.Program == program) };
-        return Task.FromResult(CanKeep);
+        return CanKeep;
     }
 
     public Task<bool> RestoreAsync()

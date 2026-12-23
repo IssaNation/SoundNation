@@ -165,7 +165,6 @@ internal sealed class DeviceMixer : IDisposable
             SaveJournal();
         }
 
-        ForgetEnded();
         foreach (var (key, choice) in _choices.Where(choice => choice.Value.CheckAt <= Now))
         {
             choice.CheckAt = null;
@@ -178,6 +177,7 @@ internal sealed class DeviceMixer : IDisposable
             }
         }
 
+        ForgetEnded();
         var due = _choices.Values.Min(choice => choice.CheckAt);
         due = !_journal.IsLoaded || _journal.IsDirty ? TimeSpan.FromTicks(Math.Min(_nextJournalTry.Ticks, (due ?? TimeSpan.MaxValue).Ticks)) : due;
         return due is { } time ? TimeSpan.FromTicks(Math.Max(0, (time - Now).Ticks)) : null;
@@ -329,14 +329,17 @@ internal sealed class DeviceMixer : IDisposable
 
         foreach (var (program, read) in known.Where(program => !program.Value.Contains(null) && !Has(program.Value, device)))
         {
-            // The disk took its time, in which somebody else may have been here. Then the note is not the right one.
-            var isTaken = false;
-            if (read.Zip(Read(program)).All(pair => IsSame(pair.First, pair.Second)))
+            // The disk took its time, in which somebody else may have been here. Then nothing is written, and the note is not the right one.
+            if (!read.Zip(Read(program)).All(pair => IsSame(pair.First, pair.Second)))
             {
-                foreach (var role in Roles.Where(role => !IsSame(read[(int)role], device)))
-                {
-                    isTaken |= Write(program, role, device);
-                }
+                _journal.Put(program, entries[program]);
+                continue;
+            }
+
+            var isTaken = false;
+            foreach (var role in Roles.Where(role => !IsSame(read[(int)role], device)))
+            {
+                isTaken |= Write(program, role, device);
             }
 
             // Without this choice, what the user wanted before it still counts.

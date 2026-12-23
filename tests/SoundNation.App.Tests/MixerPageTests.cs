@@ -679,6 +679,30 @@ public sealed class MixerPageTests
     }
 
     [AvaloniaFact]
+    public async Task ThatADeviceIsNotKeptIsSaidAlsoAfterTheDialog()
+    {
+        using var app = Create(Game);
+        app.Mixer.State = app.Mixer.State with
+        {
+            DeviceChanges = [new("a", "Zoom", new(MixerDeviceKind.Chosen, "tv", "Television"), new(MixerDeviceKind.Default), IsRunning: false, IsToPutBack: true)],
+        };
+        using var driver = new MixerDriver(app);
+        app.Dialogs.Window = driver.Window;
+        var shown = driver.Page.ShowChangesCommand.ExecuteAsync(null);
+        await TestApp.WaitUntilAsync(() => MixerDriver.Dialog(driver.Window) is { IsLoaded: true });
+        (app.Mixer.CanKeep, app.Mixer.HoldKeep) = (false, new());
+        driver.Window.GetVisualDescendants().OfType<Button>().Single(button => AutomationProperties.GetName(button) == "Let Zoom keep the device it has now").Focus(NavigationMethod.Tab);
+        driver.Press(Key.Space);
+        driver.Press(Key.Escape);
+        await shown;
+        Assert.Null(app.Services.Notices.Text);
+
+        app.Mixer.HoldKeep.SetResult();
+        await TestApp.WaitUntilAsync(() => app.Services.Notices.Text is not null);
+        Assert.Equal("SoundNation could not save this, so nothing has changed for Zoom. Try again later.", app.Services.Notices.Text);
+    }
+
+    [AvaloniaFact]
     public async Task WhatGoesBackLaterIsSaidBeforeAndAfter()
     {
         using var app = Create(Game);

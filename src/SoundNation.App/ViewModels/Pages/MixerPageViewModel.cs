@@ -331,18 +331,32 @@ internal sealed partial class MixerPageViewModel : PageViewModel
         await _mixer.LookAtDeviceAsync(null);
         var rows = _mixer.State.Changes.Select(change => new MixerChangeRow(_services.DeviceNames, change)).ToList();
         var devices = _mixer.State.DeviceChanges.Select(change => new MixerDeviceRow(_services, change)).ToList();
+        var isClosed = false;
         var answer = await _services.Dialogs.ShowAsync(new()
         {
             Title = Texts.Mixer_ChangesTitle,
-            Content = new MixerChanges(rows, devices, _mixer.KeepDeviceAsync),
+            Content = new MixerChanges(rows, devices, KeepAsync),
             PrimaryButtonText = Texts.Mixer_Restore,
             IsPrimaryButtonEnabled = rows.Count + devices.Count > 0,
             CloseButtonText = Texts.Common_Close,
             DefaultButton = FAContentDialogButton.Close,
         });
+        isClosed = true;
         if (answer == FAContentDialogResult.Primary)
         {
             await RestoreAsync();
+        }
+
+        async Task<bool> KeepAsync(string program)
+        {
+            var isKept = await _mixer.KeepDeviceAsync(program);
+            if (!isKept && isClosed)
+            {
+                // The dialog cannot say it any more.
+                _services.Notices.Show(Texts.MixerDevice_NotKept.With(devices.First(row => row.Program == program).App));
+            }
+
+            return isKept;
         }
     }
 
