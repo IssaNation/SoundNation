@@ -263,7 +263,14 @@ public sealed class VoiceChangerTests : IDisposable
             _time.Advance(TimeSpan.FromSeconds(1));
         }
 
-        Assert.True(helper.Process.IsKilled);
+        // All of that time can be over before the process that was started is known here, and then the next second ends it.
+        await WaitUntilAsync(
+            () =>
+            {
+                _time.Advance(TimeSpan.FromSeconds(1));
+                return helper.Process.IsKilled;
+            },
+            "It was not ended.");
         helper.MayStart.Set();
         helper.MayLoad.Set();
         helper.MayChange.Set();
