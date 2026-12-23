@@ -12,6 +12,9 @@ internal sealed class FakeDialogs : IDialogs
     /// <summary>Gets the titles of the questions and dialogs so far.</summary>
     public List<string> Shown { get; } = [];
 
+    /// <summary>Gets what the questions so far said below their titles.</summary>
+    public List<string> Questions { get; } = [];
+
     /// <summary>Gets the addresses that were opened.</summary>
     public List<Uri> Opened { get; } = [];
 
@@ -33,6 +36,7 @@ internal sealed class FakeDialogs : IDialogs
     public Task<bool> ConfirmAsync(string title, string text, string confirmText)
     {
         Shown.Add(title);
+        Questions.Add(text);
         return Window is null ? Task.FromResult(Confirms) : new WindowDialogs(() => Window).ConfirmAsync(title, text, confirmText);
     }
 

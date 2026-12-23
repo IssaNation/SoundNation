@@ -1,17 +1,12 @@
-using SoundNation.Core.Localization;
-using SoundNation.Core.Voice;
-
 namespace SoundNation.App.ViewModels.Pages;
 
 /// <summary>
-/// One slider of the effects on the voice. It goes in whole steps of what it shows: percent or dB.
+/// One slider for the voice: of its effects or of the voice changer. It goes in whole steps of what it shows: percent, dB or semitones.
 /// </summary>
-/// <param name="card">The card it is on, which has the values.</param>
 /// <param name="read">Gets the value.</param>
 /// <param name="write">Sets the value.</param>
-/// <param name="format">The text for the value with its unit.</param>
-internal sealed class VoiceSliderViewModel(VoiceEffectsCardViewModel card, Func<VoiceEffects, double> read, Func<VoiceEffects, double, VoiceEffects> write, string format)
-    : ViewModelBase
+/// <param name="describe">Gets the text for a value that is shown, with its unit.</param>
+internal sealed class VoiceSliderViewModel(Func<double> read, Action<double> write, Func<double, string> describe) : ViewModelBase
 {
     /// <summary>Gets the name beside it.</summary>
     public required string Name { get; init; }
@@ -36,22 +31,25 @@ internal sealed class VoiceSliderViewModel(VoiceEffectsCardViewModel card, Func<
     /// <summary>Gets how much it shows for a value of 1: 100 for percent.</summary>
     public double Scale { get; init; } = 1;
 
-    /// <summary>Gets or sets the value: percent or dB.</summary>
+    /// <summary>Gets how much room the value has at least, so that the slider does not grow and shrink while it moves.</summary>
+    public double TextWidth { get; init; } = 84;
+
+    /// <summary>Gets or sets the value as it is shown.</summary>
     public double Value
     {
-        get => read(card.Effects) * Scale;
+        get => read() * Scale;
         set
         {
             // The slider also writes back what it was just told to show.
             if (Math.Round(value) is var step && step >= Minimum && step <= Maximum && step != Math.Round(Value))
             {
-                card.Move(write(card.Effects, step / Scale));
+                write(step / Scale);
             }
         }
     }
 
     /// <summary>Gets the value with its unit.</summary>
-    public string Text => format.With(Math.Round(Value));
+    public string Text => describe(Math.Round(Value));
 
     /// <summary>
     /// Shows what is so now.

@@ -3,7 +3,6 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -11,8 +10,6 @@ using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
 using SoundNation.App.Controls;
 using SoundNation.App.ViewModels;
-using SoundNation.App.ViewModels.Pages;
-using SoundNation.App.Views;
 using SoundNation.App.Views.Pages;
 using SoundNation.Audio;
 using SoundNation.Core.Localization;
@@ -105,14 +102,14 @@ public sealed class VoiceEffectsCardTests
     public async Task OffThereIsOnlyTheSwitchAndTheFirstTimeOnIsClearVoice()
     {
         using var app = await StartAsync(new());
-        using var page = new Page(app);
+        using var page = new MicrophoneDriver<VoiceEffectsCard>(app);
         Assert.Equal(["EffectsSwitch"], page.Shown());
 
         page.Switch("EffectsSwitch");
 
         Assert.Equal(VoicePresets.Clear.Effects, app.Engine.VoiceEffects);
         Assert.Equal((true, VoicePresets.ClearId), (app.Store.Stored.Audio.Voice.On, app.Store.Stored.Audio.Voice.Preset));
-        Assert.Equal(VoicePresets.Clear, page.Card.Preset);
+        Assert.Equal(VoicePresets.Clear, page.ViewModel.Voice.Preset);
         Assert.False(page.Find<TextBlock>("ChangedText").IsEffectivelyVisible);
         Assert.Contains("OnlyForMeSwitch", page.Shown());
 
@@ -137,8 +134,8 @@ public sealed class VoiceEffectsCardTests
         {
             using var app = await StartAsync(new() { On = true, Effects = new VoiceEffectSettings().With(effects) });
             var (settings, calls) = (app.Settings.Current, EffectsCalls(app));
-            using var page = new Page(app);
-            page.Open();
+            using var page = new MicrophoneDriver<VoiceEffectsCard>(app);
+            page.Open("MoreExpander");
             app.Services.NavigateTo(AppPage.Soundboard);
             app.Services.NavigateTo(AppPage.Microphone);
             Dispatcher.UIThread.RunJobs();
@@ -155,19 +152,19 @@ public sealed class VoiceEffectsCardTests
     public async Task APresetIsChosenChangedAndBroughtBack()
     {
         using var app = await StartAsync(new() { On = true, Preset = VoicePresets.ClearId });
-        using var page = new Page(app);
+        using var page = new MicrophoneDriver<VoiceEffectsCard>(app);
         var room = VoicePresets.All[1];
 
         page.Find<ComboBox>("PresetBox").SelectedIndex = 1;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(room.Effects, app.Engine.VoiceEffects);
         Assert.Equal(room.Id, app.Store.Stored.Audio.Voice.Preset);
-        Assert.False(page.Card.IsChanged);
+        Assert.False(page.ViewModel.Voice.IsChanged);
 
         page.Slider("ThresholdSlider").Value = -40;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(-40, app.Engine.VoiceEffects.GateThreshold);
-        Assert.Equal(room, page.Card.Preset);
+        Assert.Equal(room, page.ViewModel.Voice.Preset);
         Assert.True(page.Find<TextBlock>("ChangedText").IsEffectivelyVisible);
 
         // The same value by hand is no change.
@@ -181,17 +178,17 @@ public sealed class VoiceEffectsCardTests
         page.Press("UndoChangesButton");
         Assert.Equal(room.Effects, app.Engine.VoiceEffects);
         Assert.Equal(room.Effects, app.Store.Stored.Audio.Voice.ChosenEffects);
-        Assert.False(page.Card.IsChanged);
+        Assert.False(page.ViewModel.Voice.IsChanged);
     }
 
     [AvaloniaFact]
     public async Task ChoosingWhileASliderStillMovesIsNotUndoneByIt()
     {
         using var app = await StartAsync(new() { On = true });
-        using var page = new Page(app);
+        using var page = new MicrophoneDriver<VoiceEffectsCard>(app);
         page.Slider("StrengthSlider").Value = 10;
 
-        page.Card.Preset = page.Card.Presets[2];
+        page.ViewModel.Voice.Preset = page.ViewModel.Voice.Presets[2];
         app.Services.Audio.SaveSliders();
 
         Assert.Equal(VoicePresets.All[2].Effects, app.Engine.VoiceEffects);
@@ -202,7 +199,7 @@ public sealed class VoiceEffectsCardTests
     public async Task AnOwnPresetIsSavedRenamedAndDeleted()
     {
         using var app = await StartAsync(new() { On = true });
-        using var page = new Page(app);
+        using var page = new MicrophoneDriver<VoiceEffectsCard>(app);
         page.Slider("StrengthSlider").Value = 42;
         app.Dialogs.OnShow = dialog => Type(dialog, "  Evening  ");
 
@@ -211,21 +208,21 @@ public sealed class VoiceEffectsCardTests
         var own = Assert.Single(app.Store.Stored.Audio.Voice.Presets);
         Assert.Equal(("Evening", own.Id), (own.Name, app.Store.Stored.Audio.Voice.Preset));
         Assert.Equal(0.42, own.Effects.NoiseSuppressionStrength);
-        Assert.Equal("Evening", page.Card.Preset!.Name);
-        Assert.False(page.Card.IsChanged);
+        Assert.Equal("Evening", page.ViewModel.Voice.Preset!.Name);
+        Assert.False(page.ViewModel.Voice.IsChanged);
         Assert.True(page.Find<Button>("MoreButton").IsEffectivelyVisible);
 
         // Its own name, in other letters, is not taken.
         app.Dialogs.OnShow = dialog => Type(dialog, "evening");
-        await page.Card.RenameAsync();
+        await page.ViewModel.Voice.RenameAsync();
         Assert.Equal("evening", Assert.Single(app.Store.Stored.Audio.Voice.Presets).Name);
-        Assert.Equal("evening", page.Card.Preset!.Name);
+        Assert.Equal("evening", page.ViewModel.Voice.Preset!.Name);
 
-        await page.Card.DeleteAsync();
+        await page.ViewModel.Voice.DeleteAsync();
         Assert.Single(app.Store.Stored.Audio.Voice.Presets);
         app.Dialogs.Confirms = true;
         var effects = app.Engine.VoiceEffects;
-        await page.Card.DeleteAsync();
+        await page.ViewModel.Voice.DeleteAsync();
         Dispatcher.UIThread.RunJobs();
 
         // The voice stays, and no preset is chosen.
@@ -233,8 +230,8 @@ public sealed class VoiceEffectsCardTests
         Assert.Empty(app.Store.Stored.Audio.Voice.Presets);
         Assert.Equal(VoicePresets.NoneId, app.Store.Stored.Audio.Voice.Preset);
         Assert.Equal(effects, app.Engine.VoiceEffects);
-        Assert.Null(page.Card.Preset);
-        Assert.False(page.Card.IsChanged || page.Card.IsOwn);
+        Assert.Null(page.ViewModel.Voice.Preset);
+        Assert.False(page.ViewModel.Voice.IsChanged || page.ViewModel.Voice.IsOwn);
         Assert.Equal(-1, page.Find<ComboBox>("PresetBox").SelectedIndex);
     }
 
@@ -249,7 +246,7 @@ public sealed class VoiceEffectsCardTests
         var id = profiles.Create("Game");
         profiles.SetOwn(id, ProfilePart.Voice, isOwn: true);
         profiles.Choose(id);
-        using var page = new Page(app);
+        using var page = new MicrophoneDriver<VoiceEffectsCard>(app);
         page.Slider("StrengthSlider").Value = 42;
         app.Dialogs.OnShow = dialog =>
         {
@@ -274,7 +271,7 @@ public sealed class VoiceEffectsCardTests
     public async Task ANameThatIsEmptyOrTakenCannotBeSaved(string name)
     {
         using var app = await StartAsync(new() { On = true, Presets = [Mine] });
-        using var page = new Page(app);
+        using var page = new MicrophoneDriver<VoiceEffectsCard>(app);
         var before = app.Settings.Current.Audio;
         app.Dialogs.OnShow = dialog =>
         {
@@ -298,8 +295,8 @@ public sealed class VoiceEffectsCardTests
     public async Task ASliderIsUsedWithTheKeyboardAndSaysItsValueWithItsUnit()
     {
         using var app = await StartAsync(new() { On = true, Effects = new VoiceEffectSettings().With(VoicePresets.All[1].Effects) });
-        using var page = new Page(app);
-        page.Open();
+        using var page = new MicrophoneDriver<VoiceEffectsCard>(app);
+        page.Open("MoreExpander");
         (string Slider, string Name, string Start, string Right, string PageUp, string End)[] sliders =
         [
             ("StrengthSlider", "Strength of the noise suppression", "100%", "100%", "100%", "100%"),
@@ -342,7 +339,7 @@ public sealed class VoiceEffectsCardTests
     public async Task ASliderGoesInWholeSteps()
     {
         using var app = await StartAsync(new() { On = true, Effects = new VoiceEffectSettings().With(VoicePresets.All[1].Effects) });
-        using var page = new Page(app);
+        using var page = new MicrophoneDriver<VoiceEffectsCard>(app);
         var slider = page.Slider("ThresholdSlider");
 
         slider.Value = -44.7;
@@ -360,7 +357,7 @@ public sealed class VoiceEffectsCardTests
     public async Task TheGatesBarHasTheScaleOfItsSlider(double width)
     {
         using var app = await StartAsync(new() { On = true, Effects = new VoiceEffectSettings().With(VoicePresets.All[1].Effects) });
-        using var page = new Page(app, width);
+        using var page = new MicrophoneDriver<VoiceEffectsCard>(app, width);
         var slider = page.Slider("ThresholdSlider");
         var bar = page.Find<PeakBar>("GateBar");
         foreach (var level in new[] { VoiceEffects.MinGateThreshold, -45, VoiceEffects.MaxGateThreshold })
@@ -386,7 +383,7 @@ public sealed class VoiceEffectsCardTests
     public async Task OnlyForMeIsSwitchedOnThePageWhichSaysIt()
     {
         using var app = await StartAsync(new() { On = true });
-        using var page = new Page(app);
+        using var page = new MicrophoneDriver<VoiceEffectsCard>(app);
         var toggle = page.Find<ToggleSwitch>("OnlyForMeSwitch");
 
         page.Switch("OnlyForMeSwitch");
@@ -418,20 +415,20 @@ public sealed class VoiceEffectsCardTests
     public async Task TheGatesLevelMovesOnlyWhileThePageIsSeen()
     {
         using var app = await StartAsync(new() { On = true });
-        using var page = new Page(app);
+        using var page = new MicrophoneDriver<VoiceEffectsCard>(app);
         app.Engine.Meters.Gate.Update(0.25f, 480);
         app.Services.Poll.Tick();
-        Assert.Equal(0.25, page.Card.GatePeak);
+        Assert.Equal(0.25, page.ViewModel.Voice.GatePeak);
 
         page.Window.Hide();
         app.Engine.Meters.Gate.Update(0.5f, 480);
         app.Services.Poll.Tick();
-        Assert.Equal(0.25, page.Card.GatePeak);
+        Assert.Equal(0.25, page.ViewModel.Voice.GatePeak);
         page.Window.Show();
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(0.5, page.Card.GatePeak);
+        Assert.Equal(0.5, page.ViewModel.Voice.GatePeak);
 
-        var card = page.Card;
+        var card = page.ViewModel.Voice;
         app.Services.NavigateTo(AppPage.Soundboard);
         app.Engine.Meters.Gate.Update(0.75f, 480);
         app.Services.Poll.Tick();
@@ -453,7 +450,7 @@ public sealed class VoiceEffectsCardTests
             "equalizer" => new() { On = true, Preset = "broadcast", Effects = new VoiceEffectSettings().With(VoicePresets.All[2].Effects) },
             _ => new() { On = true, Preset = "noisy-room", Effects = new VoiceEffectSettings().With(VoicePresets.All[1].Effects) },
         });
-        using var page = new Page(app, width, PlayerBarTests.Themes.Named(theme));
+        using var page = new MicrophoneDriver<VoiceEffectsCard>(app, width, PlayerBarTests.Themes.Named(theme));
         app.Engine.Meters.Microphone.Update(0.2f, 480);
         app.Engine.Meters.Gate.Update(0.015f, 480);
         app.Services.Poll.Tick();
@@ -463,35 +460,14 @@ public sealed class VoiceEffectsCardTests
         }
         else if (state is "equalizer")
         {
-            page.Open();
+            page.Open("MoreExpander");
         }
         else if (state is "only-for-me")
         {
             page.Switch("OnlyForMeSwitch");
         }
 
-        Dispatcher.UIThread.RunJobs();
-        PlayerBarTests.Themes.Keep(TestApp.Capture(page.Window), $"voice-{state}-{width}-{theme}-1");
-
-        if (Environment.GetEnvironmentVariable("SOUNDNATION_SCREENSHOTS") is not { Length: > 0 })
-        {
-            return;
-        }
-
-        // For who looks at them, the rest too: the card is longer than the window. All of it has been checked.
-        var scroll = page.Window.GetVisualDescendants().OfType<MicrophonePage>().Single().GetVisualDescendants().OfType<ScrollViewer>().First();
-        for (var part = 2; part < 10; part++)
-        {
-            var before = scroll.Offset;
-            scroll.Offset = before.WithY(before.Y + (scroll.Viewport.Height * 0.9));
-            Dispatcher.UIThread.RunJobs();
-            if (scroll.Offset == before)
-            {
-                break;
-            }
-
-            PlayerBarTests.Themes.Keep(TestApp.Draw(page.Window), $"voice-{state}-{width}-{theme}-{part}");
-        }
+        page.Draw($"voice-{state}-{width}-{theme}");
     }
 
     private static async Task<TestApp> StartAsync(VoiceSettings voice)
@@ -508,67 +484,5 @@ public sealed class VoiceEffectsCardTests
         ((StackPanel)dialog.Content!).Children.OfType<TextBox>().Single().Text = name;
         Dispatcher.UIThread.RunJobs();
         return FAContentDialogResult.Primary;
-    }
-
-    /// <summary>The Microphone page in the window.</summary>
-    private sealed class Page : IDisposable
-    {
-        public Page(TestApp app, double width = 1280, Avalonia.Styling.ThemeVariant? theme = null)
-        {
-            Window = app.ShowWindow(theme);
-            (Window.Width, Window.Height) = (width, width > 1000 ? 800 : 480);
-            app.Services.NavigateTo(AppPage.Microphone);
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        public MainWindow Window { get; }
-
-        public MicrophonePageViewModel ViewModel => (MicrophonePageViewModel)((MainWindowViewModel)Window.DataContext!).CurrentPage;
-
-        public VoiceEffectsCardViewModel Card => ViewModel.Voice;
-
-        private VoiceEffectsCard View => Window.GetVisualDescendants().OfType<VoiceEffectsCard>().Single();
-
-        public T Find<T>(string name)
-            where T : Control => View.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
-
-        public ValueSlider Slider(string name) => Find<ContentControl>(name).GetVisualDescendants().OfType<ValueSlider>().Single();
-
-        /// <summary>Gets the names of all that can be used in the card now.</summary>
-        public IEnumerable<string?> Shown() => [.. View.GetVisualDescendants().OfType<Control>()
-            .Where(control => control is Button or ComboBox or RangeBase or Expander && control.IsEffectivelyVisible && control.TemplatedParent is null)
-            .Select(control => control.Name)];
-
-        /// <summary>Opens the part with the gain and the equalizer.</summary>
-        public void Open()
-        {
-            Find<Expander>("MoreExpander").IsExpanded = true;
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        public void Switch(string name)
-        {
-            var toggle = Find<ToggleSwitch>(name);
-            Assert.True(toggle.IsEffectivelyVisible && toggle.IsEffectivelyEnabled);
-            toggle.IsChecked = !toggle.IsChecked;
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        public void Press(string name)
-        {
-            var button = Find<Button>(name);
-            Assert.True(button.IsEffectivelyVisible && button.IsEffectivelyEnabled);
-            ControlAutomationPeer.CreatePeerForElement(button).GetProvider<IInvokeProvider>()!.Invoke();
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        public void Key(Key key)
-        {
-            Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
-            Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        public void Dispose() => Window.Close();
     }
 }

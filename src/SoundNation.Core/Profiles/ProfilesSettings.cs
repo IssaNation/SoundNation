@@ -178,6 +178,9 @@ public enum ProfilePart
 
     /// <summary>The board that is open on the Soundboard page.</summary>
     Board,
+
+    /// <summary>Whether the voice changer is on, and with which voice. Never how a voice is set.</summary>
+    Changer,
 }
 
 /// <summary>
