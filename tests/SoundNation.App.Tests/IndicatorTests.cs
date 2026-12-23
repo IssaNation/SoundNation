@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using SoundNation.App.Shell;
+using SoundNation.App.VoiceChanging;
 using SoundNation.Audio;
 using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Localization;
@@ -110,6 +111,22 @@ public sealed class IndicatorTests
     }
 
     [AvaloniaTheory]
+    [InlineData(VoiceChangingState.Off, "Off")]
+    [InlineData(VoiceChangingState.Starting, "Loading...")]
+    [InlineData(VoiceChangingState.Loading, "Loading...")]
+    [InlineData(VoiceChangingState.Ready, "On")]
+    [InlineData(VoiceChangingState.Failed, "Does not work now")]
+    internal void TheChangedVoiceIsShownToo(VoiceChangingState state, string value)
+    {
+        using var app = new TestApp();
+        app.Changer.Show(state);
+        Assert.Equal(new("Changed voice", value), IndicatorContent.For(HotkeyAction.VoiceChanger, app.Services));
+
+        app.Services.Audio.SetMicrophoneOn(false);
+        Assert.Equal(app.Changer.IsOn ? "On, but your microphone is off" : "Off", IndicatorContent.For(HotkeyAction.VoiceChanger, app.Services)!.Value);
+    }
+
+    [AvaloniaTheory]
     [InlineData(HotkeyAction.OtherLouder, "Other")]
     [InlineData(HotkeyAction.BalanceToGame, "Balance")]
     public void AMixerThatDoesNotWorkPretendsNothing(HotkeyAction action, string name)
@@ -157,7 +174,7 @@ public sealed class IndicatorTests
     }
 
     public static TheoryData<string, string> Pictures => new MatrixTheoryData<string, string>(
-        ["level", "muted", "balance", "end", "output"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
+        ["level", "muted", "balance", "end", "output", "changer"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(Pictures))]
@@ -174,9 +191,12 @@ public sealed class IndicatorTests
         {
             "balance" => HotkeyAction.BalanceToGame,
             "end" => HotkeyAction.MuteEverything,
+            "changer" => HotkeyAction.VoiceChanger,
             _ => HotkeyAction.MediaLouder,
         };
         app.Names.Add(SetupBench.Speakers.Name);
+        app.Changer.Show(VoiceChangingState.Ready);
+        app.Services.Audio.SetMicrophoneOn(state != "changer");
         window.Show(state == "output" ? new(Texts.Outputs_Output, SetupBench.Speakers.Name) : IndicatorContent.For(action, app.Services)!);
         using (var picture = TestApp.Capture(window))
         {

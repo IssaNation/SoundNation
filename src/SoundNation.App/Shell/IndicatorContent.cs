@@ -1,4 +1,5 @@
 using SoundNation.App.Services;
+using SoundNation.App.VoiceChanging;
 using SoundNation.Core.Localization;
 using SoundNation.Core.Mixer;
 using SoundNation.Core.Settings;
@@ -28,7 +29,7 @@ internal sealed record IndicatorContent(string Name, string Value, double From =
     /// </summary>
     /// <param name="action">What the hotkey is for.</param>
     /// <param name="services">The services, after the change.</param>
-    /// <returns>The content, or <see langword="null"/> for a hotkey that changes no volume, balance or mute.</returns>
+    /// <returns>The content, or <see langword="null"/> for a hotkey that changes no volume, balance, mute or voice.</returns>
     public static IndicatorContent? For(HotkeyAction action, AppServices services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -44,6 +45,7 @@ internal sealed record IndicatorContent(string Name, string Value, double From =
                     : services.Mixer.State.IsAllMuted ? Texts.Common_On
                     : audio is { IsMicrophoneOn: true, Microphone.Muted: true } ? Texts.Indicator_AllOffMicrophoneMuted
                     : Texts.Common_Off),
+            HotkeyAction.VoiceChanger => new(Texts.Indicator_ChangedVoice, DescribeChanger(services)),
             HotkeyAction.GameLouder or HotkeyAction.GameQuieter => ForChannel(MixerChannel.Game, services.Mixer.State),
             HotkeyAction.ChatLouder or HotkeyAction.ChatQuieter => ForChannel(MixerChannel.Chat, services.Mixer.State),
             HotkeyAction.MediaLouder or HotkeyAction.MediaQuieter => ForChannel(MixerChannel.Media, services.Mixer.State),
@@ -74,6 +76,13 @@ internal sealed record IndicatorContent(string Name, string Value, double From =
         MixerChannel.Media => Texts.Mixer_Media,
         _ => Texts.Mixer_Other,
     };
+
+    private static string DescribeChanger(AppServices services) =>
+        !services.VoiceChanging.IsOn ? Texts.Common_Off
+        : !services.Audio.IsMicrophoneOn ? Texts.Indicator_OnMicrophoneOff
+        : services.VoiceChanging.State == VoiceChangingState.Ready ? Texts.Common_On
+        : services.VoiceChanging.State.NeedsUser() ? Texts.Indicator_NotWorking
+        : Texts.Indicator_Loading;
 
     private static IndicatorContent ForChannel(MixerChannel channel, MixerState state)
     {

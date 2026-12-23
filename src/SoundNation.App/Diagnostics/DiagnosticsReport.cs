@@ -49,6 +49,11 @@ internal static class DiagnosticsReport
         text.AppendLine(Invariant, $"Microphone: packets {statistics.Microphone.Packets}, discontinuities {statistics.Microphone.Discontinuities}, overruns {statistics.Microphone.Overruns}, dropped frames {statistics.Microphone.DroppedFrames}, longest wait {statistics.Microphone.MaxPacketIntervalMilliseconds:0.#} ms");
         text.AppendLine(Invariant, $"Voice: {statistics.VoiceBus.Source}, {statistics.VoiceBus.State}, gaps {statistics.VoiceBus.Gaps}, stalls {statistics.VoiceBus.Stalls}, resyncs {statistics.VoiceBus.Resyncs}");
 
+        var (changer, delay) = (services.VoiceChanging, statistics.VoiceBus.LatencyMilliseconds);
+        text.AppendLine().AppendLine("Voice changer");
+        text.AppendLine(Invariant, $"{changer.State}, problem: {changer.Problem}, on: {YesNo(changer.IsOn)}, delay: {(double.IsFinite(delay) ? string.Create(Invariant, $"{delay:0} ms") : "unknown")}");
+        text.AppendLine(Invariant, $"Engine chosen: {YesNo(changer.EngineFolder is not null)}, voice chosen: {YesNo(changer.Voice is not null)}, voices: {changer.Voices.Length}, shorter delay: {YesNo(changer.HasShortDelay)}, kept ready: {YesNo(changer.KeepsReady)}");
+
         text.AppendLine().AppendLine("Library");
         text.AppendLine(Invariant, $"{services.Session.State}, {services.Session.Snapshot.Sounds.Length} sounds, {services.Session.Snapshot.Boards.Length} boards");
 

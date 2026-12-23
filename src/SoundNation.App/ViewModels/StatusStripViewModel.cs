@@ -4,6 +4,7 @@ using SoundNation.App.Backups;
 using SoundNation.App.Services;
 using SoundNation.App.Settings;
 using SoundNation.App.Updates;
+using SoundNation.App.VoiceChanging;
 using SoundNation.Audio;
 using SoundNation.Core.Backups;
 using SoundNation.Core.Localization;
@@ -37,6 +38,7 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
         services.Hotkeys.Changed += OnChanged;
         services.Settings.Changed += OnChanged;
         services.Updates?.StateChanged += OnChanged;
+        services.VoiceChanging.Changed += OnChanged;
         Update();
     }
 
@@ -69,6 +71,7 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
         _services.Hotkeys.Changed -= OnChanged;
         _services.Settings.Changed -= OnChanged;
         _services.Updates?.StateChanged -= OnChanged;
+        _services.VoiceChanging.Changed -= OnChanged;
         _refresh.Dispose();
     }
 
@@ -147,7 +150,8 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
         }
 
         // Before and during the setup, the setup itself says what is missing.
-        var devices = _services.Settings.Current.Setup.Completed && _services.Audio.Trial is null
+        var isSetUp = _services.Settings.Current.Setup.Completed && _services.Audio.Trial is null;
+        var devices = isSetUp
             ? new[] { EndpointRole.Others, EndpointRole.Microphone, EndpointRole.Me }
                 .Where(role => _services.Audio.GetStatus(role).Problem is not (EndpointProblem.NotSelected or EndpointProblem.VoiceSourceNone))
                 .Select(role => (Role: role, Advice: _services.Audio.GetAdvice(role)))
@@ -156,6 +160,11 @@ internal sealed partial class StatusStripViewModel : ViewModelBase, IDisposable
         foreach (var (role, advice) in devices.Where(device => device.Advice.Severity == Severity.Warning))
         {
             yield return new(advice.Text, Severity.Warning, advice.ActionText, () => _services.Do(role, advice.Action));
+        }
+
+        if (isSetUp && _services.Audio.IsMicrophoneOn && _services.VoiceChanging.IsOn && _services.VoiceChanging.State.NeedsUser())
+        {
+            yield return new(Texts.Strip_VoiceChanger, Severity.Warning, Texts.Strip_OpenMicrophone, () => _services.NavigateTo(AppPage.Microphone));
         }
 
         if (session.OpenNote is { } openNote)

@@ -2,6 +2,7 @@ using Avalonia.Threading;
 using SoundNation.App.Diagnostics;
 using SoundNation.App.Services;
 using SoundNation.App.Settings;
+using SoundNation.App.VoiceChanging;
 using SoundNation.Audio;
 using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Library;
@@ -35,7 +36,9 @@ internal sealed class HotkeyService : IDisposable
     private readonly Playback _playback;
     private readonly AudioControl _audio;
     private readonly Func<IMixer> _mixer;
+    private readonly Func<IVoiceChanging> _voiceChanging;
     private readonly Action _switchOutput;
+    private readonly Action _openMicrophonePage;
     private readonly Notices _notices;
     private readonly Action<MuteTone> _playTone;
     private readonly Action<string> _log;
@@ -60,7 +63,9 @@ internal sealed class HotkeyService : IDisposable
         Playback playback,
         AudioControl audio,
         Func<IMixer> mixer,
+        Func<IVoiceChanging> voiceChanging,
         Action switchOutput,
+        Action openMicrophonePage,
         Notices notices,
         Action<MuteTone> playTone,
         Action<string> log)
@@ -71,7 +76,9 @@ internal sealed class HotkeyService : IDisposable
         ArgumentNullException.ThrowIfNull(playback);
         ArgumentNullException.ThrowIfNull(audio);
         ArgumentNullException.ThrowIfNull(mixer);
+        ArgumentNullException.ThrowIfNull(voiceChanging);
         ArgumentNullException.ThrowIfNull(switchOutput);
+        ArgumentNullException.ThrowIfNull(openMicrophonePage);
         ArgumentNullException.ThrowIfNull(notices);
         ArgumentNullException.ThrowIfNull(playTone);
         ArgumentNullException.ThrowIfNull(log);
@@ -82,7 +89,9 @@ internal sealed class HotkeyService : IDisposable
         _playback = playback;
         _audio = audio;
         _mixer = mixer;
+        _voiceChanging = voiceChanging;
         _switchOutput = switchOutput;
+        _openMicrophonePage = openMicrophonePage;
         _notices = notices;
         _playTone = playTone;
         _log = log;
@@ -100,7 +109,7 @@ internal sealed class HotkeyService : IDisposable
     public event EventHandler? Changed;
 
     /// <summary>
-    /// Raised after a hotkey changed a volume, the balance or a mute, also when a volume is at its end already.
+    /// Raised after a hotkey changed a volume, the balance, a mute or the voice changer, also when a volume is at its end already.
     /// </summary>
     public event EventHandler<HotkeyAction>? Adjusted;
 
@@ -198,6 +207,7 @@ internal sealed class HotkeyService : IDisposable
         HotkeyAction.BalanceToChat => Texts.Hotkeys_BalanceToChat,
         HotkeyAction.MuteEverything => Texts.Hotkeys_MuteEverything,
         HotkeyAction.SwitchOutput => Texts.Outputs_HotkeyName,
+        HotkeyAction.VoiceChanger => Texts.Hotkeys_VoiceChanger,
         _ => _session.Snapshot.TryGetSound(target.Sound, out var sound) ? sound.Name : Texts.Hotkey_UnknownSound,
     };
 
@@ -579,6 +589,25 @@ internal sealed class HotkeyService : IDisposable
             case HotkeyAction.SwitchOutput when _audio.Trial is null:
                 _switchOutput();
                 break;
+            case HotkeyAction.VoiceChanger when _audio.Trial is null:
+                SwitchVoice(_voiceChanging());
+                break;
+        }
+
+        // The tone comes with the voice, which may take a while.
+        void SwitchVoice(IVoiceChanging changer)
+        {
+            if (changer is { IsOn: false, CanBeOn: false })
+            {
+                var missing = changer.State == VoiceChangingState.PreparingEngine ? Texts.VoiceChanger_Preparing
+                    : changer.EngineFolder is null ? Texts.Hotkey_NoVoiceEngine
+                    : Texts.Hotkey_NoVoice;
+                _notices.Show(missing, Texts.Strip_OpenMicrophone, _openMicrophonePage);
+                return;
+            }
+
+            changer.SetOn(!changer.IsOn);
+            Adjusted?.Invoke(this, action);
         }
 
         void Turn(MixerChannel channel, int step)

@@ -24,6 +24,7 @@ internal sealed partial class HotkeysPageViewModel : PageViewModel
         HearYourself = new(services, HotkeyAction.HearYourself);
         Pause = new(services, HotkeyAction.Pause);
         SwitchOutput = new(services, HotkeyAction.SwitchOutput);
+        VoiceChanger = new(services, HotkeyAction.VoiceChanger);
         Mixer = [.. HotkeyService.Actions.Where(action => action is >= HotkeyAction.GameLouder and <= HotkeyAction.MuteEverything).Select(action => new MixerHotkey(services.Hotkeys.NameOf(action), new(services, action)))];
     }
 
@@ -36,6 +37,8 @@ internal sealed partial class HotkeysPageViewModel : PageViewModel
     public HotkeyBoxViewModel Pause { get; }
 
     public HotkeyBoxViewModel SwitchOutput { get; }
+
+    public HotkeyBoxViewModel VoiceChanger { get; }
 
     /// <summary>Gets the hotkeys for the volume of other apps.</summary>
     public IReadOnlyList<MixerHotkey> Mixer { get; }
@@ -115,7 +118,7 @@ internal sealed partial class HotkeysPageViewModel : PageViewModel
         }
     }
 
-    private IEnumerable<HotkeyBoxViewModel> Boxes() => Sounds.Select(row => row.Hotkey).Concat(Mixer.Select(row => row.Hotkey)).Prepend(SwitchOutput).Prepend(Pause).Prepend(HearYourself).Prepend(MuteMicrophone).Prepend(StopAll);
+    private IEnumerable<HotkeyBoxViewModel> Boxes() => Sounds.Select(row => row.Hotkey).Concat(Mixer.Select(row => row.Hotkey)).Prepend(SwitchOutput).Prepend(VoiceChanger).Prepend(Pause).Prepend(HearYourself).Prepend(MuteMicrophone).Prepend(StopAll);
 
     private void OnChanged(object? sender, EventArgs e)
     {

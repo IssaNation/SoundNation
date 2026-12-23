@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using SoundNation.App.ViewModels;
+using SoundNation.App.VoiceChanging;
 using SoundNation.Audio;
 using SoundNation.Core.Hotkeys;
 using SoundNation.Core.Library;
@@ -56,6 +57,36 @@ public sealed class StatusStripTests
         Dispatcher.UIThread.RunJobs();
         Assert.True(strip.IsWarning);
         Assert.Equal("Open privacy settings", strip.ActionText);
+    }
+
+    [AvaloniaFact]
+    public async Task AVoiceChangerThatNeedsTheUserWhileItIsOnIsTold()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        using var strip = new StatusStripViewModel(app.Services);
+        AppPage? opened = null;
+        app.Services.Navigator = page => opened = page;
+        foreach (var state in Enum.GetValues<VoiceChangingState>())
+        {
+            app.Changer.Show(state, isOn: true);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(state is VoiceChangingState.NoEngine or VoiceChangingState.NoVoice or VoiceChangingState.Failed, strip.IsVisible);
+        }
+
+        Assert.True(strip.IsWarning);
+        Assert.Contains("nobody hears you", strip.Text, StringComparison.Ordinal);
+        strip.ActCommand.Execute(null);
+        Assert.Equal(AppPage.Microphone, opened);
+
+        // Off, or without the microphone, nobody waits for it.
+        app.Services.Audio.SetMicrophoneOn(false);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(strip.IsVisible);
+        app.Services.Audio.SetMicrophoneOn(true);
+        app.Changer.Show(VoiceChangingState.Failed, VoiceChangingProblem.Engine, isOn: false);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(strip.IsVisible);
     }
 
     [AvaloniaFact]
