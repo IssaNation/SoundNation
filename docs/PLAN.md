@@ -1,6 +1,6 @@
 # SoundNation plan
 
-Status: **approved by the owner on 2026-12-20, including the mixer (section 5). Milestones M0 to M4 are done. M5 is built; its release is still to be published. M6, the first part of the mixer, is done. M7 is built; one check and one decision of the owner are open (section 5). M8 is built; listening to it with a real voice is still to be done ([checks 15 and 16](manual-checks.md)). M9 is built.** M1's run across devices with different sample rates is still open: it needs a person with such devices ([check 1c](manual-checks.md)). Reviewed by Astra 6.3 (high) on 2026-12-20; its findings are folded in. Last updated 2026-12-22.
+Status: **approved by the owner on 2026-12-20, including the mixer (section 5). Milestones M0 to M4 are done. M5 is built; its release is still to be published. M6, the first part of the mixer, is done. M7 is built; one check and one decision of the owner are open (section 5). M8 is built; listening to it with a real voice is still to be done ([checks 15 and 16](manual-checks.md)). M9 is built. The plan of Stage 2 is in section 6.** M1's run across devices with different sample rates is still open: it needs a person with such devices ([check 1c](manual-checks.md)). Reviewed by Astra 6.3 (high) on 2026-12-20; its findings are folded in. Last updated 2026-12-23.
 
 Owner's steer (2026-12-20): where a simpler design is much easier to build and maintain, it wins over the last bit of performance. Performance targets cover the soundboard and its UI only; the voice changer's speed, memory and delay are that module's own design question in Stage 2.
 
@@ -196,6 +196,31 @@ The Gaming-Voice-Changer project is the RVC engine (a 7.8 GB download, about 15 
 - **Timing margin, to be tuned with the real helper.** The voice bus fixes its playing delay from the first block of a session plus 20 ms. A source whose processing time varies more than that causes gaps even when it stays within its declared delay (found in the M1 engine review: 11% silence with 10 to 50 ms of processing time). Stage 2 measures the real helper and lets the margin grow as needed, up to the declared delay.
 
 Stage 1 is built so this slots in: the voice bus with a swappable source and the shared hotkey manager come from M1 and M3. The engine downloader and helper supervision are built in Stage 2.
+
+### How it is built (draft of 2026-12-23)
+
+Where this differs from the list above, this is what counts.
+
+- **Pipes instead of shared memory.** The helper gets two unnamed pipes when it starts, and nobody else can open them. The voice needs 200 KB a second each way and comes in pieces of 200 ms or more, so shared memory would save nothing and needs far more code. The app starts it with the class that starts the sound decoder today (`Platform.Windows/Workers`), so it ends with the app, however that ends.
+- **The helper is one Python file** that comes with SoundNation and runs in the engine's own Python. It is made from `tools/rt_render.py`. It says what it can do, loads a voice, warms up, and then turns each piece of voice into another. It opens no audio device, no window and no network connection. The parts that follow RVC's own window keep RVC's MIT notice.
+- **Each piece of audio keeps its number.** The helper collects 10 ms blocks until it has a full piece, and gives back as many blocks with the same session, number and time. At the first block of a session it clears all it remembers: the last seconds of the microphone, the pitch, and what it kept for the crossfade.
+- **The delay** at the default settings is about 0.6 seconds: 0.25 to collect a piece, 0.16 that the crossfade holds back, about 0.03 to compute (0.07 at worst), and the devices. The voice bus lets a source say how much its computing time varies, and waits that much longer before it begins to play.
+- **When something goes wrong** the voice is silent and the app says why. The helper is started again by itself up to three times in ten minutes. The real voice is never heard in its place, unless the user has asked for exactly that.
+- **An engine that is there already can be used where it is.** Nobody has to download 7.8 GB a second time. The app only reads it.
+- **Voices** are folders with a model, an optional index and a small file with the name, the origin, the license and the settings. The presets of Gaming-Voice-Changer can be imported. A voice says whether it may be passed on; none is ever put into a sound pack or a backup.
+- **A model file can hold a program.** So it is loaded in a way that only takes numbers (`weights_only`), only after the user has said where it is from, and by a process that can read nothing of the user's and change nothing at all. Tried on 2026-12-23 with the engine that is installed here: the graphics card works with the strictest rights that the sound decoder has. The helper loads the engine and warms up first, then gives its rights back, and only then gets the voice, as two open files from the app. It can still open network connections, and it may make code while it runs, which Python needs; the sound decoder may not.
+- **It writes nothing to the disk,** so the engine's folder stays as it is. The engine's Python has a compiler (numba) that wants to keep its results there and otherwise takes 10 seconds at every start. The helper needs none of what it compiles and leaves it out.
+- **Measured the same day** (RTX 4080 SUPER, no game running, a voice of the VCTK corpus, pieces of 0.25 seconds): 8 seconds from the start to a voice that is ready, half a second to change the voice, 17 to 21 ms to compute a piece and 31 at most, 0.8 GB of the graphics card's memory (what the driver itself needs comes on top) and 2.3 GB of the PC's.
+
+### Milestones
+
+**M11. A changed voice in the Lab.** The helper, the pipes, the transport for the voice bus, the longer wait, and a stand-in for the engine that needs no graphics card, for the automatic tests. A command of the Lab sends a recording through the real helper at the speed of real time and measures delay, gaps and memory. Nothing in the app yet.
+
+**M12. The voice changer in the app.** Finding an engine on this PC, voices and presets, a card on the Microphone page (voice, pitch, how much of the index, on or off), a hotkey between changed and real voice with a sound for each, what is shown while it loads or fails, and the voice as a part of a profile.
+
+**M13. Getting the engine and voices.** The download with its license, the check of size and SHA256, going on after an interruption, enough space on the disk, unpacking, and removing it again. The free voices of the VCTK corpus (CC BY 4.0) as a small catalog with their attribution.
+
+Not in these milestones: training voices, engines for AMD and Intel graphics cards, and changing the voice of a recording.
 
 ## 7. Stage 3: playtest and polish
 
