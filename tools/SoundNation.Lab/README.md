@@ -29,6 +29,21 @@ used. It takes a new process for each file, so the times include its start. `--j
 instead. The exit code is 1 when a file could not be decoded, or when the process only started so
 that it can read the files of the user. Neither command opens an audio device.
 
+### Voice effects
+
+```
+SoundNation.Lab voice-effects --in <file> --out <file.wav> [--preset <id>]
+```
+
+sends a sound file through the app's own voice effects, 10 ms at a time as a microphone gives them, and writes what others
+would hear: 48 kHz, 32-bit float, the same on both sides, as long as the file and in time with it. The preset is `clear` unless
+you name another one: `noisy-room`, `broadcast`, `quiet-microphone` or `noise-suppression`. It prints how long the effects took per
+packet (the mean, what 99 of 100 kept to, and the longest) and the memory they allocated, which has to be 0. Measure with a
+native build, because otherwise the first packets include compiling. It opens no audio device, and overwrites the file
+you name with `--out`.
+
+Exit codes: 0 done, 1 the file could not be read or written, or something was allocated, 2 bad command line.
+
 ### Sound libraries
 
 ```
