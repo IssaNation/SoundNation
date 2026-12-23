@@ -32,6 +32,7 @@ internal static unsafe partial class InputNativeMethods
     public const int GwlStyle = -16;
     public const uint WsCaption = 0x00C00000;
     public const uint MonitorDefaultToNearest = 0x0002;
+    public const uint DwmwaCloaked = 14;
 
     public const uint ModAlt = 0x0001;
     public const uint ModControl = 0x0002;
@@ -47,6 +48,7 @@ internal static unsafe partial class InputNativeMethods
     public const uint TokenQuery = 0x0008;
     public const int TokenElevation = 20;
     public const int ErrorAccessDenied = 5;
+    public const uint StillActive = 259;
 
     /// <summary>
     /// The parent handle that makes a window message-only: never visible, never in the foreground.
@@ -152,6 +154,20 @@ internal static unsafe partial class InputNativeMethods
     [LibraryImport("user32.dll")]
     public static partial nint GetShellWindow();
 
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool EnumWindows(delegate* unmanaged<nint, nint, int> callback, nint parameter);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsWindowVisible(nint window);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowTextLengthW")]
+    public static partial int GetWindowTextLength(nint window);
+
+    [LibraryImport("dwmapi.dll")]
+    public static partial int DwmGetWindowAttribute(nint window, uint attribute, void* value, uint size);
+
     [LibraryImport("user32.dll", EntryPoint = "GetWindowLongW")]
     public static partial uint GetWindowLong(nint window, int index);
 
@@ -175,6 +191,10 @@ internal static unsafe partial class InputNativeMethods
     [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool QueryFullProcessImageName(SafeProcessHandle process, uint flags, char* name, uint* size);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetExitCodeProcess(SafeProcessHandle process, out uint exitCode);
 
     [LibraryImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -18,6 +18,9 @@ internal sealed class InMemorySettingsStore(AppSettings? initial = null) : ISett
 
     public TaskCompletionSource? HoldSaves { get; set; }
 
+    /// <summary>Gets or sets what to do after each save.</summary>
+    public Action? AfterSave { get; set; }
+
     public Task<AppSettings> LoadAsync(CancellationToken cancellationToken = default) => Task.FromResult(Stored);
 
     public async Task SaveAsync(AppSettings settings, CancellationToken cancellationToken = default)
@@ -37,5 +40,7 @@ internal sealed class InMemorySettingsStore(AppSettings? initial = null) : ISett
             _saved.Add(settings);
             Stored = settings;
         }
+
+        AfterSave?.Invoke();
     }
 }

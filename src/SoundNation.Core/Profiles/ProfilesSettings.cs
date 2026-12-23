@@ -251,6 +251,12 @@ public sealed record ProfileOutput
     /// <summary>Gets the ID of the device the profile switched to. Once Windows plays to another one, there is nothing to take back.</summary>
     public string? To { get; init; }
 
+    /// <summary>
+    /// Gets the ID of the device of an earlier profile that Windows played to when this switch began, if it was so. After a crash or a refusal
+    /// it may still play there, or calls may.
+    /// </summary>
+    public string? Left { get; init; }
+
     /// <summary>Gets whether calls went with it. If not, they were on a device of their own and stay there.</summary>
     public bool? Calls { get; init; }
 

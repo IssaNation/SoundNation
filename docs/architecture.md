@@ -10,9 +10,9 @@ Built: the projects and the references between them.
 
 | Project | Purpose | May depend on |
 |---|---|---|
-| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), sound packs (`Packs`), backups (`Backups`), what the mixer writes and its journal (`Mixer`), when to switch the output device (`Outputs`), the update policy (`Updates`) and the log file (`Diagnostics`). | No other SoundNation project |
+| `src/SoundNation.Core` | Everything without UI or Windows APIs. Built: settings, the data folders (`Paths`), the sound library and boards (`Library`), hotkey chords and matching (`Hotkeys`), sound packs (`Packs`), backups (`Backups`), what the mixer writes and its journal (`Mixer`), when to switch the output device (`Outputs`), profiles for games (`Profiles`), the update policy (`Updates`) and the log file (`Diagnostics`). | No other SoundNation project |
 | `src/SoundNation.Audio` | The audio engine, built on NAudio with WASAPI in shared mode. Built: the device list and the engine (two outputs, mixing, limiter, drift correction, device reconnect, the voice bus, glitch counters), decoding sound files with loudness measurement, and importing sounds into the library, keeping them in memory and playing them (`Library`), the volume of other apps in Windows (`Sessions`), and Windows' default output device (`Outputs`). | Core |
-| `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`), start with Windows (`Startup`), the fenced-in process that decodes files (`Workers`), the icons of programs (`Shell`), whether the window in front covers its screen, and a check for Windows shutting down. | Core |
+| `src/SoundNation.Platform.Windows` | Win32 interop. Built: single instance, the Raw Input hotkey listener (`Input`), start with Windows (`Startup`), the fenced-in process that decodes files (`Workers`), the icons of programs (`Shell`), which programs run and which one is in front, and a check for Windows shutting down. | Core |
 | `src/SoundNation.App` | The Avalonia user interface: views and view models, the services that run the engine and the library (`Services`), the tray icon, settings, the log and the diagnostics (`Diagnostics`), and the updater on Velopack (`Updates`). | Platform.Windows, Audio, Core |
 | `tools/SoundNation.Lab` | A console program for diagnostics and hardware checks: devices, audio engine checks, sound files and libraries, the mixer, the default output device, and a hotkey monitor. See its [README](../tools/SoundNation.Lab/README.md). | Not used by any project in `src` |
 | `tests/*` | Automated tests. | Not used by any project in `src` |
@@ -231,7 +231,7 @@ The look is called Harbor. `Themes/Harbor.axaml` has the accent and the app's ow
 
 Built. The user has an order of devices, the favorite first, and switches between them on the Devices page, at the tray icon or with a hotkey.
 
-**Windows owns the truth.** It keeps its default device, also after SoundNation has ended. SoundNation keeps no copy that it would enforce: it shows what Windows has, and changes it only when the user asks, or has turned on "Follow this order". It never sets it again because somebody else changed it.
+**Windows owns the truth.** It keeps its default device, also after SoundNation has ended. SoundNation keeps no copy that it would enforce: it shows what Windows has, and changes it only when the user asks, has turned on "Follow this order", or has given a [profile](#profiles) a device. It never sets it again because somebody else changed it.
 
 - **`OutputSwitch`**, **`OutputFollower`** and **`OutputWatch`** (Core) decide what to switch and when, and tell what somebody chose in Windows from what Windows did by itself. They know no Windows and no timer, so each case is a small test.
 - **`WindowsOutput`** (Audio) reads the defaults and changes them through `IPolicyConfig`. Windows does not document it, but its own settings and many programs use it. If it is missing or refuses, the user is told once and the rest works. With `SOUNDNATION_MIXER_ONLY` set, whatever its value, it changes nothing.
@@ -254,6 +254,36 @@ If Windows does not give the list of devices, for example while its audio servic
 
 **The user's names for devices** (`DeviceNames`) are only for showing. Everything that recognizes a device uses its ID or Windows' name. Windows' name is also shown where the user has to find the device in another program: in the setup, in the cable check and as the microphone to choose in Discord.
 
+## Profiles
+
+Built, but for their page. A profile holds settings of its own for one or more games. Without one, "Everyday" is on.
+
+**The settings are always the ones in use.** While a profile is on, the ordinary settings hold its values for the parts it keeps for itself (volumes, voice effects, which microphone, the open board), and what "Everyday" has for them is put aside. So nothing else has to know of profiles: the engine, the mixer, the soundboard and the cache follow the settings, as always. A switch is one save. **`ProfileSwitch`** (Core) makes it. It changes how loud something is, never who hears it.
+
+**`ProfileControl`** (App) decides which one is on. **`ProgramWatcher`** (Platform.Windows) tells it who is in front and whether a process still runs. Windows is only asked to tell of another window in front while a profile has a program, or the mixer looks for games.
+
+- The window of a profile's program that is in front, and still is one second later, makes that process *the game*, and its profile goes on. The size of the window does not matter.
+- It stays the game until the process has ended, which is looked at every five seconds, or until another profile's program takes its place in the same way. The profile that the user chose last comes back then, or at once that of another game if it is in front.
+- A choice by hand counts more than the processes that are the game or about to be it. They do not turn their profile on again until they have ended, or the user chooses that profile.
+- What the user changes in the profiles counts at once: a game whose profile was deleted, or that was taken out of it, is no longer the game.
+- While the setup is not done or tries devices, nothing goes on or off by itself.
+- Quitting switches nothing. The next start does, before anything uses the settings: if the profile that is on is not the one the user chose, and none of its programs runs, the chosen one is back.
+
+**The output of a profile.** `OutputControl` switches to it and back, with the same rules as for a switch by hand. `ProfileOutputStep` (Core) finds what to do.
+
+- What it is about to change is noted in the settings, and the note is on the disk before Windows is asked: the device before, the one of the profile, and whether calls and "You hear" go along. If it cannot be saved, nothing is switched. So the way back is known also after a crash at any moment.
+- Going back takes only what went along, and only from the devices of profiles. If one profile follows another, the first device stays the one to come back to.
+- As soon as the user chooses an output, here or in Windows, the note is gone and their choice stays. For the order of devices, a profile's switch counts as one by hand.
+- If Windows refuses to go to the device, the note is dropped, unless a part of the sound has moved or was with another profile's device. If it refuses to go back, or does not say what it has, the note stays. Nothing is tried again by itself: the next profile that goes on or off, or the next start, takes it back.
+- If the profile's device is not connected, nothing is switched, also not when it comes later. If the device before is gone at the end, the sound stays where it is.
+
+What it cannot do:
+
+- A program whose path Windows does not give, such as some that protect themselves, turns nothing on. Nor does an app from the store that Windows shows in a window of its own `ApplicationFrameHost.exe`.
+- A launcher with the same file name as its game keeps the profile on until it ends.
+
+The log says each time what was switched and why. It has profiles by their number and never the name of one, of a program or of a device.
+
 ## The app around the engine
 
 Built. `App.axaml.cs` is the only place that chooses implementations. It makes one `AppServices`, which every page's view model gets; there is no container and no message bus. The services belong to the UI thread, and none of them waits there.
@@ -265,6 +295,7 @@ Built. `App.axaml.cs` is the only place that chooses implementations. It makes o
 - **`AudioControl`** is the only code that changes the engine's devices, voice source, levels, mutes and the effects on the voice. It follows the settings. While a sound plays that asks for it, it keeps the microphone silent without changing the user's own mute. Sliders reach the engine at once and are saved half a second after they rest.
 - **`MixerControl`** changes the volume of other apps. See [Mixer](#mixer).
 - **`OutputControl`** switches Windows' default device and what the user hears SoundNation on. See [The output device](#the-output-device).
+- **`ProfileControl`** turns profiles on and off, by hand and with their games. See [Profiles](#profiles).
 - **`LivePoll`** is the one timer behind progress and meters. It stops while the window is hidden or minimised, and when nothing can move.
 - **`DeviceLists`**, **`SoundPictures`**, **`Notices`** and **`IDialogs`** are what the pages share besides.
 

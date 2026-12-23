@@ -69,6 +69,7 @@ internal sealed partial class App : Application
             var settings = start.Settings;
             var arguments = StartupArguments.Parse(desktop.Args ?? []);
             var catalog = new AudioDeviceCatalog();
+            var programs = new ProgramWatcher();
 
             // The app quits through the window host (the window really closed, or Quit in the tray
             // menu), never because "the last window" closed: the tray menu is a window too, and with
@@ -79,12 +80,13 @@ internal sealed partial class App : Application
             var host = new MainWindowHost(CreateWindow, () => settings.Current.CloseToTray, () => desktop.Shutdown());
             var decoders = MediaDecoders.InWorkers(Environment.ProcessPath!, start.Log.Write);
             var services = new AppServices(
-                start.Info, start.Paths, settings, new AudioEngine(), catalog, new WindowDialogs(() => host.Window), new GlobalHotkeys(), decoders, start.Log)
+                start.Info, start.Paths, settings, new AudioEngine(), catalog, new WindowDialogs(() => host.Window), new GlobalHotkeys(), decoders, programs, start.Log)
             {
                 Updates = start.Updates,
                 StartWithWindows = WindowsStartup.Create(start.Info, start.Paths.Layout, AppContext.BaseDirectory, new StartupRegistry()),
                 IsElevated = ForegroundProcess.IsCurrentProcessElevated,
                 BackupReport = start.BackupReport,
+                FindPrograms = programs.FindWithWindow,
                 WindowsOutput = new WindowsOutput(Environment.GetEnvironmentVariable(WindowsSessions.OnlyVariable), start.Log.Write),
                 Restarter = () =>
                 {
@@ -95,15 +97,19 @@ internal sealed partial class App : Application
             services.Mixer = new MixerControl(
                 settings,
                 services.Audio,
-                new FullScreenWatcher(),
+                programs,
                 start.Paths,
                 sink => new WindowsSessions(sink, catalog, WindowsSessions.CreateFilter(Environment.GetEnvironmentVariable(WindowsSessions.OnlyVariable), Environment.ProcessPath), start.Log.Write),
                 start.Log.Write);
             viewModel = new MainWindowViewModel(services);
 
             // First of all: a page that is left gives back the devices it was trying out, and the saved
-            // microphone must not open for that moment.
-            host.Quitting += (_, _) => services.Audio.Dispose();
+            // microphone must not open for that moment. Nor does a profile go on or off any more.
+            host.Quitting += (_, _) =>
+            {
+                services.Profiles.Dispose();
+                services.Audio.Dispose();
+            };
             WindowHost = host;
             _ = new Indicator(services);
             TrayIcon.SetIcons(this, [AppTrayIcon.Create(start.Info.ProductName, icon, host, services)]);

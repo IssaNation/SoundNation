@@ -58,6 +58,39 @@ public sealed class ProfileOutputStepTests
         Assert.True(Find(Note, "gone", "headset") is { Target: "speakers", IsBack: true });
     }
 
+    [Fact]
+    public void AfterARefusalBetweenTwoProfilesTheFirstDeviceIsStillTheOneToComeBackTo()
+    {
+        var step = Find(Note, "screen", "headset");
+        var note = step.ToNote(step.Plan(new("headset", "speakers"), "headset", areCallsAway: false));
+        Assert.Equal(new() { Before = "speakers", To = "screen", Left = "headset", Calls = false, Hearing = true }, note);
+
+        // Windows stayed.
+        var back = Find(note, null, "headset");
+        Assert.True(back is { Target: "speakers", IsBack: true });
+        Assert.Equal(new("speakers", ChangesMain: true, ChangesCommunications: false, ChangesHearing: true), back.Plan(new("headset", "speakers"), "headset", areCallsAway: false));
+        Assert.Equal("speakers", Find(note, "screen", "headset").Before);
+    }
+
+    [Fact]
+    public void WhatACrashLeftBehindComesBackAlsoIfWindowsIsBackAlready()
+    {
+        var note = Note with { Calls = true };
+        var step = Find(note, null, "speakers");
+        Assert.True(step is { Target: "speakers", IsBack: true });
+        Assert.Equal(new("speakers", ChangesMain: false, ChangesCommunications: true, ChangesHearing: true), step.Plan(new("speakers", "headset"), "headset", areCallsAway: false));
+        Assert.Equal(new("speakers", ChangesMain: true, ChangesCommunications: false, ChangesHearing: false), step.Plan(new("speakers", "speakers") { Console = "headset" }, "speakers", areCallsAway: false));
+
+        // Only from a device of a profile, and only what went along.
+        Assert.Equal(new("speakers", ChangesMain: false, ChangesCommunications: false, ChangesHearing: false), step.Plan(new("speakers", "screen"), "screen", areCallsAway: false));
+        Assert.False(Find(Note, null, "speakers").Plan(new("speakers", "headset"), null, areCallsAway: false).ChangesCommunications);
+        Assert.False(step.Plan(new("speakers", "headset"), null, areCallsAway: true).ChangesCommunications);
+    }
+
+    [Fact]
+    public void WithoutATargetThereIsNothingToPlan() =>
+        Assert.Throws<InvalidOperationException>(() => Find(null, null, "speakers").Plan(new("speakers", "speakers"), null, areCallsAway: false));
+
     private static ProfileOutputStep Find(ProfileOutput? note, string? wanted, string? current) =>
         ProfileOutputStep.Find(note, wanted, current, id => id is "speakers" or "headset" or "screen");
 }

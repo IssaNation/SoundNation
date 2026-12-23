@@ -3922,4 +3922,16 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Add</value>
     <comment>Button that confirms a dialog.</comment>
   </data>
+  <data name="ProfileNotice_Output" xml:space="preserve">
+    <value>Your output is {0} now, because a profile plays there.</value>
+    <comment>{0}: a device's name. A profile: settings for a game that go on with it.</comment>
+  </data>
+  <data name="ProfileNotice_OutputBack" xml:space="preserve">
+    <value>Your output is {0} again.</value>
+    <comment>After a profile that played on another device. {0}: a device's name.</comment>
+  </data>
+  <data name="ProfileNotice_OutputNotSaved" xml:space="preserve">
+    <value>Your output did not switch to {0} for the profile, because SoundNation could not save which one it was before.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
 </root>

@@ -11,9 +11,11 @@ using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
 using SoundNation.App.Services;
 using SoundNation.App.Soundboard;
+using SoundNation.App.ViewModels;
 using SoundNation.App.Views.Pages;
 using SoundNation.Audio.Library;
 using SoundNation.Core.Library;
+using SoundNation.Core.Profiles;
 
 namespace SoundNation.App.Tests;
 
@@ -122,6 +124,50 @@ public sealed class SoundboardBoardTests
         Assert.Equal("One", second.Page.SelectedTab!.Name);
         Assert.True(second.Tab("One").IsSelected);
         Assert.Equal(["Airhorn"], second.Names);
+    }
+
+    [AvaloniaFact]
+    public async Task AProfileOpensItsBoardAndLeavesASearchAlone()
+    {
+        using var app = new TestApp();
+        using var driver = await SoundboardDriver.OpenAsync(app, "Airhorn", "Drum");
+        var board = driver.AddBoard("One", "Airhorn");
+        driver.Click(driver.Tab("Favorites"));
+        var profiles = app.Services.Profiles;
+        var id = profiles.Create("Game");
+        profiles.SetOwn(id, ProfilePart.Board, isOwn: true);
+        profiles.Choose(id);
+        driver.Click(driver.Tab("One"));
+
+        profiles.Choose(null);
+        SoundboardDriver.Settle();
+        Assert.True(driver.Tab("Favorites").IsSelected);
+        Assert.Empty(driver.Names);
+
+        driver.Page.SearchText = "drum";
+        profiles.Choose(id);
+        SoundboardDriver.Settle();
+        Assert.Equal("drum", driver.Page.SearchText);
+        Assert.Equal(["Drum"], driver.Names);
+        Assert.Null(driver.Page.SelectedTab);
+        driver.Page.SearchText = "";
+        SoundboardDriver.Settle();
+        Assert.True(driver.Tab("One").IsSelected);
+        Assert.Equal(["Airhorn"], driver.Names);
+
+        // While another page shows.
+        app.Services.NavigateTo(AppPage.Settings);
+        profiles.Choose(null);
+        app.Services.NavigateTo(AppPage.Soundboard);
+        SoundboardDriver.Settle();
+        Assert.Equal("Favorites", driver.Page.SelectedTab!.Name);
+
+        // One that was deleted since leaves the open one open.
+        driver.Library.RemoveBoard(board);
+        SoundboardDriver.Settle();
+        profiles.Choose(id);
+        SoundboardDriver.Settle();
+        Assert.Equal("Favorites", driver.Page.SelectedTab!.Name);
     }
 
     [AvaloniaFact]
@@ -532,10 +578,10 @@ public sealed class SoundboardBoardTests
         // Once before, because the first time everything has to be compiled.
         new SoundboardDriver(app).Dispose();
         using var driver = new SoundboardDriver(app);
-        app.Services.NavigateTo(ViewModels.AppPage.Settings);
+        app.Services.NavigateTo(AppPage.Settings);
         SoundboardDriver.Settle();
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        app.Services.NavigateTo(ViewModels.AppPage.Soundboard);
+        app.Services.NavigateTo(AppPage.Soundboard);
         driver.Window.UpdateLayout();
         SoundboardDriver.Settle();
         var opening = clock.ElapsedMilliseconds;

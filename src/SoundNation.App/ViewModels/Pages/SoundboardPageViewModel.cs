@@ -41,6 +41,9 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     private IDisposable? _poll;
     private long _frame;
     private BoardTab _openTab;
+
+    // What the settings said last about the open tab. A profile can change it too.
+    private string? _lastBoard;
     private bool _hasOpenedLastTab;
     private bool _isTabShownAnew;
     private Action? _act;
@@ -109,6 +112,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
             }
 
             _openTab = value;
+            _lastBoard = value.Key;
             _services.Settings.Save(settings => settings with { Window = settings.Window with { LastBoard = value.Key } });
             SearchText = "";
             OnPropertyChanged();
@@ -178,6 +182,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     {
         _services.Session.StateChanged += OnSessionChanged;
         _services.Session.LibraryChanged += OnSessionChanged;
+        _services.Settings.Changed += OnSettingsChanged;
         _services.Playback.LoadingChanged += OnLoadingChanged;
         _poll = _services.Poll.Register(OnFrame);
         Refresh();
@@ -188,6 +193,7 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
     {
         _services.Session.StateChanged -= OnSessionChanged;
         _services.Session.LibraryChanged -= OnSessionChanged;
+        _services.Settings.Changed -= OnSettingsChanged;
         _services.Playback.LoadingChanged -= OnLoadingChanged;
         _poll?.Dispose();
         _poll = null;
@@ -569,6 +575,19 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
 
     private void OnSessionChanged(object? sender, EventArgs e) => Refresh();
 
+    // A search goes on, and ends on the other tab.
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        if (_hasOpenedLastTab && _services.Settings.Current.Window.LastBoard != _lastBoard)
+        {
+            RefreshTabs();
+            if (!IsSearching)
+            {
+                OnViewChanged();
+            }
+        }
+    }
+
     private void OnLoadingChanged(object? sender, SoundId id)
     {
         if (_tiles.TryGetValue(id, out var tile))
@@ -647,10 +666,11 @@ internal sealed partial class SoundboardPageViewModel : PageViewModel
             }
         }
 
-        if (!_hasOpenedLastTab && _services.Session.State == SessionState.Ready)
+        var last = _services.Settings.Current.Window.LastBoard;
+        if (_services.Session.State == SessionState.Ready && (!_hasOpenedLastTab || last != _lastBoard))
         {
             _hasOpenedLastTab = true;
-            var last = _services.Settings.Current.Window.LastBoard;
+            _lastBoard = last;
             _openTab = Tabs.FirstOrDefault(tab => tab.Key == last) ?? _openTab;
         }
         else if (!Tabs.Contains(_openTab))

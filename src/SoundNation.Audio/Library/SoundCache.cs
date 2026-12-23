@@ -105,6 +105,7 @@ public sealed class SoundCache : IDisposable
     {
         PlayNow,
         Import,
+        PreloadNext,
         Preload,
     }
 
@@ -180,12 +181,13 @@ public sealed class SoundCache : IDisposable
     /// to load another.
     /// </summary>
     /// <param name="ids">The sounds, the most important first.</param>
+    /// <param name="isNext">Whether to load them before those that wait to be loaded in the background already.</param>
     /// <returns>A task with one result per sound, in the same order. There is no need to wait for it.
     /// The results hold the samples, so do not keep them.</returns>
-    public Task<SoundLoadResult[]> PreloadAsync(IEnumerable<SoundId> ids)
+    public Task<SoundLoadResult[]> PreloadAsync(IEnumerable<SoundId> ids, bool isNext = false)
     {
         ArgumentNullException.ThrowIfNull(ids);
-        return Task.WhenAll(ids.Select(Preload).ToList());
+        return Task.WhenAll(ids.Select(id => Preload(id, isNext ? LoadPriority.PreloadNext : LoadPriority.Preload)).ToList());
     }
 
     /// <summary>
@@ -296,7 +298,7 @@ public sealed class SoundCache : IDisposable
 
     private bool IsUsed(string sha256) => _library.Snapshot.SoundsWithContent(sha256).Any();
 
-    private Task<SoundLoadResult> Preload(SoundId id)
+    private Task<SoundLoadResult> Preload(SoundId id, LoadPriority priority)
     {
         var outcome = _library.GetMediaState(id) switch
         {
@@ -316,7 +318,7 @@ public sealed class SoundCache : IDisposable
             // Not counted as a use: only playing a sound is one.
             return _loaded.TryGetValue(media.Sha256, out var loaded)
                 ? Task.FromResult(new SoundLoadResult(SoundLoadOutcome.Loaded) { Clip = loaded.Clip })
-                : Request(media, LoadPriority.Preload).Completion.Task;
+                : Request(media, priority).Completion.Task;
         }
     }
 
@@ -503,7 +505,7 @@ public sealed class SoundCache : IDisposable
                 {
                     MakeRoom(bytes);
                 }
-                else if (load.Priority == LoadPriority.Preload && !HasRoomFor(bytes))
+                else if (load.Priority >= LoadPriority.PreloadNext && !HasRoomFor(bytes))
                 {
                     Finish(load, new(SoundLoadOutcome.NoRoom));
                     continue;
@@ -547,7 +549,7 @@ public sealed class SoundCache : IDisposable
                 return true;
             }
 
-            if (result.Clip is { } clip && !Keep(load, clip) && load.Priority == LoadPriority.Preload)
+            if (result.Clip is { } clip && !Keep(load, clip) && load.Priority >= LoadPriority.PreloadNext)
             {
                 // Longer than estimated.
                 result = new(SoundLoadOutcome.NoRoom) { Analysis = result.Analysis };
