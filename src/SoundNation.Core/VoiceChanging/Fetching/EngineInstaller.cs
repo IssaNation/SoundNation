@@ -101,6 +101,14 @@ public sealed class EngineInstaller
     }
 
     /// <summary>
+    /// Tells whether a folder is that of an engine that is not finished yet, although all of its files can be there already.
+    /// </summary>
+    /// <param name="engine">The full path of any engine's folder.</param>
+    internal static bool IsUnfinished(string engine) =>
+        string.Equals(Path.GetFileName(engine), UnfinishedFolderName, StringComparison.OrdinalIgnoreCase)
+        && File.Exists(Path.Combine(Path.GetDirectoryName(engine)!, MarkerFileName));
+
+    /// <summary>
     /// Looks how far it is.
     /// </summary>
     public InstallState Look() =>
