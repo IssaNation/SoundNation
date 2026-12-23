@@ -35,7 +35,7 @@ The rules:
 
 ## Audio signal flow
 
-Mostly built. The engine in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction, device reconnect, the voice bus with a swappable source and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Importing sounds, measuring their loudness, keeping them decoded in memory and playing them by their ID are built too. The app runs the engine since M2; [The app around the engine](#the-app-around-the-engine) describes how.
+Mostly built. The engine in `src/SoundNation.Audio` has both outputs, the microphone and sounds channels with their sends, a limiter on each output, drift correction, device reconnect, the voice bus with a swappable source, the voice effects and the glitch counters; [its README](../src/SoundNation.Audio/README.md) describes it. Importing sounds, measuring their loudness, keeping them decoded in memory and playing them by their ID are built too. The app runs the engine since M2; [The app around the engine](#the-app-around-the-engine) describes how.
 
 ```text
 Hotkey thread (Raw Input) ─┐
@@ -63,6 +63,7 @@ UI (Avalonia) ─────────────┼─ commands ─► audi
 - Me stays closed on the device that others hear, because everything meant for you alone would reach the call.
 - The others output decides whether the voice may be heard at the moment it plays it: from the mute, level and send as they are then, and from the time each piece of audio was recorded. Speech from while it was closed, or older than about half a second (plus a voice changer's declared delay), is dropped, whatever held it up on the way.
 - The voice bus source can be an external one, which Stage 2's voice changer will use. Its audio comes in numbered sessions: a mute, unmute or switch begins a new one, and everything from an older one is dropped. Audio that is older than the source's declared delay allows is not played either.
+- The voice effects run inside the voice bus: gain, low cut, noise suppression and gate before a voice changer, and equalizer, compressor and limiter after it. With all of them off, the voice stays exactly as it was. They begin anew with every session, so nothing said while muted can come out of them later. Noise suppression delays the voice by 20 to 30 ms.
 - The engine counts audio glitches (underruns, microphone queue problems, capture overruns and gaps, and gaps and dropped excess in an external voice). Settings shows the count.
 
 ## Files from strangers
