@@ -388,3 +388,22 @@ You need your headset and your real microphone. Record on the cable's output ("C
 | Mute | With noise suppression on, count aloud, mute at "three", unmute at "six" and count on. Do it ten times, also with a wireless microphone. | Nothing between the mute and the unmute is heard. A wireless microphone may let through the last quarter of a second before the unmute. |
 | Hearing yourself | Hear yourself with noise suppression on, and then off. | Your voice comes a little later with it, but you can still talk normally. |
 | In a game | Play a demanding game for half an hour with **Clear voice** on, in a call. Then look at the glitch count in the settings. | Nobody hears gaps, and the count grows no faster than without effects. |
+
+## 16. The Microphone page
+
+**Why:** the automated checks look at every number and every call, but on a fake engine. Whether others really hear nothing during **Only for me**, and whether the sliders are easy to set by ear, only people can tell.
+
+You need a microphone, headphones, a virtual cable, and a second person in a call, or a recording of the cable's other end. Do the setup first and put on the headphones.
+
+| Check | What to do | Pass |
+|---|---|---|
+| Turning on | On the page **Microphone**, turn on **Voice effects**. | The preset is **Clear voice**, and the other person hears the difference. |
+| Only for me | Say to the other person that you will be gone, and turn on **Only for me**. Speak, and change presets and sliders. | You hear each change at once. The other person hears nothing, not even a click or a word at the beginning. The top of the page says that only you hear yourself. |
+| Its end | Turn it off. Turn it on again and go to another page. Then the same with the window minimised, and closed to the tray. | Each time the other person hears you again, and you no longer hear yourself. |
+| Its end while muted | Mute yourself, turn on **Only for me**, speak, and turn it off. | The other person never hears you. |
+| Mute | Turn it on and press the hotkey for the microphone while you speak. Then the same with **Mute everything**. Do both again after muting yourself first. | Each time it ends and you are muted. Only one more press of the hotkey unmutes you. |
+| A lost device | Turn it on and unplug the headphones. Plug them in again. Do the same with the microphone, and with a wireless headset that you turn off. | A message says that you are muted now. The other person hears nothing until you unmute. |
+| Switching the output | Turn it on and press the hotkey that switches the output. | The same. Nothing howls on the speakers. |
+| Noise gate | Turn on **Noise gate** and speak as you usually do, then be silent. Set the slider as its text says. | The bar moves with your voice, and it is easy to see where to put the slider. Your room is not heard between the words, and no word loses its beginning. |
+| Own preset | Change a slider, press **Undo the changes**, change it again and save it as a preset. Restart SoundNation. Rename the preset and delete it. | Everything is as you left it after the restart. After deleting, your voice sounds the same. |
+| Narrator | Go through the card with Tab, with **Gain, low cut and equalizer** open, and move each slider with the arrow keys. | Each slider is read with its name and its value with the unit, such as "The noise gate opens at, -48 dB", also after each step. |

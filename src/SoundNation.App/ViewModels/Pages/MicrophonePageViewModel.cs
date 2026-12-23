@@ -7,7 +7,7 @@ using SoundNation.Core.Localization;
 namespace SoundNation.App.ViewModels.Pages;
 
 /// <summary>
-/// The microphone: on or off, which one, mute, level, hearing oneself, and what others hear of it right now.
+/// The microphone: on or off, which one, mute, level, effects, hearing oneself, and what others hear of it right now.
 /// </summary>
 internal sealed partial class MicrophonePageViewModel : PageViewModel
 {
@@ -26,10 +26,14 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
 
         _services = services;
         Device = new(services, EndpointRole.Microphone, Texts.Common_YourMicrophone);
+        Voice = new(services);
     }
 
     /// <summary>Gets the list to choose the microphone from.</summary>
     public DeviceChooserViewModel Device { get; }
+
+    /// <summary>Gets the effects on the voice.</summary>
+    public VoiceEffectsCardViewModel Voice { get; }
 
     /// <summary>Gets or sets a value indicating whether the microphone is used. Off closes its device.</summary>
     public bool IsOn
@@ -70,6 +74,12 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
         }
     }
 
+    /// <summary>Gets a value indicating whether <see cref="HearsSelf"/> makes a difference now.</summary>
+    public bool CanChooseHearsSelf => !_services.Audio.IsOnlyForMe;
+
+    /// <summary>Gets what hearing oneself means, or why it cannot be chosen now.</summary>
+    public string HearsSelfHint => CanChooseHearsSelf ? Texts.Microphone_HearYourselfHint : Texts.OnlyForMe_HearYourself;
+
     /// <summary>Gets or sets how loud the user hears themselves.</summary>
     public double OwnLevel
     {
@@ -106,7 +116,12 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
         _services.Audio.Changed += OnChanged;
         _services.Audio.StatusChanged += OnChanged;
         _services.Settings.Changed += OnChanged;
-        _poll = _services.Poll.Register(frame => Peak = frame.Microphone);
+        _poll = _services.Poll.Register(frame =>
+        {
+            Peak = frame.Microphone;
+            Voice.ShowGate(frame.Gate);
+        });
+        Voice.Open();
         FollowOwnLevel();
         OnChanged(this, EventArgs.Empty);
         _ = _services.Devices.Load();
@@ -118,6 +133,7 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
         _services.Audio.Changed -= OnChanged;
         _services.Audio.StatusChanged -= OnChanged;
         _services.Settings.Changed -= OnChanged;
+        Voice.Close();
         _poll?.Dispose();
         _poll = null;
     }
@@ -135,6 +151,8 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
         OnPropertyChanged(nameof(MuteText));
         OnPropertyChanged(nameof(Level));
         OnPropertyChanged(nameof(OwnLevel));
+        OnPropertyChanged(nameof(CanChooseHearsSelf));
+        OnPropertyChanged(nameof(HearsSelfHint));
         OnPropertyChanged(nameof(Status));
         (OthersHear, IsHeard, NeedsOthers) = DescribeOthers();
     }
@@ -150,6 +168,11 @@ internal sealed partial class MicrophonePageViewModel : PageViewModel
     {
         var mix = _services.Audio.Microphone;
         var others = _services.Audio.GetStatus(EndpointRole.Others);
+        if (_services.Audio.IsOnlyForMe)
+        {
+            return (mix.Level > 0 ? Texts.OnlyForMe_On : Texts.OnlyForMe_NoLevel, false, false);
+        }
+
         if (!IsOn)
         {
             return (Texts.Microphone_HeardOff, false, false);

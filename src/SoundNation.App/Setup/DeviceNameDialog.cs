@@ -57,6 +57,17 @@ internal static class DeviceNameDialog
             DefaultButton = FAContentDialogButton.Primary,
         };
         back.Click += (_, _) => dialog.Hide(FAContentDialogResult.Secondary);
+        TakeName(dialog, box);
+        return dialog;
+    }
+
+    private static TextBlock NewText(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+
+    /// <summary>
+    /// Makes a dialog begin in the field for a name, and close with Enter there if the name can be saved.
+    /// </summary>
+    internal static void TakeName(FAContentDialog dialog, TextBox box)
+    {
         dialog.Opened += (_, _) => Dispatcher.UIThread.Post(
             () =>
             {
@@ -72,11 +83,11 @@ internal static class DeviceNameDialog
             if (e is { Key: Key.Enter, KeyModifiers: KeyModifiers.None })
             {
                 e.Handled = true;
-                dialog.Hide(FAContentDialogResult.Primary);
+                if (dialog.IsPrimaryButtonEnabled)
+                {
+                    dialog.Hide(FAContentDialogResult.Primary);
+                }
             }
         };
-        return dialog;
     }
-
-    private static TextBlock NewText(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
 }

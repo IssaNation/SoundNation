@@ -262,7 +262,7 @@ Built. `App.axaml.cs` is the only place that chooses implementations. It makes o
 - **`Playback`** plays, stops and pauses sounds, and says in a short notice why one did not play. A click on a tile and a hotkey do the same: what a press does to a sound that already plays, who hears it, whether it repeats, and what it stops or mutes, are settings of the sound. Listening to a sound alone is apart from that and never reaches others.
 - **`SoundEditor`** is the dialog that changes one sound. Nothing reaches the library before Save, and then only what was changed. Its tab "Trim" loads the sound when it is first shown and draws it from peaks that are measured on the thread pool and not stored. "Listen" plays the sound as it is in the dialog, for the user alone, and ends with the dialog.
 - **`HotkeyService`** keeps the hotkey listener in step with the settings and the library, and does what a hotkey is for. See [Hotkeys](#hotkeys).
-- **`AudioControl`** is the only code that changes the engine's devices, voice source, levels and mutes. It follows the settings. While a sound plays that asks for it, it keeps the microphone silent without changing the user's own mute. Sliders reach the engine at once and are saved half a second after they rest.
+- **`AudioControl`** is the only code that changes the engine's devices, voice source, levels, mutes and the effects on the voice. It follows the settings. While a sound plays that asks for it, it keeps the microphone silent without changing the user's own mute. Sliders reach the engine at once and are saved half a second after they rest.
 - **`MixerControl`** changes the volume of other apps. See [Mixer](#mixer).
 - **`OutputControl`** switches Windows' default device and what the user hears SoundNation on. See [The output device](#the-output-device).
 - **`LivePoll`** is the one timer behind progress and meters. It stops while the window is hidden or minimised, and when nothing can move.
@@ -277,6 +277,13 @@ The microphone has rules without exceptions, each with a test:
 - A new engine is not muted, so levels and mutes are set before it starts, and it always starts without a voice.
 - No device is opened before the user has done the setup or chosen a device by hand. A microphone that is being tried in the setup is muted.
 - If the settings could not be read, or the last mute or "off" could not be saved, the microphone starts silent and the user is told. `MicrophoneGuard` remembers a change that could not be saved in a small file, `microphone-silenced`, beside the settings or, if that folder takes no file, in the library's folder. The file can only silence the microphone, and is deleted once the settings are saved. Where neither folder takes the file either, the app cannot keep this promise, and the line at the top says so.
+
+**"Only for me"** on the Microphone page lets the user hear their voice with its effects while others are sent nothing. `AudioControl` puts it on top of all else each time it tells the engine something, and in one step with it, so no slider, hotkey, setting or sound can undo it. Nothing of it is saved. There are two ways out:
+
+- The user ends it, with its switch or by leaving the page or the window: what was before comes back. Any use of a mute, "Mute everything" and its end too, ends it first and then does what it always does.
+- It ends by itself, because the microphone or the device the user hears stopped or changed, or the output was switched: the microphone is then muted, also in the settings, and a message says so. The user did not ask for the end, and must not be heard without knowing it.
+
+`OnlyForMeTests` has a test for each of these, and one that does hundreds of such things at random. They look at every call to the engine, not only at the end.
 
 **The setup** (`SetupPageViewModel`, four steps) keeps its choices to itself until its last button saves them all at once. A device is open only while it is tried, as a `Trial`: the headphones for the test sound, the microphone after "Turn on and test", the cable during its test. Another step, Skip, another page, and minimising, hiding or closing the window end that at once. Whether people should hear the user is asked each time and never answered for them; only a yes, together with a device for others, unmutes the microphone at the end. When the setup is run again, the saved devices rest until it is left, also while the window is hidden.
 

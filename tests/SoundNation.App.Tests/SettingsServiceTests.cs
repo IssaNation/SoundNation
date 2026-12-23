@@ -134,6 +134,21 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal(settings.Current, store.Stored);
     }
 
+    // Such as a mute that follows from another device: a crash after both must not leave the first one alone in the file.
+    [Fact]
+    public async Task AChangeMadeBecauseOfAnotherIsSavedAfterIt()
+    {
+        var store = new InMemorySettingsStore();
+        var settings = new SettingsService(store, new AppSettings());
+        settings.Changed += (_, _) => settings.Save(current => current with { LowImpactMode = !current.CloseToTray });
+
+        settings.Save(current => current with { CloseToTray = true, LowImpactMode = true });
+        await settings.FlushAsync();
+
+        Assert.False(settings.Current.LowImpactMode);
+        Assert.Equal(settings.Current, store.Stored);
+    }
+
     [Fact]
     public async Task AFailedSaveIsReportedAndTheNextChangeIsStillSaved()
     {
