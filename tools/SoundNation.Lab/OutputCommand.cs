@@ -68,7 +68,8 @@ internal static class OutputCommand
             return AudioCommands.Refused;
         }
 
-        var trial = new OutputTrial(target.ID, before!, windows.Read, windows.Change);
+        output.WriteLine($"If this program is ended by force while the sound is on the other device, choose \"{FindName(enumerator, Role.Multimedia)}\" again in the sound settings of Windows.");
+        var trial = new OutputTrial(target.ID, before!, windows.Read, windows.Change, () => Thread.Sleep(200));
         using var cancel = new ConsoleCancel();
 
         // The window is closed, or the user signs out: Windows waits for these before it ends the process.

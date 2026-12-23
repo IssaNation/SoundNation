@@ -11,13 +11,17 @@ namespace SoundNation.Lab;
 /// <param name="before">What Windows plays to now.</param>
 /// <param name="read">Reads what Windows plays to.</param>
 /// <param name="change">Changes some of the defaults.</param>
-internal sealed class OutputTrial(string target, OutputDefaults before, Func<OutputDefaults?> read, Action<string, IReadOnlyList<Role>> change)
+/// <param name="pause">Waits a moment before another try. When its window is closed, Windows gives a program five seconds in all.</param>
+internal sealed class OutputTrial(string target, OutputDefaults before, Func<OutputDefaults?> read, Action<string, IReadOnlyList<Role>> change, Action pause)
 {
+    private const int Tries = 5;
+
     // The way back can be asked for by the end of the trial and by the closing of its window at the same time.
     private readonly Lock _gate = new();
     private readonly OutputSwitch _plan = OutputSwitch.Plan(target, before, hearing: null);
     private readonly List<Role> _changedByOthers = [];
     private bool _isMoved;
+    private bool _isOver;
 
     /// <summary>Gets a value indicating whether Windows took the device for all that had to move, and left the rest.</summary>
     public bool IsTaken { get; private set; }
@@ -49,12 +53,17 @@ internal sealed class OutputTrial(string target, OutputDefaults before, Func<Out
     }
 
     /// <summary>
-    /// Moves the defaults, those that SoundNation would, and looks whether Windows did it.
+    /// Moves the defaults, those that SoundNation would, and looks whether Windows did it. Not after <see cref="Restore"/>.
     /// </summary>
     public void Move()
     {
         lock (_gate)
         {
+            if (_isOver)
+            {
+                return;
+            }
+
             _isMoved = true;
             change(target, Roles);
             IsTaken = read() is { } now && Enum.GetValues<Role>().All(role => OutputSwitch.IsSame(Get(now, role), Roles.Contains(role) ? target : Get(before, role)));
@@ -62,34 +71,75 @@ internal sealed class OutputTrial(string target, OutputDefaults before, Func<Out
     }
 
     /// <summary>
-    /// Puts back what still has the device of the trial, and looks whether everything is as it was. Only the first call does anything.
+    /// Puts back what still has the device of the trial, and looks whether everything is as it was. Only the first call does anything, and after
+    /// it no move begins.
     /// </summary>
     public void Restore()
     {
         lock (_gate)
         {
+            _isOver = true;
             if (!_isMoved)
             {
                 return;
             }
 
             _isMoved = false;
-            var now = read();
-            foreach (var role in Roles)
+            var open = Roles.ToList();
+            for (var tries = Tries; tries > 0 && open.Count > 0; tries--)
             {
-                // If Windows does not say, it is better to put it back than to leave the sound where nobody may hear it.
-                if (now is null || OutputSwitch.IsSame(Get(now, role), target))
+                if (tries < Tries)
                 {
-                    // Each on its own: Windows may refuse one of them.
-                    change(Get(before, role)!, [role]);
+                    pause();
                 }
-                else if (!OutputSwitch.IsSame(Get(now, role), Get(before, role)))
-                {
-                    _changedByOthers.Add(role);
-                }
+
+                // Each on its own, and with a look right before: Windows may refuse one of them, and somebody may choose another device meanwhile.
+                open.RemoveAll(role => PutBack(role, isLastTry: tries == 1));
             }
 
-            IsRestored = read() is { } after && Enum.GetValues<Role>().All(role => OutputSwitch.IsSame(Get(after, role), Get(before, role)));
+            IsRestored = ReadSafely() is { } after && Enum.GetValues<Role>().All(role => OutputSwitch.IsSame(Get(after, role), Get(before, role)));
+        }
+    }
+
+    // Returns whether nothing is left to do for it.
+    private bool PutBack(Role role, bool isLastTry)
+    {
+        var now = ReadSafely();
+        if (now is not null && !OutputSwitch.IsSame(Get(now, role), target))
+        {
+            if (!OutputSwitch.IsSame(Get(now, role), Get(before, role)))
+            {
+                _changedByOthers.Add(role);
+            }
+
+            return true;
+        }
+
+        // If Windows never says, it is better to put it back than to leave the sound where nobody may hear it.
+        if (now is not null || isLastTry)
+        {
+            try
+            {
+                change(Get(before, role)!, [role]);
+            }
+            catch (Exception)
+            {
+                // What counts is what Windows has afterwards, and the others come next.
+            }
+        }
+
+        return ReadSafely() is { } after && OutputSwitch.IsSame(Get(after, role), Get(before, role));
+    }
+
+    private OutputDefaults? ReadSafely()
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 

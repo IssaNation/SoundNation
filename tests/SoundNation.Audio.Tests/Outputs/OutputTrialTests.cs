@@ -13,6 +13,8 @@ public sealed class OutputTrialTests
     private readonly HashSet<Role> _refused = [];
     private readonly List<string> _changes = [];
     private bool _isSilent;
+    private Action? _onPause;
+    private Action<Role>? _onChange;
 
     [Theory]
     [InlineData("a", "b b b")]
@@ -99,11 +101,75 @@ public sealed class OutputTrialTests
     }
 
     [Fact]
-    public void WithoutAMoveNothingIsChanged()
+    public void WithoutAMoveNothingIsChangedAndNoneBeginsAfterwards()
     {
-        Create().Restore();
+        var trial = Create();
+
+        // The window was closed just before.
+        trial.Restore();
+        trial.Move();
 
         Assert.Empty(_changes);
+    }
+
+    [Fact]
+    public void WhatWindowsRefusesAtFirstIsTriedAgain()
+    {
+        var trial = Create();
+        trial.Move();
+
+        _refused.Add(Role.Multimedia);
+        _onPause = _refused.Clear;
+        trial.Restore();
+
+        Assert.Equal("a a a", Show());
+        Assert.True(trial.IsRestored);
+    }
+
+    [Fact]
+    public void AChoiceOfSomebodyElseIsLeftAloneAlsoIfWindowsDoesNotSaySoAtFirst()
+    {
+        var trial = Create();
+        trial.Move();
+
+        (_windows[Role.Multimedia], _isSilent) = ("c", true);
+        _onPause = () => _isSilent = false;
+        trial.Restore();
+
+        Assert.Equal("a c a", Show());
+        Assert.Equal([Role.Multimedia], trial.ChangedByOthers);
+    }
+
+    [Fact]
+    public void AChoiceDuringTheWayBackIsLeftAlone()
+    {
+        var trial = Create();
+        trial.Move();
+
+        _onChange = role => _windows[Role.Communications] = "c";
+        trial.Restore();
+
+        Assert.Equal("a a c", Show());
+        Assert.Equal([Role.Communications], trial.ChangedByOthers);
+    }
+
+    [Fact]
+    public void WhenOneThrowsTheOthersStillComeBack()
+    {
+        var trial = Create();
+        trial.Move();
+
+        _onChange = role =>
+        {
+            if (role == Role.Console)
+            {
+                throw new IOException();
+            }
+        };
+        trial.Restore();
+
+        Assert.Equal("b a a", Show());
+        Assert.False(trial.IsRestored);
     }
 
     [Fact]
@@ -129,7 +195,7 @@ public sealed class OutputTrialTests
 
     private static AudioDeviceInfo Device(string id) => new(id, id, AudioDeviceDirection.Render, 48000, 2);
 
-    private OutputTrial Create() => new("b", Read()!, Read, Change);
+    private OutputTrial Create() => new("b", Read()!, Read, Change, () => _onPause?.Invoke());
 
     private OutputDefaults? Read() =>
         _isSilent ? null : new(_windows[Role.Multimedia], _windows[Role.Communications]) { Console = _windows[Role.Console] };
@@ -139,6 +205,7 @@ public sealed class OutputTrialTests
     {
         foreach (var role in roles.TakeWhile(role => !_refused.Contains(role)))
         {
+            _onChange?.Invoke(role);
             _changes.Add(id);
             _windows[role] = id;
         }
