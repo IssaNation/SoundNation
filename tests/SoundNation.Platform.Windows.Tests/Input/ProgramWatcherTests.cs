@@ -48,10 +48,12 @@ public class ProgramWatcherTests
     [Fact]
     public void AProcessRunsUntilItEndsAndOnlyAsItsOwnProgram()
     {
-        using var process = Process.Start(new ProcessStartInfo("cmd.exe", "/k") { CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
+        // Its modules are not asked for: a process that has just begun has none yet.
+        var path = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+        using var process = Process.Start(new ProcessStartInfo(path, "/k") { CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
         try
         {
-            var found = new ProgramProcess((uint)process.Id, process.MainModule!.FileName, process.StartTime.ToFileTimeUtc());
+            var found = new ProgramProcess((uint)process.Id, path, process.StartTime.ToFileTimeUtc());
             Assert.True(_watcher.IsRunning(found));
 
             // The one before it with the same ID.
