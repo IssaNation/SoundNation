@@ -1,5 +1,6 @@
 using SoundNation.Audio.Realtime;
 using SoundNation.Audio.Tests.Fakes;
+using SoundNation.Core.Settings;
 using SoundNation.Core.Voice;
 using static SoundNation.Audio.Tests.Fakes.EngineBench;
 
@@ -102,6 +103,83 @@ public sealed class VoiceEffectsSecrecyTests
             Assert.All(heard.Times, time => Assert.True(time >= VoiceBusRig.TimeOf(opened)));
             Assert.Equal(expected.Times, heard.Times);
             Assert.Equal(expected.Samples, heard.Samples);
+        }
+    }
+
+    // "Only for me" in the app: the whole engine, with threads that are held up, and the switch turned at any time.
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    [InlineData(2, true)]
+    public async Task WhatOnlyTheUserIsToHearNeverReachesOthers(int way, bool external)
+    {
+        var transport = new FakeVoiceTransport(chunkBlocks: 3);
+        await using var bench = new EngineBench(() => new LeakySuppressor());
+        bench.Engine.SetExternalVoiceTransport(transport);
+        bench.Engine.SetVoiceEffects(Ways[way]);
+        await bench.StartAsync(Configuration with { VoiceSource = external ? VoiceSource.External : VoiceSource.Microphone });
+
+        // The effects make everything louder or softer. Silence stays silence, so with them that is all that others may get.
+        var allowed = way == 0 ? Allowed : 0f;
+        ChannelMix onlyMe = new(1, Muted: false, Me: 1, Others: 0);
+        ChannelMix[] mixes = [onlyMe, onlyMe, new(1, false, 0, 1), new(1, false, 1, 1), new(1, true, 1, 1), onlyMe with { Level = 1.5f }];
+        var mix = new ChannelMix(1, false, 0, 1);
+        var random = new Random(way);
+        var microphone = bench.System.Capture(Microphone);
+        var (headphones, cable) = (bench.System.Render(Headphones), bench.System.Render(CableInput));
+        Queue<(float[] Packet, long RecordedFrom)> waiting = [];
+        int captureHeldUp = 0, renderHeldUp = 0, heardByMe = 0, heardByOthers = 0;
+        for (var tick = 0; tick < 20_000; tick++)
+        {
+            for (var changes = random.Next(25) == 0 ? random.Next(1, 4) : 0; changes > 0; changes--)
+            {
+                bench.Engine.SetChannel(EngineChannel.Microphone, mix = mixes[random.Next(mixes.Length)]);
+            }
+
+            captureHeldUp = captureHeldUp > 0 ? captureHeldUp - 1 : random.Next(60) == 0 ? random.Next(60) : 0;
+            renderHeldUp = renderHeldUp > 0 ? renderHeldUp - 1 : random.Next(60) == 0 ? random.Next(60) : 0;
+            var others = Tick(mix.Muted || mix.Others == 0 ? Secret : allowed);
+            Assert.InRange(others, 0f, allowed == 0 ? 0f : allowed + 0.001f);
+        }
+
+        Assert.True(heardByMe > 1000, $"The user heard only {heardByMe} blocks.");
+        Assert.True(way > 0 || heardByOthers > 500, $"Others heard only {heardByOthers} blocks.");
+
+        // With effects others hear something too, when they may.
+        bench.Engine.SetChannel(EngineChannel.Microphone, new(1, false, 0, 1));
+        (captureHeldUp, renderHeldUp, heardByOthers) = (0, 0, 0);
+        for (var tick = 0; tick < 100; tick++)
+        {
+            Tick(Allowed);
+        }
+
+        Assert.True(heardByOthers > 50, $"Others heard only {heardByOthers} blocks.");
+
+        // 10 ms. Returns the loudest that others got.
+        float Tick(float voice)
+        {
+            // Five waves in each packet, so that they follow each other without a click.
+            float[] packet = [.. Enumerable.Range(0, 2 * Block).Select(i => voice * MathF.Sin(MathF.Tau * (i / 2) / 96))];
+            waiting.Enqueue((packet, AudioClock.Now(bench.Time)));
+            bench.Time.Advance(TimeSpan.FromMilliseconds(10));
+            while (captureHeldUp == 0 && waiting.TryDequeue(out var next))
+            {
+                microphone.Push(next.Packet, next.RecordedFrom);
+                transport.Tick();
+            }
+
+            if (renderHeldUp > 0)
+            {
+                return 0f;
+            }
+
+            heardByMe += TestAudio.Peak(headphones.Pump()) > 0.2f ? 1 : 0;
+            var others = TestAudio.Peak(cable.Pump());
+            heardByOthers += others > 0.02f ? 1 : 0;
+            return others;
         }
     }
 
