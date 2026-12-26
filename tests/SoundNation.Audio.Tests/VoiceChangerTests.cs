@@ -48,7 +48,18 @@ public sealed class VoiceChangerTests : IDisposable
         }
 
         _changer.Dispose();
-        Directory.Delete(_folder, recursive: true);
+        for (var tries = 1; Directory.Exists(_folder); tries++)
+        {
+            try
+            {
+                Directory.Delete(_folder, recursive: true);
+            }
+            catch (IOException) when (tries < 100)
+            {
+                // What it started last can still be reading a voice.
+                Thread.Sleep(20);
+            }
+        }
     }
 
     [Fact]
