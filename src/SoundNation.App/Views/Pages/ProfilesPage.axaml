@@ -17,11 +17,14 @@
         <ColumnDefinition Width="*" MaxWidth="720" />
       </Grid.ColumnDefinitions>
       <StackPanel Spacing="16">
-        <TextBlock Text="{x:Static texts:Texts.Page_Profiles}" Classes="PageTitle" />
+        <controls:WithHelp Help="{Binding About}">
+          <TextBlock Text="{x:Static texts:Texts.Page_Profiles}" Classes="PageTitle" />
+        </controls:WithHelp>
 
         <Border Classes="Card">
           <StackPanel Spacing="12">
-            <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Profiles_About}" />
+            <!-- In sight until there is something to see. -->
+            <TextBlock x:Name="AboutText" Classes="Secondary" Text="{x:Static texts:Texts.Profiles_About}" IsVisible="{Binding IsEmpty}" />
             <ListBox x:Name="ProfileList" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" MaxHeight="313" Margin="-8,0" IsVisible="{Binding !IsEmpty}"
                      AutomationProperties.Name="{x:Static texts:Texts.Page_Profiles}">
               <ListBox.Styles>
@@ -81,8 +84,10 @@
             <Border Classes="Card">
               <StackPanel Spacing="12">
                 <StackPanel Spacing="2">
-                  <TextBlock Text="{x:Static texts:Texts.Profiles_Games}" />
-                  <TextBlock x:Name="GamesHintText" Classes="Secondary" Text="{Binding GamesHint}" />
+                  <controls:WithHelp Help="{x:Static texts:Texts.Profiles_GamesHint}">
+                    <TextBlock Text="{x:Static texts:Texts.Profiles_Games}" />
+                  </controls:WithHelp>
+                  <TextBlock x:Name="NoGamesText" Classes="Secondary" Text="{x:Static texts:Texts.Profiles_GamesEmpty}" IsVisible="{Binding !Games.Count}" />
                 </StackPanel>
                 <ItemsControl x:Name="GameList" ItemsSource="{Binding Games}" IsVisible="{Binding !!Games.Count}" AutomationProperties.Name="{x:Static texts:Texts.Profiles_Games}">
                   <ItemsControl.ItemTemplate>
@@ -108,8 +113,9 @@
             <Border Classes="Card">
               <StackPanel Spacing="16">
                 <StackPanel Spacing="2">
-                  <TextBlock Text="{x:Static texts:Texts.Profiles_Own}" />
-                  <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Profiles_OwnHint}" />
+                  <controls:WithHelp Help="{x:Static texts:Texts.Profiles_OwnHint}">
+                    <TextBlock Text="{x:Static texts:Texts.Profiles_Own}" />
+                  </controls:WithHelp>
                 </StackPanel>
                 <ItemsControl x:Name="PartList" ItemsSource="{Binding Parts}" AutomationProperties.Name="{x:Static texts:Texts.Profiles_Own}">
                   <ItemsControl.ItemsPanel>
@@ -121,8 +127,9 @@
                     <DataTemplate x:DataType="profiles:ProfilePartRow">
                       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
                         <StackPanel Spacing="2" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                          <TextBlock Classes="Secondary" Text="{Binding Hint}" />
+                          <controls:WithHelp Help="{Binding Hint}">
+                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                          </controls:WithHelp>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsOwn}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}"
                                       VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Hint}" />
@@ -136,8 +143,9 @@
             <Border Classes="Card">
               <StackPanel Spacing="12">
                 <StackPanel Spacing="2">
-                  <TextBlock Text="{x:Static texts:Texts.Profiles_PlayOn}" />
-                  <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Profiles_PlayOnHint}" />
+                  <controls:WithHelp Help="{x:Static texts:Texts.Profiles_PlayOnHint}">
+                    <TextBlock Text="{x:Static texts:Texts.Profiles_PlayOn}" />
+                  </controls:WithHelp>
                 </StackPanel>
                 <ComboBox x:Name="PlayOnBox" ItemsSource="{Binding Devices}" SelectedItem="{Binding Device}" HorizontalAlignment="Stretch" DisplayMemberBinding="{Binding Name}"
                           TextBlock.TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Device.Name}" AutomationProperties.Name="{x:Static texts:Texts.Profiles_PlayOn}" />

@@ -1,6 +1,6 @@
 # SoundNation plan
 
-Status: **approved by the owner on 2026-12-20, including the mixer (section 5). Milestones M0 to M4 are done. M5 is built; its release is still to be published. M6, the first part of the mixer, is done. M7 is built; one check and one decision of the owner are open (section 5). M8 is built; listening to it with a real voice is still to be done ([checks 15 and 16](manual-checks.md)). M9 is built.** M1's run across devices with different sample rates is still open: it needs a person with such devices ([check 1c](manual-checks.md)). Reviewed by Astra 6.3 (high) on 2026-12-20; its findings are folded in. Last updated 2026-12-22.
+Status: **approved by the owner on 2026-12-20, including the mixer (section 5). Milestones M0 to M4 are done. M5 is built; its release is still to be published. M6, the first part of the mixer, is done. M7 is done: the owner has switched the output of a real PC with it on 2026-12-25. M8 is built; listening to it with a real voice is still to be done ([checks 15 and 16](manual-checks.md)). M9 is built.** M1's run across devices with different sample rates is still open: it needs a person with such devices ([check 1c](manual-checks.md)). Reviewed by Astra 6.3 (high) on 2026-12-20; its findings are folded in. Last updated 2026-12-22.
 
 Owner's steer (2026-12-20): where a simpler design is much easier to build and maintain, it wins over the last bit of performance. Performance targets cover the soundboard and its UI only; the voice changer's speed, memory and delay are that module's own design question in Stage 2.
 
@@ -159,7 +159,7 @@ Navigation: Mixer (home), Soundboard, Microphone, Devices, Settings. A tray flyo
 
 ### Rules for a central audio app
 
-- **Never leave the PC silent.** Every change SoundNation makes to Windows' own audio state (an app's volume, an app's device, the default device, a mute) is written to a journal first. It is put back on quit, on the next start after a crash, and on uninstall, and only where the value is still the one SoundNation wrote, so your own later changes are kept. A "Restore Windows audio" button does it on demand, and a "What SoundNation changed" view shows the journal. A muted microphone is never unmuted automatically. Each of these recovery paths is tested by killing the app, not assumed. **Changed while building M7, for the owner to confirm:** the default device and the device of an app stay when SoundNation quits. Both are choices the user makes, Windows keeps them by itself, and headphones that change back at every quit would be a nuisance. An app's device is still in the notes, for Restore and for the uninstall; the default device is not.
+- **Never leave the PC silent.** Every change SoundNation makes to Windows' own audio state (an app's volume, an app's device, the default device, a mute) is written to a journal first. It is put back on quit, on the next start after a crash, and on uninstall, and only where the value is still the one SoundNation wrote, so your own later changes are kept. A "Restore Windows audio" button does it on demand, and a "What SoundNation changed" view shows the journal. A muted microphone is never unmuted automatically. Each of these recovery paths is tested by killing the app, not assumed. **Changed while building M7:** the default device and the device of an app stay when SoundNation quits. (The owner was told on 2026-12-25 and did not object.) Both are choices the user makes, Windows keeps them by itself, and headphones that change back at every quit would be a nuisance. An app's device is still in the notes, for Restore and for the uninstall; the default device is not.
 - **A watchdog before any routing to a virtual device.** For level 2, a small separate process watches the app; if the app dies it restarts the audio engine or moves the affected apps back to a real device. Apps that pinned a device themselves may need reopening, and the app says so.
 - **Opt-in for anything that moves audio.** Default-device switching and per-app routing happen only when you ask.
 - **Coexist.** Sonar, Voicemod, Wave Link and similar apps are detected. SoundNation shows what they manage and does not fight them.
@@ -204,6 +204,14 @@ Stage 1 is built so this slots in: the voice bus with a swappable source and the
 - Anti-cheat check on the games you play, documented in an FAQ.
 - A design pass on every screen (spacing, motion, empty states, error messages), accessibility check with Microsoft's Accessibility Insights, and a bug hunt by independent reviewer agents.
 - Release 1.0: signed if SignPath has accepted the project, winget submission.
+
+### What came out of the owner's first try (2026-12-25)
+
+- **The output is chosen on the Mixer page,** from all connected devices, without making a list first. The Devices page has one box for it at the top. Before, it had two sections that looked as if they did the same: "Your outputs" (the whole PC) and "You hear" (SoundNation alone).
+- **SoundNation's own sounds** can be "Same as your output", which is what the setup chooses if it fits, or have a device of their own.
+- **A device can be put out of use** without taking it off the list: "Stop using" goes back to the device from before.
+- **"Follow this order"** is grey with fewer than two devices.
+- **Explanations are behind a question mark,** on every page. In sight stays what is wrong, what somebody has to do now, and the setup's own words. That a device works is no longer said below its box.
 
 ## 8. How the work is run
 

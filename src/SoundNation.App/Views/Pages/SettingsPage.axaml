@@ -39,12 +39,13 @@
 
         <TextBlock Text="{x:Static texts:Texts.Settings_General}" Classes="SectionTitle" />
         <Border Classes="Card">
-          <StackPanel Spacing="20">
+          <StackPanel Spacing="12">
             <StackPanel Spacing="8">
               <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
                 <StackPanel>
-                  <TextBlock Text="{x:Static texts:Texts.Settings_StartWithWindows}" TextWrapping="Wrap" />
-                  <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_StartWithWindowsHint}" />
+                  <controls:WithHelp Help="{x:Static texts:Texts.Settings_StartWithWindowsHint}">
+                    <TextBlock Text="{x:Static texts:Texts.Settings_StartWithWindows}" TextWrapping="Wrap" />
+                  </controls:WithHelp>
                 </StackPanel>
                 <ToggleSwitch x:Name="StartWithWindowsSwitch" IsChecked="{Binding Startup.IsOn}" IsEnabled="{Binding Startup.CanChange}"
                               AutomationProperties.Name="{x:Static texts:Texts.Settings_StartWithWindows}" AutomationProperties.HelpText="{Binding Startup.Note}" />
@@ -57,26 +58,27 @@
             </StackPanel>
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24" IsVisible="{Binding Startup.IsOn}">
               <StackPanel>
-                <TextBlock Text="{x:Static texts:Texts.Settings_StartHidden}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_StartHiddenHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Settings_StartHiddenHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Settings_StartHidden}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <ToggleSwitch x:Name="StartHiddenSwitch" IsChecked="{Binding Startup.IsHidden}" IsEnabled="{Binding Startup.CanChange}"
                             AutomationProperties.Name="{x:Static texts:Texts.Settings_StartHidden}" />
             </Grid>
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
-                <TextBlock Text="{x:Static texts:Texts.Settings_CloseToTray}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary"
-                           Text="{x:Static texts:Texts.Settings_CloseToTrayHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Settings_CloseToTrayHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Settings_CloseToTray}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <ToggleSwitch x:Name="CloseToTraySwitch" IsChecked="{Binding CloseToTray}"
                             AutomationProperties.Name="{x:Static texts:Texts.Settings_CloseToTray}" />
             </Grid>
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
-                <TextBlock Text="{x:Static texts:Texts.Settings_LowImpact}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary"
-                           Text="{x:Static texts:Texts.Settings_LowImpactHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Settings_LowImpactHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Settings_LowImpact}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <ToggleSwitch x:Name="LowImpactModeSwitch" IsChecked="{Binding LowImpactMode}" AutomationProperties.Name="{x:Static texts:Texts.Settings_LowImpact}"
                             AutomationProperties.HelpText="{x:Static texts:Texts.Settings_LowImpactHelp}" />
@@ -86,33 +88,37 @@
 
         <TextBlock Text="{x:Static texts:Texts.Settings_Sounds}" Classes="SectionTitle" />
         <Border Classes="Card">
-          <StackPanel Spacing="20">
+          <StackPanel Spacing="12">
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
-                <TextBlock Text="{x:Static texts:Texts.Settings_OneAtATime}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_OneAtATimeHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Settings_OneAtATimeHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Settings_OneAtATime}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <ToggleSwitch x:Name="OneAtATimeSwitch" IsChecked="{Binding OneAtATime}" AutomationProperties.Name="{x:Static texts:Texts.Settings_OneAtATime}" />
             </Grid>
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
-                <TextBlock Text="{x:Static texts:Texts.Settings_Normalize}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_NormalizeHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Settings_NormalizeHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Settings_Normalize}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <ToggleSwitch x:Name="NormalizeSwitch" IsChecked="{Binding Normalize}" AutomationProperties.Name="{x:Static texts:Texts.Settings_Normalize}" />
             </Grid>
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
-                <TextBlock Text="{x:Static texts:Texts.Settings_Loudness}" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_LoudnessHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Settings_LoudnessHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Settings_Loudness}" />
+                </controls:WithHelp>
               </StackPanel>
               <ComboBox x:Name="LoudnessBox" ItemsSource="{Binding LoudnessChoices}" SelectedItem="{Binding Loudness}" IsEnabled="{Binding Normalize}"
                         AutomationProperties.Name="{x:Static texts:Texts.Settings_Loudness}" />
             </Grid>
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
-                <TextBlock Text="{x:Static texts:Texts.Settings_Memory}" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_MemoryHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Settings_MemoryHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Settings_Memory}" />
+                </controls:WithHelp>
               </StackPanel>
               <ComboBox x:Name="MemoryBox" ItemsSource="{Binding MemoryChoices}" SelectedItem="{Binding Memory}" AutomationProperties.Name="{x:Static texts:Texts.Settings_Memory}" />
             </Grid>
@@ -124,8 +130,9 @@
           <StackPanel Spacing="12">
             <Grid Classes="Setting" ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel>
-                <TextBlock Text="{x:Static texts:Texts.Settings_Buffer}" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Settings_BufferHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Settings_BufferHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Settings_Buffer}" />
+                </controls:WithHelp>
               </StackPanel>
               <ComboBox x:Name="BufferBox" ItemsSource="{Binding BufferChoices}" SelectedItem="{Binding Buffer}" AutomationProperties.Name="{x:Static texts:Texts.Settings_Buffer}" />
             </Grid>
@@ -142,9 +149,9 @@
         <Border Classes="Card">
           <StackPanel Spacing="12">
             <StackPanel Spacing="2">
-              <TextBlock Text="{x:Static texts:Texts.Settings_Diagnostics}" />
-              <TextBlock x:Name="DiagnosticsText" Classes="Secondary"
-                         Text="{x:Static texts:Texts.Settings_DiagnosticsHint}" />
+              <controls:WithHelp Help="{x:Static texts:Texts.Settings_DiagnosticsHint}">
+                <TextBlock Text="{x:Static texts:Texts.Settings_Diagnostics}" />
+              </controls:WithHelp>
             </StackPanel>
             <WrapPanel ItemSpacing="8" LineSpacing="8">
               <Button x:Name="CopyDiagnosticsButton" Content="{x:Static texts:Texts.Settings_CopyDiagnostics}" Command="{Binding CopyDiagnosticsCommand}" />

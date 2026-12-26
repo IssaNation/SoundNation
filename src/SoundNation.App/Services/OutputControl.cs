@@ -16,7 +16,23 @@ namespace SoundNation.App.Services;
 /// <param name="Name">What to show: the user's own name, or Windows'.</param>
 /// <param name="WindowsName">What Windows calls it.</param>
 /// <param name="State">How it is.</param>
-internal sealed record OutputEntry(string Id, string Name, string WindowsName, OutputState State);
+internal sealed record OutputEntry(string Id, string Name, string WindowsName, OutputState State)
+{
+    /// <summary>Gets the name of the device to go back to when the user stops using this one, or <see langword="null"/> if there is none.</summary>
+    public string? Before { get; init; }
+}
+
+/// <summary>
+/// One line of a list to choose the output from.
+/// </summary>
+/// <param name="Id">The device's ID.</param>
+/// <param name="Name">What to show.</param>
+/// <param name="CanUse">Whether it can be switched to now.</param>
+internal sealed record OutputChoice(string Id, string Name, bool CanUse)
+{
+    /// <inheritdoc/>
+    public override string ToString() => Name;
+}
 
 /// <summary>
 /// How a device of the user's order is.
@@ -167,6 +183,15 @@ internal sealed class OutputControl : IDisposable
     /// <summary>Gets the ID of the device Windows plays to, or <see langword="null"/> while it is not known or there is none.</summary>
     public string? CurrentId { get; private set; }
 
+    /// <summary>
+    /// Gets the device Windows played to before SoundNation switched, or <see langword="null"/> if SoundNation has not switched to the present
+    /// one, or the one before is not connected.
+    /// </summary>
+    public AudioDeviceInfo? Before => _settings.Current.Outputs.Taken?.GetBefore(CurrentId) is { DeviceId: { } id } ? FindOutput(id) : null;
+
+    /// <summary>Gets the name of <see cref="Before"/>, or <see langword="null"/>.</summary>
+    public string? BeforeName => Before is { } before ? _names.Of(before.Id, before.Name) : null;
+
     /// <summary>Gets or sets how long the devices have to be quiet before the order is followed. A headset comes and goes while it connects.</summary>
     internal TimeSpan QuietTime { get; set; } = TimeSpan.FromSeconds(2);
 
@@ -187,6 +212,9 @@ internal sealed class OutputControl : IDisposable
 
     private string? Hearing => _settings.Current.Audio.Me?.DeviceId;
 
+    // The one that may go along with a switch: not if the user has chosen one for SoundNation alone.
+    private string? HearingThatMoves => _settings.Current.Audio.MeFollowsOutput == false ? null : Hearing;
+
     private ProfileOutput? Note => _settings.Current.Profiles.Output;
 
     private OutputDefaults Defaults => new(CurrentId, _devices.Playback.FirstOrDefault(device => device.IsDefaultForCalls)?.Id);
@@ -204,6 +232,11 @@ internal sealed class OutputControl : IDisposable
     public void Start()
     {
         FollowOrNot();
+        if (_settings.Current.Audio.MeFollowsOutput == true)
+        {
+            // Another output may have been chosen in Windows since the last run.
+            _ = _devices.Load();
+        }
 
         // A profile that was on before does not switch again: the user may have chosen another output since. But only the devices tell how its
         // last switch ended, if the app did not live to see that.
@@ -232,8 +265,30 @@ internal sealed class OutputControl : IDisposable
                 : !outputs.Contains(device) ? OutputState.ForOthers
                 : OutputSwitch.IsSame(id, CurrentId) ? OutputState.InUse
                 : OutputState.Ready;
-            return new(id, _names.Of(id, windowsName), windowsName, state);
+            return new(id, _names.Of(id, windowsName), windowsName, state) { Before = state == OutputState.InUse ? BeforeName : null };
         }
+    }
+
+    /// <summary>
+    /// Gets the lines of a list to choose the output from: the devices of the user's order, and the one in use if it is another one.
+    /// </summary>
+    /// <param name="hasAll">Whether every other connected device is in it too, in place of those that are not connected.</param>
+    public IReadOnlyList<OutputChoice> GetChoices(bool hasAll)
+    {
+        var choices = GetOrder()
+            .Where(entry => !hasAll || entry.State is OutputState.Ready or OutputState.InUse)
+            .Select(entry => new OutputChoice(
+                entry.Id,
+                entry.State == OutputState.Absent ? Texts.Device_Absent.With(entry.Name) : entry.Name,
+                CanUse: entry.State is OutputState.Ready or OutputState.InUse))
+            .ToList();
+        choices.AddRange((hasAll ? GetMore() : []).Append(_devices.Playback.FirstOrDefault(device => OutputSwitch.IsSame(device.Id, CurrentId)))
+            .OfType<AudioDeviceInfo>()
+            .Where(device => !choices.Exists(choice => OutputSwitch.IsSame(choice.Id, device.Id)))
+            .DistinctBy(device => device.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(device => new OutputChoice(device.Id, _names.Of(device.Id, device.Name), CanUse: true))
+            .ToList());
+        return choices;
     }
 
     /// <summary>
@@ -289,6 +344,34 @@ internal sealed class OutputControl : IDisposable
         // The hotkey was pressed before.
         _presses = 0;
         Ask(new(id, reason));
+    }
+
+    /// <summary>
+    /// Switches back to the device from before SoundNation switched. Nothing happens if there is none; see <see cref="Before"/>.
+    /// </summary>
+    /// <param name="reason">Who wants it.</param>
+    public void GoBack(OutputReason reason)
+    {
+        if (Before is { } before)
+        {
+            SwitchTo(before.Id, reason);
+        }
+    }
+
+    /// <summary>
+    /// Lets the user hear SoundNation on the device Windows plays to, from now on.
+    /// </summary>
+    public void LetSoundsFollow()
+    {
+        _settings.Save(settings => settings with
+        {
+            Audio = settings.Audio with { MeFollowsOutput = true },
+            Setup = settings.Setup with { Completed = true },
+        });
+        if (!_devices.IsRead)
+        {
+            _ = _devices.Load();
+        }
     }
 
     /// <summary>
@@ -407,6 +490,7 @@ internal sealed class OutputControl : IDisposable
             if (isChosen)
             {
                 _unseen.Clear();
+                NoteTaken(null, null);
                 _follower?.OnChosen(Defaults, Connected);
                 if (!OutputSwitch.IsSame(_ordered?.Target, CurrentId))
                 {
@@ -428,6 +512,8 @@ internal sealed class OutputControl : IDisposable
                 _left = null;
                 Ask(left);
             }
+
+            FollowWithSounds();
         }
 
         if (_hasLooked || !_devices.IsRead)
@@ -446,6 +532,7 @@ internal sealed class OutputControl : IDisposable
     {
         FollowOrNot();
         LetGo(calls: null);
+        FollowWithSounds();
         AskAfterSetup();
         if (ReadProfile() is var profile && profile != _profile)
         {
@@ -459,7 +546,28 @@ internal sealed class OutputControl : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OnTrialEnded(object? sender, EventArgs e) => AskAfterSetup();
+    private void OnTrialEnded(object? sender, EventArgs e)
+    {
+        FollowWithSounds();
+        AskAfterSetup();
+    }
+
+    // Moves what the user hears SoundNation on to the device Windows plays to, if they want them to be the same: somebody may have chosen
+    // another one in Windows, or a headset has gone. A switch of SoundNation's own does that itself.
+    private void FollowWithSounds()
+    {
+        if (_disposed || _running is not null || _settings.Current.Audio.MeFollowsOutput != true || IsSetupInCharge
+            || CurrentId is not { } current || OutputSwitch.IsSame(Hearing, current) || FindOutput(current) is not { } target)
+        {
+            return;
+        }
+
+        _audio.EndOnlyForMeMuted();
+        if (MoveHearing(target, Hearing))
+        {
+            Show(Texts.Outputs_HearYourselfOff.With(_names.Of(target.Id, target.Name)));
+        }
+    }
 
     private void AskAfterSetup()
     {
@@ -566,6 +674,7 @@ internal sealed class OutputControl : IDisposable
             }
 
             _running = null;
+            FollowWithSounds();
             if (wish.Reason != OutputReason.Order)
             {
                 // The order may have been due meanwhile. After a refusal it has its say about everything that happened.
@@ -604,7 +713,7 @@ internal sealed class OutputControl : IDisposable
             }
 
             // From what was done, and not from what was only noted for this switch: the user may have put something there meanwhile.
-            var step = ProfileOutputStep.Find(_done, _profile.Device, now, Hearing, _watch.AreCallsAway, id => FindOutput(id) is not null);
+            var step = ProfileOutputStep.Find(_done, _profile.Device, now, HearingThatMoves, _watch.AreCallsAway, id => FindOutput(id) is not null);
             if (step.Switch is not { } plan)
             {
                 SaveDone(step.Note);
@@ -726,7 +835,7 @@ internal sealed class OutputControl : IDisposable
             return;
         }
 
-        await ChangeAsync(wish, OutputSwitch.Plan(id, before, IsSetupInCharge ? null : Hearing, wish.Left, _watch.AreCallsAway), before);
+        await ChangeAsync(wish, OutputSwitch.Plan(id, before, IsSetupInCharge ? null : HearingThatMoves, wish.Left, _watch.AreCallsAway), before);
     }
 
     // Asks Windows for what was found a moment ago, and does the rest once it is done. The step is for a profile.
@@ -787,9 +896,14 @@ internal sealed class OutputControl : IDisposable
             _audio.EndOnlyForMeMuted();
         }
 
-        // The same once more: others may hear it since Windows was told.
-        plan = plan with { ChangesHearing = plan.ChangesHearing && FindOutput(target.Id) is not null };
+        // The same once more: since Windows was told, others may hear it, or the user has chosen a device for SoundNation alone.
+        plan = plan with { ChangesHearing = plan.ChangesHearing && HearingThatMoves is not null && FindOutput(target.Id) is not null };
         var isMicrophoneLeftOut = plan.ChangesHearing && MoveHearing(target, hearing);
+        if (plan.ChangesMain && step is null)
+        {
+            NoteTaken(before.Main, target.Id);
+        }
+
         if (wish.Reason is OutputReason.Page or OutputReason.Elsewhere)
         {
             ForgetProfile();
@@ -874,6 +988,19 @@ internal sealed class OutputControl : IDisposable
         }
     }
 
+    // A profile has a note of its own, and takes back what it did itself. Without a device, somebody has chosen one in Windows, and there
+    // is nothing to go back to.
+    private void NoteTaken(string? from, string? to)
+    {
+        var outputs = _settings.Current.Outputs;
+        var before = string.IsNullOrEmpty(from) ? null
+            : new AudioDeviceChoice { DeviceId = from, Name = _devices.Playback.FirstOrDefault(device => OutputSwitch.IsSame(device.Id, from))?.Name };
+        if ((to is null ? null : OutputTaken.After(outputs.Taken, before, to)) is var taken && taken != outputs.Taken)
+        {
+            _settings.Save(settings => settings with { Outputs = settings.Outputs with { Taken = taken } });
+        }
+    }
+
     private AudioDeviceInfo? FindOutput(string id) => _devices.Outputs.FirstOrDefault(device => OutputSwitch.IsSame(device.Id, id));
 
     // Returns whether the user no longer hears their own microphone.
@@ -885,14 +1012,8 @@ internal sealed class OutputControl : IDisposable
             return false;
         }
 
-        if (!_audio.IsMicrophoneOn)
-        {
-            _audio.SelectDevice(EndpointRole.Me, target);
-            return false;
-        }
-
-        // Also if it is silent by now: the settings may not have that yet.
-        var isHeard = _audio.Microphone.Me > 0;
+        // Also if it is off, or silent by now: it can be turned on again on the speakers, and the settings may not have the slider yet.
+        var isHeard = _audio.IsMicrophoneOn && _audio.Microphone.Me > 0;
         _audio.SelectHearingWithoutMicrophone(target);
         return isHeard;
     }

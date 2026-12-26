@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:controls="using:SoundNation.App.Controls"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              xmlns:backups="using:SoundNation.App.Backups"
              x:Class="SoundNation.App.Views.Pages.BackupsCard"
@@ -9,14 +10,11 @@
              AutomationProperties.AccessibilityView="Raw">
 
   <StackPanel Spacing="16">
-    <TextBlock Text="{x:Static texts:Texts.Backups_Title}" Classes="SectionTitle" />
+    <controls:WithHelp Help="{x:Static texts:Texts.Backups_About}" MoreHelp="{x:Static texts:Texts.Backups_AboutMore}">
+      <TextBlock Text="{x:Static texts:Texts.Backups_Title}" Classes="SectionTitle" />
+    </controls:WithHelp>
     <Border Classes="Card">
       <StackPanel Spacing="12">
-        <StackPanel Spacing="2">
-          <TextBlock Text="{x:Static texts:Texts.Backups_About}" TextWrapping="Wrap" />
-          <TextBlock Classes="Secondary"
-                     Text="{x:Static texts:Texts.Backups_AboutMore}" />
-        </StackPanel>
         <TextBlock x:Name="BackupsMessage" Classes="Secondary" Text="{Binding Message}"
                    IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <ListBox x:Name="BackupList" ItemsSource="{Binding Backups}" SelectedItem="{Binding Selected}" MaxHeight="256" Margin="-8,0"

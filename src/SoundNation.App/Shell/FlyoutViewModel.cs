@@ -39,16 +39,18 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
     /// <summary>Gets the list of profiles.</summary>
     public ProfileChoiceViewModel Profile { get; }
 
-    /// <summary>Gets the devices of the user's order, and the one in use if it is another one. Empty without an order.</summary>
+    /// <summary>
+    /// Gets the devices of the user's order, and the one in use if it is another one. Without an order, all that are connected.
+    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasOutputs))]
-    public partial IReadOnlyList<FlyoutOutput> Outputs { get; private set; } = [];
+    public partial IReadOnlyList<OutputChoice> Outputs { get; private set; } = [];
 
     public bool HasOutputs => Outputs.Count > 0;
 
     /// <summary>Gets or sets the device Windows plays to. Another choice switches to it.</summary>
     [ObservableProperty]
-    public partial FlyoutOutput? Output { get; set; }
+    public partial OutputChoice? Output { get; set; }
 
     /// <summary>Gets a value indicating whether to say where the user hears SoundNation: unless the choice above says it already.</summary>
     public bool HasDeviceText => !HasOutputs
@@ -142,7 +144,7 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
             _services.Settings.Changed += OnChanged;
             _services.Outputs.Changed += OnChanged;
             OnChanged(this, EventArgs.Empty);
-            if (HasOutputs && !_services.Devices.IsRead)
+            if (!_services.Devices.IsRead)
             {
                 _ = _services.Devices.Load();
             }
@@ -184,7 +186,7 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
         }
     }
 
-    partial void OnOutputChanged(FlyoutOutput? value)
+    partial void OnOutputChanged(OutputChoice? value)
     {
         // The list sets null while its lines change.
         if (!_isRefreshing && value is { CanUse: true })
@@ -197,34 +199,15 @@ internal sealed partial class FlyoutViewModel : ViewModelBase
     {
         _isRefreshing = true;
         var current = _services.Outputs.CurrentId;
-        var outputs = _services.Outputs.GetOrder().Select(entry => new FlyoutOutput(
-            entry.Id,
-            entry.State == OutputState.Absent ? Texts.Device_Absent.With(entry.Name) : entry.Name,
-            CanUse: entry.State is OutputState.Ready or OutputState.InUse)).ToList();
-        if (outputs.Count > 0 && !outputs.Exists(output => OutputSwitch.IsSame(output.Id, current))
-            && _services.Devices.Playback.FirstOrDefault(device => OutputSwitch.IsSame(device.Id, current)) is { } other)
-        {
-            outputs.Add(new(other.Id, _services.DeviceNames.Of(other.Id, other.Name), CanUse: true));
-        }
 
+        // The user's own list, if there is one: it is short.
+        var outputs = _services.Outputs.GetChoices(hasAll: _services.Settings.Current.Outputs.Order.IsEmpty);
         if (!outputs.SequenceEqual(Outputs))
         {
             Outputs = outputs;
         }
 
-        Output = outputs.Find(output => OutputSwitch.IsSame(output.Id, current));
+        Output = outputs.FirstOrDefault(output => OutputSwitch.IsSame(output.Id, current));
         _isRefreshing = false;
     }
-}
-
-/// <summary>
-/// One device to switch to.
-/// </summary>
-/// <param name="Id">The device's ID.</param>
-/// <param name="Name">What to show.</param>
-/// <param name="CanUse">Whether it can be switched to now.</param>
-internal sealed record FlyoutOutput(string Id, string Name, bool CanUse)
-{
-    /// <inheritdoc/>
-    public override string ToString() => Name;
 }
