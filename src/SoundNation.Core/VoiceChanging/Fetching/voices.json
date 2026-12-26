@@ -1,0 +1,146 @@
+{
+  "origin": "RVC-VCTK_Voice-sample by Nekochu on Hugging Face, made from the CSTR VCTK Corpus of the University of Edinburgh, speaker {0}",
+  "license": "The voice: Apache-2.0. The recordings it was made from: CC BY 4.0.",
+  "voices": [
+    {
+      "speaker": "p231",
+      "name": "Woman, English (South)",
+      "model": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/F/p231/rmvpe/Fp231rmvpe.pth",
+        "size": 55224656,
+        "sha256": "12f819e129c6e48779439e491b85593b8819d094f751c3515ea13be6bd8b5a59"
+      },
+      "index": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/F/p231/rmvpe/added_IVF1216_Flat_nprobe_1_Fp231rmvpe_v2.index",
+        "size": 149879099,
+        "sha256": "14c3a6fb421ed0c77654bb9ed5778307ff0204d7b047b6bbe37922af42f601ab"
+      }
+    },
+    {
+      "speaker": "p238",
+      "name": "Woman, Northern Irish (Belfast)",
+      "model": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/F/p238/rmvpe/Fp238rmvpe.pth",
+        "size": 55224656,
+        "sha256": "a32d7a2311a6ce484a497197d3f749ed3ec08d7e748ba5e88a6c8dc191f3cffc"
+      },
+      "index": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/F/p238/rmvpe/added_IVF1617_Flat_nprobe_1_Fp238rmvpe_v2.index",
+        "size": 199220699,
+        "sha256": "8be675ea57ea3059c8e0edf82034024259f375baadde7fb1c52f8451672f7592"
+      }
+    },
+    {
+      "speaker": "p249",
+      "name": "Woman, Scottish (Aberdeen)",
+      "model": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/F/p249/rmvpe/Fp249rmvpe.pth",
+        "size": 55224656,
+        "sha256": "3515820454b83d01aaecd5cacbccd02f289fe0b1a5d4c724e9e1007d3e0def8e"
+      },
+      "index": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/F/p249/rmvpe/added_IVF1104_Flat_nprobe_1_Fp249rmvpe_v2.index",
+        "size": 136022179,
+        "sha256": "482d27424a9a24d2c94f88d907d39c8e54bfe4a2d486d7787286eb089f0de630"
+      }
+    },
+    {
+      "speaker": "p262",
+      "name": "Woman, Scottish (Edinburgh)",
+      "model": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/F/p262/rmvpe/Fp262rmvpe.pth",
+        "size": 55224656,
+        "sha256": "800c9b79095bdd3053c5972519359e6fb6d743feb241599133bca305d947cd62"
+      },
+      "index": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/F/p262/rmvpe/added_IVF1305_Flat_nprobe_1_Fp262rmvpe_v2.index",
+        "size": 160788459,
+        "sha256": "d68b5de45a7767c868a9e152d70cb4b9e60ad42583d4a01527678da8f5bf27a5"
+      }
+    },
+    {
+      "speaker": "p280",
+      "name": "Woman, from France",
+      "model": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/F/p280/rmvpe/Fp280rmvpe.pth",
+        "size": 55224656,
+        "sha256": "f0d05ef15712877353c4db28e0884fd28589d6b1d57f029943588efc6177c288"
+      },
+      "index": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/F/p280/rmvpe/added_IVF1400_Flat_nprobe_1_Fp280rmvpe_v2.index",
+        "size": 172532499,
+        "sha256": "46ffb9a75d95e0275f78c3217b2d41940c215077da2ded69218929983710e173"
+      }
+    },
+    {
+      "speaker": "p323",
+      "name": "Woman, South African (Pretoria)",
+      "model": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/F/p323/rmvpe/Fp323rmvpe.pth",
+        "size": 55224656,
+        "sha256": "324bf927fe1b3c58dca453d3cbe8dbcef5e0c69b3681c9719d53207316e54105"
+      },
+      "index": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/F/p323/rmvpe/added_IVF1581_Flat_nprobe_1_Fp323rmvpe_v2.index",
+        "size": 194859419,
+        "sha256": "bd49af5dc001806653681f44563a37783108ea590caed4edc9bb431a31557e27"
+      }
+    },
+    {
+      "speaker": "p340",
+      "name": "Woman, Irish (Dublin)",
+      "model": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/F/p340/rmvpe/Fp340rmvpe.pth",
+        "size": 55224656,
+        "sha256": "90e43587887e7f6b3155eff3ca0c74105137fb919f623ae2b1be82f190f6fec1"
+      },
+      "index": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/F/p340/rmvpe/added_IVF1046_Flat_nprobe_1_Fp340rmvpe_v2.index",
+        "size": 128965899,
+        "sha256": "33f75e0219eb20ecf8600e764c2f2d78e6a652118659d63516bf738cf4a49682"
+      }
+    },
+    {
+      "speaker": "p226",
+      "name": "Man, English (Surrey)",
+      "model": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/M/p226/rmvpe/Mp226rmvpe.pth",
+        "size": 55224656,
+        "sha256": "0a1d55e17cf08c922596710e58a0862cb54c8ea2ab037a5fc1f85c5f08ab4b18"
+      },
+      "index": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/M/p226/rmvpe/added_IVF1161_Flat_nprobe_1_Mp226rmvpe_v2.index",
+        "size": 143140059,
+        "sha256": "1325e08293a3a18df46f0d2288296b0788aedb36ebb28962aaec6cce64005341"
+      }
+    },
+    {
+      "speaker": "p274",
+      "name": "Man, English (Essex)",
+      "model": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/M/p274/Mp274.pth",
+        "size": 55193241,
+        "sha256": "bcba880bf4d0a51598b69fe68b8c128ab95a9aae4c6d39add61dd4f847275c66"
+      },
+      "index": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/M/p274/added_IVF1558_Flat_nprobe_1_Mp274_v2.index",
+        "size": 191954979,
+        "sha256": "8ee0b2591ab580531d8759db688cf7499bd79a0933aafc0cc48f414820ed44ef"
+      }
+    },
+    {
+      "speaker": "p311",
+      "name": "Man, American (Iowa)",
+      "model": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/M/p311/Mp311.pth",
+        "size": 55193241,
+        "sha256": "5c6421bcc518ddd6028247d2c4616d2e183ff9d043b8657b7e5fc0afc1a872c3"
+      },
+      "index": {
+        "url": "https://huggingface.co/Nekochu/RVC-VCTK_Voice-sample/resolve/005c2f948ee9dafd7e3aa7f261b4c3a24beebeef/M/p311/added_IVF1158_Flat_nprobe_1_Mp311_v2.index",
+        "size": 142736579,
+        "sha256": "94ef6d1f7a758fe47cd6c6d3667a4a528b192278569a49026664409c6910b4aa"
+      }
+    }
+  ]
+}

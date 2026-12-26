@@ -274,6 +274,7 @@ class Changer:
         sys.path.insert(0, folder)
         sys.argv = sys.argv[:1]  # the engine reads them
         sys.modules["numba"] = stand_in_for_numba()
+        sys.modules["parselmouth"] = types.ModuleType("parselmouth")  # finds the pitch in a way that is not used here
 
         import faiss
         import numpy

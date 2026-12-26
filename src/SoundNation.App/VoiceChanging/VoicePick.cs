@@ -13,4 +13,7 @@ internal enum VoicePick
 
     /// <summary>A folder with voices.</summary>
     Folder,
+
+    /// <summary>The folder that an engine goes into which is fetched.</summary>
+    Place,
 }

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using SoundNation.Core.VoiceChanging.Fetching;
 
 namespace SoundNation.Core.VoiceChanging;
 
@@ -63,7 +64,7 @@ public static class EngineFolder
     }
 
     /// <summary>
-    /// Finds the engine in a folder, or up to two folders deeper.
+    /// Finds the engine in a folder, or up to two folders deeper. One that SoundNation has not finished yet is none.
     /// </summary>
     /// <param name="folder">The full path of the folder.</param>
     /// <returns>The full path of the engine's folder, or <see langword="null"/> if there is none.</returns>
@@ -72,7 +73,7 @@ public static class EngineFolder
         try
         {
             return IsOnThisPC(folder) && !IsLink(folder)
-                ? FolderSearch.Walk(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), depth: 2, MaxFolders).FirstOrDefault(IsEngine)
+                ? FolderSearch.Walk(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), depth: 2, MaxFolders).FirstOrDefault(found => IsEngine(found) && !EngineInstaller.IsUnfinished(found))
                 : null;
         }
         catch (Exception exception) when (FolderSearch.IsPathProblem(exception))
@@ -81,10 +82,16 @@ public static class EngineFolder
         }
     }
 
-    // Two separators begin the path of another PC, and also spellings such as \\?\C:\ that nobody chooses.
-    private static bool IsOnThisPC(string? folder) => folder is not null
+    /// <summary>
+    /// Tells whether a folder is on a drive of this PC.
+    /// </summary>
+    /// <param name="folder">The path of the folder. It need not exist.</param>
+    /// <exception cref="IOException">The drive is not there.</exception>
+    internal static bool IsOnThisPC(string? folder) => folder is not null
         && Path.IsPathFullyQualified(folder)
         && Path.GetFullPath(folder) is var full
+
+        // Two separators begin the path of another PC, and also spellings such as \\?\C:\ that nobody chooses.
         && !full.StartsWith(@"\\", StringComparison.Ordinal)
         && new DriveInfo(Path.GetPathRoot(full)!).DriveType != DriveType.Network;
 

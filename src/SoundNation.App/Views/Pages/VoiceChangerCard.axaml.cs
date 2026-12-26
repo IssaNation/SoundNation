@@ -45,7 +45,15 @@ internal sealed partial class VoiceChangerCard : UserControl
                 Title = Texts.VoiceChanger_PickFile,
                 FileTypeFilter = [new(Texts.VoiceChanger_VoiceFiles) { Patterns = ["*.pth"] }],
             })
-            : await storage.OpenFolderPickerAsync(new() { Title = pick == VoicePick.Engine ? Texts.VoiceChanger_PickEngine : Texts.VoiceChanger_PickFolder });
+            : await storage.OpenFolderPickerAsync(new()
+            {
+                Title = pick switch
+                {
+                    VoicePick.Engine => Texts.VoiceChanger_PickEngine,
+                    VoicePick.Place => Texts.Engine_PickPlace,
+                    _ => Texts.VoiceChanger_PickFolder,
+                },
+            });
         return picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
     }
 

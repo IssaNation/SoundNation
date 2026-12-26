@@ -1,6 +1,6 @@
 # SoundNation
 
-SoundNation is a free, open-source soundboard and app volume mixer for Windows. It needs no account and no internet connection. It also has a voice changer, for people who have the engine RVC.
+SoundNation is a free, open-source soundboard and app volume mixer for Windows. It needs no account and no internet connection. It also has a voice changer, for PCs with an NVIDIA graphics card.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/soundboard-light.png">
@@ -15,14 +15,14 @@ SoundNation is a free, open-source soundboard and app volume mixer for Windows. 
 - **Mixer.** Faders and meters for your games, voice chats, media and other apps, a balance between game and chat, a level for each app, and one button that mutes everything. It has hotkeys and a small version at the tray icon. One more hotkey switches between your headset and your speakers, and an app can play on a device of its own. Your apps get their own volume back when you quit; devices stay as you chose them.
 - **Voice effects.** Take the noise out of your microphone and make your voice fuller and more even, with noise suppression, a noise gate, an equalizer and a compressor. Start from a preset or make your own. "Only for me" lets you hear yourself with the effects while others hear nothing.
 - **Profiles for games.** Volumes, voice effects, voice changer, microphone, sound board and output of its own for each game. They come by themselves with the game and go when it ends. What you change while you play is remembered for that game.
-- **Voice changer.** Speak with another voice, changed on your own PC with no online service. Others get the changed voice or nothing, never your real one by accident. For now you need an NVIDIA graphics card, and the free engine [RVC](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) with a voice for it on your PC. A later version will be able to fetch them for you.
+- **Voice changer.** Speak with another voice, changed on your own PC with no online service. Others get the changed voice or nothing, never your real one by accident. You need an NVIDIA graphics card (GTX 10 series or later, with 4 GB of memory). SoundNation downloads the free engine [RVC](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) for you when you ask for it (3.5 GB), and has ten free voices to choose from. You can also use voices and an engine that you have.
 
 ## Principles
 
 - No account.
 - Works offline.
 - No telemetry, no analytics and no crash upload.
-- The only network call is an optional update check. You can turn it off.
+- It uses the network for two things only: an optional update check, which you can turn off, and downloading the voice changer's engine and voices when you press the button for it.
 - It never changes your Windows audio devices without asking you first.
 - Light on your PC: in the tray it takes less than 1% of one processor core. [docs/performance.md](docs/performance.md) has the measurements.
 - Sound files and pictures, which may come from strangers, are read in a [separate process with next to no rights](docs/architecture.md#files-from-strangers).
@@ -48,7 +48,7 @@ dotnet run --project src\SoundNation.App
 
 ## Roadmap
 
-The plan and its milestones are in [docs/PLAN.md](docs/PLAN.md). The soundboard is built (milestones M0 to M5). So are the mixer for apps (M6), switching devices (M7), the voice effects (M8) and profiles for games (M9). The voice changer works with an engine that is on the PC already (M11 and M12). Next comes getting the engine and free voices from within the app (M13).
+The plan and its milestones are in [docs/PLAN.md](docs/PLAN.md). The soundboard is built (milestones M0 to M5). So are the mixer for apps (M6), switching devices (M7), the voice effects (M8) and profiles for games (M9). So is the voice changer (M11 and M12), with its engine and free voices from within the app (M13). Next comes trying it all in real games and calls, and polishing it (Stage 3).
 
 ## Contributing
 

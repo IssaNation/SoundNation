@@ -14,6 +14,6 @@ internal static class FileSize
     {
         >= 1L << 30 => Texts.Common_Gigabytes.With(bytes / (double)(1L << 30)),
         >= 1L << 20 => Texts.Common_Megabytes.With(bytes / (double)(1L << 20)),
-        _ => Texts.Common_Kilobytes.With(Math.Max(1, bytes >> 10)),
+        _ => Texts.Common_Kilobytes.With(bytes == 0 ? 0 : Math.Max(1, bytes >> 10)),
     };
 }

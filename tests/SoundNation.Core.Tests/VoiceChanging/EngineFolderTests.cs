@@ -1,4 +1,5 @@
 using SoundNation.Core.VoiceChanging;
+using SoundNation.Core.VoiceChanging.Fetching;
 
 namespace SoundNation.Core.Tests.VoiceChanging;
 
@@ -30,6 +31,21 @@ public sealed class EngineFolderTests : IDisposable
 
         // It is one all the same, for somebody who chooses it.
         Assert.Equal(hidden, EngineFolder.Find(hidden));
+    }
+
+    // All of its files can be there before it is finished.
+    [Fact]
+    public void AnEngineThatIsStillBeingFetchedIsNotFound()
+    {
+        var unfinished = MakeEngine("engine.new");
+        Assert.Equal(unfinished, EngineFolder.Find(_directory.Path));
+
+        File.WriteAllText(_directory.Combine(EngineInstaller.MarkerFileName), "{}");
+        Assert.Null(EngineFolder.Find(_directory.Path));
+        Assert.Null(EngineFolder.Find(unfinished));
+
+        var finished = MakeEngine("engine");
+        Assert.Equal(finished, EngineFolder.Find(_directory.Path));
     }
 
     [Fact]

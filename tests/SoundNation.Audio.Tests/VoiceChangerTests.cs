@@ -48,7 +48,18 @@ public sealed class VoiceChangerTests : IDisposable
         }
 
         _changer.Dispose();
-        Directory.Delete(_folder, recursive: true);
+        for (var tries = 1; Directory.Exists(_folder); tries++)
+        {
+            try
+            {
+                Directory.Delete(_folder, recursive: true);
+            }
+            catch (IOException) when (tries < 100)
+            {
+                // What it started last can still be reading a voice.
+                Thread.Sleep(20);
+            }
+        }
     }
 
     [Fact]
@@ -263,7 +274,14 @@ public sealed class VoiceChangerTests : IDisposable
             _time.Advance(TimeSpan.FromSeconds(1));
         }
 
-        Assert.True(helper.Process.IsKilled);
+        // All of that time can be over before the process that was started is known here, and then the next second ends it.
+        await WaitUntilAsync(
+            () =>
+            {
+                _time.Advance(TimeSpan.FromSeconds(1));
+                return helper.Process.IsKilled;
+            },
+            "It was not ended.");
         helper.MayStart.Set();
         helper.MayLoad.Set();
         helper.MayChange.Set();

@@ -1,0 +1,550 @@
+{
+  "id": "rvc-2.3.260718-cu128-1",
+  "without": [
+    "/tests/",
+    "/torch/bin/",
+    "/torch/include/",
+    "/torch/share/",
+    ".data/",
+    ".lib"
+  ],
+  "longestPath": 152,
+  "parts": [
+    {
+      "name": "PyTorch",
+      "version": "2.7.1+cu128",
+      "license": "BSD-3-Clause",
+      "url": "https://download.pytorch.org/whl/cu128/torch-2.7.1%2Bcu128-cp312-cp312-win_amd64.whl",
+      "size": 3273024349,
+      "sha256": "2bb8c05d48ba815b316879a18195d53a6472a03e297d971e916753f8e1053d30",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 4870153116
+    },
+    {
+      "name": "torchaudio",
+      "version": "2.7.1+cu128",
+      "license": "BSD-2-Clause",
+      "url": "https://download.pytorch.org/whl/cu128/torchaudio-2.7.1%2Bcu128-cp312-cp312-win_amd64.whl",
+      "size": 4655660,
+      "sha256": "4586e3106701b06a4f9377f5c1da9e1d8555e16bd58fd7d810aa3f6cf50bd713",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 22676740
+    },
+    {
+      "name": "Python",
+      "version": "3.12.10",
+      "license": "PSF-2.0",
+      "url": "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip",
+      "size": 11133606,
+      "sha256": "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3",
+      "folder": "runtime",
+      "unpacked": 22501299
+    },
+    {
+      "name": "numpy",
+      "version": "1.26.4",
+      "license": "BSD-3-Clause",
+      "url": "https://files.pythonhosted.org/packages/16/2e/86f24451c2d530c88daf997cb8d6ac622c1d40d19f5a031ed68a4b73a374/numpy-1.26.4-cp312-cp312-win_amd64.whl",
+      "size": 15517754,
+      "sha256": "08beddf13648eb95f8d867350f6a018a4be2e5ad54c8d8caed89ebca558b2818",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 50852232
+    },
+    {
+      "name": "faiss-cpu",
+      "version": "1.14.3",
+      "license": "MIT",
+      "url": "https://files.pythonhosted.org/packages/59/aa/bfa53255a6aa6e79b2471bb5af895f662feb02b612e1e0f9efc3d893286e/faiss_cpu-1.14.3-cp312-cp312-win_amd64.whl",
+      "size": 16164699,
+      "sha256": "0a5eb27184123c7ac1060c6b862978eabf0e30c1369ccf8bdb1497d35c06ad3d",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 65716682
+    },
+    {
+      "name": "scipy",
+      "version": "1.17.1",
+      "license": "BSD-3-Clause",
+      "url": "https://files.pythonhosted.org/packages/a2/84/dc08d77fbf3d87d3ee27f6a0c6dcce1de5829a64f2eae85a0ecc1f0daa73/scipy-1.17.1-cp312-cp312-win_amd64.whl",
+      "size": 36549682,
+      "sha256": "41b71f4a3a4cab9d366cd9065b288efc4d4f3c0b37a91a8e0947fb5bd7f31d87",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 93744572
+    },
+    {
+      "name": "transformers",
+      "version": "4.49.0",
+      "license": "Apache-2.0",
+      "url": "https://files.pythonhosted.org/packages/20/37/1f29af63e9c30156a3ed6ebc2754077016577c094f31de7b2631e5d379eb/transformers-4.49.0-py3-none-any.whl",
+      "size": 9970275,
+      "sha256": "6b4fded1c5fee04d384b1014495b4235a2b53c87503d7d592423c06128cbbe03",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 44869383
+    },
+    {
+      "name": "tokenizers",
+      "version": "0.21.4",
+      "license": "Apache-2.0",
+      "url": "https://files.pythonhosted.org/packages/41/f2/fd673d979185f5dcbac4be7d09461cbb99751554ffb6718d0013af8604cb/tokenizers-0.21.4-cp39-abi3-win_amd64.whl",
+      "size": 2507568,
+      "sha256": "475d807a5c3eb72c59ad9b5fcdb254f6e17f53dfcbb9903233b0dfa9c943b597",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 7305069
+    },
+    {
+      "name": "safetensors",
+      "version": "0.8.0",
+      "license": "Apache-2.0",
+      "url": "https://files.pythonhosted.org/packages/1b/6d/3fba214c1e5e0f69991677ec3bc17023f0421776975e1de0c682dca475e2/safetensors-0.8.0-cp310-abi3-win_amd64.whl",
+      "size": 355540,
+      "sha256": "096ec1a98435df7beb08853bb5aa9081a84f23d0adc67ed1a0a10550f608373f",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 848323
+    },
+    {
+      "name": "huggingface-hub",
+      "version": "0.36.2",
+      "license": "Apache-2.0",
+      "url": "https://files.pythonhosted.org/packages/a8/af/48ac8483240de756d2438c380746e7130d1c6f75802ef22f3c6d49982787/huggingface_hub-0.36.2-py3-none-any.whl",
+      "size": 566395,
+      "sha256": "48f0c8eac16145dfce371e9d2d7772854a4f591bcb56c9cf548accf531d54270",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 2255791
+    },
+    {
+      "name": "librosa",
+      "version": "0.10.2.post1",
+      "license": "ISC",
+      "url": "https://files.pythonhosted.org/packages/8c/8a/2d231b35456506b7c98b3ab9bbf07917b205fed8615d2e59e976ab497fff/librosa-0.10.2.post1-py3-none-any.whl",
+      "size": 260089,
+      "sha256": "dc882750e8b577a63039f25661b7e39ec4cfbacc99c1cffba666cd664fb0a7a0",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 999339
+    },
+    {
+      "name": "certifi",
+      "version": "2026.6.17",
+      "license": "MPL-2.0",
+      "url": "https://files.pythonhosted.org/packages/ef/2f/c5464532e965badff2f4c4c1a3a83f5697f0d7c407ed0cda44aaa99bb451/certifi-2026.6.17-py3-none-any.whl",
+      "size": 133289,
+      "sha256": "2227dcbaafe0d2f59279d1762ddddc37783ed4354594f194ffc31d20f41fc3db",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 242428
+    },
+    {
+      "name": "charset-normalizer",
+      "version": "3.4.9",
+      "license": "MIT",
+      "url": "https://files.pythonhosted.org/packages/80/cc/f920afd1a23c58ccd53c1d36085a71893a4737ff5e66e0371efab6809850/charset_normalizer-3.4.9-cp312-cp312-win_amd64.whl",
+      "size": 162557,
+      "sha256": "4b3dac63058cc36820b0dd072f89898604e2d39686fe05321729d00d8ac185a0",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 479029
+    },
+    {
+      "name": "colorama",
+      "version": "0.4.6",
+      "license": "BSD-3-Clause",
+      "url": "https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl",
+      "size": 25335,
+      "sha256": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 50682
+    },
+    {
+      "name": "decorator",
+      "version": "5.3.1",
+      "license": "BSD-2-Clause",
+      "url": "https://files.pythonhosted.org/packages/05/7f/798705f5296a58ca505d600456748d1be48078eac8a7050d8a98bc9edb89/decorator-5.3.1-py3-none-any.whl",
+      "size": 10365,
+      "sha256": "f47fe6fdbd2edd623ecfe36875d37aba411624e2670dd395dddae1358689bb3c",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 26196
+    },
+    {
+      "name": "filelock",
+      "version": "3.30.3",
+      "license": "MIT",
+      "url": "https://files.pythonhosted.org/packages/e7/20/b0d6da41a08b30faef4f20302f5d826a9d39073750cd9100b463eb840cf4/filelock-3.30.3-py3-none-any.whl",
+      "size": 94544,
+      "sha256": "06e1c6d5e12277022172b7f8d090affe0e8f940f1a37ca45f548855ee51a6b86",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 337059
+    },
+    {
+      "name": "idna",
+      "version": "3.18",
+      "license": "BSD-3-Clause",
+      "url": "https://files.pythonhosted.org/packages/1e/5e/d4e9f1a599fb8e573b7b87160658329fbf28d19eac2718f51fc3def3aa5a/idna-3.18-py3-none-any.whl",
+      "size": 65455,
+      "sha256": "7f952cbe720b688055e3f87de14f5c3e5fdaa8bc3928985c4077ca689de849a2",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 326176
+    },
+    {
+      "name": "jinja2",
+      "version": "3.1.6",
+      "license": "BSD-3-Clause",
+      "url": "https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl",
+      "size": 134899,
+      "sha256": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 496892
+    },
+    {
+      "name": "joblib",
+      "version": "1.5.3",
+      "license": "BSD-3-Clause",
+      "url": "https://files.pythonhosted.org/packages/7b/91/984aca2ec129e2757d1e4e3c81c3fcda9d0f85b74670a094cc443d9ee949/joblib-1.5.3-py3-none-any.whl",
+      "size": 309071,
+      "sha256": "5fc3c5039fc5ca8c0276333a188bbd59d6b7ab37fe6632daa76bc7f9ec18e713",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 933059
+    },
+    {
+      "name": "lazy-loader",
+      "version": "0.5",
+      "license": "BSD-3-Clause",
+      "url": "https://files.pythonhosted.org/packages/8a/a1/8d812e53a5da1687abb10445275d41a8b13adb781bbf7196ddbcf8d88505/lazy_loader-0.5-py3-none-any.whl",
+      "size": 8044,
+      "sha256": "ab0ea149e9c554d4ffeeb21105ac60bed7f3b4fd69b1d2360a4add51b170b005",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 18851
+    },
+    {
+      "name": "markupsafe",
+      "version": "3.0.3",
+      "license": "BSD-3-Clause",
+      "url": "https://files.pythonhosted.org/packages/aa/5b/bec5aa9bbbb2c946ca2733ef9c4ca91c91b6a24580193e891b5f7dbe8e1e/markupsafe-3.0.3-cp312-cp312-win_amd64.whl",
+      "size": 15105,
+      "sha256": "26a5784ded40c9e318cfc2bdb30fe164bdb8665ded9cd64d500a34fb42067b1c",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 37023
+    },
+    {
+      "name": "mpmath",
+      "version": "1.3.0",
+      "license": "BSD-3-Clause",
+      "url": "https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl",
+      "size": 536198,
+      "sha256": "a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 1514980
+    },
+    {
+      "name": "msgpack",
+      "version": "1.2.1",
+      "license": "Apache-2.0",
+      "url": "https://files.pythonhosted.org/packages/57/7f/ce1e377df7e62461fefd9eb23bfb93a4a523f40a517b377b8f844d836828/msgpack-1.2.1-cp312-cp312-win_amd64.whl",
+      "size": 71421,
+      "sha256": "5c24aa15d5963051e1a5c62b12c50cd705992502b5ec1f3bece6046f33c9fc24",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 177464
+    },
+    {
+      "name": "networkx",
+      "version": "3.6.1",
+      "license": "BSD-3-Clause",
+      "url": "https://files.pythonhosted.org/packages/9e/c9/b2622292ea83fbb4ec318f5b9ab867d0a28ab43c5717bb85b0a5f6b3b0a4/networkx-3.6.1-py3-none-any.whl",
+      "size": 2068504,
+      "sha256": "d47fbf302e7d9cbbb9e2555a0d267983d2aa476bac30e90dfbe5669bd57f3762",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 4079294
+    },
+    {
+      "name": "packaging",
+      "version": "26.2",
+      "license": "Apache-2.0 OR BSD-2-Clause",
+      "url": "https://files.pythonhosted.org/packages/df/b2/87e62e8c3e2f4b32e5fe99e0b86d576da1312593b39f47d8ceef365e95ed/packaging-26.2-py3-none-any.whl",
+      "size": 100195,
+      "sha256": "5fc45236b9446107ff2415ce77c807cee2862cb6fac22b8a73826d0693b0980e",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 381974
+    },
+    {
+      "name": "pyyaml",
+      "version": "6.0.3",
+      "license": "MIT",
+      "url": "https://files.pythonhosted.org/packages/86/bf/899e81e4cce32febab4fb42bb97dcdf66bc135272882d1987881a4b519e9/pyyaml-6.0.3-cp312-cp312-win_amd64.whl",
+      "size": 154003,
+      "sha256": "5fcd34e47f6e0b794d17de1b4ff496c00986e1c83f7ab2fb8fcfe9616ff7477b",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 478269
+    },
+    {
+      "name": "regex",
+      "version": "2026.7.10",
+      "license": "Apache-2.0 AND CNRI-Python",
+      "url": "https://files.pythonhosted.org/packages/35/73/9f5aade65bb98cc6e99c336e45a49a658300720c16721f3e687f8d754fec/regex-2026.7.10-cp312-cp312-win_amd64.whl",
+      "size": 277751,
+      "sha256": "ecae626449d00db8c08f8f1fc00047a32d6d7eb5402b3976f5c3fda2b80a7a4f",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 966594
+    },
+    {
+      "name": "requests",
+      "version": "2.34.2",
+      "license": "Apache-2.0",
+      "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+      "size": 73075,
+      "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 234397
+    },
+    {
+      "name": "sympy",
+      "version": "1.14.0",
+      "license": "BSD-3-Clause",
+      "url": "https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl",
+      "size": 6299353,
+      "sha256": "e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 17245041
+    },
+    {
+      "name": "tqdm",
+      "version": "4.69.0",
+      "license": "MPL-2.0 AND MIT",
+      "url": "https://files.pythonhosted.org/packages/fe/21/99a0cdaf54eb35e77623c41b5a2c9472ee4404bba687052791fe2aba6773/tqdm-4.69.0-py3-none-any.whl",
+      "size": 676680,
+      "sha256": "9979978912be667a6ef21fd5d8abf54e324e63d82f7f43c360792ebc2bc4e622",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 861315
+    },
+    {
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "license": "PSF-2.0",
+      "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+      "size": 45571,
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 182767
+    },
+    {
+      "name": "urllib3",
+      "version": "2.7.0",
+      "license": "MIT",
+      "url": "https://files.pythonhosted.org/packages/7f/3e/5db95bcf282c52709639744ca2a8b149baccf648e39c8cc87553df9eae0c/urllib3-2.7.0-py3-none-any.whl",
+      "size": 131087,
+      "sha256": "9fb4c81ebbb1ce9531cce37674bbc6f1360472bc18ca9a553ede278ef7276897",
+      "folder": "runtime/Lib/site-packages",
+      "unpacked": 432384
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/infer/rtrvc.py",
+      "size": 13556,
+      "sha256": "c04d2f2d38ed67ca5c1846f4b392befdf0cf7a6172cffe679a81c039dc1642bc",
+      "file": "infer/rtrvc.py"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/infer/hubert.py",
+      "size": 4148,
+      "sha256": "bbfba54d1d83eae3fb634b2909f8f6bf41e6ffe436200ec246867c5c93ebba26",
+      "file": "infer/hubert.py"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/infer/rmvpe.py",
+      "size": 24108,
+      "sha256": "074171aec63e4b68f04d8691c62af50a1d99b9bc6dc56c4d6749fad4ba64853a",
+      "file": "infer/rmvpe.py"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/infer/module/attentions.py",
+      "size": 15994,
+      "sha256": "8820e6047353d99344fc73fbb6c69d85e4f61066fc498982cc895e9577d4519f",
+      "file": "infer/module/attentions.py"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/infer/module/commons.py",
+      "size": 5463,
+      "sha256": "132a907eff444907861e63684c04c88ae631d03707470858f7c53f857b0cc5c8",
+      "file": "infer/module/commons.py"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/infer/module/models.py",
+      "size": 36810,
+      "sha256": "f8416c3bd350f424268fe9629dcc653858c7107e17167f42fdad34d231e66e42",
+      "file": "infer/module/models.py"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/infer/module/modules.py",
+      "size": 17775,
+      "sha256": "b1aa77b0921468a61492fa89ed1f1212cd22fee3caa551befe44d8ab359fd2f1",
+      "file": "infer/module/modules.py"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/infer/module/transforms.py",
+      "size": 7458,
+      "sha256": "fb0d3320adf32ca0eaa44dd56e8922927f77ec3dd45c775e10c3da1704072c6a",
+      "file": "infer/module/transforms.py"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/tools/cuda_graph.py",
+      "size": 7721,
+      "sha256": "e3b4ce4fc8a33a3a921e70f78ce6965440c770d79d3ce71fb9f215db3a2db1a2",
+      "file": "tools/cuda_graph.py"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/tools/file_io.py",
+      "size": 602,
+      "sha256": "5d62654c16fd3df3e5fdeee8b61d981a861db14b0485b82258d483a572f0be60",
+      "file": "tools/file_io.py"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/i18n/i18n.py",
+      "size": 754,
+      "sha256": "cc0cc76a6c139b46b525d02362d8a33261d08abbcde6594ebe51e73573b9d324",
+      "file": "i18n/i18n.py"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/i18n/locale/en_US.json",
+      "size": 23411,
+      "sha256": "3fd7df207e86c55fb86a45a326c0bfaff5f2bcbf43752c34cb977b2aa77db74c",
+      "file": "i18n/locale/en_US.json"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/configs/config.py",
+      "size": 9111,
+      "sha256": "f304463184b55898aa256fadeafd50d640ed0f880dbae6f89ad54db358240043",
+      "file": "configs/config.py"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/configs/v1/32k.json",
+      "size": 1026,
+      "sha256": "9083cc6cb3f04038f2393296c131e12b3b08776eb3211768ca627db53b8dbc02",
+      "file": "configs/v1/32k.json"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/configs/v1/40k.json",
+      "size": 1024,
+      "sha256": "da8c508eef404263cedfe6a85fd5a0b7d631a0a29766b392df145e8ea0412fb8",
+      "file": "configs/v1/40k.json"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/configs/v1/48k.json",
+      "size": 1027,
+      "sha256": "4d10ba967f0e5f64ec2b25ee59b5fc8656beb2b4f261a10b6a94130f36f83dec",
+      "file": "configs/v1/48k.json"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/configs/v2/32k.json",
+      "size": 1022,
+      "sha256": "2fd8ba5753090847fc50667cf54fdee02ac21f56e5ebd4f3cd2f2ec67e2b4f18",
+      "file": "configs/v2/32k.json"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/configs/v2/48k.json",
+      "size": 1024,
+      "sha256": "09462f2a021bb30d130ad977c87dae977393e542e220b3cca7084c08ca8107a7",
+      "file": "configs/v2/48k.json"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://raw.githubusercontent.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/8f2fdbf483955f924b4c87ab34919170d0b704ed/LICENSE",
+      "size": 1142,
+      "sha256": "bec61ed1eb9a3748644ddbc50303aa6978e14eeaba46822e59a006c722b52585",
+      "file": "LICENSE"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/e6d0c1a17da07c33557852f9dfa2bd44cc75737d/hubert_base/config.json",
+      "size": 1492,
+      "sha256": "0346950779dfb7f9316fa74ed846e2b8a22a08eedfdc5387b73f327cb1a4a7cf",
+      "file": "assets/hubert_base/config.json"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/e6d0c1a17da07c33557852f9dfa2bd44cc75737d/hubert_base/preprocessor_config.json",
+      "size": 225,
+      "sha256": "7c1976a680fb7acc757cd36fb08eef878fa36c70b4c9d2d595df9c608bbbbf0e",
+      "file": "assets/hubert_base/preprocessor_config.json"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/e6d0c1a17da07c33557852f9dfa2bd44cc75737d/hubert_base/pytorch_model.bin",
+      "size": 189206711,
+      "sha256": "cc8c20f4b90a520757260197a3ff2505705a7adbd20ad9eeaa4e1a9b38442ef5",
+      "file": "assets/hubert_base/pytorch_model.bin"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/e6d0c1a17da07c33557852f9dfa2bd44cc75737d/rmvpe.pt",
+      "size": 181184272,
+      "sha256": "6d62215f4306e3ca278246188607209f09af3dc77ed4232efdd069798c4ec193",
+      "file": "assets/rmvpe/rmvpe.pt"
+    },
+    {
+      "name": "RVC",
+      "version": "2.3.260718",
+      "license": "MIT",
+      "url": "https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/e6d0c1a17da07c33557852f9dfa2bd44cc75737d/%E4%BD%BF%E7%94%A8%E9%9C%80%E9%81%B5%E5%AE%88%E7%9A%84%E5%8D%8F%E8%AE%AE-LICENSE.txt",
+      "size": 2150,
+      "sha256": "364d04d646ecb3ffcfc39426eb746f6c24c76e3d8b264ff06b8a91f091530e0c",
+      "file": "assets/LICENSE.txt"
+    }
+  ]
+}

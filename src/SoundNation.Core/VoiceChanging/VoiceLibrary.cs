@@ -151,6 +151,8 @@ public sealed class VoiceLibrary
     internal static string CleanName(string? name) =>
         LibraryNames.Clean(name, MaxNameLength) is { Length: > 0 } cleaned ? cleaned : Texts.VoiceChanger_VoiceName;
 
+    private static string? CleanText(string? text) => LibraryNames.Clean(text, MaxOriginLength) is { Length: > 0 } cleaned ? cleaned : null;
+
     private static bool IsFileProblem(Exception exception) => exception is IOException or UnauthorizedAccessException;
 
     // Exactly as this class writes them, so that no other name can be one, and least of all a path.
@@ -218,7 +220,8 @@ public sealed class VoiceLibrary
                 WriteDocument(unfinished, new()
                 {
                     Name = FindFreeName(CleanName(voice.Name), except: null),
-                    Origin = LibraryNames.Clean(voice.Origin, MaxOriginLength) is { Length: > 0 } origin ? origin : null,
+                    Origin = CleanText(voice.Origin),
+                    License = CleanText(voice.License),
                     Tuning = new VoiceTuningSettings().With(voice.Tuning.Clamp()),
                 });
                 Retry(() => Directory.Move(unfinished, folder));

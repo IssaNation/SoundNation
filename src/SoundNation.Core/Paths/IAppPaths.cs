@@ -38,6 +38,16 @@ public interface IAppPaths
     string VoicesDirectory { get; }
 
     /// <summary>
+    /// Gets the folder for the engine of the voice changer, if SoundNation fetched it and the user chose no other place.
+    /// </summary>
+    string VoiceEngineDirectory { get; }
+
+    /// <summary>
+    /// Gets the folder for voices that are being downloaded. Nothing in there is worth keeping.
+    /// </summary>
+    string VoiceDownloadsDirectory { get; }
+
+    /// <summary>
     /// Gets the full path of the file that says what SoundNation changed about the volume of other programs
     /// (local to this PC, whose volumes these are).
     /// </summary>

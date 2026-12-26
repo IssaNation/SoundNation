@@ -40,7 +40,7 @@ public sealed class VoiceChangerCardTests
         using var app = await StartAsync();
         using var page = new MicrophoneDriver<VoiceChangerCard>(app);
 
-        Assert.Equal(["ChangerSwitch", "ChooseEngineButton"], page.Shown());
+        Assert.Equal(["ChangerSwitch", "GetEngineButton", "ChooseEngineButton"], page.Shown());
         Assert.False(page.Find<ToggleSwitch>("ChangerSwitch").IsEffectivelyEnabled);
         Assert.True(page.Find<TextBlock>("NeedsText").IsEffectivelyVisible);
         Assert.False(page.Find<TextBlock>("StatusText").IsEffectivelyVisible);
@@ -411,7 +411,7 @@ public sealed class VoiceChangerCardTests
         page.Press("RemoveEngineButton");
         Assert.Equal(Texts.VoiceChanger_RemoveText, app.Dialogs.Questions[1]);
         Assert.Equal("Remove engine", app.Changer.Calls[^1]);
-        Assert.Equal(["ChangerSwitch", "ChooseEngineButton"], page.Shown());
+        Assert.Equal(["ChangerSwitch", "GetEngineButton", "ChooseEngineButton"], page.Shown());
     }
 
     [AvaloniaFact]

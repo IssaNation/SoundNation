@@ -22,6 +22,11 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <!-- What the voice changer can download. tools/voice-engine makes both lists. -->
+  <ItemGroup>
+    <EmbeddedResource Include="VoiceChanging\Fetching\*.json" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="SoundNation.Core.Tests" />
   </ItemGroup>

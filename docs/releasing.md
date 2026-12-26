@@ -8,6 +8,7 @@ SoundNation is installed and updated with [Velopack](https://velopack.io). Updat
 
 1. Make sure `main` is green in CI and `CHANGELOG.md` describes the release.
    - Before the first public release, confirm that Dependabot alerts and Dependabot security updates are turned on in the repository's settings (see [Package security advisories](building.md#package-security-advisories)).
+   - Ask whether everything that the voice changer downloads can still be had: `python tools/voice-engine/make.py check`. Its lists are part of the program, so a file that has moved can only be fixed with a new release. [Its README](../tools/voice-engine/README.md) says how to make them again.
    - When the Velopack version has changed, regenerate the Velopack notices with `build\collect-velopack-notices.ps1`. The notices check (`build\check-notices.ps1`) must pass.
 2. Raise `SoundNationAotPackVersion` in `Directory.Build.targets` to the newest .NET 10 patch, if it is not already. The native app carries that .NET runtime, not the SDK's, so this is how a .NET security fix reaches users. Changing it changes the lock files: run `dotnet restore SoundNation.slnx --force-evaluate` and commit them. Also update the .NET version in `THIRD-PARTY-NOTICES.txt`, or the notices check fails. The workflow stops if the SDK on the build machine has a newer runtime than this setting.
 3. Choose the version. Use `0.2.0` for a stable release and `0.2.0-beta.1` (any pre-release suffix) for a beta.
@@ -46,7 +47,7 @@ The version in `Directory.Build.props` is only for local builds. A release build
 | File | What it is |
 |---|---|
 | `SoundNation-<version>-Setup.exe` | The installer. It installs for the current user only, in `%LOCALAPPDATA%\IssaNation.SoundNation`, without administrator rights, and adds a Start menu shortcut. |
-| `SoundNation-<version>-portable.zip` | The portable copy: the program files and a file named `portable`, with no updater. Its data is kept in a `data` folder beside `SoundNation.exe`. It never checks for updates and makes no network requests. |
+| `SoundNation-<version>-portable.zip` | The portable copy: the program files and a file named `portable`, with no updater. Its data is kept in a `data` folder beside `SoundNation.exe`. It never checks for updates. The only network requests it can make are those for the engine and voices of the voice changer, when the user asks for them. |
 | `IssaNation.SoundNation-<version>-full.nupkg` | The full update package. |
 | `IssaNation.SoundNation-<version>-delta.nupkg` | The delta update package from the previous release. It is missing when there was no previous release. |
 | `releases.win.json` | The update feed for this release. It lists only this release's packages. |
@@ -150,7 +151,7 @@ A file named `portable` beside `SoundNation.exe` turns on portable mode, which h
 
 A copy counts as installed only when Velopack's `Update.exe` is one folder up and Velopack's manifest `sq.version` is beside `SoundNation.exe`, which is also how Velopack itself recognises an install. The script removes `sq.version` from the portable zip, so a portable copy unpacked next to some other program's `Update.exe` stays portable.
 
-Uninstalling removes the install folder, the Start menu shortcut, the uninstall entry in Windows, the "Start with Windows" entry if it is the one this install wrote, and Velopack's temporary folder. It keeps the settings, the library and the logs. To remove everything, delete `%APPDATA%\SoundNation` and `%LOCALAPPDATA%\SoundNation` after uninstalling. Velopack also keeps its own log, `%LOCALAPPDATA%\velopack\velopack_IssaNation.SoundNation.log`, which the uninstaller does not delete.
+Uninstalling removes the install folder, the Start menu shortcut, the uninstall entry in Windows, the "Start with Windows" entry if it is the one this install wrote, and Velopack's temporary folder. It also deletes the voice changer's engine if SoundNation downloaded it, wherever the user put it. It has 15 seconds for that and does not get in the way of the uninstall, so an engine that is in use can be left. It keeps the settings, the library, the voices and the logs. To remove everything, delete `%APPDATA%\SoundNation` and `%LOCALAPPDATA%\SoundNation` after uninstalling. Velopack also keeps its own log, `%LOCALAPPDATA%\velopack\velopack_IssaNation.SoundNation.log`, which the uninstaller does not delete.
 
 ## Test an update without GitHub
 

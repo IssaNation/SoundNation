@@ -1,4 +1,4 @@
-# Hand checks for milestones M0 to M9
+# Hand checks for milestones M0 to M13
 
 The automated tests and the agents' own runs covered what a program can check by itself, on virtual devices and with simulated clicks. The checks below need a person, your real headset and microphone, and a real game. Each one says why it matters, what to run, what to do and what counts as a pass. If a check fails, copy the console text (or take a screenshot) and send it in.
 
@@ -476,3 +476,23 @@ You need a PC with an NVIDIA graphics card, the folder of RVC, two voices of whi
 | The costs | Play a game with **Shorter delay** off and on, and look at the graphics card and the memory in the Task Manager with **Keep it ready** off and on. | The delay, the load and the memory are about what the card says. |
 | Removing the engine | Press **Remove...** while the voice changer is on. | You are muted. The files of RVC and your voices are still there. |
 | Narrator | Go through the card with Tab and the arrow keys only, while the voice loads and after an error. Add, rename and delete a voice. | Each slider is read with its name and unit, such as "+3 semitones". Loading, ready and errors are read without moving there. After each dialog the focus is back in the card. |
+
+## 20. Getting the engine and voices
+
+**Why:** the automated checks used a server and an engine that were made up. Whether the real download works on another PC and in another network, whether the time that it says is about right, and whether somebody knows what they agree to, only a person can tell.
+
+You need a PC with an NVIDIA graphics card, an internet connection, and 9 GB of free space on an SSD. A second PC without such a card is good for the first check.
+
+| Check | What to do | Pass |
+|---|---|---|
+| No suitable card | Press **Get the engine...** on a PC without an NVIDIA graphics card. | A message says what is needed. Nothing is downloaded. |
+| What you agree to | Press **Get the engine...** and read the window. Open **Where it comes from and its licenses**. | You can say in your own words what is downloaded, from where, how much, and where it goes. The links open in the browser. |
+| Another place | Press **Change...** and choose, one after the other, a folder on a USB stick or a network drive, one in OneDrive, and one on another drive of this PC. | The window says why the first ones do not do, and **Download** cannot be pressed. The last one is taken. |
+| The download | Press **Download**. Play a game or watch a video meanwhile. | The bar moves, and the time that is left is about right after a minute. The PC stays as fast as before. The connection has something left for others. |
+| Stopping | Press **Pause** in the middle and **Continue** some minutes later. Quit SoundNation in the middle and start it again. | It says how much is there. It goes on from there, and never by itself. |
+| No connection | Turn the network off for a minute, and then for five. | After the short one it goes on by itself. After the long one it says that there is no connection, and **Try again** goes on from where it was. |
+| Free voices | Press **Free voices...** while the engine is still being downloaded, and choose two. | The window says whose voices they are. The bar moves, and both are in the list afterwards. |
+| Ready | Look at another page, or leave SoundNation in the tray until the download is done. | A message says that the engine is ready. The voice changer can be turned on, and the changed voice is right ([check 19](#19-the-voice-changer)). |
+| Removing it | Press **Remove...**. | The question says that the engine is deleted and how much space that frees. Afterwards the folder is gone, and the voices are still there. |
+| Uninstalling | Get the engine once more and uninstall SoundNation. | The engine's folder is gone, also from another drive. |
+| Narrator | Go through both windows and the download with the keyboard only. | The place, the reason why a folder does not do, and the end of each step are read. The bar is not read all the time. |

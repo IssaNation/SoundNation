@@ -53,6 +53,8 @@ internal static class DiagnosticsReport
         text.AppendLine().AppendLine("Voice changer");
         text.AppendLine(Invariant, $"{changer.State}, problem: {changer.Problem}, on: {YesNo(changer.IsOn)}, gaps: {YesNo(changer.HasGaps)}, delay: {(double.IsFinite(delay) ? string.Create(Invariant, $"{delay:0} ms") : "unknown")}");
         text.AppendLine(Invariant, $"Engine chosen: {YesNo(changer.EngineFolder is not null)}, voice chosen: {YesNo(changer.Voice is not null)}, voices: {changer.Voices.Length}, shorter delay: {YesNo(changer.HasShortDelay)}, kept ready: {YesNo(changer.KeepsReady)}");
+        var fetching = services.EngineFetching;
+        text.AppendLine(Invariant, $"Fetching the engine: {fetching.State}, problem: {fetching.Problem}, {fetching.Progress.Step} {fetching.Progress.Done >> 20} of {fetching.Progress.Total >> 20} MB, engine in use was fetched: {YesNo(fetching.IsOwn)}");
 
         text.AppendLine().AppendLine("Library");
         text.AppendLine(Invariant, $"{services.Session.State}, {services.Session.Snapshot.Sounds.Length} sounds, {services.Session.Snapshot.Boards.Length} boards");

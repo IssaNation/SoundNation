@@ -7,7 +7,8 @@
 - No account. You never sign up or sign in.
 - No telemetry, no analytics and no crash upload.
 - Your settings, sounds and logs stay on your PC.
-- The only network request is an optional update check to GitHub. SoundNation asks you first, and you can turn it off at any time.
+- By itself, SoundNation makes only one kind of network request: an optional update check to GitHub. It asks you first, and you can turn it off at any time.
+- The engine and the free voices of the voice changer are downloaded only when you press the button for it. Your voice is never sent anywhere.
 
 ## What is stored, and where
 
@@ -18,6 +19,7 @@ Everything SoundNation stores is on your own PC:
 | Settings | `%APPDATA%\SoundNation` |
 | Your sound library and boards | `%LOCALAPPDATA%\SoundNation` |
 | The voices you added for the voice changer | `%LOCALAPPDATA%\SoundNation` |
+| The engine of the voice changer, if SoundNation downloaded it | `%LOCALAPPDATA%\SoundNation\VoiceEngine`, or a folder named `SoundNation voice engine` in the place you chose |
 | Backups of your settings and the list of your sounds and boards | `%LOCALAPPDATA%\SoundNation` |
 | Which apps' volume and device the mixer changed | `%LOCALAPPDATA%\SoundNation` |
 | Logs | `%LOCALAPPDATA%\SoundNation` |
@@ -45,28 +47,40 @@ Logs record what the app did. They are never sent anywhere, and are limited to a
 
 "Copy diagnostics" in Settings copies a summary to your clipboard, so that you can paste it into a bug report yourself: the versions of SoundNation, Windows and .NET, how your devices are doing without their names, the sound settings, the number of sounds and boards, and the last 100 lines of `app.log`. Your user name, the name of your PC and your profile folder are replaced should they be in it. Read it all the same before you share it.
 
-Uninstalling SoundNation removes the program but keeps your settings and library, so that a reinstall finds them. It also gives the apps their volume back, and their device to those that have sound at that moment. It cannot reach an app that was closed after a crash of SoundNation; set its volume in Windows' volume mixer. An app that was not running, or whose old device was not connected, keeps the device you chose for it; change that in Windows' settings under **System > Sound > Volume mixer**. To remove everything, delete the folders listed above.
+Uninstalling SoundNation removes the program but keeps your settings and library, so that a reinstall finds them. The engine of the voice changer is deleted if SoundNation downloaded it, wherever you put it; one that you brought yourself stays. If it was in use at that moment, or the disk was too slow, something of it can be left: then delete the folder `VoiceEngine` or `SoundNation voice engine` yourself. It also gives the apps their volume back, and their device to those that have sound at that moment. It cannot reach an app that was closed after a crash of SoundNation; set its volume in Windows' volume mixer. An app that was not running, or whose old device was not connected, keeps the device you chose for it; change that in Windows' settings under **System > Sound > Volume mixer**. To remove everything, delete the folders listed above.
 
 ## Network
 
-The only network request SoundNation makes is the optional update check.
+SoundNation makes network requests for two things: the optional update check, and downloading the engine and voices of the voice changer when you ask for it.
+
+### Updates
 
 - **Where it goes:** to GitHub only. Each check asks `api.github.com` for the newest releases of this repository (up to 10), and then reads a small feed file (`releases.win.json`) from each of them. When an update is downloaded, the update file comes from the same releases. All of these requests go to `github.com` or `api.github.com`, which may redirect them to GitHub's own file servers.
 - **What it reveals:** your IP address, and which version of SoundNation you have (the update files it downloads depend on your version). GitHub sees this in the same way as for any download from GitHub. GitHub's own [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) applies to that request.
 - **You decide first:** nothing is checked until you have answered whether SoundNation may look for updates. The last step of the setup asks it, with "tell me when there is a new version" selected. If you skipped the setup, or your settings had to be reset because their file could not be read, a line at the top of the window asks.
 - **How often:** once you have said yes, at most once a day, and never in the first minute after SoundNation starts. Changing the update channel also checks at once.
-- **How to turn it off:** choose Off under Updates in Settings. SoundNation then makes no network requests by itself. The buttons "Check now" and "Download" work in every mode, also before you have answered, and make the requests described here when you press them.
-- The portable zip has no updater and makes no requests.
+- **How to turn it off:** choose Off under Updates in Settings. SoundNation then makes no network requests by itself at all. The buttons "Check now" and "Download" work in every mode, also before you have answered, and make the requests described here when you press them.
+- The portable zip has no updater and never makes these requests.
+
+### The engine and voices of the voice changer
+
+The voice changer needs a program that is not part of SoundNation. If you do not have it, SoundNation can download it, and free voices as well.
+
+- **When:** only after you press **Download** in the window that says what is downloaded, from where and how much. If the download is stopped, or SoundNation is closed, it goes on only when you press **Continue**. Without that, the voice changer makes no requests.
+- **Where it goes:** to the places where the makers of the parts publish them. For the engine these are `www.python.org`, `download.pytorch.org`, `files.pythonhosted.org` (the Python packages), `raw.githubusercontent.com` (GitHub) and `huggingface.co`. The voices come from `huggingface.co`. These may redirect the requests to file servers of their own.
+- **What it reveals:** your IP address, that the request comes from SoundNation, and which files you download, so also which voices. There are no cookies and there is no number that belongs to you or your PC. Each of these places has its own privacy policy.
+- **What is checked:** SoundNation knows the size and the SHA256 of every file, and uses none that differs.
+- **On your PC:** SoundNation asks the driver of your graphics card which card you have and whether it is good enough. That is not stored and not sent.
+
+### Nothing else
 
 SoundNation does not load ads, web fonts, news or any other online content. Links in the app, such as the VB-CABLE download page, open in your web browser only when you click them.
 
-The voice changer makes no requests either. It uses an engine that is on your PC already. A later version will offer to download one. This page will be updated to describe that download before it ships.
-
 ## Voice changer
 
-The voice changer works on your PC. Your voice goes from SoundNation to the engine's process and back, is not saved, and is sent nowhere. Windows runs that process shut off from the network and from your files. It can read the engine's folder, for which you give the permission when you choose it, and the files of the voice that is in use. SoundNation takes the permission back when you remove the engine, choose another one, or uninstall SoundNation.
+The voice changer works on your PC. Your voice goes from SoundNation to the engine's process and back, is not saved, and is sent nowhere. Windows runs that process shut off from the network and from your files. It can read the engine's folder, for which you give the permission when you choose or download it, and the files of the voice that is in use. Only once, right after a download, the engine's Python runs outside of that, to prepare the scripts it came with; none of these scripts runs then. SoundNation takes the permission back when you remove the engine, choose another one, or uninstall SoundNation. An engine that SoundNation downloaded is deleted when you remove it. If you put files of your own into its folder, they are moved into a folder named `Your files` beside it.
 
-When you add a voice, SoundNation copies its files into its own folder, together with its name, how it is used, and where it is from if you write that down. The copy stays until you delete the voice. No backup and no sound pack has it. The settings have the folder of the engine, which voice is chosen, and how you changed the use of each voice. "Copy diagnostics" says whether the voice changer is on and how it is doing, without the names of voices or folders.
+When you add a voice, SoundNation copies its files into its own folder, together with its name, how it is used, and where it is from if you write that down. The copy stays until you delete the voice. No backup and no sound pack has it. A free voice also has its license there. The settings have the folder of the engine, the place you chose for a downloaded one, which voice is chosen, and how you changed the use of each voice. "Copy diagnostics" says whether the voice changer is on and how it is doing, without the names of voices or folders.
 
 ## Hotkeys
 
