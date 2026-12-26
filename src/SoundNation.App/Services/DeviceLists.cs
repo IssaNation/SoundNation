@@ -13,7 +13,10 @@ namespace SoundNation.App.Services;
 internal sealed record DeviceChoice(string? Id, string Name, AudioDeviceInfo? Device)
 {
     /// <summary>Gets a value indicating whether this is a chosen device that is not connected now.</summary>
-    public bool IsMissing => Id is not null && Device is null;
+    public bool IsMissing => Id is not null && Device is null && !FollowsOutput;
+
+    /// <summary>Gets a value indicating whether this is no device of its own, but whatever Windows plays to.</summary>
+    public bool FollowsOutput { get; init; }
 
     /// <summary>Gets what Windows calls the device, or <see langword="null"/> for no device.</summary>
     public string? WindowsName { get; init; }
@@ -104,6 +107,11 @@ internal sealed class DeviceLists : IDisposable
             _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Unknown device."),
         };
         var choices = new List<DeviceChoice> { new(null, Texts.Device_None, null) };
+        if (role == EndpointRole.Me)
+        {
+            choices.Add(new("", Texts.Device_SameAsOutput, null) { FollowsOutput = true });
+        }
+
         choices.AddRange(devices.Select(device => new DeviceChoice(device.Id, _names.Of(device.Id, device.Name), device) { WindowsName = device.Name }));
         if (chosen?.DeviceId is { Length: > 0 } id && !choices.Exists(choice => IsSame(choice.Id, id)))
         {
@@ -130,7 +138,12 @@ internal sealed class DeviceLists : IDisposable
             _ => audio.Microphone,
         })?.DeviceId;
         var choices = GetChoices(role);
-        return choices.FirstOrDefault(choice => IsSame(choice.Id, id)) ?? choices[0];
+        if (role == EndpointRole.Me && audio.MeFollowsOutput == true)
+        {
+            return choices.First(choice => choice.FollowsOutput);
+        }
+
+        return choices.FirstOrDefault(choice => !choice.FollowsOutput && IsSame(choice.Id, id)) ?? choices[0];
     }
 
     /// <inheritdoc/>

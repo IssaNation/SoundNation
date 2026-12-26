@@ -43,6 +43,9 @@ public sealed class SetupPageTests
         var audio = bench.App.Settings.Current.Audio;
         Assert.True(bench.App.Settings.Current.Setup.Completed);
         Assert.Equal(TestApp.Choose(SetupBench.Headphones), audio.Me);
+
+        // Windows plays there too, so it goes along with a switch.
+        Assert.True(audio.MeFollowsOutput);
         Assert.Equal(TestApp.Choose(SetupBench.CableInput), audio.Others);
         Assert.Equal(TestApp.Choose(SetupBench.Microphone), audio.Microphone);
         Assert.Equal(VoiceSourceChoice.Microphone, audio.VoiceSource);

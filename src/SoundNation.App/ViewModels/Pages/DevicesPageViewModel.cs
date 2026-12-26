@@ -20,7 +20,7 @@ internal sealed partial class DevicesPageViewModel : PageViewModel
 
         _services = services;
         Outputs = new(services);
-        Me = new(services, EndpointRole.Me, Texts.Common_YouHear, canRename: true);
+        Me = new(services, EndpointRole.Me, Texts.Outputs_SoundsTitle, canRename: true);
         Others = new(services, EndpointRole.Others, Texts.Common_OthersHear, canRename: true);
         Microphone = new(services, EndpointRole.Microphone, Texts.Common_YourMicrophone, canRename: true);
         Check = new(services);

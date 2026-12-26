@@ -22,6 +22,9 @@ public sealed record OutputSettings
     /// <summary>Gets whether to switch by this order when a device comes or goes.</summary>
     public bool? Followed { get; init; }
 
+    /// <summary>Gets the last switch that can be taken back, if any.</summary>
+    public OutputTaken? Taken { get; init; }
+
     /// <summary>Gets a value indicating whether to switch by this order when a device comes or goes. Only if the user turned it on.</summary>
     [JsonIgnore]
     public bool IsFollowed => Followed ?? false;

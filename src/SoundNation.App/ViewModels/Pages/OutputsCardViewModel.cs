@@ -22,7 +22,11 @@ internal sealed partial class OutputsCardViewModel : ViewModelBase
     {
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
+        Picker = new(services);
     }
+
+    /// <summary>Gets the list of all outputs, and the way back.</summary>
+    public OutputPickerViewModel Picker { get; }
 
     /// <summary>Gets the devices in the user's order. A row stays the same one while its device is in it.</summary>
     public ObservableCollection<OutputRow> Rows { get; } = [];
@@ -51,6 +55,12 @@ internal sealed partial class OutputsCardViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Gets a value indicating whether the switch for that can be used: there is no order with less than two devices. It can always be turned
+    /// off.
+    /// </summary>
+    public bool CanFollow => Rows.Count > 1 || IsFollowed;
+
     /// <summary>Gets the hotkey that switches, as a sentence.</summary>
     public string HotkeyLine => _services.Hotkeys.Get(HotkeyAction.SwitchOutput) is { } hotkey
         ? Texts.Outputs_HotkeyIs.With(HotkeyText.Format(hotkey.Chord))
@@ -65,6 +75,7 @@ internal sealed partial class OutputsCardViewModel : ViewModelBase
     /// </summary>
     public void Open()
     {
+        Picker.Open();
         _services.Outputs.Changed += OnChanged;
         _services.Hotkeys.Changed += OnChanged;
         OnChanged(this, EventArgs.Empty);
@@ -75,6 +86,7 @@ internal sealed partial class OutputsCardViewModel : ViewModelBase
     /// </summary>
     public void Close()
     {
+        Picker.Close();
         _services.Outputs.Changed -= OnChanged;
         _services.Hotkeys.Changed -= OnChanged;
     }
@@ -111,6 +123,10 @@ internal sealed partial class OutputsCardViewModel : ViewModelBase
     [RelayCommand]
     private void Use(OutputRow row) => _services.Outputs.SwitchTo(row.Entry.Id, OutputReason.Page);
 
+    // The row stays in the list.
+    [RelayCommand]
+    private void Stop(OutputRow row) => _services.Outputs.GoBack(OutputReason.Page);
+
     [RelayCommand]
     private void OpenHotkeys() => _services.NavigateTo(AppPage.Hotkeys);
 
@@ -143,6 +159,7 @@ internal sealed partial class OutputsCardViewModel : ViewModelBase
         More = [.. _services.Outputs.GetMore()];
         OtherAppsNote = OtherAudioApps.Describe(_services.Devices.Playback);
         OnPropertyChanged(nameof(IsFollowed));
+        OnPropertyChanged(nameof(CanFollow));
         OnPropertyChanged(nameof(HotkeyLine));
     }
 }
@@ -154,7 +171,7 @@ internal sealed partial class OutputRow(OutputEntry entry) : ObservableObject
 {
     /// <summary>Gets or sets the device as it is now.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Name), nameof(StateText), nameof(IsInUse), nameof(CanUse), nameof(UseName), nameof(MoreName))]
+    [NotifyPropertyChangedFor(nameof(Name), nameof(StateText), nameof(IsInUse), nameof(CanUse), nameof(UseName), nameof(CanStop), nameof(StopName), nameof(MoreName))]
     public partial OutputEntry Entry { get; set; } = entry;
 
     public string Name => Entry.Name;
@@ -162,7 +179,7 @@ internal sealed partial class OutputRow(OutputEntry entry) : ObservableObject
     /// <summary>Gets why it cannot be switched to, or that it is used, or <see langword="null"/>.</summary>
     public string? StateText => Entry.State switch
     {
-        OutputState.InUse => Texts.Outputs_InUse,
+        OutputState.InUse => Entry.Before is { } before ? Texts.Outputs_InUseInstead.With(before) : Texts.Outputs_InUse,
         OutputState.Absent => Texts.Outputs_Absent,
         OutputState.ForOthers => Texts.Outputs_ForOthers,
         _ => null,
@@ -173,6 +190,11 @@ internal sealed partial class OutputRow(OutputEntry entry) : ObservableObject
     public bool CanUse => Entry.State == OutputState.Ready;
 
     public string UseName => Texts.Outputs_UseNamed.With(Name);
+
+    /// <summary>Gets a value indicating whether the user can stop using it: SoundNation has switched to it, and the device from before is there.</summary>
+    public bool CanStop => Entry.Before is not null;
+
+    public string? StopName => Entry.Before is { } before ? Texts.Outputs_StopNamed.With(Name, before) : null;
 
     public string MoreName => Texts.Outputs_MoreFor.With(Name);
 }

@@ -298,14 +298,30 @@
 
   <Panel>
     <Grid RowDefinitions="Auto,Auto,*" Margin="28,23,28,28">
-      <!-- The list of profiles moves when there is little room; see MixerPage.axaml.cs. -->
+      <!-- The output and the list of profiles move when there is little room; see MixerPage.axaml.cs. -->
       <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="40,Auto" ColumnSpacing="12" KeyboardNavigation.TabNavigation="Local">
         <TextBlock Text="{x:Static texts:Texts.Page_Mixer}" Classes="PageTitle" VerticalAlignment="Center" />
-        <Grid x:Name="ProfilePanel" Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="12" IsVisible="{Binding Profile.HasProfiles}">
-          <TextBlock Text="{x:Static texts:Texts.Profiles_Profile}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-          <ComboBox x:Name="ProfileBox" Grid.Column="1" ItemsSource="{Binding Profile.Choices}" SelectedItem="{Binding Profile.Chosen}" HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                    DisplayMemberBinding="{Binding Name}" TextBlock.TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Profile.Chosen.Name}"
-                    AutomationProperties.Name="{x:Static texts:Texts.Profiles_Profile}" />
+        <Grid x:Name="ChoicePanel" ColumnDefinitions="*,*" ColumnSpacing="20" RowSpacing="8" VerticalAlignment="Center">
+          <Grid x:Name="OutputPanel" ColumnDefinitions="Auto,*,Auto,Auto">
+            <TextBlock Text="{x:Static texts:Texts.Outputs_Output}" Margin="0,0,12,0" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+            <ComboBox x:Name="OutputBox" Grid.Column="1" ItemsSource="{Binding Output.Choices}" SelectedItem="{Binding Output.Chosen}" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                      DisplayMemberBinding="{Binding Name}" TextBlock.TextTrimming="CharacterEllipsis" IsEnabled="{Binding Output.CanChoose}" ToolTip.Tip="{Binding Output.Chosen.Name}"
+                      AutomationProperties.Name="{x:Static texts:Texts.Outputs_Output}" />
+            <Button x:Name="GoBackButton" Grid.Column="2" Classes="Subtle" Margin="4,0,0,0" VerticalAlignment="Center" Command="{Binding Output.GoBackCommand}" IsVisible="{Binding Output.CanGoBack}"
+                    AutomationProperties.Name="{Binding Output.BackText}" ToolTip.Tip="{Binding Output.BackText}">
+              <ui:FASymbolIcon Symbol="Undo" FontSize="16" />
+            </Button>
+            <Button x:Name="OutputSettingsButton" Grid.Column="3" Classes="Subtle" Margin="4,0,0,0" VerticalAlignment="Center" Command="{Binding Output.OpenSettingsCommand}"
+                    AutomationProperties.Name="{x:Static texts:Texts.Mixer_OutputSettings}" ToolTip.Tip="{x:Static texts:Texts.Mixer_OutputSettings}">
+              <ui:FASymbolIcon Symbol="Setting" FontSize="16" />
+            </Button>
+          </Grid>
+          <Grid x:Name="ProfilePanel" ColumnDefinitions="Auto,*" ColumnSpacing="12" IsVisible="{Binding Profile.HasProfiles}">
+            <TextBlock Text="{x:Static texts:Texts.Profiles_Profile}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+            <ComboBox x:Name="ProfileBox" Grid.Column="1" ItemsSource="{Binding Profile.Choices}" SelectedItem="{Binding Profile.Chosen}" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                      DisplayMemberBinding="{Binding Name}" TextBlock.TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Profile.Chosen.Name}"
+                      AutomationProperties.Name="{x:Static texts:Texts.Profiles_Profile}" />
+          </Grid>
         </Grid>
         <ToggleButton x:Name="MuteAllButton" Grid.Column="2" TabIndex="1" Classes="Mute" Height="36" Padding="16,0" IsChecked="{Binding IsAllMuted}"
                       AutomationProperties.Name="{x:Static texts:Texts.Mixer_MuteAll}">

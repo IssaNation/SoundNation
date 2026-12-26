@@ -34,6 +34,7 @@ internal sealed partial class MixerPageViewModel : PageViewModel
         _services = services;
         _mixer = services.Mixer;
         Profile = new(services.Profiles);
+        Output = new(services);
         Channels =
         [
             CreateChannel(MixerChannel.Game, Texts.Mixer_GameEmpty),
@@ -55,6 +56,9 @@ internal sealed partial class MixerPageViewModel : PageViewModel
 
     /// <summary>Gets the list of profiles.</summary>
     public ProfileChoiceViewModel Profile { get; }
+
+    /// <summary>Gets the list of outputs.</summary>
+    public OutputPickerViewModel Output { get; }
 
     /// <summary>Gets the strips of what SoundNation plays itself.</summary>
     public IReadOnlyList<MixerStripViewModel> Own { get; }
@@ -145,6 +149,7 @@ internal sealed partial class MixerPageViewModel : PageViewModel
     public override void OnNavigatedTo()
     {
         Profile.Open();
+        Output.Open();
         _mixer.Changed += OnChanged;
         _services.Audio.Changed += OnChanged;
         _services.Settings.Changed += OnChanged;
@@ -159,6 +164,7 @@ internal sealed partial class MixerPageViewModel : PageViewModel
     public override void OnNavigatedFrom()
     {
         Profile.Close();
+        Output.Close();
         _mixer.Changed -= OnChanged;
         _services.Audio.Changed -= OnChanged;
         _services.Settings.Changed -= OnChanged;

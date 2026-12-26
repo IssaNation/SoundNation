@@ -38,8 +38,9 @@
           <StackPanel Spacing="12">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="{x:Static texts:Texts.Page_Hotkeys}" Classes="SectionTitle" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_About}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Hotkeys_About}" MoreHelp="{x:Static texts:Texts.Hotkeys_KeepHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Page_Hotkeys}" Classes="SectionTitle" />
+                </controls:WithHelp>
               </StackPanel>
               <ToggleSwitch x:Name="OnSwitch" Grid.Column="1" IsChecked="{Binding IsOn}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center"
                             AutomationProperties.Name="{x:Static texts:Texts.Page_Hotkeys}" />
@@ -48,13 +49,12 @@
                        controls:LiveText.IsOn="True" IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock x:Name="BlockedText" Text="{Binding BlockedText}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
                        IsVisible="{Binding BlockedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <TextBlock Classes="Secondary"
-                       Text="{x:Static texts:Texts.Hotkeys_KeepHint}" />
             <Border Classes="Divider" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="{x:Static texts:Texts.Hotkeys_Indicator}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_IndicatorHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Hotkeys_IndicatorHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Hotkeys_Indicator}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <ToggleSwitch x:Name="ShowChangesSwitch" Grid.Column="1" IsChecked="{Binding ShowChanges}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center"
                             AutomationProperties.Name="{x:Static texts:Texts.Hotkeys_Indicator}" />
@@ -67,23 +67,26 @@
           <StackPanel Spacing="14">
             <Grid Classes="Hotkey" ColumnDefinitions="*,320" ColumnSpacing="20">
               <StackPanel>
-                <TextBlock Text="{x:Static texts:Texts.Common_StopAllSounds}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_StopAllHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Hotkeys_StopAllHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Common_StopAllSounds}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <hotkeys:HotkeyBox x:Name="StopAllBox" DataContext="{Binding StopAll}" />
             </Grid>
             <Border Classes="Divider" />
             <Grid Classes="Hotkey" ColumnDefinitions="*,320" ColumnSpacing="20">
               <StackPanel>
-                <TextBlock Text="{x:Static texts:Texts.Hotkeys_MuteMicrophone}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_MuteHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Hotkeys_MuteHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Hotkeys_MuteMicrophone}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <hotkeys:HotkeyBox x:Name="MuteBox" DataContext="{Binding MuteMicrophone}" />
             </Grid>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="{x:Static texts:Texts.Hotkeys_Tones}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_TonesHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Hotkeys_TonesHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Hotkeys_Tones}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <ToggleSwitch x:Name="MuteTonesSwitch" Grid.Column="1" IsChecked="{Binding MuteTones}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center"
                             AutomationProperties.Name="{x:Static texts:Texts.Hotkeys_Tones}" />
@@ -91,26 +94,29 @@
             <Border Classes="Divider" />
             <Grid Classes="Hotkey" ColumnDefinitions="*,320" ColumnSpacing="20">
               <StackPanel>
-                <TextBlock Text="{x:Static texts:Texts.Common_HearYourself}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_HearYourselfHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Hotkeys_HearYourselfHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Common_HearYourself}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <hotkeys:HotkeyBox x:Name="HearYourselfBox" DataContext="{Binding HearYourself}" />
             </Grid>
             <Border Classes="Divider" />
             <Grid Classes="Hotkey" ColumnDefinitions="*,320" ColumnSpacing="20">
               <StackPanel>
-                <TextBlock Text="{x:Static texts:Texts.Hotkeys_Pause}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_PauseHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Hotkeys_PauseHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Hotkeys_Pause}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <hotkeys:HotkeyBox x:Name="PauseBox" DataContext="{Binding Pause}" />
             </Grid>
           </StackPanel>
         </Border>
 
-        <TextBlock Text="{x:Static texts:Texts.Hotkeys_Mixer}" Classes="SectionTitle" />
+        <controls:WithHelp Help="{x:Static texts:Texts.Hotkeys_MixerHint}" MoreHelp="{x:Static texts:Texts.Hotkeys_MuteEverythingHint}">
+          <TextBlock Text="{x:Static texts:Texts.Hotkeys_Mixer}" Classes="SectionTitle" />
+        </controls:WithHelp>
         <Border Classes="Card">
           <StackPanel Spacing="14">
-            <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_MixerHint}" />
             <ItemsControl x:Name="MixerList" ItemsSource="{Binding Mixer}" AutomationProperties.Name="{x:Static texts:Texts.Hotkeys_Mixer}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -128,12 +134,12 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Hotkeys_MuteEverythingHint}" />
             <Border Classes="Divider" />
             <Grid Classes="Hotkey" ColumnDefinitions="*,320" ColumnSpacing="20">
               <StackPanel>
-                <TextBlock Text="{x:Static texts:Texts.Outputs_HotkeyName}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Outputs_HotkeyHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Outputs_HotkeyHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Outputs_HotkeyName}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <hotkeys:HotkeyBox x:Name="SwitchOutputBox" DataContext="{Binding SwitchOutput}" />
             </Grid>
