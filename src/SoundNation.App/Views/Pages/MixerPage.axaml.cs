@@ -23,8 +23,12 @@ internal sealed partial class MixerPage : UserControl
     private const double StripsWidth = 900;
     private const double StripsHeight = 528;
 
-    // The least room for the list of profiles between the title and the buttons.
-    private const double HeaderWidth = 860;
+    // The least room for the output between the title and the buttons, and for the list of profiles beside it.
+    private const double OutputWidth = 810;
+    private const double HeaderWidth = 1070;
+
+    // The least room for both beside each other below the title.
+    private const double BothWidth = 700;
 
     // The least room for an app in a row.
     private const double AppWidth = 150;
@@ -36,7 +40,14 @@ internal sealed partial class MixerPage : UserControl
         InitializeComponent();
         _drag = new(Host, DragLayer, DeviceBar, OnDragging, OnDrop);
         Host.SizeChanged += (_, e) => Arrange(e.NewSize);
-        SizeChanged += (_, e) => ArrangeHeader(e.NewSize.Width < HeaderWidth);
+        SizeChanged += (_, _) => ArrangeHeader();
+        ProfilePanel.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty)
+            {
+                ArrangeHeader();
+            }
+        };
     }
 
     /// <summary>Gets how many apps are beside each other in a row.</summary>
@@ -53,16 +64,27 @@ internal sealed partial class MixerPage : UserControl
         _drag.Cancel();
     }
 
-    // With little room, the list of profiles is below the title, and Tab goes to it after the buttons.
-    private void ArrangeHeader(bool isNarrow)
+    // With little room, the output and the list of profiles are below the title, and Tab goes to them after the buttons.
+    private void ArrangeHeader()
     {
-        Grid.SetRow(ProfilePanel, isNarrow ? 1 : 0);
-        Grid.SetColumn(ProfilePanel, isNarrow ? 0 : 1);
-        Grid.SetColumnSpan(ProfilePanel, isNarrow ? 4 : 1);
-        ProfilePanel.HorizontalAlignment = isNarrow ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
-        ProfilePanel.Margin = new(0, isNarrow ? 12 : 0, 0, 0);
-        ProfileBox.Width = isNarrow ? double.NaN : 220;
-        ProfileBox.TabIndex = isNarrow ? 3 : 0;
+        var hasProfiles = ProfilePanel.IsVisible;
+        var isNarrow = Bounds.Width < (hasProfiles ? HeaderWidth : OutputWidth);
+        var isStacked = isNarrow && hasProfiles && Bounds.Width < BothWidth;
+        Grid.SetRow(ChoicePanel, isNarrow ? 1 : 0);
+        Grid.SetColumn(ChoicePanel, isNarrow ? 0 : 1);
+        Grid.SetColumnSpan(ChoicePanel, isNarrow ? 4 : 1);
+        ChoicePanel.Margin = isNarrow ? new(0, 12, 0, 0) : new(12, 0, 0, 0);
+        ChoicePanel.RowDefinitions = new(isStacked ? "Auto,Auto" : "Auto");
+        ChoicePanel.ColumnDefinitions = new(!isNarrow ? "*,Auto" : isStacked || !hasProfiles ? "*" : "*,*");
+        Grid.SetRow(ProfilePanel, isStacked ? 1 : 0);
+        Grid.SetColumn(ProfilePanel, isStacked ? 0 : 1);
+        OutputPanel.HorizontalAlignment = isNarrow ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+        OutputBox.Width = isNarrow ? double.NaN : 280;
+        ProfileBox.Width = isNarrow ? double.NaN : 180;
+        foreach (var control in new Control[] { OutputBox, GoBackButton, OutputSettingsButton, ProfileBox })
+        {
+            control.TabIndex = isNarrow ? 3 : 0;
+        }
     }
 
     private void Arrange(Size size)

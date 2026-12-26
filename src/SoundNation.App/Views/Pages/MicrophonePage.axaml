@@ -80,8 +80,9 @@
           <StackPanel Spacing="16">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="{x:Static texts:Texts.Microphone_LetOthersHear}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Microphone_LetOthersHearHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Microphone_LetOthersHearHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Microphone_LetOthersHear}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <ToggleSwitch x:Name="OnSwitch" Grid.Column="1" IsChecked="{Binding IsOn}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center"
                             AutomationProperties.Name="{x:Static texts:Texts.Microphone_LetOthersHear}" />
@@ -100,9 +101,10 @@
           <StackPanel Spacing="16">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="{x:Static texts:Texts.Common_HearYourself}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary"
-                           Text="{Binding HearsSelfHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.Microphone_HearYourselfHint}">
+                  <TextBlock Text="{x:Static texts:Texts.Common_HearYourself}" TextWrapping="Wrap" />
+                </controls:WithHelp>
+                <TextBlock x:Name="HearSelfObstacle" Classes="Secondary" Text="{Binding HearsSelfHint}" IsVisible="{Binding !CanChooseHearsSelf}" />
               </StackPanel>
               <ToggleSwitch x:Name="HearSelfSwitch" Grid.Column="1" IsChecked="{Binding HearsSelf}" IsEnabled="{Binding CanChooseHearsSelf}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}"
                             VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.Common_HearYourself}" />

@@ -4,6 +4,7 @@ using SoundNation.App.Services;
 using SoundNation.App.Setup;
 using SoundNation.Audio;
 using SoundNation.Core.Localization;
+using SoundNation.Core.Outputs;
 using SoundNation.Core.Settings;
 using SoundNation.Core.Updates;
 
@@ -306,7 +307,7 @@ internal sealed partial class SetupPageViewModel : PageViewModel
         {
             _services.Settings.Save(settings => settings with
             {
-                Audio = settings.Audio with { Me = null, Others = null, Microphone = null, VoiceSource = VoiceSourceChoice.None },
+                Audio = settings.Audio with { Me = null, MeFollowsOutput = null, Others = null, Microphone = null, VoiceSource = VoiceSourceChoice.None },
                 Setup = settings.Setup with { Completed = true },
             });
         }
@@ -335,6 +336,10 @@ internal sealed partial class SetupPageViewModel : PageViewModel
             Audio = settings.Audio with
             {
                 Me = Me.ToSetting(),
+
+                // Whoever hears everything there wants that also after a switch.
+                MeFollowsOutput = Me.ToSetting() is { DeviceId: { } id }
+                    && _services.Devices.Playback.Any(device => device.IsDefault && OutputSwitch.IsSame(device.Id, id)),
                 Others = others,
                 Microphone = microphone ?? settings.Audio.Microphone,
                 VoiceSource = isHeard ? VoiceSourceChoice.Microphone : VoiceSourceChoice.None,

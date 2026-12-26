@@ -44,7 +44,11 @@ internal sealed partial class ProfilesPageViewModel : PageViewModel
 
     /// <summary>Gets a value indicating whether there is no profile yet.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(About))]
     public partial bool IsEmpty { get; private set; } = true;
+
+    /// <summary>Gets what a profile is, for the title. While there is none, the page says that itself.</summary>
+    public string? About => IsEmpty ? null : Texts.Profiles_About;
 
     /// <summary>Gets why a profile is on that the user did not choose, or <see langword="null"/>.</summary>
     [ObservableProperty]
@@ -73,10 +77,7 @@ internal sealed partial class ProfilesPageViewModel : PageViewModel
 
     /// <summary>Gets the games that turn the selected one on.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(GamesHint))]
     public partial IReadOnlyList<ProgramRow> Games { get; private set; } = [];
-
-    public string GamesHint => Games.Count > 0 ? Texts.Profiles_GamesHint : Texts.Profiles_GamesEmpty;
 
     /// <summary>Gets the switches for what it keeps for itself.</summary>
     public IReadOnlyList<ProfilePartRow> Parts { get; }

@@ -407,7 +407,8 @@ public sealed class VoiceEffectsCardTests
         app.Services.Audio.SetMicrophoneOn(false);
         Dispatcher.UIThread.RunJobs();
         Assert.False(toggle.IsEffectivelyEnabled);
-        Assert.Equal(Texts.OnlyForMe_NotNow, page.Find<TextBlock>("OnlyForMeHint").Text);
+        Assert.Equal(Texts.OnlyForMe_NotNow, page.Find<TextBlock>("OnlyForMeObstacle").Text);
+        Assert.True(page.Find<TextBlock>("OnlyForMeObstacle").IsEffectivelyVisible);
     }
 
     // The poll itself is tested in LivePollTests.

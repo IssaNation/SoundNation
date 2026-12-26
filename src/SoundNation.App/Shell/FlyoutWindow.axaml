@@ -4,6 +4,7 @@
         xmlns:controls="using:SoundNation.App.Controls"
         xmlns:ui="using:FluentAvalonia.UI.Controls"
         xmlns:shell="using:SoundNation.App.Shell"
+        xmlns:services="using:SoundNation.App.Services"
         x:Class="SoundNation.App.Shell.FlyoutWindow"
         x:ClassModifier="internal"
         x:DataType="shell:FlyoutViewModel"
@@ -34,7 +35,7 @@
           <ComboBox x:Name="OutputBox" Grid.Column="1" ItemsSource="{Binding Outputs}" SelectedItem="{Binding Output}" HorizontalAlignment="Stretch"
                     DisplayMemberBinding="{Binding Name}" TextBlock.TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Output.Name}" AutomationProperties.Name="{x:Static texts:Texts.Outputs_Output}">
             <ComboBox.Styles>
-              <Style Selector="ComboBoxItem" x:DataType="shell:FlyoutOutput">
+              <Style Selector="ComboBoxItem" x:DataType="services:OutputChoice">
                 <Setter Property="IsEnabled" Value="{Binding CanUse}" />
               </Style>
             </ComboBox.Styles>
