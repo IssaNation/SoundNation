@@ -86,9 +86,46 @@ public sealed class OutputControlTests
         await ChangeDevicesAsync(app, Headphones with { IsDefault = false }, Speakers with { IsDefault = true }, Headset);
         Assert.Equal(Headphones.Id, app.Services.Outputs.Before!.Id);
 
-        // Somebody chooses another one in Windows.
+        // Somebody chooses another one in Windows, and the first one there again: that is their own choice now.
         await ChangeDevicesAsync(app, Headphones with { IsDefault = false }, Speakers, Headset with { IsDefault = true });
         Assert.Null(app.Services.Outputs.Before);
+        await ChangeDevicesAsync(app, Headphones with { IsDefault = false }, Speakers with { IsDefault = true }, Headset);
+        Assert.Null(app.Services.Outputs.Before);
+    }
+
+    [AvaloniaFact]
+    public async Task AMicrophoneThatIsOffIsNotHeardOnTheSpeakersOnceItIsOnAgain()
+    {
+        using var app = await StartAsync();
+        app.Services.Outputs.LetSoundsFollow();
+        app.Services.Audio.SetSend(EngineChannel.Microphone, AudioOutputs.Me, 1);
+        app.Services.Audio.SetMicrophoneOn(false);
+
+        await ChangeDevicesAsync(app, Headphones with { IsDefault = false }, Speakers with { IsDefault = true });
+        app.Services.Audio.SetMicrophoneOn(true);
+
+        Assert.Equal(Speakers.Id, app.Settings.Current.Audio.Me!.DeviceId);
+        Assert.Equal(0, app.Services.Audio.Microphone.Me);
+
+        // Nobody heard themselves, so there is nothing to say.
+        Assert.Null(app.Services.Notices.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task ADeviceChosenForSoundNationWhileWindowsSwitchesStays()
+    {
+        using var app = await StartAsync();
+        app.Services.Outputs.LetSoundsFollow();
+        var hold = app.WindowsOutput.Hold = new();
+
+        app.Services.Outputs.SwitchTo(Speakers.Id, OutputReason.Page);
+        await TestApp.WaitUntilAsync(() => app.WindowsOutput.Changes.Count > 0);
+        app.Services.Audio.SelectOwnHearing(Headphones);
+        hold.SetResult();
+        await SettleAsync(app);
+
+        Assert.Equal(Speakers.Id, app.Services.Outputs.CurrentId);
+        Assert.Equal(TestApp.Choose(Headphones), app.Settings.Current.Audio.Me);
     }
 
     [AvaloniaFact]

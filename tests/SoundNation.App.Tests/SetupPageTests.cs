@@ -409,6 +409,26 @@ public sealed class SetupPageTests
     }
 
     [AvaloniaFact]
+    public async Task WhetherSoundsFollowTheOutputIsFoundOnceAlsoIfTheSaveIsMadeLater()
+    {
+        using var bench = new SetupBench();
+        await GoToFinishAsync(bench);
+        var hold = bench.App.Store.HoldSaves = new();
+        bench.App.Settings.Save(settings => settings with { LowImpactMode = true });
+
+        bench.Press("FinishButton");
+        bench.App.Services.Outputs.Dispose();
+        bench.App.Catalog.Devices = [.. bench.App.Catalog.Devices.Select(device => device with { IsDefault = device.Id == SetupBench.Speakers.Id })];
+        await bench.App.Services.Devices.Load();
+        bench.App.Store.HoldSaves = null;
+        hold.SetResult();
+        await bench.App.Settings.FlushAsync();
+
+        Assert.True(bench.App.Settings.Current.Audio.MeFollowsOutput);
+        Assert.True(bench.App.Store.Stored.Audio.MeFollowsOutput);
+    }
+
+    [AvaloniaFact]
     public async Task TheTestOfTheCableOpensOnlyTheDeviceForOthersAndOnlyWhileItRuns()
     {
         using var bench = new SetupBench();

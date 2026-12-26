@@ -490,6 +490,7 @@ internal sealed class OutputControl : IDisposable
             if (isChosen)
             {
                 _unseen.Clear();
+                NoteTaken(null, null);
                 _follower?.OnChosen(Defaults, Connected);
                 if (!OutputSwitch.IsSame(_ordered?.Target, CurrentId))
                 {
@@ -895,8 +896,8 @@ internal sealed class OutputControl : IDisposable
             _audio.EndOnlyForMeMuted();
         }
 
-        // The same once more: others may hear it since Windows was told.
-        plan = plan with { ChangesHearing = plan.ChangesHearing && FindOutput(target.Id) is not null };
+        // The same once more: since Windows was told, others may hear it, or the user has chosen a device for SoundNation alone.
+        plan = plan with { ChangesHearing = plan.ChangesHearing && HearingThatMoves is not null && FindOutput(target.Id) is not null };
         var isMicrophoneLeftOut = plan.ChangesHearing && MoveHearing(target, hearing);
         if (plan.ChangesMain && step is null)
         {
@@ -987,13 +988,14 @@ internal sealed class OutputControl : IDisposable
         }
     }
 
-    // A profile has a note of its own, and takes back what it did itself.
-    private void NoteTaken(string? from, string to)
+    // A profile has a note of its own, and takes back what it did itself. Without a device, somebody has chosen one in Windows, and there
+    // is nothing to go back to.
+    private void NoteTaken(string? from, string? to)
     {
         var outputs = _settings.Current.Outputs;
         var before = string.IsNullOrEmpty(from) ? null
             : new AudioDeviceChoice { DeviceId = from, Name = _devices.Playback.FirstOrDefault(device => OutputSwitch.IsSame(device.Id, from))?.Name };
-        if (OutputTaken.After(outputs.Taken, before, to) is var taken && taken != outputs.Taken)
+        if ((to is null ? null : OutputTaken.After(outputs.Taken, before, to)) is var taken && taken != outputs.Taken)
         {
             _settings.Save(settings => settings with { Outputs = settings.Outputs with { Taken = taken } });
         }
@@ -1010,14 +1012,8 @@ internal sealed class OutputControl : IDisposable
             return false;
         }
 
-        if (!_audio.IsMicrophoneOn)
-        {
-            _audio.SelectDevice(EndpointRole.Me, target);
-            return false;
-        }
-
-        // Also if it is silent by now: the settings may not have that yet.
-        var isHeard = _audio.Microphone.Me > 0;
+        // Also if it is off, or silent by now: it can be turned on again on the speakers, and the settings may not have the slider yet.
+        var isHeard = _audio.IsMicrophoneOn && _audio.Microphone.Me > 0;
         _audio.SelectHearingWithoutMicrophone(target);
         return isHeard;
     }

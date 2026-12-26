@@ -331,15 +331,16 @@ internal sealed partial class SetupPageViewModel : PageViewModel
         var isHeard = TurnsMicrophoneOn;
         var others = IsForOthers ? Others.ToSetting() : null;
         var microphone = WantsVoice == true ? Microphone.ToSetting() : null;
+
+        // Whoever hears everything there wants that also after a switch. Found once: a save can be made again later.
+        var hearing = Me.ToSetting();
+        var followsOutput = _services.Devices.Playback.Any(device => device.IsDefault && OutputSwitch.IsSame(device.Id, hearing?.DeviceId));
         _services.Settings.Save(settings => settings with
         {
             Audio = settings.Audio with
             {
-                Me = Me.ToSetting(),
-
-                // Whoever hears everything there wants that also after a switch.
-                MeFollowsOutput = Me.ToSetting() is { DeviceId: { } id }
-                    && _services.Devices.Playback.Any(device => device.IsDefault && OutputSwitch.IsSame(device.Id, id)),
+                Me = hearing,
+                MeFollowsOutput = followsOutput,
                 Others = others,
                 Microphone = microphone ?? settings.Audio.Microphone,
                 VoiceSource = isHeard ? VoiceSourceChoice.Microphone : VoiceSourceChoice.None,
