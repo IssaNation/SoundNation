@@ -5,6 +5,7 @@ using SoundNation.App.Services;
 using SoundNation.App.Setup;
 using SoundNation.Audio;
 using SoundNation.Core.Localization;
+using SoundNation.Core.Outputs;
 using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
 
@@ -37,11 +38,16 @@ internal sealed partial class DeviceChooserViewModel(AppServices services, Endpo
 
     /// <summary>Gets the state of the device in words.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAction), nameof(IsWarning), nameof(HasStatus))]
+    [NotifyPropertyChangedFor(nameof(HasAction), nameof(IsWarning))]
     public partial EndpointAdvice? Status { get; private set; }
 
-    /// <summary>Gets a value indicating whether to show the state: not while all is well, because the list says which device it is.</summary>
-    public bool HasStatus => Status is not null && services.Audio.GetStatus(role) is not { State: EndpointState.Running, Problem: EndpointProblem.None };
+    /// <summary>
+    /// Gets a value indicating whether to show the state: not while all is well and the list says which device it is. "Same as your output"
+    /// does not say it if sounds cannot follow there, because others would hear them.
+    /// </summary>
+    public bool HasStatus => Status is not null
+        && (services.Audio.GetStatus(role) is not { State: EndpointState.Running, Problem: EndpointProblem.None }
+            || (Chosen?.FollowsOutput == true && !OutputSwitch.IsSame(services.Settings.Current.Audio.Me?.DeviceId, services.Outputs.CurrentId)));
 
     /// <summary>Gets a value indicating whether the state needs the user.</summary>
     public bool IsWarning => Status is { Severity: Severity.Warning };
@@ -75,6 +81,7 @@ internal sealed partial class DeviceChooserViewModel(AppServices services, Endpo
         Status = services.Audio.GetAdvice(role);
         IsFeedback = services.Audio.GetStatus(role).Problem == EndpointProblem.FeedbackLoop;
         ProfileNote = role == EndpointRole.Microphone ? ProfileTexts.DescribeOwn(services.Profiles, ProfilePart.Microphone) : null;
+        OnPropertyChanged(nameof(HasStatus));
         _isRefreshing = false;
     }
 

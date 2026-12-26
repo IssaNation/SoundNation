@@ -9,12 +9,14 @@ namespace SoundNation.App.Controls;
 
 /// <summary>
 /// A small question mark that explains what is beside it: while the pointer is on it, and for good after a click or a key. Put
-/// <see cref="WithHelp"/> around a title to get one.
+/// <see cref="WithHelp"/> around a title to get one. Anywhere else, set <see cref="Subject"/> too.
 /// </summary>
 /// <remarks>Only for what somebody may want to know once. What is wrong, or what somebody has to do now, has to be in sight.</remarks>
 internal sealed class HelpMark : Button
 {
     public static readonly StyledProperty<string?> HelpProperty = AvaloniaProperty.Register<HelpMark, string?>(nameof(Help));
+
+    public static readonly StyledProperty<string?> SubjectProperty = AvaloniaProperty.Register<HelpMark, string?>(nameof(Subject));
 
     private const double TextWidth = 340;
 
@@ -31,8 +33,12 @@ internal sealed class HelpMark : Button
         set => SetValue(HelpProperty, value);
     }
 
-    /// <summary>Gets or sets what it explains. A screen reader says its text.</summary>
-    internal TextBlock? Subject { get; set; }
+    /// <summary>Gets or sets the name of what it explains, for a screen reader.</summary>
+    public string? Subject
+    {
+        get => GetValue(SubjectProperty);
+        set => SetValue(SubjectProperty, value);
+    }
 
     /// <inheritdoc/>
     protected override void OnClick()
@@ -92,7 +98,7 @@ internal sealed class HelpMark : Button
     private sealed class Peer(HelpMark owner) : ButtonAutomationPeer(owner)
     {
         /// <inheritdoc/>
-        protected override string? GetNameCore() => Texts.Common_About.With(owner.Subject?.Text);
+        protected override string? GetNameCore() => Texts.Common_About.With(owner.Subject);
 
         /// <inheritdoc/>
         protected override string? GetHelpTextCore() => owner.Help;

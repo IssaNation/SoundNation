@@ -3815,6 +3815,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   <data name="OnlyForMe_Hint" xml:space="preserve">
     <value>Hear your voice with its effects while others hear nothing of it. Use headphones. When you leave this page or the window, others can hear you again, if they could before. An app that uses your microphone itself still hears you.</value>
   </data>
+  <data name="OnlyForMe_Until" xml:space="preserve">
+    <value>When you leave this page or the window, others can hear you again, if they could before.</value>
+    <comment>Below the switch "Only for me" while it is on.</comment>
+  </data>
   <data name="OnlyForMe_NotNow" xml:space="preserve">
     <value>This needs your microphone and the device you hear on. One of them is not running.</value>
     <comment>In place of the description of the switch "Only for me", while it cannot be used.</comment>

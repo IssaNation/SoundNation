@@ -188,6 +188,12 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
     /// <summary>Gets what it does, or what is missing for it.</summary>
     public string OnlyForMeHint => CanBeOnlyForMe ? Texts.OnlyForMe_Hint : Texts.OnlyForMe_NotNow;
 
+    /// <summary>
+    /// Gets what has to be in sight: what is missing for it, or while it is on, that others hear the user again as soon as they leave.
+    /// <see langword="null"/> otherwise.
+    /// </summary>
+    public string? OnlyForMeNote => !CanBeOnlyForMe ? Texts.OnlyForMe_NotNow : IsOnlyForMe ? Texts.OnlyForMe_Until : null;
+
     /// <summary>Gets that the effects are only for the profile that is on, or <see langword="null"/>.</summary>
     public string? ProfileNote => ProfileTexts.DescribeOwn(_services.Profiles, ProfilePart.Voice);
 
@@ -323,6 +329,7 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanBeOnlyForMe));
         OnPropertyChanged(nameof(OffersOnlyForMe));
         OnPropertyChanged(nameof(OnlyForMeHint));
+        OnPropertyChanged(nameof(OnlyForMeNote));
         foreach (var slider in (IEnumerable<VoiceSliderViewModel>)[Strength, Threshold, Amount, Gain, .. Tones])
         {
             slider.Refresh();

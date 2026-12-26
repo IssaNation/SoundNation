@@ -47,7 +47,7 @@
             <controls:WithHelp Help="{x:Static texts:Texts.OnlyForMe_Hint}">
               <TextBlock Text="{x:Static texts:Texts.OnlyForMe_Title}" TextWrapping="Wrap" />
             </controls:WithHelp>
-            <TextBlock x:Name="OnlyForMeObstacle" Classes="Secondary" Text="{Binding OnlyForMeHint}" IsVisible="{Binding !CanBeOnlyForMe}" />
+            <TextBlock x:Name="OnlyForMeNote" Classes="Secondary" Text="{Binding OnlyForMeNote}" IsVisible="{Binding OnlyForMeNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
           <ToggleSwitch x:Name="OnlyForMeSwitch" Grid.Column="1" IsChecked="{Binding IsOnlyForMe}" IsEnabled="{Binding CanBeOnlyForMe}" OnContent="{x:Static texts:Texts.Common_On}"
                         OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.OnlyForMe_Title}"

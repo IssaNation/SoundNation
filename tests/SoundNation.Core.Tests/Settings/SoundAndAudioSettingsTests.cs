@@ -71,6 +71,7 @@ public sealed class SoundAndAudioSettingsTests : IDisposable
               },
               "audio": {
                 "me": { "deviceId": "{me}", "name": "Headphones", "x": 2 },
+                "meFollowsOutput": true,
                 "others": { "deviceId": "{others}", "name": "Cable", "x": 3 },
                 "microphone": { "deviceId": "{mic}", "name": "Mic", "x": 4 },
                 "voiceSource": "External",
