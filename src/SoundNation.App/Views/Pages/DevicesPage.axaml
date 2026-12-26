@@ -20,14 +20,23 @@
       <StackPanel Spacing="16">
         <TextBlock Text="{x:Static texts:Texts.Page_Devices}" Classes="PageTitle" />
 
-        <pages:OutputsCard DataContext="{Binding Outputs}" />
-
         <Border Classes="Card">
           <StackPanel Spacing="12">
-            <StackPanel Spacing="2">
-              <TextBlock Text="{Binding Me.Title}" Classes="SectionTitle" />
-              <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Devices_MeHint}" />
-            </StackPanel>
+            <controls:WithHelp Help="{x:Static texts:Texts.Outputs_Hint}">
+              <TextBlock Text="{x:Static texts:Texts.Outputs_Title}" Classes="SectionTitle" />
+            </controls:WithHelp>
+            <Grid ColumnDefinitions="*,Auto" DataContext="{Binding Outputs.Picker}">
+              <ComboBox x:Name="OutputBox" ItemsSource="{Binding Choices}" SelectedItem="{Binding Chosen}" HorizontalAlignment="Stretch" DisplayMemberBinding="{Binding Name}"
+                        TextBlock.TextTrimming="CharacterEllipsis" IsEnabled="{Binding CanChoose}" ToolTip.Tip="{Binding Chosen.Name}" AutomationProperties.Name="{x:Static texts:Texts.Outputs_Title}" />
+              <Button x:Name="RenameOutputButton" Grid.Column="1" Margin="8,0,0,0" Content="{x:Static texts:Texts.DeviceName_Rename}" Command="{Binding RenameCommand}"
+                      AutomationProperties.Name="{Binding RenameName}" />
+            </Grid>
+            <Button x:Name="GoBackButton" Content="{Binding Outputs.Picker.BackText}" Command="{Binding Outputs.Picker.GoBackCommand}" IsVisible="{Binding Outputs.Picker.CanGoBack}" />
+
+            <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <controls:WithHelp Help="{x:Static texts:Texts.Outputs_SoundsHint}">
+              <TextBlock Text="{Binding Me.Title}" TextWrapping="Wrap" />
+            </controls:WithHelp>
             <setup:DeviceChooserView x:Name="MeChooser" DataContext="{Binding Me}" />
             <Button x:Name="ChimeButton" Content="{x:Static texts:Texts.Common_PlayChime}" Command="{Binding PlayChimeCommand}" />
             <TextBlock Text="{Binding ChimeText}" TextWrapping="Wrap" controls:LiveText.IsOn="True"
@@ -35,12 +44,14 @@
           </StackPanel>
         </Border>
 
+        <pages:OutputsCard DataContext="{Binding Outputs}" />
+
         <Border Classes="Card">
           <StackPanel Spacing="12">
             <StackPanel Spacing="2">
-              <TextBlock Text="{Binding Others.Title}" Classes="SectionTitle" />
-              <TextBlock Classes="Secondary"
-                         Text="{x:Static texts:Texts.Devices_OthersHint}" />
+              <controls:WithHelp Help="{x:Static texts:Texts.Devices_OthersHint}">
+                <TextBlock Text="{Binding Others.Title}" Classes="SectionTitle" />
+              </controls:WithHelp>
             </StackPanel>
             <setup:DeviceChooserView x:Name="OthersChooser" DataContext="{Binding Others}" />
 
@@ -66,8 +77,9 @@
         <Border Classes="Card">
           <StackPanel Spacing="12">
             <StackPanel Spacing="2">
-              <TextBlock Text="{Binding Microphone.Title}" Classes="SectionTitle" />
-              <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Devices_MicrophoneHint}" />
+              <controls:WithHelp Help="{x:Static texts:Texts.Devices_MicrophoneHint}">
+                <TextBlock Text="{Binding Microphone.Title}" Classes="SectionTitle" />
+              </controls:WithHelp>
             </StackPanel>
             <setup:DeviceChooserView x:Name="MicrophoneChooser" DataContext="{Binding Microphone}" />
             <Button Content="{Binding MicrophoneLinkText}" Command="{Binding OpenMicrophonePageCommand}"
@@ -78,8 +90,9 @@
         <Border Classes="Card">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
             <StackPanel Spacing="2" VerticalAlignment="Center">
-              <TextBlock Text="{x:Static texts:Texts.Devices_SetupQuestion}" />
-              <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Devices_SetupHint}" />
+              <controls:WithHelp Help="{x:Static texts:Texts.Devices_SetupHint}">
+                <TextBlock Text="{x:Static texts:Texts.Devices_SetupQuestion}" />
+              </controls:WithHelp>
             </StackPanel>
             <Button x:Name="RunSetupButton" Grid.Column="1" Content="{x:Static texts:Texts.Devices_RunSetup}" Command="{Binding RunSetupCommand}" VerticalAlignment="Center" />
           </Grid>

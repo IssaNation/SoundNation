@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
+using SoundNation.App.Controls;
 
 namespace SoundNation.App.Views;
 
@@ -50,7 +51,7 @@ internal sealed class FocusKeeper
     /// </summary>
     /// <returns>Whether there is one.</returns>
     public static bool FocusFirstIn(Visual part, NavigationMethod method = NavigationMethod.Tab) =>
-        part.GetVisualDescendants().OfType<Control>().FirstOrDefault(CanStop)?.Focus(method) == true;
+        part.GetVisualDescendants().OfType<Control>().FirstOrDefault(IsGoal)?.Focus(method) == true;
 
     /// <summary>
     /// Tells whether a dialog is open, or a key was pressed in a menu or a list that opened over the window. The keys
@@ -72,6 +73,9 @@ internal sealed class FocusKeeper
 
     private static bool CanStop(Control control) =>
         control is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && control.IsAttachedToVisualTree() && KeyboardNavigation.GetIsTabStop(control);
+
+    // Nobody wants to go on at an explanation. Tab stops there.
+    private static bool IsGoal(Control control) => control is not HelpMark && CanStop(control);
 
     private static bool IsPage(Visual visual) => AutomationProperties.GetLandmarkType(visual) == AutomationLandmarkType.Main;
 
@@ -155,11 +159,11 @@ internal sealed class FocusKeeper
         // The page may be another one now, where the user goes on. Otherwise, back to where they came from.
         var page = _window.GetVisualDescendants().OfType<UserControl>().FirstOrDefault(IsPage);
         var isPageLeft = _parents is [.., var part] && IsPage(part) && !part.IsAttachedToVisualTree();
-        return (isPageLeft ? null : _history.Select(TargetOf).OfType<Control>().LastOrDefault(CanStop))
-            ?? (page ?? (Visual)_window).GetVisualDescendants().OfType<Control>().FirstOrDefault(CanStop);
+        return (isPageLeft ? null : _history.Select(TargetOf).OfType<Control>().LastOrDefault(IsGoal))
+            ?? (page ?? (Visual)_window).GetVisualDescendants().OfType<Control>().FirstOrDefault(IsGoal);
     }
 
     private Control? FindNearest(Control parent, Point place) => parent.GetVisualDescendants().OfType<Control>()
-        .Where(CanStop)
+        .Where(IsGoal)
         .MinBy(control => control.TranslatePoint(default, _window) is { } other ? Point.Distance(place, other) : double.MaxValue);
 }

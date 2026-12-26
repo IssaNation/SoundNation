@@ -18,7 +18,7 @@
               IsVisible="{Binding CanRename}" AutomationProperties.Name="{Binding RenameName}" />
     </Grid>
     <TextBlock x:Name="ProfileNote" Text="{Binding ProfileNote}" TextWrapping="Wrap" IsVisible="{Binding ProfileNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
-    <Grid ColumnDefinitions="Auto,*">
+    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasStatus}">
       <ui:FASymbolIcon Symbol="Important" FontSize="18" Margin="0,1,8,0" VerticalAlignment="Top" IsVisible="{Binding IsWarning}"
                        Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.AccessibilityView="Raw" />
       <TextBlock x:Name="StatusText" Grid.Column="1" Classes="Secondary" Text="{Binding Status.Text}" controls:LiveText.IsOn="True" />

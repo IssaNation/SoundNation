@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:controls="using:SoundNation.App.Controls"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:SoundNation.App.ViewModels.Pages"
              x:Class="SoundNation.App.Views.Pages.OutputsCard"
@@ -10,13 +11,12 @@
 
   <Border Classes="Card">
     <StackPanel Spacing="12">
-      <StackPanel Spacing="2">
-        <TextBlock Text="{x:Static texts:Texts.Outputs_Title}" Classes="SectionTitle" />
-        <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Outputs_Hint}" />
-      </StackPanel>
+      <controls:WithHelp Help="{x:Static texts:Texts.Outputs_ListHint}">
+        <TextBlock Text="{x:Static texts:Texts.Outputs_ListTitle}" Classes="SectionTitle" />
+      </controls:WithHelp>
 
       <TextBlock x:Name="EmptyText" Text="{x:Static texts:Texts.Outputs_Empty}" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}" />
-      <ItemsControl x:Name="Rows" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsEmpty}" AutomationProperties.Name="{x:Static texts:Texts.Outputs_Title}">
+      <ItemsControl x:Name="Rows" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsEmpty}" AutomationProperties.Name="{x:Static texts:Texts.Outputs_ListTitle}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <StackPanel Spacing="8" />
@@ -34,6 +34,9 @@
               <Button Grid.Column="2" Margin="12,0,0,0" Content="{x:Static texts:Texts.Outputs_Use}" IsVisible="{Binding CanUse}" VerticalAlignment="Center"
                       Command="{Binding $parent[ItemsControl].((vm:OutputsCardViewModel)DataContext).UseCommand}" CommandParameter="{Binding}"
                       AutomationProperties.Name="{Binding UseName}" />
+              <Button Grid.Column="2" Margin="12,0,0,0" Content="{x:Static texts:Texts.Outputs_Stop}" IsVisible="{Binding CanStop}" VerticalAlignment="Center"
+                      Command="{Binding $parent[ItemsControl].((vm:OutputsCardViewModel)DataContext).StopCommand}" CommandParameter="{Binding}"
+                      AutomationProperties.Name="{Binding StopName}" ToolTip.Tip="{Binding StopName}" />
               <Button Grid.Column="3" Classes="Subtle" Margin="4,0,0,0" VerticalAlignment="Center" Click="OnMoreClick"
                       AutomationProperties.Name="{Binding MoreName}" ToolTip.Tip="{Binding MoreName}">
                 <ui:FASymbolIcon Symbol="More" FontSize="18" />
@@ -46,11 +49,10 @@
 
       <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" />
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
-        <StackPanel Spacing="2" VerticalAlignment="Center">
-          <TextBlock Text="{x:Static texts:Texts.Outputs_Follow}" TextWrapping="Wrap" />
-          <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.Outputs_FollowHint}" />
-        </StackPanel>
-        <ToggleSwitch x:Name="FollowSwitch" Grid.Column="1" IsChecked="{Binding IsFollowed}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}"
+        <controls:WithHelp Help="{x:Static texts:Texts.Outputs_FollowHint}" VerticalAlignment="Center">
+          <TextBlock x:Name="FollowTitle" Text="{x:Static texts:Texts.Outputs_Follow}" TextWrapping="Wrap" />
+        </controls:WithHelp>
+        <ToggleSwitch x:Name="FollowSwitch" Grid.Column="1" IsChecked="{Binding IsFollowed}" IsEnabled="{Binding CanFollow}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}"
                       VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.Outputs_Follow}" AutomationProperties.HelpText="{x:Static texts:Texts.Outputs_FollowHint}" />
       </Grid>
 

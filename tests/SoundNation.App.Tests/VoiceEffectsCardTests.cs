@@ -410,7 +410,8 @@ public sealed class VoiceEffectsCardTests
         app.Services.Audio.SetMicrophoneOn(false);
         Dispatcher.UIThread.RunJobs();
         Assert.False(toggle.IsEffectivelyEnabled);
-        Assert.Equal(Texts.OnlyForMe_NotNow, page.Find<TextBlock>("OnlyForMeHint").Text);
+        Assert.Equal(Texts.OnlyForMe_NotNow, page.Find<TextBlock>("OnlyForMeObstacle").Text);
+        Assert.True(page.Find<TextBlock>("OnlyForMeObstacle").IsEffectivelyVisible);
     }
 
     // The poll itself is tested in LivePollTests.
@@ -536,7 +537,7 @@ public sealed class VoiceEffectsCardTests
 
         /// <summary>Gets the names of all that can be used in the card now.</summary>
         public IEnumerable<string?> Shown() => [.. View.GetVisualDescendants().OfType<Control>()
-            .Where(control => control is Button or ComboBox or RangeBase or Expander && control.IsEffectivelyVisible && control.TemplatedParent is null)
+            .Where(control => control is not HelpMark && control is Button or ComboBox or RangeBase or Expander && control.IsEffectivelyVisible && control.TemplatedParent is null)
             .Select(control => control.Name)];
 
         /// <summary>Opens the part with the gain and the equalizer.</summary>

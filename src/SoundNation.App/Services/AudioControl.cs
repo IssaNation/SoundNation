@@ -378,6 +378,14 @@ internal sealed class AudioControl : IDisposable
     }
 
     /// <summary>
+    /// Chooses the device the user hears for SoundNation alone: it stays when Windows' output changes.
+    /// </summary>
+    /// <param name="device">The device, or <see langword="null"/> for none.</param>
+    public void SelectOwnHearing(AudioDeviceInfo? device) => SaveAudio(
+        audio => With(audio, EndpointRole.Me, device is null ? null : new() { DeviceId = device.Id, Name = device.Name }) with { MeFollowsOutput = false },
+        completesSetup: device is not null);
+
+    /// <summary>
     /// Chooses the device the user hears, as <see cref="SelectDevice"/> does, and ends that they hear their own microphone: on speakers it
     /// would howl. One save has both, so that it cannot come back there after a crash.
     /// </summary>

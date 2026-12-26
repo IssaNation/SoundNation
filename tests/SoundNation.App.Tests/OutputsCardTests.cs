@@ -80,7 +80,7 @@ public sealed class OutputsCardTests
     [AvaloniaFact]
     public async Task TheSwitchAndTheHotkeyAreWhatTheSettingsSay()
     {
-        using var bench = new SetupBench(WithOrder(SetupBench.Headphones));
+        using var bench = new SetupBench(WithOrder(SetupBench.Headphones, SetupBench.Speakers));
         await bench.ShowAsync(AppPage.Devices);
         Assert.False(bench.Find<ToggleSwitch>("FollowSwitch").IsChecked);
         Assert.Equal("There is no hotkey for switching yet.", bench.Find<TextBlock>("HotkeyLine").Text);
@@ -93,6 +93,101 @@ public sealed class OutputsCardTests
 
         bench.Press("OpenHotkeysButton");
         Assert.IsType<HotkeysPageViewModel>(bench.Page);
+    }
+
+    [AvaloniaFact]
+    public async Task TheOrderCanBeFollowedWithTwoDevicesOrMore()
+    {
+        using var bench = new SetupBench(WithOrder(SetupBench.Headphones));
+        await bench.ShowAsync(AppPage.Devices);
+        var follow = bench.Find<ToggleSwitch>("FollowSwitch");
+        Assert.False(follow.IsEffectivelyEnabled);
+
+        bench.App.Services.Outputs.Add(SetupBench.Speakers);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(follow.IsEffectivelyEnabled);
+
+        // What is on can always be turned off.
+        follow.IsChecked = true;
+        bench.App.Services.Outputs.Remove(SetupBench.Speakers.Id);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(follow.IsEffectivelyEnabled);
+        follow.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(follow.IsEffectivelyEnabled);
+    }
+
+    [AvaloniaFact]
+    public async Task ADeviceIsPutOutOfUseWithoutLeavingTheList()
+    {
+        using var bench = new SetupBench(WithOrder(SetupBench.Headphones, SetupBench.Speakers));
+        await bench.ShowAsync(AppPage.Devices);
+
+        // Windows chose that one itself, so there is nothing to go back to.
+        Assert.Equal("In use", Rows(bench)[0].StateText);
+        Assert.DoesNotContain(ButtonsIn(bench), button => button.Content as string == "Stop using");
+        Assert.False(bench.Find<Button>("GoBackButton").IsVisible);
+
+        Click(UseButtons(bench).Single());
+        await TestApp.WaitUntilAsync(() => Rows(bench)[1].CanStop);
+        Assert.Equal("In use instead of Headphones (USB Audio)", Rows(bench)[1].StateText);
+        Assert.Equal("Go back to Headphones (USB Audio)", bench.Find<Button>("GoBackButton").Content);
+        var stop = ButtonsIn(bench).Single(button => button.Content as string == "Stop using");
+        Assert.Equal("Stop using Speakers (Realtek Audio) and go back to Headphones (USB Audio)", NameOf(stop));
+
+        Click(stop);
+        await TestApp.WaitUntilAsync(() => Rows(bench)[0].IsInUse && !bench.App.Services.Outputs.IsSwitching);
+        Assert.Equal(["Headphones (USB Audio)", "Speakers (Realtek Audio)"], Names(bench));
+        Assert.DoesNotContain(Rows(bench), row => row.CanStop);
+        Assert.False(bench.Find<Button>("GoBackButton").IsVisible);
+    }
+
+    [AvaloniaFact]
+    public async Task EveryConnectedOutputCanBeChosenWithoutAList()
+    {
+        using var bench = new SetupBench(SetupBench.Done);
+        await bench.ShowAsync(AppPage.Devices);
+        var box = bench.Find<ComboBox>("OutputBox");
+
+        // Without the cable: others would hear the apps.
+        Assert.Equal(["Headphones (USB Audio)", "Speakers (Realtek Audio)", "Headset (Buds Pro)"], box.Items.Select(item => item!.ToString()));
+        Assert.Equal("Headphones (USB Audio)", box.SelectedItem!.ToString());
+
+        box.SelectedIndex = 1;
+        await TestApp.WaitUntilAsync(() => bench.App.Services.Outputs is { IsSwitching: false } outputs && outputs.CurrentId == SetupBench.Speakers.Id);
+        Assert.Equal((SetupBench.Speakers.Id, true, true), Assert.Single(bench.App.WindowsOutput.Changes));
+        Assert.Equal("Speakers (Realtek Audio)", box.SelectedItem!.ToString());
+
+        // If Windows does not take it, the box shows what is so.
+        bench.App.WindowsOutput.Refuses = true;
+        box.SelectedIndex = 2;
+        await TestApp.WaitUntilAsync(() => !bench.App.Services.Outputs.IsSwitching);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Speakers (Realtek Audio)", box.SelectedItem!.ToString());
+    }
+
+    [AvaloniaFact]
+    public async Task SoundNationsOwnSoundsFollowTheOutputOrHaveTheirOwn()
+    {
+        using var bench = new SetupBench(SetupBench.Done);
+        await bench.ShowAsync(AppPage.Devices);
+        var me = ((DevicesPageViewModel)bench.Page).Me;
+        Assert.Equal(["None", "Same as your output"], me.Choices.Take(2).Select(choice => choice.Name));
+
+        me.Chosen = me.Choices[1];
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(bench.App.Settings.Current.Audio.MeFollowsOutput);
+        Assert.Equal(("Same as your output", false), (me.Chosen!.Name, me.CanRename));
+
+        bench.Find<ComboBox>("OutputBox").SelectedIndex = 1;
+        await TestApp.WaitUntilAsync(() => bench.App.Settings.Current.Audio.Me!.DeviceId == SetupBench.Speakers.Id);
+        Assert.Equal("Same as your output", me.Chosen!.Name);
+
+        me.Chosen = me.Choices.Single(choice => choice.Id == SetupBench.Headphones.Id);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(bench.App.Settings.Current.Audio.MeFollowsOutput);
+        Assert.Equal(("Headphones (USB Audio)", true), (me.Chosen!.Name, me.CanRename));
+        Assert.Equal(SetupBench.Speakers.Id, bench.App.Services.Outputs.CurrentId);
     }
 
     [AvaloniaTheory]
@@ -157,7 +252,7 @@ public sealed class OutputsCardTests
     }
 
     public static TheoryData<string, string> Pictures => new MatrixTheoryData<string, string>(
-        ["empty", "order", "others", "menu", "rename"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
+        ["empty", "order", "switched", "others", "menu", "rename"], ["dark", "light", "contrast", PseudoLanguage.Theme]);
 
     [AvaloniaTheory]
     [MemberData(nameof(Pictures))]
@@ -174,7 +269,14 @@ public sealed class OutputsCardTests
         ];
         bench.App.Services.Hotkeys.Set(HotkeyAction.SwitchOutput, state == "empty" ? null : HotkeySetting.For(Chord.Parse("Ctrl+F8")));
         await bench.ShowAsync(AppPage.Devices, PlayerBarTests.Themes.Named(theme));
-        if (state == "menu")
+        if (state == "switched")
+        {
+            bench.App.Services.Outputs.LetSoundsFollow();
+            bench.App.Services.Outputs.SwitchTo(SetupBench.Speakers.Id, OutputReason.Page);
+            await TestApp.WaitUntilAsync(() => Rows(bench)[1].CanStop);
+            SoundboardDriver.Settle();
+        }
+        else if (state == "menu")
         {
             Click(bench.Window.GetVisualDescendants().OfType<OutputsCard>().Single().GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("Subtle")));
         }
@@ -234,7 +336,7 @@ public sealed class OutputsCardTests
 
     private static async Task OpenRenameAsync(SetupBench bench, string button)
     {
-        bench.Window.GetVisualDescendants().OfType<Button>().Single(control => AutomationProperties.GetName(control) == button).Focus(NavigationMethod.Tab);
+        bench.Window.GetVisualDescendants().OfType<Button>().First(control => AutomationProperties.GetName(control) == button).Focus(NavigationMethod.Tab);
         Press(bench, Key.Enter);
         await TestApp.WaitUntilAsync(() => Focused(bench) is TextBox && Focused(bench)!.FindAncestorOfType<FAContentDialog>() is not null);
     }

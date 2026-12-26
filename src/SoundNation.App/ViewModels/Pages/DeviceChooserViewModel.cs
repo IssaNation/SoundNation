@@ -30,15 +30,18 @@ internal sealed partial class DeviceChooserViewModel(AppServices services, Endpo
     public partial DeviceChoice? Chosen { get; set; }
 
     /// <summary>Gets a value indicating whether to offer another name for the chosen device.</summary>
-    public bool CanRename => canRename && Chosen?.Id is not null;
+    public bool CanRename => canRename && Chosen is { Id: not null, FollowsOutput: false };
 
     /// <summary>Gets the words on that button for a screen reader.</summary>
     public string? RenameName => Texts.DeviceName_RenameNamed.With(services.DeviceNames.Of(Chosen?.Id, Chosen?.WindowsName));
 
     /// <summary>Gets the state of the device in words.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAction), nameof(IsWarning))]
+    [NotifyPropertyChangedFor(nameof(HasAction), nameof(IsWarning), nameof(HasStatus))]
     public partial EndpointAdvice? Status { get; private set; }
+
+    /// <summary>Gets a value indicating whether to show the state: not while all is well, because the list says which device it is.</summary>
+    public bool HasStatus => Status is not null && services.Audio.GetStatus(role) is not { State: EndpointState.Running, Problem: EndpointProblem.None };
 
     /// <summary>Gets a value indicating whether the state needs the user.</summary>
     public bool IsWarning => Status is { Severity: Severity.Warning };
@@ -78,7 +81,20 @@ internal sealed partial class DeviceChooserViewModel(AppServices services, Endpo
     partial void OnChosenChanged(DeviceChoice? value)
     {
         // One that is not connected can only be the one that is chosen already.
-        if (!_isRefreshing && value is { IsMissing: false })
+        if (_isRefreshing || value is not { IsMissing: false })
+        {
+            return;
+        }
+
+        if (value.FollowsOutput)
+        {
+            services.Outputs.LetSoundsFollow();
+        }
+        else if (role == EndpointRole.Me)
+        {
+            services.Audio.SelectOwnHearing(value.Device);
+        }
+        else
         {
             services.Audio.SelectDevice(role, value.Device);
         }
