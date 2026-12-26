@@ -230,7 +230,7 @@ The look is called Harbor. `Themes/Harbor.axaml` has the accent and the app's ow
 
 ## The output device
 
-Built. The user has an order of devices, the favorite first, and switches between them on the Devices page, at the tray icon or with a hotkey.
+Built. The user chooses the output from all connected devices, on the Mixer page or the Devices page. For quick switches there is a list of their own on the Devices page, the favorite first: a hotkey goes through it, and the small mixer at the tray icon shows it.
 
 **Windows owns the truth.** It keeps its default device, also after SoundNation has ended. SoundNation keeps no copy that it would enforce: it shows what Windows has, and changes it only when the user asks, has turned on "Follow this order", or has given a [profile](#profiles) a device. It never sets it again because somebody else changed it.
 
@@ -238,7 +238,11 @@ Built. The user has an order of devices, the favorite first, and switches betwee
 - **`WindowsOutput`** (Audio) reads the defaults and changes them through `IPolicyConfig`. Windows does not document it, but its own settings and many programs use it. If it is missing or refuses, the user is told once and the rest works. With `SOUNDNATION_MIXER_ONLY` set, whatever its value, it changes nothing.
 - **`OutputControl`** (App) does it: in the background, one switch at a time, and a newer wish takes the place of one that waits. It reads back what Windows has, and does not try twice. Windows has three defaults and can move only some of them. If the main one, for multimedia, moved, it is a switch, and either way the user is told that not all sound moved.
 
-A switch moves the default for console and multimedia. Two things go along only if they were on the device that is left: Windows' default for calls, and "You hear". If "You hear" moves while the user hears their own microphone, that is turned off, because on speakers it would howl. One save has both, so a crash cannot bring it back on the speakers. A device that others hear, such as a virtual cable, is never switched to. That is looked at again right before Windows is told, and before "You hear" moves.
+**The way back.** After a switch by the user or the order, the settings note the device Windows had before SoundNation switched, and the one it switched to (`OutputTaken`). "Stop using" and "Go back to" use it, so a device can be put out of use without choosing another one or taking it off the list. From one switch to the next the first device stays the one to go back to. The note counts only while Windows still has the device SoundNation switched to: whoever chooses another one in Windows makes that the new start. A profile has a note of its own.
+
+**What SoundNation itself plays for the user** ("You hear", on the page "SoundNation's sounds") is one of two things. "Same as your output" (`meFollowsOutput`) goes wherever Windows goes, also when somebody chooses a device in Windows or a headset is unplugged. A device of its own stays where it is, whatever happens to the output. The setup chooses the first if the user hears everything on the device they pick. In settings where neither was chosen, it goes along with a switch if it was on the device that is left. In all cases a device that others hear is never taken.
+
+A switch moves the default for console and multimedia. Windows' default for calls goes along only if it was on the device that is left, and "You hear" as above. If "You hear" moves while the user hears their own microphone, that is turned off, because on speakers it would howl. One save has both, so a crash cannot bring it back on the speakers. A device that others hear, such as a virtual cable, is never switched to. That is looked at again right before Windows is told, and before "You hear" moves.
 
 If calls have a device of their own and it goes, Windows uses the main one for them until it is back. A switch then leaves the device for calls alone, until it is back or somebody chooses another one. SoundNation knows this only from what it saw itself, and stores nothing of it.
 

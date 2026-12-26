@@ -14,8 +14,9 @@
     <StackPanel Spacing="16">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
         <StackPanel Spacing="2" VerticalAlignment="Center">
-          <TextBlock Text="{x:Static texts:Texts.VoiceEffects_Title}" TextWrapping="Wrap" />
-          <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.VoiceEffects_Hint}" />
+          <controls:WithHelp Help="{x:Static texts:Texts.VoiceEffects_Hint}">
+            <TextBlock Text="{x:Static texts:Texts.VoiceEffects_Title}" TextWrapping="Wrap" />
+          </controls:WithHelp>
         </StackPanel>
         <ToggleSwitch x:Name="EffectsSwitch" Grid.Column="1" IsChecked="{Binding IsOn}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}"
                       VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.VoiceEffects_Title}" AutomationProperties.HelpText="{x:Static texts:Texts.VoiceEffects_Hint}" />
@@ -43,8 +44,10 @@
         <Border Classes="Line" />
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
           <StackPanel Spacing="2" VerticalAlignment="Center">
-            <TextBlock Text="{x:Static texts:Texts.OnlyForMe_Title}" TextWrapping="Wrap" />
-            <TextBlock x:Name="OnlyForMeHint" Classes="Secondary" Text="{Binding OnlyForMeHint}" />
+            <controls:WithHelp Help="{x:Static texts:Texts.OnlyForMe_Hint}">
+              <TextBlock Text="{x:Static texts:Texts.OnlyForMe_Title}" TextWrapping="Wrap" />
+            </controls:WithHelp>
+            <TextBlock x:Name="OnlyForMeNote" Classes="Secondary" Text="{Binding OnlyForMeNote}" IsVisible="{Binding OnlyForMeNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
           <ToggleSwitch x:Name="OnlyForMeSwitch" Grid.Column="1" IsChecked="{Binding IsOnlyForMe}" IsEnabled="{Binding CanBeOnlyForMe}" OnContent="{x:Static texts:Texts.Common_On}"
                         OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.OnlyForMe_Title}"
@@ -57,8 +60,9 @@
         <StackPanel Spacing="4">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
             <StackPanel Spacing="2" VerticalAlignment="Center">
-              <TextBlock Text="{x:Static texts:Texts.VoiceEffects_NoiseSuppression}" TextWrapping="Wrap" />
-              <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.VoiceEffects_NoiseSuppressionHint}" />
+              <controls:WithHelp Help="{x:Static texts:Texts.VoiceEffects_NoiseSuppressionHint}">
+                <TextBlock Text="{x:Static texts:Texts.VoiceEffects_NoiseSuppression}" TextWrapping="Wrap" />
+              </controls:WithHelp>
             </StackPanel>
             <ToggleSwitch x:Name="NoiseSuppressionSwitch" Grid.Column="1" IsChecked="{Binding HasNoiseSuppression}" OnContent="{x:Static texts:Texts.Common_On}"
                           OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.VoiceEffects_NoiseSuppression}"
@@ -70,8 +74,9 @@
         <StackPanel Spacing="4">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
             <StackPanel Spacing="2" VerticalAlignment="Center">
-              <TextBlock Text="{x:Static texts:Texts.VoiceEffects_Gate}" TextWrapping="Wrap" />
-              <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.VoiceEffects_GateHint}" />
+              <controls:WithHelp Help="{x:Static texts:Texts.VoiceEffects_GateHint}">
+                <TextBlock Text="{x:Static texts:Texts.VoiceEffects_Gate}" TextWrapping="Wrap" />
+              </controls:WithHelp>
             </StackPanel>
             <ToggleSwitch x:Name="GateSwitch" Grid.Column="1" IsChecked="{Binding HasGate}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}"
                           VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.VoiceEffects_Gate}"
@@ -88,8 +93,9 @@
         <StackPanel Spacing="4">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
             <StackPanel Spacing="2" VerticalAlignment="Center">
-              <TextBlock Text="{x:Static texts:Texts.VoiceEffects_Compressor}" TextWrapping="Wrap" />
-              <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.VoiceEffects_CompressorHint}" />
+              <controls:WithHelp Help="{x:Static texts:Texts.VoiceEffects_CompressorHint}">
+                <TextBlock Text="{x:Static texts:Texts.VoiceEffects_Compressor}" TextWrapping="Wrap" />
+              </controls:WithHelp>
             </StackPanel>
             <ToggleSwitch x:Name="CompressorSwitch" Grid.Column="1" IsChecked="{Binding HasCompressor}" OnContent="{x:Static texts:Texts.Common_On}"
                           OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.VoiceEffects_Compressor}"
@@ -102,14 +108,16 @@
                   AutomationProperties.Name="{x:Static texts:Texts.VoiceEffects_More}">
           <StackPanel Spacing="16">
             <StackPanel Spacing="4">
-              <TextBlock Text="{x:Static texts:Texts.VoiceEffects_Gain}" TextWrapping="Wrap" />
-              <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.VoiceEffects_GainHint}" />
+              <controls:WithHelp Help="{x:Static texts:Texts.VoiceEffects_GainHint}">
+                <TextBlock Text="{x:Static texts:Texts.VoiceEffects_Gain}" TextWrapping="Wrap" />
+              </controls:WithHelp>
               <ContentControl x:Name="GainSlider" Content="{Binding Gain}" />
             </StackPanel>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="{x:Static texts:Texts.VoiceEffects_LowCut}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.VoiceEffects_LowCutHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.VoiceEffects_LowCutHint}">
+                  <TextBlock Text="{x:Static texts:Texts.VoiceEffects_LowCut}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <ToggleSwitch x:Name="LowCutSwitch" Grid.Column="1" IsChecked="{Binding HasLowCut}" OnContent="{x:Static texts:Texts.Common_On}" OffContent="{x:Static texts:Texts.Common_Off}"
                             VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.VoiceEffects_LowCut}"
@@ -118,8 +126,9 @@
             <StackPanel Spacing="4">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
                 <StackPanel Spacing="2" VerticalAlignment="Center">
-                  <TextBlock Text="{x:Static texts:Texts.VoiceEffects_Equalizer}" TextWrapping="Wrap" />
-                  <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.VoiceEffects_EqualizerHint}" />
+                  <controls:WithHelp Help="{x:Static texts:Texts.VoiceEffects_EqualizerHint}">
+                    <TextBlock Text="{x:Static texts:Texts.VoiceEffects_Equalizer}" TextWrapping="Wrap" />
+                  </controls:WithHelp>
                 </StackPanel>
                 <ToggleSwitch x:Name="EqualizerSwitch" Grid.Column="1" IsChecked="{Binding HasEqualizer}" OnContent="{x:Static texts:Texts.Common_On}"
                               OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.VoiceEffects_Equalizer}"

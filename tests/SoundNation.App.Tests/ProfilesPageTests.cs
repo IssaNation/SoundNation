@@ -422,7 +422,7 @@ public sealed class ProfilesPageTests
         order.Add(driver.Focused?.Name);
         driver.Press(Key.Tab);
         order.Add(driver.Focused?.Name);
-        Assert.Equal(width > 1000 ? ["ProfileBox", "MuteAllButton", "MoreButton"] : ["MuteAllButton", "MoreButton", "ProfileBox"], order);
+        Assert.Equal(width > 1000 ? ["ProfileBox", "MuteAllButton", "MoreButton"] : ["MuteAllButton", "MoreButton", "OutputBox"], order);
 
         profiles.Delete(id);
         SoundboardDriver.Settle();

@@ -25,6 +25,12 @@ public sealed record AudioSettings
     /// <summary>Gets the device the user hears.</summary>
     public AudioDeviceChoice? Me { get; init; }
 
+    /// <summary>
+    /// Gets whether <see cref="Me"/> is always the device that Windows plays to. If it is not, the user has chosen one for SoundNation alone.
+    /// While neither is chosen, it goes along with a switch if it was the same device before.
+    /// </summary>
+    public bool? MeFollowsOutput { get; init; }
+
     /// <summary>Gets the device others hear, normally a virtual cable.</summary>
     public AudioDeviceChoice? Others { get; init; }
 

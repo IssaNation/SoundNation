@@ -43,6 +43,9 @@ public sealed class SetupPageTests
         var audio = bench.App.Settings.Current.Audio;
         Assert.True(bench.App.Settings.Current.Setup.Completed);
         Assert.Equal(TestApp.Choose(SetupBench.Headphones), audio.Me);
+
+        // Windows plays there too, so it goes along with a switch.
+        Assert.True(audio.MeFollowsOutput);
         Assert.Equal(TestApp.Choose(SetupBench.CableInput), audio.Others);
         Assert.Equal(TestApp.Choose(SetupBench.Microphone), audio.Microphone);
         Assert.Equal(VoiceSourceChoice.Microphone, audio.VoiceSource);
@@ -403,6 +406,26 @@ public sealed class SetupPageTests
         Assert.Equal(TestApp.Choose(SetupBench.Headphones), bench.App.Settings.Current.Audio.Me);
         Assert.Equal(VoiceSourceChoice.None, bench.App.Settings.Current.Audio.EffectiveVoiceSource);
         Assert.True(bench.App.Settings.Current.Audio.MicrophoneMix.Muted);
+    }
+
+    [AvaloniaFact]
+    public async Task WhetherSoundsFollowTheOutputIsFoundOnceAlsoIfTheSaveIsMadeLater()
+    {
+        using var bench = new SetupBench();
+        await GoToFinishAsync(bench);
+        var hold = bench.App.Store.HoldSaves = new();
+        bench.App.Settings.Save(settings => settings with { LowImpactMode = true });
+
+        bench.Press("FinishButton");
+        bench.App.Services.Outputs.Dispose();
+        bench.App.Catalog.Devices = [.. bench.App.Catalog.Devices.Select(device => device with { IsDefault = device.Id == SetupBench.Speakers.Id })];
+        await bench.App.Services.Devices.Load();
+        bench.App.Store.HoldSaves = null;
+        hold.SetResult();
+        await bench.App.Settings.FlushAsync();
+
+        Assert.True(bench.App.Settings.Current.Audio.MeFollowsOutput);
+        Assert.True(bench.App.Store.Stored.Audio.MeFollowsOutput);
     }
 
     [AvaloniaFact]

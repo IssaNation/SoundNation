@@ -24,8 +24,9 @@
     <StackPanel Spacing="16">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
         <StackPanel Spacing="2" VerticalAlignment="Center">
-          <TextBlock Text="{x:Static texts:Texts.VoiceChanger_Title}" TextWrapping="Wrap" />
-          <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.VoiceChanger_Hint}" />
+          <controls:WithHelp Help="{x:Static texts:Texts.VoiceChanger_Hint}">
+            <TextBlock Text="{x:Static texts:Texts.VoiceChanger_Title}" TextWrapping="Wrap" />
+          </controls:WithHelp>
         </StackPanel>
         <ToggleSwitch x:Name="ChangerSwitch" Grid.Column="1" IsChecked="{Binding IsOn}" IsEnabled="{Binding CanSwitch}" OnContent="{x:Static texts:Texts.Common_On}"
                       OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.VoiceChanger_Title}"
@@ -102,31 +103,32 @@
       <StackPanel Spacing="16" IsVisible="{Binding HasEngine}">
         <StackPanel Spacing="16" IsVisible="{Binding HasVoice}">
           <Border Classes="Line" />
-          <StackPanel Spacing="4">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
             <ContentControl x:Name="PitchSlider" Content="{Binding Pitch}" />
-            <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.VoiceChanger_PitchHint}" />
-          </StackPanel>
-          <StackPanel Spacing="4" IsVisible="{Binding HasAccent}">
+            <controls:HelpMark Grid.Column="1" VerticalAlignment="Center" Help="{x:Static texts:Texts.VoiceChanger_PitchHint}" Subject="{Binding Pitch.Name}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsVisible="{Binding HasAccent}">
             <ContentControl x:Name="AccentSlider" Content="{Binding Accent}" />
-            <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.VoiceChanger_AccentHint}" />
-          </StackPanel>
+            <controls:HelpMark Grid.Column="1" VerticalAlignment="Center" Help="{x:Static texts:Texts.VoiceChanger_AccentHint}" Subject="{Binding Accent.Name}" />
+          </Grid>
         </StackPanel>
 
         <Expander x:Name="ChangerExpander" Header="{x:Static texts:Texts.VoiceChanger_More}" IsExpanded="{Binding IsMoreOpen}" HorizontalAlignment="Stretch"
                   AutomationProperties.Name="{x:Static texts:Texts.VoiceChanger_More}">
           <StackPanel Spacing="16">
-            <StackPanel Spacing="4" IsVisible="{Binding HasVoice}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsVisible="{Binding HasVoice}">
               <ContentControl x:Name="SizeSlider" Content="{Binding Size}" />
-              <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.VoiceChanger_SizeHint}" />
-            </StackPanel>
-            <StackPanel Spacing="4" IsVisible="{Binding HasVoice}">
+              <controls:HelpMark Grid.Column="1" VerticalAlignment="Center" Help="{x:Static texts:Texts.VoiceChanger_SizeHint}" Subject="{Binding Size.Name}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsVisible="{Binding HasVoice}">
               <ContentControl x:Name="LoudnessSlider" Content="{Binding Loudness}" />
-              <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.VoiceChanger_LoudnessHint}" />
-            </StackPanel>
+              <controls:HelpMark Grid.Column="1" VerticalAlignment="Center" Help="{x:Static texts:Texts.VoiceChanger_LoudnessHint}" Subject="{Binding Loudness.Name}" />
+            </Grid>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="{x:Static texts:Texts.VoiceChanger_ShortDelay}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.VoiceChanger_ShortDelayHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.VoiceChanger_ShortDelayHint}">
+                  <TextBlock Text="{x:Static texts:Texts.VoiceChanger_ShortDelay}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <ToggleSwitch x:Name="ShortDelaySwitch" Grid.Column="1" IsChecked="{Binding HasShortDelay}" OnContent="{x:Static texts:Texts.Common_On}"
                             OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.VoiceChanger_ShortDelay}"
@@ -134,8 +136,9 @@
             </Grid>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
               <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Text="{x:Static texts:Texts.VoiceChanger_KeepReady}" TextWrapping="Wrap" />
-                <TextBlock Classes="Secondary" Text="{x:Static texts:Texts.VoiceChanger_KeepReadyHint}" />
+                <controls:WithHelp Help="{x:Static texts:Texts.VoiceChanger_KeepReadyHint}">
+                  <TextBlock Text="{x:Static texts:Texts.VoiceChanger_KeepReady}" TextWrapping="Wrap" />
+                </controls:WithHelp>
               </StackPanel>
               <ToggleSwitch x:Name="KeepReadySwitch" Grid.Column="1" IsChecked="{Binding KeepsReady}" OnContent="{x:Static texts:Texts.Common_On}"
                             OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.VoiceChanger_KeepReady}"

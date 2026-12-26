@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SoundNation.App.Controls;
+using SoundNation.App.Services;
 using SoundNation.App.Shell;
 using SoundNation.App.ViewModels;
 using SoundNation.Audio;
@@ -187,7 +188,7 @@ public sealed class FlyoutTests
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(
             [("Desk", true), ("Headset (Buds Pro) (not connected)", false), ("Headphones (USB Audio)", true)],
-            flyout.OutputBox.Items.OfType<FlyoutOutput>().Select(output => (output.Name, output.CanUse)));
+            flyout.OutputBox.Items.OfType<OutputChoice>().Select(output => (output.Name, output.CanUse)));
         Assert.Equal("Headphones (USB Audio)", flyout.OutputBox.SelectedItem!.ToString());
 
         // The choice says it already.

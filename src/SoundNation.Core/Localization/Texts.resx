@@ -100,6 +100,10 @@
     <value>Your microphone</value>
     <comment>Heading above a list of microphones.</comment>
   </data>
+  <data name="Common_About" xml:space="preserve">
+    <value>About {0}</value>
+    <comment>Name of a button with a question mark, for a screen reader. It shows what something does. {0}: its name.</comment>
+  </data>
   <data name="Common_YouHear" xml:space="preserve">
     <value>You hear</value>
     <comment>Heading above the device on which the user hears sounds.</comment>
@@ -2036,9 +2040,6 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Turn it on</value>
     <comment>Link to the page "Microphone". It: the microphone.</comment>
   </data>
-  <data name="Devices_MeHint" xml:space="preserve">
-    <value>Your headphones or speakers. Sounds play here for you.</value>
-  </data>
   <data name="Devices_OthersHint" xml:space="preserve">
     <value>A virtual cable: a small extra program that Discord and games see as a microphone. SoundNation plays into one end of it, and they listen at the other.</value>
   </data>
@@ -2170,6 +2171,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>None</value>
     <comment>In a list of devices: use none.</comment>
   </data>
+  <data name="Device_SameAsOutput" xml:space="preserve">
+    <value>Same as your output</value>
+    <comment>In a list of devices: whatever device Windows plays to. "Your output" is the heading of that device.</comment>
+  </data>
   <data name="Device_Unknown" xml:space="preserve">
     <value>Unknown device</value>
     <comment>In a list of devices, in place of a name.</comment>
@@ -2192,11 +2197,11 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
 
   <!-- Switching between outputs, and the user's own names for devices. -->
   <data name="Outputs_Title" xml:space="preserve">
-    <value>Your outputs</value>
-    <comment>Heading of a list of devices the user switches between, such as headphones and speakers.</comment>
+    <value>Your output</value>
+    <comment>Heading above the device that apps and SoundNation play on, such as headphones or speakers.</comment>
   </data>
   <data name="Outputs_Hint" xml:space="preserve">
-    <value>Switch where your apps and SoundNation play, here, at the tray icon or with a hotkey. Windows keeps your choice, also when SoundNation is closed.</value>
+    <value>All your apps play here. Windows keeps your choice, also when SoundNation is closed. Discord and other voice chats can stay on a device of their own, which you choose in their settings.</value>
   </data>
   <data name="Outputs_Empty" xml:space="preserve">
     <value>Add the devices you switch between, your favorite first.</value>
@@ -2233,6 +2238,38 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>In use</value>
     <comment>The state of a device: Windows plays to it.</comment>
   </data>
+  <data name="Outputs_InUseInstead" xml:space="preserve">
+    <value>In use instead of {0}</value>
+    <comment>The state of a device: SoundNation has switched to it. {0}: the name of the device that was used before.</comment>
+  </data>
+  <data name="Outputs_Stop" xml:space="preserve">
+    <value>Stop using</value>
+    <comment>Button beside the device in use: go back to the one that was used before.</comment>
+  </data>
+  <data name="Outputs_StopNamed" xml:space="preserve">
+    <value>Stop using {0} and go back to {1}</value>
+    <comment>The button "Stop using" for a screen reader. {0} and {1}: names of devices.</comment>
+  </data>
+  <data name="Outputs_GoBack" xml:space="preserve">
+    <value>Go back to {0}</value>
+    <comment>Button: use the device again that was used before SoundNation switched. {0}: its name.</comment>
+  </data>
+  <data name="Outputs_SoundsTitle" xml:space="preserve">
+    <value>SoundNation's sounds</value>
+    <comment>Heading above the device on which the user hears their soundboard.</comment>
+  </data>
+  <data name="Outputs_SoundsHint" xml:space="preserve">
+    <value>Where you hear your soundboard yourself. "Same as your output" goes along when you switch.</value>
+    <comment>"Same as your output": the choice of that name.</comment>
+  </data>
+  <data name="Outputs_ListTitle" xml:space="preserve">
+    <value>Quick switching</value>
+    <comment>Heading of a list of devices the user switches between, such as headphones and speakers.</comment>
+  </data>
+  <data name="Outputs_ListHint" xml:space="preserve">
+    <value>The devices that a hotkey and the tray icon switch between, your favorite first. "Stop using" goes back to the device from before and keeps the list as it is.</value>
+    <comment>"Stop using": the button of that name.</comment>
+  </data>
   <data name="Outputs_Absent" xml:space="preserve">
     <value>Not connected</value>
     <comment>The state of a device.</comment>
@@ -2246,7 +2283,7 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <comment>Name of a switch. The order: that of the devices in the list.</comment>
   </data>
   <data name="Outputs_FollowHint" xml:space="preserve">
-    <value>If the device in use goes, SoundNation switches to the next one. If one higher up comes, it switches to that. Some wireless headsets stay connected for Windows while they are off, so nothing is switched then.</value>
+    <value>This needs at least two devices in the list. If the device in use goes, SoundNation switches to the next one. If one higher up comes, it switches to that. Some wireless headsets stay connected for Windows while they are off, so nothing is switched then.</value>
   </data>
   <data name="Outputs_HotkeyIs" xml:space="preserve">
     <value>The hotkey {0} switches to the next one.</value>
@@ -3364,6 +3401,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Put the balance back to the middle</value>
     <comment>Button.</comment>
   </data>
+  <data name="Mixer_OutputSettings" xml:space="preserve">
+    <value>Output settings</value>
+    <comment>Link to the page "Devices".</comment>
+  </data>
   <data name="Mixer_OpenMicrophone" xml:space="preserve">
     <value>Microphone settings</value>
     <comment>Button that opens the Microphone page.</comment>
@@ -3773,6 +3814,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   </data>
   <data name="OnlyForMe_Hint" xml:space="preserve">
     <value>Hear your voice with its effects while others hear nothing of it. Use headphones. When you leave this page or the window, others can hear you again, if they could before. An app that uses your microphone itself still hears you.</value>
+  </data>
+  <data name="OnlyForMe_Until" xml:space="preserve">
+    <value>When you leave this page or the window, others can hear you again, if they could before.</value>
+    <comment>Below the switch "Only for me" while it is on.</comment>
   </data>
   <data name="OnlyForMe_NotNow" xml:space="preserve">
     <value>This needs your microphone and the device you hear on. One of them is not running.</value>

@@ -5,6 +5,7 @@ using SoundNation.App.Services;
 using SoundNation.App.Setup;
 using SoundNation.Audio;
 using SoundNation.Core.Localization;
+using SoundNation.Core.Outputs;
 using SoundNation.Core.Profiles;
 using SoundNation.Core.Settings;
 
@@ -30,7 +31,7 @@ internal sealed partial class DeviceChooserViewModel(AppServices services, Endpo
     public partial DeviceChoice? Chosen { get; set; }
 
     /// <summary>Gets a value indicating whether to offer another name for the chosen device.</summary>
-    public bool CanRename => canRename && Chosen?.Id is not null;
+    public bool CanRename => canRename && Chosen is { Id: not null, FollowsOutput: false };
 
     /// <summary>Gets the words on that button for a screen reader.</summary>
     public string? RenameName => Texts.DeviceName_RenameNamed.With(services.DeviceNames.Of(Chosen?.Id, Chosen?.WindowsName));
@@ -39,6 +40,14 @@ internal sealed partial class DeviceChooserViewModel(AppServices services, Endpo
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAction), nameof(IsWarning))]
     public partial EndpointAdvice? Status { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether to show the state: not while all is well and the list says which device it is. "Same as your output"
+    /// does not say it if sounds cannot follow there, because others would hear them.
+    /// </summary>
+    public bool HasStatus => Status is not null
+        && (services.Audio.GetStatus(role) is not { State: EndpointState.Running, Problem: EndpointProblem.None }
+            || (Chosen?.FollowsOutput == true && !OutputSwitch.IsSame(services.Settings.Current.Audio.Me?.DeviceId, services.Outputs.CurrentId)));
 
     /// <summary>Gets a value indicating whether the state needs the user.</summary>
     public bool IsWarning => Status is { Severity: Severity.Warning };
@@ -72,13 +81,27 @@ internal sealed partial class DeviceChooserViewModel(AppServices services, Endpo
         Status = services.Audio.GetAdvice(role);
         IsFeedback = services.Audio.GetStatus(role).Problem == EndpointProblem.FeedbackLoop;
         ProfileNote = role == EndpointRole.Microphone ? ProfileTexts.DescribeOwn(services.Profiles, ProfilePart.Microphone) : null;
+        OnPropertyChanged(nameof(HasStatus));
         _isRefreshing = false;
     }
 
     partial void OnChosenChanged(DeviceChoice? value)
     {
         // One that is not connected can only be the one that is chosen already.
-        if (!_isRefreshing && value is { IsMissing: false })
+        if (_isRefreshing || value is not { IsMissing: false })
+        {
+            return;
+        }
+
+        if (value.FollowsOutput)
+        {
+            services.Outputs.LetSoundsFollow();
+        }
+        else if (role == EndpointRole.Me)
+        {
+            services.Audio.SelectOwnHearing(value.Device);
+        }
+        else
         {
             services.Audio.SelectDevice(role, value.Device);
         }

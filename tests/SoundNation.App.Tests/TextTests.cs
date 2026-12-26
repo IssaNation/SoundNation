@@ -11,13 +11,13 @@ public sealed partial class TextTests
     // The attributes that hold something the user sees or hears. A new control may bring another one.
     private static readonly string[] TextAttributes =
     [
-        "Text", "Content", "Header", "Title", "Description", "Message", "PlaceholderText", "OnContent", "OffContent",
+        "Text", "Content", "Header", "Title", "Description", "Message", "PlaceholderText", "OnContent", "OffContent", "Help", "MoreHelp",
         "PrimaryButtonText", "SecondaryButtonText", "CloseButtonText", "ToolTip.Tip",
         "AutomationProperties.Name", "AutomationProperties.HelpText", "AutomationProperties.ItemStatus", "AutomationProperties.ItemType",
     ];
 
     // Names and formats, which are the same in every language.
-    private static readonly string[] Allowed = ["SoundNation"];
+    private static readonly string[] Allowed = ["SoundNation", "?"];
 
     private static readonly string Sources = Path.Combine(FindRepository(), "src");
 

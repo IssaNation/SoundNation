@@ -43,7 +43,7 @@ internal sealed class MicrophoneDriver<TCard> : IDisposable
 
     /// <summary>Gets the names of all that can be used in the card now.</summary>
     public IEnumerable<string?> Shown() => [.. View.GetVisualDescendants().OfType<Control>()
-        .Where(control => control is Button or ComboBox or RangeBase or Expander && control.IsEffectivelyVisible && control.TemplatedParent is null)
+        .Where(control => control is not HelpMark && control is Button or ComboBox or RangeBase or Expander && control.IsEffectivelyVisible && control.TemplatedParent is null)
         .Select(control => control.Name)];
 
     /// <summary>Opens a part that is closed at first.</summary>

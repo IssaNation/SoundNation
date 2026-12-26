@@ -1,0 +1,30 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:SoundNation.App.Controls">
+
+  <!-- The circle is smaller than what can be clicked. -->
+  <ControlTheme x:Key="{x:Type controls:HelpMark}" TargetType="controls:HelpMark">
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    <Setter Property="ToolTip.ShowDelay" Value="200" />
+    <Setter Property="ToolTip.Placement" Value="Bottom" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Background="Transparent">
+          <Border Name="Circle" Width="17" Height="17" CornerRadius="8.5" BorderThickness="1" BorderBrush="{TemplateBinding Foreground}" Background="Transparent" />
+          <TextBlock Name="Sign" Text="?" FontSize="11" LineHeight="17" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Foreground="{TemplateBinding Foreground}" AutomationProperties.AccessibilityView="Raw" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:pointerover">
+      <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>
