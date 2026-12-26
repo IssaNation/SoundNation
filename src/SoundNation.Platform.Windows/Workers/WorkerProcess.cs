@@ -73,9 +73,11 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
     /// <param name="memoryLimitBytes">The most memory it may use.</param>
     /// <param name="readsNothing">Whether it can read only what all users can. A PC can have a reason not to start it
     /// like that. Otherwise it can read what the user can, but change nothing either.</param>
+    /// <param name="makesCode">Whether the program makes code while it runs, as Python does. A native one that does not is
+    /// kept from it.</param>
     /// <returns>The process, which may still fail to start up.</returns>
     /// <exception cref="Win32Exception">Windows did not start it.</exception>
-    public static WorkerProcess Start(string program, string arguments, long memoryLimitBytes, bool readsNothing)
+    public static WorkerProcess Start(string program, string arguments, long memoryLimitBytes, bool readsNothing, bool makesCode = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(program);
         ArgumentException.ThrowIfNullOrWhiteSpace(arguments);
@@ -91,7 +93,7 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
             answers = new(PipeDirection.In, HandleInheritability.Inheritable, PipeBytes);
             var pipes = stackalloc nint[] { requests.ClientSafePipeHandle.DangerousGetHandle(), answers.ClientSafePipeHandle.DangerousGetHandle() };
             var commandLine = $"\"{program}\" {arguments} {pipes[0]} {pipes[1]}";
-            var process = Start(program, commandLine, pipes, job, readsNothing, isNative);
+            var process = Start(program, commandLine, pipes, job, readsNothing, isNative, makesCode);
             return new((int)process.ProcessId, new(process.Process, ownsHandle: true), job, requests, answers);
         }
         catch
@@ -201,7 +203,7 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
         }
     }
 
-    private static PROCESS_INFORMATION Start(string program, string commandLine, nint* pipes, SafeWaitHandle job, bool readsNothing, bool isNative)
+    private static PROCESS_INFORMATION Start(string program, string commandLine, nint* pipes, SafeWaitHandle job, bool readsNothing, bool isNative, bool makesCode)
     {
         const int MaxAttributes = 4;
         nuint size = 0;
@@ -217,7 +219,7 @@ public sealed unsafe class WorkerProcess : IWorkerProcess
             var jobHandle = job.DangerousGetHandle();
             ThrowIfFailed(UpdateProcThreadAttribute(list, 0, AttributeJobList, &jobHandle, (nuint)sizeof(nint), null, null));
             ThrowIfFailed(UpdateProcThreadAttribute(list, 0, AttributeHandleList, pipes, 2 * (nuint)sizeof(nint), null, null));
-            var mitigations = isNative ? Mitigations | NoDynamicCode : Mitigations;
+            var mitigations = isNative && !makesCode ? Mitigations | NoDynamicCode : Mitigations;
             uint noChildren = 1;
             if (readsNothing)
             {

@@ -48,7 +48,7 @@ dotnet run --project src\SoundNation.App
 
 ## Roadmap
 
-The plan and its milestones are in [docs/PLAN.md](docs/PLAN.md). The soundboard is built (milestones M0 to M5). So are the mixer for apps (M6), switching devices (M7), the voice effects (M8) and profiles for games (M9). Next is the voice changer.
+The plan and its milestones are in [docs/PLAN.md](docs/PLAN.md). The soundboard is built (milestones M0 to M5). So are the mixer for apps (M6), switching devices (M7), the voice effects (M8) and profiles for games (M9). The voice changer is being built: it works in the test tool, but not in the app yet.
 
 ## Contributing
 

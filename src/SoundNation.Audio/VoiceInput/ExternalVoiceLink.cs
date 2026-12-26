@@ -12,20 +12,21 @@ namespace SoundNation.Audio.VoiceInput;
     Justification = "A transport that was given up may still wait on the event; its finalizer closes it.")]
 internal sealed class ExternalVoiceLink : IExternalVoiceLink
 {
-    // Two seconds each way: more than the longest declared latency (1 s) and chunk (500 ms) together.
+    // Two seconds each way: more than the longest delay (1 s) and what a voice changer may give back at once.
     private const int CapacityBlocks = 200;
 
     private readonly VoiceSession _session;
+    private readonly TimeProvider _time;
     private readonly AutoResetEvent _inputAvailable = new(false);
     private bool _closed;
     private HealthReport _health = new(ExternalSourceHealth.Starting, null);
 
-    public ExternalVoiceLink(VoiceSession session, int epoch, int chunkFrames, TimeSpan maxLatency)
+    public ExternalVoiceLink(VoiceSession session, int epoch, TimeSpan delay, TimeProvider time)
     {
         _session = session;
+        _time = time;
         Epoch = epoch;
-        ChunkBlocks = chunkFrames / VoiceBlockFormat.FrameCount;
-        MaxLatency = maxLatency;
+        Delay = delay;
     }
 
     /// <summary>
@@ -34,10 +35,8 @@ internal sealed class ExternalVoiceLink : IExternalVoiceLink
     /// </summary>
     public int Epoch { get; }
 
-    /// <summary>Gets the number of blocks the transport delivers at once.</summary>
-    public int ChunkBlocks { get; }
-
-    public TimeSpan MaxLatency { get; }
+    /// <summary>Gets how long after an input block its output block is played.</summary>
+    public TimeSpan Delay { get; }
 
     /// <summary>Gets the changed blocks. The capture thread is their only reader.</summary>
     public VoiceBlockRing Output { get; } = new(CapacityBlocks);
@@ -96,6 +95,15 @@ internal sealed class ExternalVoiceLink : IExternalVoiceLink
         }
 
         return !Volatile.Read(ref _closed) && Output.TryWrite(header, samples);
+    }
+
+    /// <inheritdoc/>
+    public void BeginSession()
+    {
+        if (!Volatile.Read(ref _closed))
+        {
+            _session.Begin(AudioClock.Now(_time));
+        }
     }
 
     /// <inheritdoc/>

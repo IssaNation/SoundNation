@@ -11,22 +11,20 @@ internal sealed class FakeVoiceTransport(int chunkBlocks = 1) : IExternalVoiceTr
 
     private readonly List<(VoiceBlockHeader Header, float[] Samples)> _chunk = [];
     private readonly Queue<(int DueTick, List<(VoiceBlockHeader Header, float[] Samples)> Blocks)> _working = [];
-    private readonly int _chunkFrames = chunkBlocks * VoiceBlockFormat.FrameCount;
+    private readonly TimeSpan _delay = TimeSpan.FromMilliseconds((chunkBlocks * 10) + 50);
     private int _tick;
 
-    public int ChunkFrames
+    public TimeSpan Delay
     {
         get
         {
             TimingReads++;
             TimingGate.Pass();
-            return TimingError is { } error ? throw error : _chunkFrames;
+            return TimingError is { } error ? throw error : _delay;
         }
 
-        init => _chunkFrames = value;
+        init => _delay = value;
     }
-
-    public TimeSpan MaxLatency { get; init; } = TimeSpan.FromMilliseconds(500);
 
     /// <summary>Gets or sets how many ticks a chunk takes, given the chunk's number.</summary>
     public Func<int, int> ProcessingTicks { get; set; } = _ => 1;
@@ -98,7 +96,7 @@ internal sealed class FakeVoiceTransport(int chunkBlocks = 1) : IExternalVoiceTr
             }
 
             _chunk.Add((header, [.. samples.Select(sample => sample * Gain)]));
-            if (_chunk.Count * VoiceBlockFormat.FrameCount == _chunkFrames)
+            if (_chunk.Count == chunkBlocks)
             {
                 _working.Enqueue((_tick + ProcessingTicks(Chunks++), [.. _chunk]));
                 _chunk.Clear();

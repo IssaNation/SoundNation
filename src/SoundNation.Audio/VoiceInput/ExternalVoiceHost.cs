@@ -12,9 +12,7 @@ namespace SoundNation.Audio.VoiceInput;
 /// </remarks>
 internal sealed class ExternalVoiceHost
 {
-    private const int MaxChunkFrames = VoiceBlockFormat.SampleRate / 2;
-
-    private static readonly TimeSpan MaxLatency = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan MaxDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan CallLimit = TimeSpan.FromSeconds(2);
 
     private readonly VoiceRouting _routing;
@@ -28,7 +26,7 @@ internal sealed class ExternalVoiceHost
 
     // Changed only by the work in progress.
     private IExternalVoiceTransport? _transport;
-    private Timing? _timing;
+    private TimeSpan? _delay;
     private ExternalVoiceLink? _link;
     private ExternalVoiceLink.HealthReport? _withoutLink;
 
@@ -97,7 +95,7 @@ internal sealed class ExternalVoiceHost
         if (transport != _transport)
         {
             _transport = transport;
-            _timing = null;
+            _delay = null;
         }
 
         Volatile.Write(ref _withoutLink, transport is null ? null : new(ExternalSourceHealth.Starting, null));
@@ -107,20 +105,25 @@ internal sealed class ExternalVoiceHost
             return;
         }
 
-        if (_timing is null)
+        if (_delay is null)
         {
-            Timing? timing = null;
-            var problem = await CallAsync(() => timing = new Timing(transport.ChunkFrames, transport.MaxLatency)).ConfigureAwait(false);
-            if ((problem ?? timing!.Problem) is { } wrong)
+            var delay = TimeSpan.Zero;
+            var problem = await CallAsync(() => delay = transport.Delay).ConfigureAwait(false);
+            if (problem is null && (delay <= TimeSpan.Zero || delay > MaxDelay))
             {
-                Volatile.Write(ref _withoutLink, new(ExternalSourceHealth.Failed, wrong));
+                problem = "The voice changer's delay must be above zero and at most one second.";
+            }
+
+            if (problem is not null)
+            {
+                Volatile.Write(ref _withoutLink, new(ExternalSourceHealth.Failed, problem));
                 return;
             }
 
-            _timing = timing;
+            _delay = delay;
         }
 
-        var link = new ExternalVoiceLink(_routing.Session, epoch, _timing!.ChunkFrames, _timing.MaxLatency);
+        var link = new ExternalVoiceLink(_routing.Session, epoch, _delay.Value, _time);
         Volatile.Write(ref _link, link);
         if (await CallAsync(() => transport.Connect(link)).ConfigureAwait(false) is { } failure)
         {
@@ -175,19 +178,5 @@ internal sealed class ExternalVoiceHost
     {
         _routing.Link = link;
         _routing.Session.Begin(AudioClock.Now(_time));
-    }
-
-    private sealed record Timing(int ChunkFrames, TimeSpan MaxLatency)
-    {
-        public string? Problem => this switch
-        {
-            _ when ChunkFrames is < VoiceBlockFormat.FrameCount or > MaxChunkFrames || ChunkFrames % VoiceBlockFormat.FrameCount != 0 =>
-                $"The voice changer's chunk must be a multiple of {VoiceBlockFormat.FrameCount} samples, up to {MaxChunkFrames}; it is {ChunkFrames}.",
-            _ when MaxLatency <= TimeSpan.Zero || MaxLatency > ExternalVoiceHost.MaxLatency =>
-                "The voice changer's latency must be above zero and at most one second.",
-            _ when MaxLatency < AudioEngineFormat.ToDuration(ChunkFrames) =>
-                "The voice changer's latency includes collecting a chunk, so it cannot be shorter than one.",
-            _ => null,
-        };
     }
 }

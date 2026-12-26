@@ -50,6 +50,10 @@ jobs:
           --logger trx
           --results-directory TestResults
 
+      # The runner's own Python. It has neither torch nor faiss, so the tests that need the engine's Python are skipped here.
+      - name: Test the voice changer's helper
+        run: python -B -m unittest discover tests/SoundNation.VoiceHelper.Tests
+
       - name: Upload test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -12,8 +12,8 @@ namespace SoundNation.Audio;
 /// </para>
 /// <para>
 /// The engine starts a new session at every mute, unmute, source change, microphone reopen, stall and
-/// reset, when others are connected again, and when the output is older than
-/// <see cref="IExternalVoiceTransport.MaxLatency"/> allows. It drops output of older sessions, output that
+/// reset, when others are connected again, when the output is older than
+/// <see cref="IExternalVoiceTransport.Delay"/> allows, and when the transport asks for one. It drops output of older sessions, output that
 /// comes too late, and everything before the session's marked block, so that nothing said before the change
 /// can be heard after it. While the microphone is muted no blocks are sent.
 /// </para>
@@ -41,6 +41,12 @@ public interface IExternalVoiceLink
     /// <param name="samples">Exactly <see cref="VoiceBlockFormat.FrameCount"/> samples. Values that are not finite numbers are played as silence.</param>
     /// <returns><see langword="false"/> when the queue is full or the link is closed; the block is dropped.</returns>
     bool TryWriteOutput(in VoiceBlockHeader header, ReadOnlySpan<float> samples);
+
+    /// <summary>
+    /// Begins a new session, so that nothing that was said until now is heard any more. For a transport that changes into
+    /// another voice. Any thread.
+    /// </summary>
+    void BeginSession();
 
     /// <summary>Reports the transport's state, for display. Any thread.</summary>
     /// <param name="health">The state.</param>

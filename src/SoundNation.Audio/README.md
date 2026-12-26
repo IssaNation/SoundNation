@@ -100,7 +100,7 @@ output, so it does not matter which thread, device or driver was held up on the 
   nothing from the queue, not even for a fade: it fades out the last frame that it played. It looks at the
   settings again after it has read the queue. When it opens again, it plays only what was recorded since. Me
   follows the same rule, so turning on your own voice takes until the queue has filled with new audio.
-- **Too old** means older than the queue's target (50 ms by default) plus 400 ms, the declared latency of an
+- **Too old** means older than the queue's target (50 ms by default) plus 400 ms, the declared delay of an
   external source, and the 20 ms that noise suppression holds the voice back. Everything up to such a frame is dropped, the frames kept for interpolation included, and the
   queue fills again. That counts as a resync. The 400 ms are what ordinary running can need: 250 ms
   for the slowest wireless microphones, 100 ms for a thread or device that is held up, and the rest for packets.
@@ -133,8 +133,9 @@ fails, hangs or cannot work, the source counts as failed (`VoiceBusStatistics.He
 
 - The settings choose nothing until the user turned the microphone on. "Nothing" closes the microphone; a mute
   keeps it open. A `SetVoiceSource` wins over a `ConfigureAsync` called before it, also over one that still waits.
-- The microphone is the clock: one block is played for every 10 ms recorded. A source that delivers
-  300 ms at a time therefore plays without gaps, as long as each batch is on time.
+- The microphone is the clock: one block is played for every 10 ms recorded. A block of an external source is played
+  exactly as long after it was recorded as the source declared (`Delay`). So one that delivers 300 ms at a time, or takes
+  now longer and now shorter, plays without gaps, as long as each block is there by then.
 - Every mute, unmute, source change, reopened microphone, stall and `ResetVoiceBus` begins a new
   **session**, and so does turning all voice effects or noise suppression on or off, connecting others, or turning the microphone's level or its send to others
   up from zero. Everything from before it is dropped, wherever it is on its way, so that nothing said
@@ -146,9 +147,9 @@ fails, hangs or cannot work, the source counts as failed (`VoiceBusStatistics.He
   without a usable time is dropped until one with a time has shown that the old ones are through. With a
   driver that never gives a time, as much audio is dropped as the driver and the device buffer can
   hold: with the default buffers, the first 350 ms after an unmute.
-- A source answers within the latency it declared. When its answer is clearly older, because it was
+- A source answers within the delay it declared. When its answer is clearly older, because it was
   stuck or slow to start, a new session begins, so that it never plays what was said long ago. After
-  the declared latency plus two seconds without an answer in time, `VoiceBusNotResponding` is raised.
+  the declared delay plus two seconds without an answer in time, `VoiceBusNotResponding` is raised.
 - When the source delivers nothing for 100 ms, the voice goes silent and `VoiceBusStalled` is
   raised. The unchanged microphone never takes its place.
 
@@ -173,6 +174,31 @@ it gives back is shaped. The level, the mute and the sends of the microphone com
   With the gate off, but another effect on, it shows it too, so a threshold can be chosen first.
 
 The Lab's `voice-effects` runs the same effects over a file.
+
+### The voice changer
+
+`VoiceChanger` is an external source that gives the voice to another process and gets it back changed (`VoiceChanging`). The
+process is `voice_helper.py` in the Python of the RVC engine. The app does not use it yet; the Lab's `voice-changer` does.
+
+- `Use` starts the process if there is none, and gives it a voice (`ChangedVoice`) or other settings for the one it has. `Status`
+  says how far it is, or what went wrong. Use it as the voice source only when it is `Ready`.
+- It collects 10 ms blocks into a piece (`VoiceChangerTiming`, 250 ms by default) and keeps their headers. The process gets the
+  samples with a number, and answers with as many samples. An answer with another number or length ends the process.
+- Each other voice begins a new session of the voice bus, and so does the moment when it is ready. So nothing is heard any more of
+  what the voice before said last, nor of what was said while the new one was loaded. Other settings change without a pause.
+- A piece begins anew after a new session and after anything that is missing between two blocks. Then the process forgets all
+  it heard before. No piece ever holds blocks of two sessions.
+- At most two pieces are on their way. If the process is slower than that, whole pieces are left out (`PiecesLeftOut`), so it
+  never falls behind for good.
+- The declared delay is a piece and an allowance for the computing (100 ms by default). What comes out is 150 to 160 ms older
+  still, because the engine holds that back for its crossfade.
+- One thread counts how long an answer takes: 120 s for the start, 60 s for a voice, 3 s for a piece. After that it ends the
+  process. The time a PC sleeps does not count.
+- The two pipes carry a kind, a length and the content (`VoiceHelperProtocol`). The process can read no more than what every user of the
+  PC can, and gets the files of a voice as open handles, never their names.
+
+The tests use a stand-in for the process. Those of the Python file itself are in `tests/SoundNation.VoiceHelper.Tests`, and need no
+engine; with the engine's Python they also compare its readers with those of torch and faiss.
 
 ## Real-time rules
 

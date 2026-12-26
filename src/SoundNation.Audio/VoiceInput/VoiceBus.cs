@@ -14,11 +14,10 @@ namespace SoundNation.Audio.VoiceInput;
 /// is not reused. Real-time rules apply to everything but the constructor and <see cref="SetTarget"/>.
 /// </para>
 /// <para>
-/// External audio is played one 10 ms block for every 10 ms of microphone time. Voice changers deliver in
-/// batches, so playing starts two blocks after the first batch of a session arrives; the blocks of each
-/// batch then last until just after the next one is due. Which block belongs to which 10 ms is fixed from
-/// there on: a block that misses its time is dropped, not played late. A source that was stuck, and
-/// answers with audio older than its declared latency allows, gets a new session to begin again with.
+/// External audio is played one 10 ms block for every 10 ms of microphone time, each as long after it was
+/// recorded as the source declares (<see cref="IExternalVoiceTransport.Delay"/>). So it does not matter how
+/// much the source's answers vary within that. A block that misses its time is dropped, not played late. A
+/// source that was stuck, and begins with audio that is clearly older, gets a new session to begin again with.
 /// </para>
 /// <para>
 /// Everything written to an output carries the time the microphone recorded it, and the output decides by
@@ -33,12 +32,6 @@ namespace SoundNation.Audio.VoiceInput;
 /// </remarks>
 internal sealed class VoiceBus
 {
-    /// <summary>The spare blocks kept between a batch's arrival and its playing.</summary>
-    public const int MarginBlocks = 2;
-
-    /// <summary>The blocks beyond a full batch and the margin that may pile up before the excess is dropped.</summary>
-    public const int ResyncSlackBlocks = 4;
-
     /// <summary>The missed blocks in a row that make a stall: 100 ms.</summary>
     public const int StallBlocks = 10;
 
@@ -48,10 +41,10 @@ internal sealed class VoiceBus
     private const int DecayFrames = VoiceBlockFormat.SampleRate * 5 / 1000;
     private const int JoinFrames = VoiceBlockFormat.SampleRate * 2 / 1000;
 
-    // A block may be this much older than the transport's latency when a session starts to play, and this
-    // much older when it is played: it has waited for the margin by then, and capture times jitter.
-    private const int StartSlackBlocks = ResyncSlackBlocks;
-    private const int PlaySlackBlocks = MarginBlocks + (2 * ResyncSlackBlocks);
+    // How many blocks more than the source's delay the first block of a session may be old. The whole session
+    // has the delay that it begins with. And how many more a block may be old when it is played: the times jitter.
+    private const int StartSlackBlocks = 4;
+    private const int PlaySlackBlocks = 10;
 
     // How far a packet's capture time may lie from now and still be believed. A packet at the limit still has
     // 100 ms to spare before the outputs find it too old: a driver whose clock is off by more is not believed,
@@ -112,7 +105,7 @@ internal sealed class VoiceBus
     private bool _sessionStartSent;
     private bool _inputGap;
     private bool _anchored;
-    private int _marginRemaining;
+    private int _blocksToWait;
     private long _nextSequence;
     private long _lastPlayed;
     private int _missedInARow;
@@ -222,10 +215,13 @@ internal sealed class VoiceBus
 
         // A guess that goes back is no gap: it corrects itself, and taking audio for older than it is does no harm.
         var apart = captureTime - _receivedUntil;
-        if (_effects.Way != VoiceWay.Untouched && (apart > MaxJitter || (timed && apart < -MaxJitter)))
+        if (apart > MaxJitter || (timed && apart < -MaxJitter))
         {
-            _effects.Reset();
             _inputFill = 0;
+            if (_effects.Way != VoiceWay.Untouched)
+            {
+                _effects.Reset();
+            }
         }
 
         _receivedUntil = captureTime + AudioClock.FromFrames(packet.Length / Channels);
@@ -455,7 +451,7 @@ internal sealed class VoiceBus
 
             RenderNextBlock(link);
             ToStereo(_output, _stereo);
-            dropped += Write(_stereo, _outputTime, latency: link?.MaxLatency.Ticks ?? 0);
+            dropped += Write(_stereo, _outputTime, latency: link?.Delay.Ticks ?? 0);
             if (_routing.Session.Id != _session)
             {
                 // A new session began, here at a stall or on the control side. The rest is older than it.
@@ -495,9 +491,9 @@ internal sealed class VoiceBus
             return;
         }
 
-        if (_marginRemaining > 0)
+        if (_blocksToWait > 0)
         {
-            _marginRemaining--;
+            _blocksToWait--;
             Decay();
             return;
         }
@@ -539,7 +535,7 @@ internal sealed class VoiceBus
 
                 Volatile.Write(ref _anchored, true);
                 _nextSequence = header.Sequence;
-                _marginRemaining = MarginBlocks;
+                _blocksToWait = Math.Max(0, DelayBlocks(link) - (int)(_inputSequence - 1 - header.Sequence));
                 _blocksWaited = 0;
                 _notRespondingRaised = false;
                 if (_outage)
@@ -556,7 +552,7 @@ internal sealed class VoiceBus
         }
 
         // While muted nothing is sent, so nothing is expected back.
-        if (_inputSequence > 0 && ++_blocksWaited > (link.MaxLatency.TotalSeconds + 2) * BlocksPerSecond)
+        if (_inputSequence > 0 && ++_blocksWaited > (link.Delay.TotalSeconds + 2) * BlocksPerSecond)
         {
             if (!_notRespondingRaised)
             {
@@ -576,24 +572,6 @@ internal sealed class VoiceBus
     private bool TryPlay(ExternalVoiceLink link)
     {
         DropStaleAndLate(link);
-        var fullBatch = link.ChunkBlocks + MarginBlocks;
-        if (link.Output.Count > fullBatch + ResyncSlackBlocks)
-        {
-            // Far more is waiting than the timing calls for. Drop the oldest rather than keep the delay.
-            while (link.Output.Count > fullBatch && link.Output.TryPeek(out var excess))
-            {
-                if (IsCurrent(excess))
-                {
-                    _nextSequence = Math.Max(_nextSequence, excess.Sequence + 1);
-                }
-
-                link.Output.Skip();
-            }
-
-            Count(ref _resyncs);
-            DropStaleAndLate(link);
-        }
-
         if (!link.Output.TryPeek(out var header) || header.Sequence != _nextSequence)
         {
             return false;
@@ -684,7 +662,13 @@ internal sealed class VoiceBus
     // Measured in microphone time, so that this thread being held up for a moment does not count.
     private bool IsTooOld(ExternalVoiceLink link, in VoiceBlockHeader header, int slackBlocks) =>
         _inputTime + AudioClock.FromFrames(BlockFrames) - header.CaptureTime
-            > link.MaxLatency.Ticks + AudioClock.FromFrames(slackBlocks * BlockFrames);
+            > link.Delay.Ticks + AudioClock.FromFrames(slackBlocks * BlockFrames);
+
+    private static int DelayBlocks(ExternalVoiceLink link)
+    {
+        const long BlockTicks = AudioClock.TicksPerSecond / BlocksPerSecond;
+        return (int)((link.Delay.Ticks + BlockTicks - 1) / BlockTicks);
+    }
 
     // Silence, with the last sample played dying away over 5 ms so that it does not click.
     private void Decay()

@@ -10,7 +10,7 @@ insert_final_newline = true
 trim_trailing_whitespace = true
 
 # Line endings match .gitattributes, so a checkout on any OS passes 'dotnet format'.
-[*.{cs,ps1,cmd,bat}]
+[*.{cs,py,ps1,cmd,bat}]
 end_of_line = crlf
 
 [*.sh]
