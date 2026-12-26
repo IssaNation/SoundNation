@@ -54,7 +54,7 @@ internal static class LabCommandLine
           voice-effects --in <file> --out <file.wav> [--preset <id>]
                     Send a sound file through the app's voice effects, write what others
                     would hear, and print how long the effects take. Opens no audio device.
-          voice-changer --in <file> --out <file.wav> --engine <folder> --voice <file.pth> [options]
+          voice-changer --yes-open-engine --in <file> --out <file.wav> --engine <folder> --voice <file.pth> [options]
                     Speak a recording through the voice changer at the speed of a microphone,
                     write what others would hear, and measure delay and gaps. It needs the
                     RVC engine and an NVIDIA graphics card. Opens no audio device.

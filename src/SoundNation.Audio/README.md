@@ -194,8 +194,8 @@ process is `voice_helper.py` in the Python of the RVC engine. The app does not u
   still, because the engine holds that back for its crossfade.
 - One thread counts how long an answer takes: 120 s for the start, 60 s for a voice, 3 s for a piece. After that it ends the
   process. The time a PC sleeps does not count.
-- The two pipes carry a kind, a length and the content (`VoiceHelperProtocol`). The process can read no more than what every user of the
-  PC can, and gets the files of a voice as open handles, never their names.
+- The two pipes carry a kind, a length and the content (`VoiceHelperProtocol`). The process runs in a container without a
+  network that can read only the engine, and gets the files of a voice as open handles, never their names.
 
 The tests use a stand-in for the process. Those of the Python file itself are in `tests/SoundNation.VoiceHelper.Tests`, and need no
 engine; with the engine's Python they also compare its readers with those of torch and faiss.

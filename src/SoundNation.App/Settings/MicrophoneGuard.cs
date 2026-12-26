@@ -6,7 +6,7 @@ namespace SoundNation.App.Settings;
 
 /// <summary>
 /// Makes sure a microphone that was muted or turned off is not heard after the next start, even if the
-/// settings could not be saved or cannot be read.
+/// settings could not be saved or cannot be read. The same goes for the real voice of a user who turned the voice changer on.
 /// </summary>
 /// <remarks>
 /// While the settings on disk may still say that the microphone is on, a small marker file says otherwise.
@@ -51,6 +51,9 @@ internal sealed class MicrophoneGuard
     private enum Silence
     {
         None,
+
+        /// <summary>Only a changed voice is heard, or nothing.</summary>
+        Changed,
         Muted,
         Off,
     }
@@ -68,7 +71,7 @@ internal sealed class MicrophoneGuard
             return null;
         }
 
-        var wasSilent = SilenceIn(_settings.Current.Audio) != Silence.None;
+        var wasSilent = SilenceIn(_settings.Current.Audio) >= Silence.Muted;
 
         // Also written into settings that could not be opened just now: they may say that the microphone is on.
         _settings.Save(settings => settings with { Audio = Silenced(settings.Audio, marker) });
@@ -83,12 +86,14 @@ internal sealed class MicrophoneGuard
     }
 
     /// <summary>
-    /// Writes the marker if the microphone is silent now. For quitting before the last save has ended.
+    /// Writes the marker if the microphone is silent now, or if the next start would bring a real voice in place of a changed one. For
+    /// quitting before the last save has ended.
     /// </summary>
     public void KeepForNextStart()
     {
         var silence = SilenceIn(_settings.Current.Audio);
-        if (silence == Silence.None)
+        if (silence == Silence.None
+            || (silence == Silence.Changed && IsAsSilent((_settings.LastSaved ?? _settings.AtStartup).Audio, _settings.Current.Audio)))
         {
             HasFailed = false;
             return;
@@ -101,7 +106,7 @@ internal sealed class MicrophoneGuard
                 try
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                    File.WriteAllText(path, silence == Silence.Muted ? MutedText : "off");
+                    File.WriteAllText(path, silence == Silence.Off ? "off" : MutedText);
                     HasFailed = false;
                     return;
                 }
@@ -117,7 +122,8 @@ internal sealed class MicrophoneGuard
     }
 
     /// <summary>
-    /// Tells whether the microphone would be at least as silent with saved settings as it is with the present ones: muted, or turned off.
+    /// Tells whether the microphone would be at least as silent with saved settings as it is with the present ones: with a changed voice,
+    /// muted, or turned off.
     /// </summary>
     /// <param name="saved">The settings on the disk.</param>
     /// <param name="current">What the app runs with.</param>
@@ -134,6 +140,7 @@ internal sealed class MicrophoneGuard
         audio.EffectiveVoiceSource == VoiceSourceChoice.None ? Silence.Off
         : audio is { EffectiveVoiceSource: VoiceSourceChoice.Microphone, Microphone: null } ? Silence.Off
         : audio.MicrophoneMix.Muted ? Silence.Muted
+        : audio.Changer.IsOn ? Silence.Changed
         : Silence.None;
 
     private static AudioSettings Silenced(AudioSettings audio, Silence marker) => audio with

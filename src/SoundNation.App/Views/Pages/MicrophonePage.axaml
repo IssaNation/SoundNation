@@ -12,6 +12,36 @@
              AutomationProperties.Name="{x:Static texts:Texts.Page_Microphone}"
              AutomationProperties.LandmarkType="Main">
 
+  <UserControl.Styles>
+    <!-- For the two cards about the voice. -->
+    <Style Selector="Border.Line">
+      <Setter Property="Height" Value="1" />
+      <Setter Property="Background" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+    </Style>
+
+    <!-- Inside of the header: in a contrast theme its own border is as dark and thick as the mark of the focus. -->
+    <Style Selector="Expander /template/ ToggleButton">
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border Margin="4" BorderThickness="2" CornerRadius="4" BorderBrush="{DynamicResource FocusStrokeColorOuterBrush}" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.DataTemplates>
+    <!-- The limits come before the value, or a slider that does not know them yet would cut it. -->
+    <DataTemplate DataType="vm:VoiceSliderViewModel">
+      <Grid ColumnDefinitions="88,*,Auto">
+        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"
+                   AutomationProperties.AccessibilityView="Raw" />
+        <controls:ValueSlider Grid.Column="1" Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" SmallChange="{Binding Step}" LargeChange="{Binding LargeStep}"
+                              Value="{Binding Value}" ValueText="{Binding Text}" VerticalAlignment="Center" AutomationProperties.Name="{Binding FullName}" />
+        <TextBlock Grid.Column="2" Text="{Binding Text}" VerticalAlignment="Center" TextAlignment="Right" MinWidth="{Binding TextWidth}" AutomationProperties.AccessibilityView="Raw" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
   <ScrollViewer>
     <Grid Margin="28,24,28,28">
       <Grid.ColumnDefinitions>
@@ -62,6 +92,8 @@
                                   IsMuted="{Binding IsMuted}" />
           </StackPanel>
         </Border>
+
+        <pages:VoiceChangerCard DataContext="{Binding Changer}" />
 
         <pages:VoiceEffectsCard DataContext="{Binding Voice}" />
 

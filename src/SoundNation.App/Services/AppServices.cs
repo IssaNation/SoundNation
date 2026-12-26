@@ -3,6 +3,7 @@ using SoundNation.App.Editor;
 using SoundNation.App.Hotkeys;
 using SoundNation.App.Settings;
 using SoundNation.App.ViewModels;
+using SoundNation.App.VoiceChanging;
 using SoundNation.Audio;
 using SoundNation.Core;
 using SoundNation.Core.Backups;
@@ -71,8 +72,8 @@ internal sealed class AppServices
         StartNote = _guard.ApplyAtStart();
 
         // And before anything uses a volume, an effect or a microphone of a game that has ended since.
-        var (game, isMuted) = ProfileControl.ApplyAtStart(settings, programs, log.Write);
-        StartNote ??= isMuted ? Texts.Start_AnotherMicrophone : null;
+        var (game, note) = ProfileControl.ApplyAtStart(settings, programs, log.Write);
+        StartNote ??= note;
         DeviceNames = new(settings);
         Audio = new(engine, settings, DeviceNames, log.Write);
         Audio.OnlyForMeEnded += (_, _) => Notices.Show(Texts.OnlyForMe_Ended);
@@ -85,7 +86,7 @@ internal sealed class AppServices
             }
         };
         Profiles = new(settings, Audio, () => Mixer, programs, log.Write, game);
-        Profiles.Muted += (_, _) => Notices.Show(Texts.ProfileNotice_Muted);
+        Profiles.Muted += (_, text) => Notices.Show(text);
         Poll = new(engine);
         Devices = new(catalog, settings, DeviceNames);
         Outputs = new(Devices, DeviceNames, Audio, settings, Notices, () => WindowsOutput, log.Write);
@@ -93,7 +94,7 @@ internal sealed class AppServices
         Session = new(paths.LibraryDirectory, engine, settings, decoders.DecodeSound, PictureMaker, log.Write);
         SessionLog = new(log, engine, Session, TimeProvider.System);
         Playback = new(Session, engine, settings, Audio, Poll, Notices, () => NavigateTo(AppPage.Devices));
-        Hotkeys = new(hotkeys, settings, Session, Playback, Audio, () => Mixer, () => _ = Outputs.SwitchToNextAsync(), Notices, tone => tone.Play(engine), log.Write);
+        Hotkeys = new(hotkeys, settings, Session, Playback, Audio, () => Mixer, () => VoiceChanging, () => _ = Outputs.SwitchToNextAsync(), OpenMicrophonePage, Notices, tone => tone.Play(engine), log.Write);
         Pictures = new(Session);
         Backups = new(paths.LibraryDirectory, paths.SettingsFilePath, log: log.Write);
     }
@@ -138,6 +139,11 @@ internal sealed class AppServices
     /// Gets or sets the volume of other apps. The composition root sets it before anything uses it; <see cref="Quit"/> ends it.
     /// </summary>
     public IMixer Mixer { get; set; } = new NoMixer();
+
+    /// <summary>
+    /// Gets or sets the voice changer. The composition root sets it before anything uses it; <see cref="Quit"/> ends it.
+    /// </summary>
+    public IVoiceChanging VoiceChanging { get; set; } = new NoVoiceChanging();
 
     /// <summary>Gets the lists of devices.</summary>
     public DeviceLists Devices { get; }
@@ -243,6 +249,36 @@ internal sealed class AppServices
         Hotkeys.Start();
         Outputs.Start();
         Profiles.Start();
+        VoiceChanging.Cue += OnVoiceCue;
+        _ = (VoiceChanging as VoiceChangerControl)?.StartAsync();
+    }
+
+    private void OpenMicrophonePage() => NavigateTo(AppPage.Microphone);
+
+    private void OnVoiceCue(object? sender, VoiceCue cue)
+    {
+        if (Settings.Current.Hotkeys.EffectiveMuteTones)
+        {
+            var tone = cue switch
+            {
+                VoiceCue.Changed => MuteTone.Changed,
+
+                // Muted, for example because a profile has taken the changed voice away, nobody hears the real one either.
+                VoiceCue.Real when !Audio.Microphone.Muted => MuteTone.Real,
+                _ => MuteTone.Muted,
+            };
+            tone.Play(Engine);
+        }
+
+        if (cue == VoiceCue.Lost)
+        {
+            Notices.Show(Texts.VoiceNotice_Lost, Texts.Strip_OpenMicrophone, OpenMicrophonePage);
+        }
+        else if (Notices.Text == Texts.VoiceNotice_Lost)
+        {
+            // The engine has come back by itself, or the user has turned it off.
+            Notices.Dismiss();
+        }
     }
 
     /// <summary>
@@ -253,6 +289,8 @@ internal sealed class AppServices
     /// <param name="others">What else to do at the same time, each with a name for the log.</param>
     public void Quit(TimeSpan limit, params (string Name, Action Step)[] others)
     {
+        VoiceChanging.Cue -= OnVoiceCue;
+
         // What is on stays on: the next start looks whether the game still runs.
         Profiles.Dispose();
 
@@ -261,6 +299,8 @@ internal sealed class AppServices
         Outputs.Dispose();
         var mixer = Mixer as MixerControl;
         mixer?.Dispose();
+        var changer = VoiceChanging as VoiceChangerControl;
+        changer?.Dispose();
         Audio.Dispose();
         Playback.Dispose();
         Poll.Dispose();
@@ -292,6 +332,8 @@ internal sealed class AppServices
                     _decoders.Dispose();
                     return Task.CompletedTask;
                 }),
+                // An update may replace the script it runs.
+                ("the voice changer", () => changer?.StopAsync() ?? Task.CompletedTask),
                 ("the audio engine", async () => await Engine.DisposeAsync().ConfigureAwait(false)),
                 ("the settings", async () =>
                 {

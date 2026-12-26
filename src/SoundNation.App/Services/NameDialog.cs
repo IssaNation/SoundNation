@@ -24,13 +24,14 @@ internal static class NameDialog
     /// <param name="name">The name to begin with.</param>
     /// <param name="isTaken">Tells whether something else has a name.</param>
     /// <param name="takenText">What to say then.</param>
+    /// <param name="maxLength">The most characters in the name.</param>
     /// <returns>The name, or <see langword="null"/> if the user does not want to give one.</returns>
-    public static async Task<string?> AskAsync(IDialogs dialogs, string title, string? name, Func<string, bool> isTaken, string takenText)
+    public static async Task<string?> AskAsync(IDialogs dialogs, string title, string? name, Func<string, bool> isTaken, string takenText, int maxLength = MaxLength)
     {
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(isTaken);
 
-        var box = new TextBox { Text = name, PlaceholderText = Texts.Common_Name, MaxLength = MaxLength };
+        var box = new TextBox { Text = name, PlaceholderText = Texts.Common_Name, MaxLength = maxLength };
         AutomationProperties.SetName(box, Texts.Common_Name);
         var problem = new TextBlock { TextWrapping = TextWrapping.Wrap };
         LiveText.SetIsOn(problem, true);

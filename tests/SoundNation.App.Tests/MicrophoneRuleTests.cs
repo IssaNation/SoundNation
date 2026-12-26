@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using SoundNation.App.Services;
 using SoundNation.App.Settings;
 using SoundNation.Audio;
+using SoundNation.Core.Localization;
 using SoundNation.Core.Settings;
 
 namespace SoundNation.App.Tests;
@@ -169,6 +170,24 @@ public sealed class MicrophoneRuleTests
     }
 
     [AvaloniaFact]
+    public async Task AMicrophoneThatWaitsForTheVoiceChangerIsNotSaidToBeOff()
+    {
+        using var app = new TestApp();
+        await app.StartAsync();
+        app.Settings.Save(settings => settings with { Audio = settings.Audio with { Changer = new() { On = true } } });
+        app.Services.Audio.SetMicrophoneOn(true);
+        Dispatcher.UIThread.RunJobs();
+
+        // The voice changer has no voice to give yet.
+        Assert.Equal(EndpointProblem.VoiceSourceNone, app.Services.Audio.GetStatus(EndpointRole.Microphone).Problem);
+        Assert.Equal(new(Texts.Device_MicrophoneWaits, Severity.None), app.Services.Audio.GetAdvice(EndpointRole.Microphone));
+
+        app.Services.Audio.SetMicrophoneOn(false);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(new(Texts.Device_MicrophoneOff, Severity.None), app.Services.Audio.GetAdvice(EndpointRole.Microphone));
+    }
+
+    [AvaloniaFact]
     public void ASliderSavedLaterDoesNotTakeAMuteBack()
     {
         using var app = new TestApp();
@@ -230,6 +249,28 @@ public sealed class MicrophoneRuleTests
         Assert.Equal(!off, next.Engine.WasMicrophoneOpened);
         Assert.NotNull(next.Services.StartNote);
         Assert.True(next.Store.Stored.Audio.MicrophoneMix.Muted);
+    }
+
+    // With the voice changer on, what others hear is not silence, but it is not the real voice.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AVoiceChangerThatCouldNotBeSavedDoesNotBringTheRealVoiceAtTheNextStart(bool wasSaved)
+    {
+        var store = new InMemorySettingsStore(TestApp.SetUp);
+        using var app = new TestApp(store: store);
+        app.Services.Audio.Start();
+        store.FailWith = wasSaved ? null : new IOException("The disk is full.");
+        app.Services.Audio.ChangeChanger(changer => changer with { On = true });
+        store.FailWith = new IOException("The disk is full.");
+        app.Settings.Save(settings => settings with { CloseToTray = !settings.CloseToTray });
+        app.Quit();
+
+        using var next = new TestApp(store: new(store.Stored), directory: app.Directory);
+        next.Services.Audio.Start();
+
+        Assert.False(next.Engine.WasMicrophoneHeard);
+        Assert.Equal((wasSaved, !wasSaved), (next.Services.StartNote is null, next.Settings.Current.Audio.MicrophoneMix.Muted));
     }
 
     [AvaloniaFact]

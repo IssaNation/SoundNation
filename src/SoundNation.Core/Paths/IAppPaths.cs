@@ -33,6 +33,11 @@ public interface IAppPaths
     string LibraryDirectory { get; }
 
     /// <summary>
+    /// Gets the folder for the voices of the voice changer (local to this PC). They are large, and in no backup.
+    /// </summary>
+    string VoicesDirectory { get; }
+
+    /// <summary>
     /// Gets the full path of the file that says what SoundNation changed about the volume of other programs
     /// (local to this PC, whose volumes these are).
     /// </summary>

@@ -79,6 +79,7 @@ dotnet test SoundNation.slnx
 Most hardware tests only list the audio devices, or listen for keyboard input and briefly reserve a test hotkey without pressing anything. The ones that play sound or press keys skip themselves unless you opt in:
 
 - `SOUNDNATION_TEST_RENDER_DEVICE` names a playback device for the audio engine test. It plays a quiet test tone there, so pick a device nobody listens to.
+- `SOUNDNATION_ENGINE` and `SOUNDNATION_VOICES` name a folder with the RVC engine and one with a voice for the voice changer test. It makes no sound. It gives the engine's folder one more permission and takes it back at the end, so use a copy if you mind that.
 - `SOUNDNATION_INPUT_TESTS=1` runs the tests that send F13 to F24 key presses to a test window. Do not type while they run.
 
 Some checks need a person, a real headset and a real game; [manual-checks.md](manual-checks.md) lists these hand checks.

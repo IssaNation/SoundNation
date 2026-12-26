@@ -1,8 +1,10 @@
 using System.Security;
 using SoundNation.App.Startup;
+using SoundNation.App.VoiceChanging;
 using SoundNation.Audio.Sessions;
 using SoundNation.Core;
 using SoundNation.Core.Paths;
+using SoundNation.Core.Settings;
 using SoundNation.Platform.Windows.Startup;
 using Velopack;
 
@@ -12,12 +14,14 @@ namespace SoundNation.App.Updates;
 /// Hands control to the installer framework (Velopack) at the very start of <c>Main</c>. When Windows
 /// starts the program as an install, update or uninstall hook, Velopack does its work and exits the
 /// process inside <see cref="Run"/>, before any window, single-instance check or settings load. Of our own there is
-/// only to give the other apps their volume and device back and to take back "Start with Windows" when this copy is uninstalled.
+/// only to give the other apps their volume and device back, and to take back "Start with Windows" and what the voice changer was allowed,
+/// when this copy is uninstalled.
 /// </summary>
 internal static class UpdaterHook
 {
     // Velopack does not wait for a hook for ever, and neither does the user.
     private static readonly TimeSpan MixerTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan EngineTimeout = TimeSpan.FromSeconds(15);
 
     /// <summary>
     /// Runs Velopack's startup code, unless this copy has no updater or this process only decodes files.
@@ -50,6 +54,7 @@ internal static class UpdaterHook
             {
                 RestoreOtherApps();
                 StopStartingWithWindows(layout);
+                CloseEngine();
             })
             .OnRestarted(_ => startedByUpdater = true)
             .Run();
@@ -82,6 +87,35 @@ internal static class UpdaterHook
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException)
         {
             // Windows ignores an entry whose program is gone. That must not keep the app from being uninstalled.
+        }
+    }
+
+    // The engine is the user's own and stays. Only the permission on its folder and what Windows keeps for its process go.
+    private static void CloseEngine()
+    {
+        try
+        {
+            Task.Run(() =>
+            {
+                var info = AppInfo.FromAssembly(typeof(UpdaterHook).Assembly);
+                var cage = new EngineCage(info.ProductName, AppContext.BaseDirectory);
+                try
+                {
+                    using var store = new JsonSettingsStore(AppPaths.ForCurrentProcess(info.ProductName).SettingsFilePath);
+                    if (store.LoadAsync().GetAwaiter().GetResult().Audio.Changer.Engine is { Length: > 0 } engine)
+                    {
+                        cage.Close(engine);
+                    }
+                }
+                finally
+                {
+                    cage.Delete();
+                }
+            }).Wait(EngineTimeout);
+        }
+        catch (Exception)
+        {
+            // Whatever it is, it must not keep the app from being uninstalled.
         }
     }
 }

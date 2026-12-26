@@ -24,7 +24,7 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(services);
 
         _services = services;
-        Strength = new(this, effects => effects.NoiseSuppressionStrength, (effects, value) => effects with { NoiseSuppressionStrength = value }, Texts.Level_Percent)
+        Strength = new(() => Effects.NoiseSuppressionStrength, value => Move(Effects with { NoiseSuppressionStrength = value }), value => Texts.Level_Percent.With(value))
         {
             Name = Texts.VoiceEffects_Strength,
             FullName = Texts.VoiceEffects_StrengthName,
@@ -34,7 +34,7 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
             Step = 5,
             LargeStep = 20,
         };
-        Threshold = new(this, effects => effects.GateThreshold, (effects, value) => effects with { GateThreshold = value }, Texts.VoiceEffects_Decibels)
+        Threshold = new(() => Effects.GateThreshold, value => Move(Effects with { GateThreshold = value }), value => Texts.VoiceEffects_Decibels.With(value))
         {
             Name = Texts.VoiceEffects_Threshold,
             FullName = Texts.VoiceEffects_ThresholdName,
@@ -43,7 +43,7 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
             Step = 1,
             LargeStep = 6,
         };
-        Amount = new(this, effects => effects.CompressorAmount, (effects, value) => effects with { CompressorAmount = value }, Texts.Level_Percent)
+        Amount = new(() => Effects.CompressorAmount, value => Move(Effects with { CompressorAmount = value }), value => Texts.Level_Percent.With(value))
         {
             Name = Texts.VoiceEffects_Amount,
             FullName = Texts.VoiceEffects_AmountName,
@@ -53,7 +53,7 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
             Step = 5,
             LargeStep = 20,
         };
-        Gain = new(this, effects => effects.Gain, (effects, value) => effects with { Gain = value }, Texts.VoiceEffects_DecibelsMore)
+        Gain = new(() => Effects.Gain, value => Move(Effects with { Gain = value }), value => Texts.VoiceEffects_DecibelsMore.With(value))
         {
             Name = Texts.VoiceEffects_Gain,
             Minimum = VoiceEffects.MinGain,
@@ -63,15 +63,15 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
         };
         Tones =
         [
-            Tone(Texts.VoiceEffects_Bass, effects => effects.Bass, (effects, value) => effects with { Bass = value }),
-            Tone(Texts.VoiceEffects_Warmth, effects => effects.Warmth, (effects, value) => effects with { Warmth = value }),
-            Tone(Texts.VoiceEffects_Mids, effects => effects.Mids, (effects, value) => effects with { Mids = value }),
-            Tone(Texts.VoiceEffects_Clarity, effects => effects.Clarity, (effects, value) => effects with { Clarity = value }),
-            Tone(Texts.VoiceEffects_Brightness, effects => effects.Brightness, (effects, value) => effects with { Brightness = value }),
+            Tone(Texts.VoiceEffects_Bass, () => Effects.Bass, value => Effects with { Bass = value }),
+            Tone(Texts.VoiceEffects_Warmth, () => Effects.Warmth, value => Effects with { Warmth = value }),
+            Tone(Texts.VoiceEffects_Mids, () => Effects.Mids, value => Effects with { Mids = value }),
+            Tone(Texts.VoiceEffects_Clarity, () => Effects.Clarity, value => Effects with { Clarity = value }),
+            Tone(Texts.VoiceEffects_Brightness, () => Effects.Brightness, value => Effects with { Brightness = value }),
         ];
 
-        VoiceSliderViewModel Tone(string name, Func<VoiceEffects, double> read, Func<VoiceEffects, double, VoiceEffects> write) =>
-            new(this, read, write, Texts.VoiceEffects_DecibelsMore)
+        VoiceSliderViewModel Tone(string name, Func<double> read, Func<double, VoiceEffects> write) =>
+            new(read, value => Move(write(value)), value => Texts.VoiceEffects_DecibelsMore.With(value))
             {
                 Name = name,
                 Minimum = -VoiceEffects.MaxTone,
@@ -230,11 +230,6 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
     public void ShowGate(double peak) => GatePeak = peak;
 
     /// <summary>
-    /// Uses the values with that of a slider that is moved.
-    /// </summary>
-    public void Move(VoiceEffects effects) => _services.Audio.MoveEffects(effects);
-
-    /// <summary>
     /// Gives the user's own preset another name, after asking for it.
     /// </summary>
     public async Task RenameAsync()
@@ -298,6 +293,9 @@ internal sealed partial class VoiceEffectsCardViewModel : ViewModelBase
 
     private void Use(VoicePreset preset) =>
         _services.Audio.ChangeVoice(voice => voice with { Preset = preset.Id, Effects = voice.Effects.With(preset.Effects) });
+
+    // With the value of a slider that is moved.
+    private void Move(VoiceEffects effects) => _services.Audio.MoveEffects(effects);
 
     private void Turn(VoiceEffects effects)
     {

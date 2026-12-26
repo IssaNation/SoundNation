@@ -450,8 +450,29 @@ You need a game, a second program with a window, and Narrator for the last check
 | A file | Press **Choose a file...** and choose the game's program. | Windows' own dialog opens in front and shows only programs. The game is then first in the list and chosen. |
 | Turning it on by hand | Press **Use now**, move sliders on the page **Mixer**, and choose **Everyday** in the list at the top. Then choose the profile again, there and at the tray icon. | The sliders jump to what they were each time, and what you hear follows. Page, mixer and tray icon show the same profile. |
 | Keeping it on | Start the game and open the page. Press **Keep on after the game**, and quit the game. | The profile stays on. |
-| Turning on a part | While music plays, turn on all four switches of the profile that is on. | Nothing that you hear changes at that moment. |
+| Turning on a part | While music plays, turn on all five switches of the profile that is on. | Nothing that you hear changes at that moment. |
 | From the mixer | While the game has sound, click it in the channel **Game** and press **New profile for this app**. | The page opens on the new profile, which has the game's name. |
 | Another program's game | Add the game to a second profile. | The list says which profile it belongs to and that it moves. Afterwards only the second one has it. |
 | A missing device | Choose a Bluetooth headset at **Play on** and turn it off. | It stays chosen and says that it is not connected. |
 | Narrator | Go through the page and through **New profile** with Tab and the arrow keys only. Delete a profile. | Each profile is read with its name, its games and whether it is on; each switch with its explanation. After deleting, Narrator reads the profile that is selected now. |
+
+## 19. The voice changer
+
+**Why:** the automated checks used a made-up voice changer that makes no sound, and folder windows that nobody sees. How the changed voice sounds, whether the tones can be told apart in a game, and whether somebody understands the card without help, only a person can tell.
+
+You need a PC with an NVIDIA graphics card, the folder of RVC, two voices of which one has an index, headphones, and somebody in a voice call who listens. Best is somebody who has not seen the card before.
+
+| Check | What to do | Pass |
+|---|---|---|
+| First look | Open the page **Microphone** without an engine. | It is clear what the voice changer does, what it needs, and what to press. |
+| The wrong folder | Press **Choose the engine's folder...** and choose a folder with something else. | Windows' own window opens in front. The message says what was looked for, and nothing has changed. |
+| The engine | Choose the folder of RVC, or the one it is in. Read the question before you press **Allow**. | You can say in your own words what is allowed. A ring turns until the engine is ready, and the window does not freeze. |
+| Adding voices | Press **Add a voice...** and add one from its file, and several from a folder. Press **Cancel** while a large one is copied. | The file window shows only .pth files. The bar moves. After Cancel, the voices that were complete are there, and no part of another one. |
+| Turning it on | Turn it on in the call and speak at once. Turn it off again. | The listener hears nothing at first, then the changed voice, and your real one only after you turned it off. The card and the line at the top of the page say the same at each moment. |
+| The tones | Set the hotkey **Changed voice on or off** and use it in a game, without looking at SoundNation. Mute and unmute too. | You can tell the four tones apart, and they are equally loud. The listener hears none of them. The bar on the screen shows **Loading...** when you turn it on, and **Off** afterwards. |
+| The engine ends | While you speak, end the engine (python.exe) in the Task Manager. | You hear the falling tone, and a message says that nobody hears you. The listener never hears your real voice. After a few seconds the engine is back by itself, with the tone for the changed voice, and the message is gone. |
+| The sliders | Speak while you move **Pitch**, **Accent** and, under **More settings**, **Voice size** and **Loudness**. Then press **Undo the changes**. | Each does what the words below it say. To the right, **Voice size** sounds like a larger person. Afterwards it sounds as before. |
+| Too much to do | Speak while a game takes all of the graphics card, with **Shorter delay** on. Look at the page **Microphone** after the listener has heard gaps. | The card says that parts of your voice are missing, and what to do. It goes back to **Ready** by itself some seconds after the last gap. |
+| The costs | Play a game with **Shorter delay** off and on, and look at the graphics card and the memory in the Task Manager with **Keep it ready** off and on. | The delay, the load and the memory are about what the card says. |
+| Removing the engine | Press **Remove...** while the voice changer is on. | You are muted. The files of RVC and your voices are still there. |
+| Narrator | Go through the card with Tab and the arrow keys only, while the voice loads and after an error. Add, rename and delete a voice. | Each slider is read with its name and unit, such as "+3 semitones". Loading, ready and errors are read without moving there. After each dialog the focus is back in the card. |

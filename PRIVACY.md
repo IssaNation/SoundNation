@@ -17,6 +17,7 @@ Everything SoundNation stores is on your own PC:
 |---|---|
 | Settings | `%APPDATA%\SoundNation` |
 | Your sound library and boards | `%LOCALAPPDATA%\SoundNation` |
+| The voices you added for the voice changer | `%LOCALAPPDATA%\SoundNation` |
 | Backups of your settings and the list of your sounds and boards | `%LOCALAPPDATA%\SoundNation` |
 | Which apps' volume and device the mixer changed | `%LOCALAPPDATA%\SoundNation` |
 | Logs | `%LOCALAPPDATA%\SoundNation` |
@@ -25,7 +26,7 @@ In portable mode, all of this is kept beside the SoundNation program file (the `
 
 If you turn on "Start with Windows", SoundNation adds one entry with the path of its program file to your account's list of startup programs in the Windows registry. That is also so in portable mode. Turning it off, or uninstalling, removes the entry. To remove a portable copy, turn it off first.
 
-The settings include the audio devices you chose: the ID Windows gives each one, and its name, to show it while it is unplugged. A device's name can contain a person's name, such as "Anna's headphones", and so can a name you give a device yourself. The order of your output devices is kept in the same way. The settings also include the size of the window. If the settings cannot be saved after you muted the microphone or turned it off, a small file named `microphone-silenced` in the settings or library folder remembers only that, and is deleted once the settings are saved.
+The settings include the audio devices you chose: the ID Windows gives each one, and its name, to show it while it is unplugged. A device's name can contain a person's name, such as "Anna's headphones", and so can a name you give a device yourself. The order of your output devices is kept in the same way. The settings also include the size of the window. If the settings cannot be saved after you muted the microphone, turned it off, or turned the voice changer on, a small file named `microphone-silenced` in the settings or library folder remembers only that, and is deleted once the settings are saved.
 
 The mixer changes the volume of other apps in Windows, and the device they play on if you choose one. The settings, and so their backups, have the file names of the programs you set a level for, moved or left alone, such as `discord.exe`. The same is so for the programs of your profiles, together with the names you give the profiles. A file named `mixer-journal.json` has the programs whose volume SoundNation has changed, with their names and folders, the name and ID of the audio device, and their volume before. It is there to give them their volume back, also after a crash. An app's entry goes some seconds after that is done, or at the next start of SoundNation if you quit in between. Beside it, a file with `.bak` at its end has what it was before its last change, for the case that it is damaged, and goes when nothing is left to give back. A journal that could not be read stays there with `unreadable` in its name, until you delete it. Both stay on this PC. A file named `mixer-devices.json` does the same for the devices: it has the names and folders of the programs you sent to another device, and the IDs of the devices they had and have. An entry goes when the program has its old device again, when you choose another one in Windows, or when you choose to keep the new one. No log and no diagnostics have the name of a program.
 
@@ -39,7 +40,7 @@ A sound pack is a file you make with **Export as a pack** to give sounds to othe
 
 Logs record what the app did. They are never sent anywhere, and are limited to about 1 MB each.
 
-- `app.log` has when SoundNation started and stopped, whether each of its devices works, gaps in the sound, the number of your sounds and boards, and errors. It has no names of sounds, files or devices, no folders and no keys.
+- `app.log` has when SoundNation started and stopped, whether each of its devices works, gaps in the sound, the number of your sounds and boards, what the engine of the voice changer reports, and errors. It has no names of sounds, files or devices, no folders and no keys.
 - `updates.log` has the update checks and downloads. Its errors are written as Windows and GitHub report them, so they can contain a folder or an address.
 
 "Copy diagnostics" in Settings copies a summary to your clipboard, so that you can paste it into a bug report yourself: the versions of SoundNation, Windows and .NET, how your devices are doing without their names, the sound settings, the number of sounds and boards, and the last 100 lines of `app.log`. Your user name, the name of your PC and your profile folder are replaced should they be in it. Read it all the same before you share it.
@@ -59,7 +60,13 @@ The only network request SoundNation makes is the optional update check.
 
 SoundNation does not load ads, web fonts, news or any other online content. Links in the app, such as the VB-CABLE download page, open in your web browser only when you click them.
 
-A later version will add a voice changer. Its engine is large and will be downloaded only when you turn the voice changer on. This page will be updated to describe that download before the feature ships.
+The voice changer makes no requests either. It uses an engine that is on your PC already. A later version will offer to download one. This page will be updated to describe that download before it ships.
+
+## Voice changer
+
+The voice changer works on your PC. Your voice goes from SoundNation to the engine's process and back, is not saved, and is sent nowhere. Windows runs that process shut off from the network and from your files. It can read the engine's folder, for which you give the permission when you choose it, and the files of the voice that is in use. SoundNation takes the permission back when you remove the engine, choose another one, or uninstall SoundNation.
+
+When you add a voice, SoundNation copies its files into its own folder, together with its name, how it is used, and where it is from if you write that down. The copy stays until you delete the voice. No backup and no sound pack has it. The settings have the folder of the engine, which voice is chosen, and how you changed the use of each voice. "Copy diagnostics" says whether the voice changer is on and how it is doing, without the names of voices or folders.
 
 ## Hotkeys
 

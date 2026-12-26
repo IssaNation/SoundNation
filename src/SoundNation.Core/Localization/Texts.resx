@@ -210,6 +210,9 @@
     <value>Turn on</value>
     <comment>Button that turns hotkeys on.</comment>
   </data>
+  <data name="Strip_VoiceChanger" xml:space="preserve">
+    <value>The voice changer does not work, so nobody hears you.</value>
+  </data>
 
   <!-- What the start has to say. -->
   <data name="Start_OtherSession" xml:space="preserve">
@@ -236,6 +239,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   <data name="Start_AnotherMicrophone" xml:space="preserve">
     <value>A profile has ended since SoundNation ran last. Your microphone is another one now, so it starts muted.</value>
     <comment>A profile: settings for a game that go on with it.</comment>
+  </data>
+  <data name="Start_RealVoice" xml:space="preserve">
+    <value>A profile has ended since SoundNation ran last. Your microphone starts muted, because your real voice would be heard now.</value>
+    <comment>A profile: settings for a game that go on with it. Before, others heard the voice of the voice changer.</comment>
   </data>
 
   <!-- The menu of the icon in the notification area. -->
@@ -1614,6 +1621,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Sound</value>
     <comment>The name of a sound without one.</comment>
   </data>
+  <data name="VoiceChanger_VoiceName" xml:space="preserve">
+    <value>Voice</value>
+    <comment>The name of a voice of the voice changer that has none.</comment>
+  </data>
   <data name="Library_BoardName" xml:space="preserve">
     <value>Board {0}</value>
     <comment>The name of a board that the user gave none. {0}: its place among the boards.</comment>
@@ -1729,6 +1740,14 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   <data name="Hotkey_NothingToMute" xml:space="preserve">
     <value>Your microphone is off, so there is nothing to mute.</value>
   </data>
+  <data name="Hotkey_NoVoiceEngine" xml:space="preserve">
+    <value>The voice changer needs its engine first. You choose it on the Microphone page.</value>
+    <comment>After a press of the hotkey for the voice changer. Engine: the program that changes the voice.</comment>
+  </data>
+  <data name="Hotkey_NoVoice" xml:space="preserve">
+    <value>The voice changer needs a voice first. You choose it on the Microphone page.</value>
+    <comment>After a press of the hotkey for the voice changer.</comment>
+  </data>
   <data name="Hotkey_Clear" xml:space="preserve">
     <value>Clear</value>
     <comment>Button that removes a hotkey.</comment>
@@ -1774,6 +1793,14 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   </data>
   <data name="Hotkeys_HearYourselfHint" xml:space="preserve">
     <value>Turns hearing your own microphone on or off.</value>
+  </data>
+  <data name="Hotkeys_VoiceChanger" xml:space="preserve">
+    <value>Changed voice on or off</value>
+    <comment>Name of a hotkey's action: it turns the voice changer on or off.</comment>
+  </data>
+  <data name="Hotkeys_VoiceChangerHint" xml:space="preserve">
+    <value>If the short tones are on, three of them mean that others hear your changed voice, and two equal ones that they hear your real one.</value>
+    <comment>The switch for the tones is above it.</comment>
   </data>
   <data name="Hotkeys_PauseHint" xml:space="preserve">
     <value>For example while you type in a chat.</value>
@@ -1967,6 +1994,20 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Others hear you now, through {0}.</value>
     <comment>{0}: a device's name.</comment>
   </data>
+  <data name="Microphone_HeardChanged" xml:space="preserve">
+    <value>Others hear your changed voice now, through {0}.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Microphone_HeardGaps" xml:space="preserve">
+    <value>Others hear your changed voice with gaps, through {0}: the graphics card has too much to do.</value>
+    <comment>{0}: a device's name.</comment>
+  </data>
+  <data name="Microphone_HeardChangerLoading" xml:space="preserve">
+    <value>Others do not hear you yet: the voice changer is loading.</value>
+  </data>
+  <data name="Microphone_HeardChangerFailed" xml:space="preserve">
+    <value>Others do not hear you: the voice changer does not work.</value>
+  </data>
   <data name="Microphone_OpenDevices" xml:space="preserve">
     <value>Open Devices</value>
     <comment>Button that opens a page.</comment>
@@ -2058,6 +2099,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   </data>
   <data name="Device_MicrophoneOff" xml:space="preserve">
     <value>The microphone is off.</value>
+  </data>
+  <data name="Device_MicrophoneWaits" xml:space="preserve">
+    <value>The microphone waits for the voice changer.</value>
+    <comment>The voice changer is on but has no engine or no voice. Until it has, the microphone is closed.</comment>
   </data>
   <data name="Device_NotInUse" xml:space="preserve">
     <value>This device is not in use.</value>
@@ -3244,6 +3289,18 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>Does not work now</value>
     <comment>Beside the name of a channel of the mixer, in place of its volume.</comment>
   </data>
+  <data name="Indicator_ChangedVoice" xml:space="preserve">
+    <value>Changed voice</value>
+    <comment>Beside whether the voice changer is on. Shown on the screen for a moment after a hotkey.</comment>
+  </data>
+  <data name="Indicator_Loading" xml:space="preserve">
+    <value>Loading...</value>
+    <comment>Beside "Changed voice": it is on, but not ready yet.</comment>
+  </data>
+  <data name="Indicator_OnMicrophoneOff" xml:space="preserve">
+    <value>On, but your microphone is off</value>
+    <comment>Beside "Changed voice".</comment>
+  </data>
 
   <!-- The mixer itself, apart from its page. -->
   <data name="MixerEngine_SystemSounds" xml:space="preserve">
@@ -3785,6 +3842,358 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
     <value>"Only for me" is on, so you hear yourself anyway.</value>
     <comment>In place of the description of the switch "Hear yourself". In quotes: another switch.</comment>
   </data>
+  <data name="VoiceChanger_Title" xml:space="preserve">
+    <value>Voice changer</value>
+    <comment>Name of a switch: it gives the user another voice.</comment>
+  </data>
+  <data name="VoiceChanger_Hint" xml:space="preserve">
+    <value>Others hear another voice instead of yours. While this is on, they hear the changed voice or nothing, but never your real one.</value>
+  </data>
+  <data name="VoiceChanger_Needs" xml:space="preserve">
+    <value>This needs an NVIDIA graphics card and the engine RVC, a free program that takes about 15 GB. If RVC is on this PC, choose its folder.</value>
+    <comment>Engine: the program that changes the voice. RVC: its name.</comment>
+  </data>
+  <data name="VoiceChanger_ChooseEngine" xml:space="preserve">
+    <value>Choose the engine's folder...</value>
+    <comment>Button.</comment>
+  </data>
+  <data name="VoiceChanger_PickEngine" xml:space="preserve">
+    <value>Choose the folder of RVC</value>
+    <comment>Title of Windows' window for choosing a folder. RVC: the name of a program.</comment>
+  </data>
+  <data name="VoiceChanger_Searching" xml:space="preserve">
+    <value>Looking for the engine...</value>
+  </data>
+  <data name="VoiceChanger_NotFoundTitle" xml:space="preserve">
+    <value>RVC is not in this folder</value>
+    <comment>Title of a dialog. RVC: the name of a program.</comment>
+  </data>
+  <data name="VoiceChanger_NotFound" xml:space="preserve">
+    <value>SoundNation looked in the folder you chose, and up to two folders deeper. The folder of RVC has a folder "runtime" with the file python.exe in it, among others.</value>
+    <comment>In quotes: the name of a folder, which is the same in every language.</comment>
+  </data>
+  <data name="VoiceChanger_AllowTitle" xml:space="preserve">
+    <value>Let the engine read its folder?</value>
+    <comment>Title of a question.</comment>
+  </data>
+  <data name="VoiceChanger_AllowFolder" xml:space="preserve">
+    <value>The engine is in {0}</value>
+    <comment>{0}: a path. No full stop, which would look like a part of it.</comment>
+  </data>
+  <data name="VoiceChanger_AllowText" xml:space="preserve">
+    <value>SoundNation runs the engine shut off from the internet and from your files. So Windows has to let it read this folder. One permission is added to the folder, and nothing else in it changes. The permission is taken back when you remove the engine here or uninstall SoundNation.</value>
+  </data>
+  <data name="VoiceChanger_Allow" xml:space="preserve">
+    <value>Allow</value>
+    <comment>Button that confirms the question.</comment>
+  </data>
+  <data name="VoiceChanger_NotUsableTitle" xml:space="preserve">
+    <value>The engine cannot be used</value>
+    <comment>Title of a dialog.</comment>
+  </data>
+  <data name="VoiceChanger_NotUsable" xml:space="preserve">
+    <value>Windows did not let SoundNation add the permission, or does not let a program run shut off on this PC. Nothing was changed. If the folder is not your own, copy it to a place where you can save files, and choose the copy.</value>
+  </data>
+  <data name="VoiceChanger_Preparing" xml:space="preserve">
+    <value>Getting the engine ready. This takes a few seconds, and only this once.</value>
+  </data>
+  <data name="VoiceChanger_Voice" xml:space="preserve">
+    <value>Voice</value>
+    <comment>Name of a list of voices.</comment>
+  </data>
+  <data name="VoiceChanger_ChooseVoice" xml:space="preserve">
+    <value>Choose a voice</value>
+    <comment>In a list, while no voice is chosen.</comment>
+  </data>
+  <data name="VoiceChanger_NoVoices" xml:space="preserve">
+    <value>There is no voice yet. A voice for RVC is a file that ends in .pth.</value>
+    <comment>RVC: the name of a program.</comment>
+  </data>
+  <data name="VoiceChanger_NoVoiceChosen" xml:space="preserve">
+    <value>No voice is chosen.</value>
+  </data>
+  <data name="VoiceChanger_AddVoice" xml:space="preserve">
+    <value>Add a voice...</value>
+    <comment>Button that opens a menu.</comment>
+  </data>
+  <data name="VoiceChanger_AddFile" xml:space="preserve">
+    <value>File (.pth)...</value>
+    <comment>Menu item below "Add a voice...".</comment>
+  </data>
+  <data name="VoiceChanger_AddFolder" xml:space="preserve">
+    <value>Folder...</value>
+    <comment>Menu item below "Add a voice...".</comment>
+  </data>
+  <data name="VoiceChanger_PickFile" xml:space="preserve">
+    <value>Choose the file of a voice</value>
+    <comment>Title of Windows' window for choosing a file.</comment>
+  </data>
+  <data name="VoiceChanger_PickFolder" xml:space="preserve">
+    <value>Choose a folder with voices</value>
+    <comment>Title of Windows' window for choosing a folder.</comment>
+  </data>
+  <data name="VoiceChanger_VoiceFiles" xml:space="preserve">
+    <value>Voices for RVC</value>
+    <comment>A kind of file in Windows' window for choosing one. RVC: the name of a program.</comment>
+  </data>
+  <data name="VoiceChanger_SearchingVoices" xml:space="preserve">
+    <value>Looking for voices...</value>
+  </data>
+  <data name="VoiceChanger_NoneFoundTitle" xml:space="preserve">
+    <value>No voice was found</value>
+    <comment>Title of a dialog.</comment>
+  </data>
+  <data name="VoiceChanger_NotAVoice" xml:space="preserve">
+    <value>This file is not a voice for RVC. Such a file ends in .pth.</value>
+    <comment>RVC: the name of a program.</comment>
+  </data>
+  <data name="VoiceChanger_NoneFound" xml:space="preserve">
+    <value>There is no voice for RVC in this folder. SoundNation looked for files that end in .pth.</value>
+    <comment>RVC: the name of a program.</comment>
+  </data>
+  <data name="VoiceChanger_AddTitleOne" xml:space="preserve">
+    <value>Add this voice?</value>
+    <comment>Title of a dialog.</comment>
+  </data>
+  <data name="VoiceChanger_AddTitleOther" xml:space="preserve">
+    <value>Add these voices?</value>
+    <comment>Title of a dialog with a list.</comment>
+  </data>
+  <data name="VoiceChanger_AddTitleFound" xml:space="preserve">
+    <value>Add the voices that are in this folder too?</value>
+    <comment>Title of a dialog, after the user has chosen the folder of the engine.</comment>
+  </data>
+  <data name="VoiceChanger_All" xml:space="preserve">
+    <value>All of them</value>
+    <comment>A check box above a list of voices, each with one of its own.</comment>
+  </data>
+  <data name="VoiceChanger_NameAndSize" xml:space="preserve">
+    <value>{0}, {1}</value>
+    <comment>A line in a list. {0}: a voice's name. {1}: a size, such as 55.0 MB.</comment>
+  </data>
+  <data name="VoiceChanger_SizeOne" xml:space="preserve">
+    <value>1 voice, {1}</value>
+    <comment>{1}: a size, such as 55.0 MB.</comment>
+  </data>
+  <data name="VoiceChanger_SizeOther" xml:space="preserve">
+    <value>{0:N0} voices, {1}</value>
+    <comment>{0}: a number other than 1. {1}: a size, such as 1.2 GB.</comment>
+  </data>
+  <data name="VoiceChanger_From" xml:space="preserve">
+    <value>Where is it from?</value>
+    <comment>A field in a dialog. It: the voice, or several.</comment>
+  </data>
+  <data name="VoiceChanger_FromHint" xml:space="preserve">
+    <value>Only for you to remember, if you like</value>
+    <comment>In that field while it is empty.</comment>
+  </data>
+  <data name="VoiceChanger_Trust" xml:space="preserve">
+    <value>Only add voices from people you trust, and that you may use. A voice file can hold a program. SoundNation takes only the numbers from it, and shuts the engine off from the internet and from your files.</value>
+  </data>
+  <data name="VoiceChanger_Add" xml:space="preserve">
+    <value>Add</value>
+    <comment>Button that confirms the dialog.</comment>
+  </data>
+  <data name="VoiceChanger_AddingOne" xml:space="preserve">
+    <value>Adding the voice...</value>
+  </data>
+  <data name="VoiceChanger_AddingOther" xml:space="preserve">
+    <value>Adding {0:N0} voices...</value>
+    <comment>{0}: a number other than 1.</comment>
+  </data>
+  <data name="VoiceChanger_AddingProgress" xml:space="preserve">
+    <value>Adding voices</value>
+    <comment>Name of a progress bar, for screen readers.</comment>
+  </data>
+  <data name="VoiceChanger_CancelAdding" xml:space="preserve">
+    <value>Cancel adding voices</value>
+    <comment>The button "Cancel" for screen readers.</comment>
+  </data>
+  <data name="VoiceChanger_AddedOne" xml:space="preserve">
+    <value>The voice was added.</value>
+  </data>
+  <data name="VoiceChanger_AddedOther" xml:space="preserve">
+    <value>{0:N0} voices were added.</value>
+    <comment>{0}: a number other than 1.</comment>
+  </data>
+  <data name="VoiceChanger_NotAddedTitle" xml:space="preserve">
+    <value>Not everything was added</value>
+    <comment>Title of a dialog.</comment>
+  </data>
+  <data name="VoiceChanger_NotAdded" xml:space="preserve">
+    <value>{0:N0} of {1:N0} could be copied. Look whether the disk has enough space and the files are still there. Then add the rest again.</value>
+    <comment>{0}: how many voices were added. {1}: how many the user wanted.</comment>
+  </data>
+  <data name="VoiceChanger_Rename" xml:space="preserve">
+    <value>Rename...</value>
+    <comment>Menu item for a voice.</comment>
+  </data>
+  <data name="VoiceChanger_Delete" xml:space="preserve">
+    <value>Delete...</value>
+    <comment>Menu item for a voice. A question follows.</comment>
+  </data>
+  <data name="VoiceChanger_RenameTitle" xml:space="preserve">
+    <value>Rename this voice</value>
+    <comment>Heading of a dialog that asks for a name.</comment>
+  </data>
+  <data name="VoiceChanger_NameTaken" xml:space="preserve">
+    <value>There is a voice with this name already.</value>
+    <comment>Below the field for a name.</comment>
+  </data>
+  <data name="VoiceChanger_NotRenamed" xml:space="preserve">
+    <value>The new name could not be saved.</value>
+  </data>
+  <data name="VoiceChanger_DeleteText" xml:space="preserve">
+    <value>This frees {0}. The file you added it from stays where it is.</value>
+    <comment>In the question whether to delete a voice. {0}: a size, such as 55.0 MB.</comment>
+  </data>
+  <data name="VoiceChanger_TurnsOff" xml:space="preserve">
+    <value>The voice changer is on. It turns off then, and your microphone is muted.</value>
+    <comment>In the question whether to delete the voice in use, or to remove the engine.</comment>
+  </data>
+  <data name="VoiceChanger_NotDeleted" xml:space="preserve">
+    <value>Some files of {0} could not be deleted.</value>
+    <comment>{0}: a voice's name.</comment>
+  </data>
+  <data name="VoiceChanger_Starting" xml:space="preserve">
+    <value>The engine is starting... Nobody hears you until it is ready.</value>
+  </data>
+  <data name="VoiceChanger_Loading" xml:space="preserve">
+    <value>Loading the voice... Nobody hears you until it is ready.</value>
+  </data>
+  <data name="VoiceChanger_Ready" xml:space="preserve">
+    <value>Ready. You speak with the changed voice.</value>
+  </data>
+  <data name="VoiceChanger_Gaps" xml:space="preserve">
+    <value>Parts of your voice are missing: the graphics card has too much to do. Lower the graphics settings of your game.</value>
+  </data>
+  <data name="VoiceChanger_GapsShortDelay" xml:space="preserve">
+    <value>Parts of your voice are missing: the graphics card has too much to do. Turn off "Shorter delay" under "More settings", or lower the graphics settings of your game.</value>
+    <comment>The names of a switch (VoiceChanger_ShortDelay) and of the part it is in (VoiceChanger_More).</comment>
+  </data>
+  <data name="VoiceChanger_MicrophoneOff" xml:space="preserve">
+    <value>Your microphone is off. The voice changer works only while it is on.</value>
+  </data>
+  <data name="VoiceChanger_Silent" xml:space="preserve">
+    <value>Nobody hears you until this works or you turn the voice changer off.</value>
+    <comment>After a sentence that says what is wrong.</comment>
+  </data>
+  <data name="VoiceChanger_EngineMissing" xml:space="preserve">
+    <value>The engine's folder is gone, or something is missing in it. If you moved it, choose it again.</value>
+  </data>
+  <data name="VoiceChanger_EngineNotAllowed" xml:space="preserve">
+    <value>Windows does not let the engine run shut off from your files, so SoundNation does not start it. Choose its folder again to add the permission once more.</value>
+  </data>
+  <data name="VoiceChanger_EngineFailed" xml:space="preserve">
+    <value>The engine did not start, or it stopped. Try again. If that does not help, restart the PC.</value>
+  </data>
+  <data name="VoiceChanger_GraphicsCard" xml:space="preserve">
+    <value>The engine found no graphics card that it can use. It needs one from NVIDIA with an up-to-date driver.</value>
+  </data>
+  <data name="VoiceChanger_Memory" xml:space="preserve">
+    <value>The PC or its graphics card has too little free memory. Close a game or another program, and try again.</value>
+  </data>
+  <data name="VoiceChanger_NoAnswer" xml:space="preserve">
+    <value>The engine does not answer any more. The PC may be too busy. Try again.</value>
+  </data>
+  <data name="VoiceChanger_VoiceMissing" xml:space="preserve">
+    <value>The files of this voice are gone or cannot be read. Choose another voice, or delete this one and add it again.</value>
+  </data>
+  <data name="VoiceChanger_VoiceUnusable" xml:space="preserve">
+    <value>The engine cannot use this voice. Choose another one.</value>
+  </data>
+  <data name="VoiceChanger_IndexUnusable" xml:space="preserve">
+    <value>The file for the accent (.index) does not fit this voice or is damaged. Choose another voice, or add this one again with the right file.</value>
+    <comment>The voice has two files. .index: how the name of the second one ends.</comment>
+  </data>
+  <data name="VoiceChanger_Pitch" xml:space="preserve">
+    <value>Pitch</value>
+    <comment>Label and name of a slider. There is little room.</comment>
+  </data>
+  <data name="VoiceChanger_PitchHint" xml:space="preserve">
+    <value>If the voice is much higher than your own, try +12. If it is much deeper, try -12.</value>
+  </data>
+  <data name="VoiceChanger_SemitonesOne" xml:space="preserve">
+    <value>{0:+0;-0;0} semitone</value>
+    <comment>How much higher the voice gets. {0}: 1 or -1.</comment>
+  </data>
+  <data name="VoiceChanger_SemitonesOther" xml:space="preserve">
+    <value>{0:+0;-0;0} semitones</value>
+    <comment>How much higher the voice gets. {0}: a number with + or - before it.</comment>
+  </data>
+  <data name="VoiceChanger_Accent" xml:space="preserve">
+    <value>Accent</value>
+    <comment>Label and name of a slider: how much of the pronunciation is that of the voice. There is little room.</comment>
+  </data>
+  <data name="VoiceChanger_AccentHint" xml:space="preserve">
+    <value>How much you sound like the voice when you say a word. A lot of it can make words less clear.</value>
+  </data>
+  <data name="VoiceChanger_Changed" xml:space="preserve">
+    <value>You changed how this voice is set.</value>
+    <comment>Beside the button that undoes it.</comment>
+  </data>
+  <data name="VoiceChanger_Undo" xml:space="preserve">
+    <value>Undo the changes</value>
+    <comment>Button: back to how the voice was when it was added.</comment>
+  </data>
+  <data name="VoiceChanger_More" xml:space="preserve">
+    <value>More settings</value>
+    <comment>Heading of a part that opens and closes.</comment>
+  </data>
+  <data name="VoiceChanger_Size" xml:space="preserve">
+    <value>Voice size</value>
+    <comment>Label and name of a slider: whether it sounds like a large or a small person. There is little room.</comment>
+  </data>
+  <data name="VoiceChanger_SizeHint" xml:space="preserve">
+    <value>To the right it sounds like a larger person, to the left like a smaller one. The pitch stays.</value>
+  </data>
+  <data name="VoiceChanger_Loudness" xml:space="preserve">
+    <value>Loudness</value>
+    <comment>Label and name of a slider. There is little room.</comment>
+  </data>
+  <data name="VoiceChanger_LoudnessHint" xml:space="preserve">
+    <value>At 0% the voice is as loud as you speak. At 100% it is as loud as it was made, also when you whisper.</value>
+  </data>
+  <data name="VoiceChanger_ShortDelay" xml:space="preserve">
+    <value>Shorter delay</value>
+    <comment>Name of a switch.</comment>
+  </data>
+  <data name="VoiceChanger_ShortDelayHint" xml:space="preserve">
+    <value>Others hear you after about a third of a second instead of half a second. The graphics card works more than twice as much for it, which a game may feel. When you switch this, the engine starts again.</value>
+  </data>
+  <data name="VoiceChanger_KeepReady" xml:space="preserve">
+    <value>Keep it ready</value>
+    <comment>Name of a switch. It: the voice changer.</comment>
+  </data>
+  <data name="VoiceChanger_KeepReadyHint" xml:space="preserve">
+    <value>The voice changer is there at once when you turn it on. For that it always takes about 1 GB of the graphics card's memory and up to 4 GB of the PC's. When this is off, it gives them back 10 minutes after you turn it off.</value>
+  </data>
+  <data name="VoiceChanger_Engine" xml:space="preserve">
+    <value>Engine</value>
+    <comment>Above the folder of the program that changes the voice.</comment>
+  </data>
+  <data name="VoiceChanger_Remove" xml:space="preserve">
+    <value>Remove...</value>
+    <comment>Button. A question follows.</comment>
+  </data>
+  <data name="VoiceChanger_RemoveName" xml:space="preserve">
+    <value>Remove the engine...</value>
+    <comment>The button "Remove..." for screen readers.</comment>
+  </data>
+  <data name="VoiceChanger_RemoveTitle" xml:space="preserve">
+    <value>Remove the engine?</value>
+    <comment>Title of a question.</comment>
+  </data>
+  <data name="VoiceChanger_RemoveText" xml:space="preserve">
+    <value>SoundNation does not use it any more, and takes back the permission it added to the folder. The files of the engine and your voices stay.</value>
+  </data>
+  <data name="VoiceChanger_RemoveConfirm" xml:space="preserve">
+    <value>Remove</value>
+    <comment>Button that confirms the question.</comment>
+  </data>
+  <data name="VoiceNotice_Lost" xml:space="preserve">
+    <value>The changed voice has stopped, so nobody hears you now.</value>
+  </data>
 
   <!-- Profiles for games: their page, the lists that choose one, and notes on other pages. -->
   <data name="Profiles_Profile" xml:space="preserve">
@@ -3878,7 +4287,7 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   </data>
   <data name="Profiles_Own" xml:space="preserve">
     <value>Only for this profile</value>
-    <comment>Title above four switches.</comment>
+    <comment>Title above five switches.</comment>
   </data>
   <data name="Profiles_OwnHint" xml:space="preserve">
     <value>What you turn on here is separate in this profile. Change it while the profile is on, and it is kept for the next time. Everything else is as in Everyday.</value>
@@ -3897,6 +4306,13 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   </data>
   <data name="Profiles_VoiceHint" xml:space="preserve">
     <value>Whether they are on, and how they are set. Your own presets are the same everywhere.</value>
+  </data>
+  <data name="Profiles_Changer" xml:space="preserve">
+    <value>Voice changer</value>
+    <comment>Name of a switch.</comment>
+  </data>
+  <data name="Profiles_ChangerHint" xml:space="preserve">
+    <value>Whether it is on, and which voice you speak with. How a voice is set is the same everywhere.</value>
   </data>
   <data name="Profiles_Microphone" xml:space="preserve">
     <value>Microphone</value>
@@ -3986,6 +4402,10 @@ Look for its icon in the notification area, next to the clock. If you cannot fin
   <data name="ProfileNotice_Muted" xml:space="preserve">
     <value>You are muted. The profile uses another microphone, and nobody heard you with the one before. Unmute when you want to be heard.</value>
     <comment>After a profile went on or off. The microphone before was not connected, or there was none.</comment>
+  </data>
+  <data name="ProfileNotice_RealVoice" xml:space="preserve">
+    <value>Your microphone is muted, because your real voice would be heard now.</value>
+    <comment>After a profile went on or off by itself, for example because its game ended. Before, others heard the voice of the voice changer.</comment>
   </data>
   <data name="ProfileNotice_Output" xml:space="preserve">
     <value>Your output is {0} now, because a profile plays there.</value>

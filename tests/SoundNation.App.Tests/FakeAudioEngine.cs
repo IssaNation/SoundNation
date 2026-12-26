@@ -52,7 +52,10 @@ internal sealed class FakeAudioEngine : IAudioEngine
     /// <summary>Gets the configuration in use.</summary>
     public AudioEngineConfiguration? Configuration { get; private set; }
 
-    /// <summary>Gets a value indicating whether the microphone's device is open now.</summary>
+    /// <summary>Gets what changes the voice, if anything does.</summary>
+    public IExternalVoiceTransport? Transport { get; private set; }
+
+    /// <summary>Gets a value indicating whether the microphone's device is open now and its real voice is used.</summary>
     public bool IsMicrophoneOpen => IsRunning && Configuration is { VoiceSource: VoiceSource.Microphone, Microphone.IsNone: false };
 
     /// <summary>Gets a value indicating whether others can hear the microphone now.</summary>
@@ -177,6 +180,11 @@ internal sealed class FakeAudioEngine : IAudioEngine
 
     public void SetExternalVoiceTransport(IExternalVoiceTransport? transport)
     {
+        Transport = transport;
+        if (IsRunning)
+        {
+            Use(Configuration!);
+        }
     }
 
     public void ResetVoiceBus()
@@ -299,7 +307,13 @@ internal sealed class FakeAudioEngine : IAudioEngine
         VoiceEffects = effects;
     }
 
-    public AudioEngineStatistics GetStatistics() => new() { IsRunning = IsRunning };
+    public AudioEngineStatistics GetStatistics() => new() { IsRunning = IsRunning, VoiceBus = new() { State = VoiceBusState } };
+
+    /// <summary>Gets or sets what the voice does, for the statistics.</summary>
+    public VoiceBusState VoiceBusState { get; set; }
+
+    /// <summary>Tells what has happened, as the engine does from a thread of its own.</summary>
+    public void Raise(EngineEventKind kind) => EventRaised?.Invoke(this, new(kind));
 
     public void ResetMinMaxStatistics()
     {
@@ -380,7 +394,7 @@ internal sealed class FakeAudioEngine : IAudioEngine
         {
             var selection = configuration.For(role);
             var problem = selection.IsNone ? EndpointProblem.NotSelected
-                : role == EndpointRole.Microphone && configuration.VoiceSource != VoiceSource.Microphone ? EndpointProblem.VoiceSourceNone
+                : role == EndpointRole.Microphone && configuration.VoiceSource != VoiceSource.Microphone && (configuration.VoiceSource == VoiceSource.None || Transport is null) ? EndpointProblem.VoiceSourceNone
                 : Problems.GetValueOrDefault(role);
             SetStatus(new()
             {

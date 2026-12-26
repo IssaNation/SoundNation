@@ -103,6 +103,11 @@ public sealed class SoundAndAudioSettingsTests : IDisposable
                   ],
                   "x": 14
                 },
+                "changer": {
+                  "on": true, "voice": "anna", "engine": "E:\\Engine", "shortDelay": true, "keepReady": false,
+                  "tunings": { "anna": { "pitch": 7, "formant": -1.5, "indexRate": 0.25, "volumeRate": 0, "x": 15 } },
+                  "x": 16
+                },
                 "x": 9
               }
             }

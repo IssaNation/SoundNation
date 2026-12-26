@@ -1,0 +1,141 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:texts="using:SoundNation.Core.Localization"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:SoundNation.App.ViewModels.Pages"
+             xmlns:controls="using:SoundNation.App.Controls"
+             x:Class="SoundNation.App.Views.Pages.VoiceChangerCard"
+             x:ClassModifier="internal"
+             x:DataType="vm:VoiceChangerCardViewModel"
+             AutomationProperties.AccessibilityView="Raw">
+
+  <UserControl.Styles>
+    <!-- Beside the list of voices, or alone in its place. -->
+    <Style Selector="Button#AddVoiceButton">
+      <Setter Property="Grid.Column" Value="2" />
+    </Style>
+    <Style Selector="Button#AddVoiceButton.Alone">
+      <Setter Property="Grid.Column" Value="0" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Classes="Card">
+    <StackPanel Spacing="16">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <controls:WithHelp Help="{x:Static texts:Texts.VoiceChanger_Hint}">
+            <TextBlock Text="{x:Static texts:Texts.VoiceChanger_Title}" TextWrapping="Wrap" />
+          </controls:WithHelp>
+        </StackPanel>
+        <ToggleSwitch x:Name="ChangerSwitch" Grid.Column="1" IsChecked="{Binding IsOn}" IsEnabled="{Binding CanSwitch}" OnContent="{x:Static texts:Texts.Common_On}"
+                      OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.VoiceChanger_Title}"
+                      AutomationProperties.HelpText="{x:Static texts:Texts.VoiceChanger_Hint}" />
+      </Grid>
+      <TextBlock x:Name="ChangerProfileNote" Text="{Binding ProfileNote}" TextWrapping="Wrap" IsVisible="{Binding ProfileNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+      <!-- What it is doing. -->
+      <StackPanel Spacing="12" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Grid ColumnDefinitions="Auto,*">
+          <ui:FAProgressRing x:Name="BusyRing" Width="20" Height="20" Margin="0,0,12,0" VerticalAlignment="Top" IsVisible="{Binding IsBusy}" IsIndeterminate="{Binding IsBusy}"
+                             AutomationProperties.AccessibilityView="Raw" />
+          <TextBlock x:Name="StatusText" Grid.Column="1" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" controls:LiveText.IsOn="True" />
+        </Grid>
+        <Button x:Name="RetryButton" Content="{x:Static texts:Texts.Common_TryAgain}" Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" />
+        <Button x:Name="ChooseAgainButton" Content="{x:Static texts:Texts.VoiceChanger_ChooseEngine}" Command="{Binding ChooseEngineCommand}" IsVisible="{Binding CanChooseAgain}" />
+      </StackPanel>
+
+      <StackPanel Spacing="12" IsVisible="{Binding NeedsEngine}">
+        <TextBlock x:Name="NeedsText" Text="{x:Static texts:Texts.VoiceChanger_Needs}" TextWrapping="Wrap" />
+        <Button x:Name="ChooseEngineButton" Content="{x:Static texts:Texts.VoiceChanger_ChooseEngine}" Command="{Binding ChooseEngineCommand}" />
+      </StackPanel>
+
+      <StackPanel Spacing="8" IsVisible="{Binding HasEngine}">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <ComboBox x:Name="VoiceBox" ItemsSource="{Binding Voices}" SelectedItem="{Binding Voice}" DisplayMemberBinding="{Binding Name}" IsVisible="{Binding HasVoices}"
+                    Margin="0,0,8,0" HorizontalAlignment="Stretch" VerticalAlignment="Center" PlaceholderText="{x:Static texts:Texts.VoiceChanger_ChooseVoice}"
+                    TextBlock.TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Voice.Name}" AutomationProperties.Name="{x:Static texts:Texts.VoiceChanger_Voice}" />
+          <Button x:Name="VoiceMoreButton" Grid.Column="1" Classes="Subtle" Margin="-4,0,8,0" VerticalAlignment="Center" IsVisible="{Binding HasVoice}" Click="OnMoreClick"
+                  AutomationProperties.Name="{Binding MoreName}" ToolTip.Tip="{Binding MoreName}">
+            <ui:FASymbolIcon Symbol="More" FontSize="18" />
+          </Button>
+          <Button x:Name="AddVoiceButton" Classes.Alone="{Binding !HasVoices}" VerticalAlignment="Center" Content="{x:Static texts:Texts.VoiceChanger_AddVoice}" IsEnabled="{Binding CanAdd}">
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="{x:Static texts:Texts.VoiceChanger_AddFile}" Command="{Binding AddFileCommand}" />
+                <MenuItem Header="{x:Static texts:Texts.VoiceChanger_AddFolder}" Command="{Binding AddFolderCommand}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </Grid>
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" IsVisible="{Binding IsAdding}">
+          <TextBlock x:Name="AddingText" Text="{Binding AddingText}" VerticalAlignment="Center" controls:LiveText.IsOn="True" />
+          <ProgressBar x:Name="AddingBar" Grid.Column="1" Value="{Binding Added}" Maximum="1" MinWidth="0" VerticalAlignment="Center"
+                       AutomationProperties.Name="{x:Static texts:Texts.VoiceChanger_AddingProgress}" />
+          <Button x:Name="CancelAddingButton" Grid.Column="2" Content="{x:Static texts:Texts.Common_Cancel}" Command="{Binding CancelAddingCommand}"
+                  AutomationProperties.Name="{x:Static texts:Texts.VoiceChanger_CancelAdding}" />
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding IsChanged}">
+          <TextBlock x:Name="TuningChangedText" Classes="Secondary" Text="{x:Static texts:Texts.VoiceChanger_Changed}" VerticalAlignment="Center" />
+          <Button x:Name="UndoTuningButton" Grid.Column="1" Content="{x:Static texts:Texts.VoiceChanger_Undo}" Command="{Binding UndoCommand}" />
+        </Grid>
+      </StackPanel>
+
+      <StackPanel Spacing="16" IsVisible="{Binding HasEngine}">
+        <StackPanel Spacing="16" IsVisible="{Binding HasVoice}">
+          <Border Classes="Line" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+            <ContentControl x:Name="PitchSlider" Content="{Binding Pitch}" />
+            <controls:HelpMark Grid.Column="1" VerticalAlignment="Center" Help="{x:Static texts:Texts.VoiceChanger_PitchHint}" Subject="{Binding Pitch.Name}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsVisible="{Binding HasAccent}">
+            <ContentControl x:Name="AccentSlider" Content="{Binding Accent}" />
+            <controls:HelpMark Grid.Column="1" VerticalAlignment="Center" Help="{x:Static texts:Texts.VoiceChanger_AccentHint}" Subject="{Binding Accent.Name}" />
+          </Grid>
+        </StackPanel>
+
+        <Expander x:Name="ChangerExpander" Header="{x:Static texts:Texts.VoiceChanger_More}" IsExpanded="{Binding IsMoreOpen}" HorizontalAlignment="Stretch"
+                  AutomationProperties.Name="{x:Static texts:Texts.VoiceChanger_More}">
+          <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsVisible="{Binding HasVoice}">
+              <ContentControl x:Name="SizeSlider" Content="{Binding Size}" />
+              <controls:HelpMark Grid.Column="1" VerticalAlignment="Center" Help="{x:Static texts:Texts.VoiceChanger_SizeHint}" Subject="{Binding Size.Name}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsVisible="{Binding HasVoice}">
+              <ContentControl x:Name="LoudnessSlider" Content="{Binding Loudness}" />
+              <controls:HelpMark Grid.Column="1" VerticalAlignment="Center" Help="{x:Static texts:Texts.VoiceChanger_LoudnessHint}" Subject="{Binding Loudness.Name}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <controls:WithHelp Help="{x:Static texts:Texts.VoiceChanger_ShortDelayHint}">
+                  <TextBlock Text="{x:Static texts:Texts.VoiceChanger_ShortDelay}" TextWrapping="Wrap" />
+                </controls:WithHelp>
+              </StackPanel>
+              <ToggleSwitch x:Name="ShortDelaySwitch" Grid.Column="1" IsChecked="{Binding HasShortDelay}" OnContent="{x:Static texts:Texts.Common_On}"
+                            OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.VoiceChanger_ShortDelay}"
+                            AutomationProperties.HelpText="{x:Static texts:Texts.VoiceChanger_ShortDelayHint}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <controls:WithHelp Help="{x:Static texts:Texts.VoiceChanger_KeepReadyHint}">
+                  <TextBlock Text="{x:Static texts:Texts.VoiceChanger_KeepReady}" TextWrapping="Wrap" />
+                </controls:WithHelp>
+              </StackPanel>
+              <ToggleSwitch x:Name="KeepReadySwitch" Grid.Column="1" IsChecked="{Binding KeepsReady}" OnContent="{x:Static texts:Texts.Common_On}"
+                            OffContent="{x:Static texts:Texts.Common_Off}" VerticalAlignment="Center" AutomationProperties.Name="{x:Static texts:Texts.VoiceChanger_KeepReady}"
+                            AutomationProperties.HelpText="{x:Static texts:Texts.VoiceChanger_KeepReadyHint}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="{x:Static texts:Texts.VoiceChanger_Engine}" TextWrapping="Wrap" />
+                <TextBlock x:Name="EnginePathText" Classes="Secondary" Text="{Binding EnginePath}" />
+              </StackPanel>
+              <Button x:Name="RemoveEngineButton" Grid.Column="1" VerticalAlignment="Center" Content="{x:Static texts:Texts.VoiceChanger_Remove}" Command="{Binding RemoveEngineCommand}"
+                      AutomationProperties.Name="{x:Static texts:Texts.VoiceChanger_RemoveName}" />
+            </Grid>
+          </StackPanel>
+        </Expander>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+
+</UserControl>

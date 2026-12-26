@@ -87,12 +87,16 @@ internal sealed class TestApp : IDisposable
             BackupReport = backupReport ?? new(),
             Mixer = Mixer,
             WindowsOutput = WindowsOutput,
+            VoiceChanging = Changer,
             FindPrograms = () => FindPrograms(),
         };
     }
 
     /// <summary>Gets the mixer.</summary>
     public FakeMixer Mixer { get; } = new();
+
+    /// <summary>Gets the voice changer. It has no engine at first.</summary>
+    public FakeVoiceChanging Changer { get; } = new();
 
     /// <summary>Gets or sets what finds the programs with a window. It runs in the background, as in the app.</summary>
     public Func<IReadOnlyList<RunningProgram>> FindPrograms { get; set; } = () => [];
@@ -129,6 +133,7 @@ internal sealed class TestApp : IDisposable
         .. Mixer.State.Changes.SelectMany(change => new[] { change.AppName, change.DeviceName }),
         .. Mixer.State.Apps.Select(app => app.Device?.Name).OfType<string>(),
         .. Mixer.State.DeviceChanges.SelectMany(change => new[] { change.AppName, change.Now.Name, change.Before.Name }).OfType<string>(),
+        .. Changer.Voices.Select(voice => voice.Name),
         .. Catalog.Devices.Select(device => device.Name),
         .. Settings.Current.Outputs.Order.Select(device => device.Name).OfType<string>(),
         .. Settings.Current.Devices.Values.Select(device => device.Name).OfType<string>(),
