@@ -190,6 +190,24 @@ public sealed class OutputsCardTests
         Assert.Equal(SetupBench.Speakers.Id, bench.App.Services.Outputs.CurrentId);
     }
 
+    [AvaloniaFact]
+    public async Task ItSaysWhereSoundsPlayIfTheyCannotFollowTheOutput()
+    {
+        using var bench = new SetupBench(SetupBench.Done with { Audio = SetupBench.Done.Audio with { MeFollowsOutput = true } });
+        await bench.ShowAsync(AppPage.Devices);
+        var me = ((DevicesPageViewModel)bench.Page).Me;
+        await TestApp.WaitUntilAsync(() => !me.HasStatus);
+
+        // Others would hear them there.
+        bench.App.Catalog.Devices = [.. bench.App.Catalog.Devices.Select(device =>
+            device.Direction == AudioDeviceDirection.Render ? device with { IsDefault = device.Id == SetupBench.CableInput.Id } : device)];
+        await bench.App.Services.Devices.Load();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(SetupBench.Headphones.Id, bench.App.Settings.Current.Audio.Me!.DeviceId);
+        Assert.Equal(("Same as your output", true, "You hear sounds on Headphones (USB Audio)."), (me.Chosen!.Name, me.HasStatus, me.Status!.Text));
+    }
+
     [AvaloniaTheory]
     [InlineData("SteelSeries Sonar - Gaming (SteelSeries Sonar Virtual Audio Device)", "Devices of SteelSeries Sonar are connected. If your output jumps back after a switch, Sonar probably chose it.")]
     [InlineData("Wave Link Game (Elgato Wave:1)", "Devices of Elgato Wave Link are connected. If your output jumps back after a switch, Wave Link probably chose it.")]

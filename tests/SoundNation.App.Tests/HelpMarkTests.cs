@@ -64,6 +64,14 @@ public sealed class HelpMarkTests
     }
 
     [AvaloniaFact]
+    public void OneWithoutATitleIsNamedByWhatItExplains()
+    {
+        var mark = new HelpMark { Help = "Higher or lower.", Subject = "Pitch" };
+
+        Assert.Equal("About Pitch", ControlAutomationPeer.CreatePeerForElement(mark).GetName());
+    }
+
+    [AvaloniaFact]
     public async Task TheKeyboardOpensAndClosesIt()
     {
         using var app = new TestApp();

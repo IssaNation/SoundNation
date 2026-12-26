@@ -392,6 +392,9 @@ public sealed class VoiceEffectsCardTests
         page.Switch("OnlyForMeSwitch");
         Assert.True(app.Services.Audio.IsOnlyForMe);
         Assert.Equal(Texts.OnlyForMe_On, page.ViewModel.OthersHear);
+
+        // That it ends by leaving is in sight, and not only behind the question mark.
+        Assert.Equal((true, Texts.OnlyForMe_Until), (page.Find<TextBlock>("OnlyForMeNote").IsEffectivelyVisible, page.Find<TextBlock>("OnlyForMeNote").Text));
         Assert.Equal((false, Texts.OnlyForMe_HearYourself), (page.ViewModel.CanChooseHearsSelf, page.ViewModel.HearsSelfHint));
 
         // To hear the difference the effects make.
@@ -410,8 +413,8 @@ public sealed class VoiceEffectsCardTests
         app.Services.Audio.SetMicrophoneOn(false);
         Dispatcher.UIThread.RunJobs();
         Assert.False(toggle.IsEffectivelyEnabled);
-        Assert.Equal(Texts.OnlyForMe_NotNow, page.Find<TextBlock>("OnlyForMeObstacle").Text);
-        Assert.True(page.Find<TextBlock>("OnlyForMeObstacle").IsEffectivelyVisible);
+        Assert.Equal(Texts.OnlyForMe_NotNow, page.Find<TextBlock>("OnlyForMeNote").Text);
+        Assert.True(page.Find<TextBlock>("OnlyForMeNote").IsEffectivelyVisible);
     }
 
     // The poll itself is tested in LivePollTests.

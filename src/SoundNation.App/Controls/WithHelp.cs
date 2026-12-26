@@ -16,6 +16,7 @@ internal sealed class WithHelp : Panel
     private const double Gap = 4;
 
     private readonly HelpMark _mark = new();
+    private IDisposable? _subject;
 
     static WithHelp()
     {
@@ -45,7 +46,7 @@ internal sealed class WithHelp : Panel
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _mark.Subject = Title;
+        _subject ??= Title is { } title ? _mark.Bind(HelpMark.SubjectProperty, title.GetObservable(TextBlock.TextProperty)) : null;
     }
 
     /// <inheritdoc/>
